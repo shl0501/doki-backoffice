@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>운영자 로그인 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="auth-center">
+    <div class="auth-card">
+      <div class="brand-lg"><span class="logo">BO</span> Back-office Admin <span class="tag">prod</span></div>
+      <div class="card">
+        <div class="card-body">
+          <h2 class="mb-16">운영자 로그인</h2>
+          <div class="stack">
+            <div class="field">
+              <label>이메일 <span class="req">*</span></label>
+              <input class="input lg" type="email" placeholder="name@company.com" value="">
+            </div>
+            <div class="field">
+              <label>비밀번호 <span class="req">*</span></label>
+              <input class="input lg" type="password" placeholder="••••••••">
+              <span class="help">액세스 15분 · 자동 갱신, 비활성 8시간 후 재로그인이 필요합니다.</span>
+            </div>
+            <a class="btn btn-primary btn-lg btn-block" href="characters.html">로그인</a>
+            <div class="row between">
+              <a class="muted" href="#">비밀번호를 잊으셨나요?</a>
+              <a class="muted" href="#">초대 링크로 가입</a>
+            </div>
+          </div>
+        </div>
+        <div class="card-foot" style="justify-content:space-between">
+          <span class="health">platform</span>
+          <span class="health">chat</span>
+          <span class="health warn">voice</span>
+          <span class="health">video</span>
+        </div>
+      </div>
+      <p class="muted center mt-16">운영자 계정은 admin의 초대로만 생성됩니다 · 역할 viewer &lt; operator &lt; admin</p>
+    </div>
+  </div>
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

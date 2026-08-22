@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>런 카탈로그 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html" class="active">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>목소리 운영</b><span>/</span><b>런 카탈로그</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head"><div><h2>런 카탈로그</h2><p>A/B 런은 평가·채점을 거쳐 게이트 통과 여부가 확정됩니다.</p></div><div class="row"><button class="btn">CSV 내보내기</button></div></div>
+              <div class="toolbar mb-16">
+                <div class="chips"><span class="chip active">A/B (평가 대상) 14</span><span class="chip">실시간 37</span><span class="chip">전체 51</span></div>
+                <span class="spacer"></span>
+                <select class="select w-160"><option>캐릭터: 전체</option><option>루나</option><option>카이</option><option>미아</option></select>
+                <select class="select w-160"><option>세트: 전체</option><option>1-ai</option><option>3-ai</option></select>
+                <select class="select w-160"><option>성우: 전체</option></select>
+                <select class="select w-160"><option>게이트: 전체</option></select>
+              </div>
+              <div class="card">
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead><tr><th>run id</th><th>캐릭터</th><th>kind</th><th>세트</th><th>성우</th><th class="num">줄</th><th class="num">반복</th><th>평가 완료</th><th>게이트</th><th class="sort desc">생성일</th><th></th></tr></thead>
+                    <tbody>
+                      <tr><td class="mono"><a href="run-detail.html">run_8f2a1c</a></td><td><a href="character-overview.html">루나</a></td><td><span class="badge dark">batch_ab</span></td><td>3-ai</td><td>하늘(여·30대)</td><td class="num">24</td><td class="num">10</td><td>3/3 <span class="badge fill">완료</span></td><td><span class="badge dark">통과</span></td><td>2026-08-20</td><td class="actions"><a class="btn btn-sm" href="run-detail.html">평가</a> <a class="btn btn-sm btn-primary" href="run-detail.html">채점</a></td></tr>
+                      <tr><td class="mono"><a href="run-detail.html">run_7be043</a></td><td><a href="character-overview.html">카이</a></td><td><span class="badge dark">batch_ab</span></td><td>1-ai</td><td>도윤(남·20대)</td><td class="num">18</td><td class="num">10</td><td>1/3</td><td>—</td><td>2026-08-20</td><td class="actions"><a class="btn btn-sm btn-primary" href="run-detail.html">평가</a> <a class="btn btn-sm" href="run-detail.html">채점</a></td></tr>
+                      <tr><td class="mono"><a href="run-detail.html">run_6d91e7</a></td><td><a href="character-overview.html">루나</a></td><td><span class="badge dark">batch_ab</span></td><td>3-ai</td><td>하늘(여·30대)</td><td class="num">24</td><td class="num">5</td><td>3/3 <span class="badge fill">완료</span></td><td><span class="badge dash">실패</span> <small>위반 2</small></td><td>2026-08-19</td><td class="actions"><a class="btn btn-sm" href="run-detail.html">평가</a> <a class="btn btn-sm" href="run-detail.html">채점</a></td></tr>
+                      <tr><td class="mono"><a href="run-detail.html">run_5c30aa</a></td><td><a href="character-overview.html">미아</a></td><td><span class="badge dark">batch_ab</span></td><td>1-ai</td><td>민준(남·40대)</td><td class="num">12</td><td class="num">10</td><td>0/3</td><td>—</td><td>2026-08-19</td><td class="actions"><a class="btn btn-sm btn-primary" href="run-detail.html">평가</a> <a class="btn btn-sm" href="run-detail.html">채점</a></td></tr>
+                      <tr><td class="mono"><a href="run-detail.html">run_4a77f2</a></td><td><a href="character-overview.html">미아</a></td><td><span class="badge dark">batch_ab</span></td><td>3-ai</td><td>서아(여·10대)</td><td class="num">30</td><td class="num">10</td><td>2/3</td><td><span class="badge dash">실패</span> <small>cosine 0.58</small></td><td>2026-08-18</td><td class="actions"><a class="btn btn-sm btn-primary" href="run-detail.html">평가</a> <a class="btn btn-sm" href="run-detail.html">채점</a></td></tr>
+                      <tr><td class="mono"><a href="run-detail.html">run_3e12b9</a></td><td><a href="character-overview.html">카이</a></td><td><span class="badge dark">batch_ab</span></td><td>1-ai</td><td>도윤(남·20대)</td><td class="num">18</td><td class="num">10</td><td>3/3 <span class="badge fill">완료</span></td><td><span class="badge dark">통과</span></td><td>2026-08-17</td><td class="actions"><a class="btn btn-sm" href="run-detail.html">평가</a> <a class="btn btn-sm" href="run-detail.html">채점</a></td></tr>
+                      <tr><td class="mono"><a href="run-detail.html">run_2b9c04</a></td><td><a href="character-overview.html">미아</a></td><td><span class="badge dark">batch_ab</span></td><td>3-ai</td><td>민준(남·40대)</td><td class="num">12</td><td class="num">3</td><td>3/3 <span class="badge fill">완료</span></td><td><span class="badge dark">통과</span></td><td>2026-08-15</td><td class="actions"><a class="btn btn-sm" href="run-detail.html">평가</a> <a class="btn btn-sm" href="run-detail.html">채점</a></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="table-foot"><span>14건 중 1–7</span><div class="pagination"><a class="disabled">‹</a><a class="active">1</a><a>2</a><a>›</a></div></div>
+              </div>
+            </div>
+    </div>
+  </div>
+  
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

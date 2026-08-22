@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>제작실(Studio) · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html" class="active">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>목소리 운영</b><span>/</span><b>제작실</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                <div><h2>제작실 Studio</h2><p>최근 세션 · 저장된 세션은 런 카탈로그(realtime)에서도 열람 가능</p></div>
+                <button class="btn btn-primary" data-open="#d-new-session">새 세션</button>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <div class="chips"><span class="chip active">전체 14</span><span class="chip">생성 완료 9</span><span class="chip">오류 1</span><span class="chip">저장됨 6</span></div>
+                  <select class="select w-160"><option>캐릭터: 전체</option><option>루나</option><option>카이</option><option>미아</option></select>
+                </div>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead><tr><th>세션명</th><th>캐릭터</th><th>성우</th><th class="num">줄 수</th><th class="sort desc">생성일</th><th>상태</th><th>realtime run id</th><th class="actions"></th></tr></thead>
+                    <tbody>
+                      <tr><td>신제품 안내 멘트</td><td><a href="character-overview.html">루나</a></td><td>하늘</td><td class="num">12</td><td>2026-08-21 10:05</td><td><span class="badge fill">생성 완료</span></td><td class="mono"><a href="run-detail.html">run_rt_8f21c</a></td><td class="actions"><a class="btn btn-sm" href="studio-session.html">열기</a></td></tr>
+                      <tr><td>고객센터 대기 안내</td><td><a href="character-overview.html">카이</a></td><td>민재</td><td class="num">6</td><td>2026-08-20 17:42</td><td><span class="badge dash">오류</span></td><td class="muted">—</td><td class="actions"><a class="btn btn-sm" href="studio-session.html">열기</a></td></tr>
+                      <tr><td>팟캐스트 오프닝 v2</td><td><a href="character-overview.html">루나</a></td><td>하늘</td><td class="num">24</td><td>2026-08-20 14:10</td><td><span class="badge fill">생성 완료</span></td><td class="mono"><a href="run-detail.html">run_rt_7a90d</a></td><td class="actions"><a class="btn btn-sm" href="studio-session.html">열기</a></td></tr>
+                      <tr><td>튜토리얼 1강 내레이션</td><td><a href="character-overview.html">미아</a></td><td>서연</td><td class="num">38</td><td>2026-08-19 09:31</td><td><span class="badge">분류 완료</span></td><td class="muted">—</td><td class="actions"><a class="btn btn-sm" href="studio-session.html">열기</a></td></tr>
+                      <tr><td>이벤트 공지 짧은 버전</td><td><a href="character-overview.html">카이</a></td><td>민재</td><td class="num">4</td><td>2026-08-18 16:58</td><td><span class="badge fill">생성 완료</span></td><td class="mono"><a href="run-detail.html">run_rt_6c11e</a></td><td class="actions"><a class="btn btn-sm" href="studio-session.html">열기</a></td></tr>
+                      <tr><td>오디오북 샘플 3장</td><td><a href="character-overview.html">루나</a></td><td>하늘</td><td class="num">51</td><td>2026-08-18 11:20</td><td><span class="badge">대본 입력</span></td><td class="muted">—</td><td class="actions"><a class="btn btn-sm" href="studio-session.html">열기</a></td></tr>
+                      <tr><td>앱 온보딩 음성</td><td><a href="character-overview.html">미아</a></td><td>서연</td><td class="num">9</td><td>2026-08-17 13:05</td><td><span class="badge fill">생성 완료</span></td><td class="mono"><a href="run-detail.html">run_rt_5b0aa</a></td><td class="actions"><a class="btn btn-sm" href="studio-session.html">열기</a></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="table-foot"><span>14개 중 1–7</span><div class="pagination"><a href="#" class="disabled">‹</a><a href="#" class="active">1</a><a href="#">2</a><a href="#">›</a></div></div>
+              </div>
+            </div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim" data-close></div>
+<div class="drawer" id="d-new-session">
+          <div class="card-head"><h3>새 세션</h3><button class="btn btn-sm btn-ghost" data-close>✕</button></div>
+          <div class="card-body stack">
+            <div class="field"><label>세션명 <span class="req">*</span></label><input class="input" value="9월 프로모션 안내"></div>
+            <div class="field"><label>캐릭터 <span class="req">*</span></label><select class="select"><option>루나 (char_luna)</option><option>카이 (char_kai)</option><option>미아 (char_mia)</option></select><span class="help">캐릭터를 고르면 현역 성우가 자동 선택됩니다</span></div>
+            <div class="field"><label>성우 (자동)</label><div class="input" style="background:var(--fill)">하늘 · v3 승인됨</div><span class="help">읽기 전용 — 현역 성우가 approved·active 가 아니면 세션을 만들 수 없습니다</span></div>
+            <div class="field"><label>분류 전략</label>
+              <label class="check"><input type="radio" name="v5s" checked> full — 줄마다 전체 문맥</label>
+              <label class="check"><input type="radio" name="v5s"> accum-last — 누적 문맥, 마지막 줄만</label>
+            </div>
+            <div class="field"><label>처리 큐</label><div class="tabs pills"><a href="#" class="active">standard</a><a href="#">fast</a></div></div>
+            <div class="field"><label>대본 붙여넣기 <span class="req">*</span></label>
+              <textarea class="textarea" style="min-height:110px">9월 한 달간 전 품목 20% 할인!
+놓치면 후회하실 거예요.
+지금 바로 앱에서 확인해 보세요.
+감사합니다.</textarea>
+              <span class="help">4줄 감지 · 빈 줄 0</span>
+            </div>
+            <div class="divider"></div>
+            <dl class="dl">
+              <dt>예상 호출</dt><dd>감정 분석 OpenAI <b>4회</b></dd>
+              <dt></dt><dd>전체 만들기 Fish <b>4회</b> (테이크 1)</dd>
+              <dt>합계</dt><dd>OpenAI 4 + Fish 4</dd>
+            </dl>
+            <div class="alert dash"><span>세션 생성 자체는 과금 없음. 분석·생성은 세션 안에서 버튼으로 실행.</span></div>
+          </div>
+          <div class="card-foot"><button class="btn" data-close>취소</button><button class="btn btn-primary">세션 만들기</button></div>
+        </div>
+
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

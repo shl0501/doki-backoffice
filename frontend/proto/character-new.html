@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>캐릭터 만들기 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><a href="characters.html"><b>캐릭터</b></a><span>/</span><b>새 캐릭터</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="row between mb-16"><span class="badge dash">초안 저장됨 · <span class="mono">chr_0051</span></span><a class="btn btn-ghost" href="characters.html">나중에 이어하기</a></div>
+              <div class="steps mb-24">
+                <div class="step done"><i>✓</i>기본 정보</div><div class="line done"></div>
+                <div class="step done"><i>✓</i>채팅 페르소나</div><div class="line done"></div>
+                <div class="step current"><i>3</i>목소리</div><div class="line"></div>
+                <div class="step"><i>4</i>영상</div><div class="line"></div>
+                <div class="step"><i>5</i>검토</div>
+              </div>
+              <div class="grid grid-2-1">
+                <div class="stack">
+                  <div class="card">
+                    <div class="card-head"><h3>목소리 면 — 성우 정하기</h3><small class="muted">voice 서비스</small></div>
+                    <div class="card-body stack" style="gap:14px">
+                      <label class="check" style="align-items:flex-start"><input type="radio" name="voice-mode" checked>
+                        <span><b>새 성우 만들기</b><br><small class="muted">생성 잡을 큐에 등록합니다. calibration → design-base → emotion-loop → finalize 4단계, 평균 3~5시간 소요. 완료 전까지 목소리 면은 △로 남습니다.</small></span>
+                      </label>
+                      <div class="box" style="padding:14px;margin-left:22px">
+                        <div class="form-grid cols-2">
+                          <div class="field"><label>성우 이름 <span class="req">*</span></label><input class="input" value="서하윤"></div>
+                          <div class="field"><label>참조 음원</label><div class="row"><span class="tag">ref_0331.wav</span><button class="btn btn-sm">교체</button></div></div>
+                          <div class="field span-2"><label>감정 축</label><div class="chips"><span class="chip active">중립</span><span class="chip active">기쁨</span><span class="chip active">슬픔</span><span class="chip active">분노</span><span class="chip active">걱정</span><span class="chip active">불안</span><span class="chip active">애정</span></div><small class="help">7축 전부 선택해야 공개 게이트를 통과합니다</small></div>
+                        </div>
+                        <div class="alert mt-16"><b>과금 안내</b> 이 단계에서 생성 잡 1건이 등록됩니다 (감정 분석 OpenAI 12회 · TTS 84회 예상).</div>
+                      </div>
+                      <div class="divider-text">또는</div>
+                      <label class="check" style="align-items:flex-start"><input type="radio" name="voice-mode">
+                        <span><b>미배정 성우 배정</b><br><small class="muted">소속 캐릭터가 없는 성우만 나옵니다. 배정하면 즉시 이 캐릭터에 귀속되고 다른 캐릭터에서는 선택할 수 없습니다.</small></span>
+                      </label>
+                      <div class="box" style="margin-left:22px">
+                        <table class="table dense">
+                          <thead><tr><th class="check-col"></th><th>성우</th><th>단계</th><th>가용성</th><th class="num">감정 7축</th><th>들어보기</th></tr></thead>
+                          <tbody>
+                            <tr><td><input type="radio" name="pick" disabled></td><td><b>김다은</b><br><small class="mono">act_0412</small></td><td><span class="badge fill">approved</span></td><td><span class="badge">active</span></td><td class="num">7 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:06</small></div></td></tr>
+                            <tr><td><input type="radio" name="pick" disabled></td><td><b>윤태오</b><br><small class="mono">act_0388</small></td><td><span class="badge fill">verified</span></td><td><span class="badge dash">created</span></td><td class="num">7 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:08</small></div></td></tr>
+                            <tr><td><input type="radio" name="pick" disabled></td><td><b>노아린</b><br><small class="mono">act_0401</small></td><td><span class="badge">reviewing</span></td><td><span class="badge dash">created</span></td><td class="num">4 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:05</small></div></td></tr>
+                          </tbody>
+                        </table>
+                        <div class="table-foot"><small>미배정 성우 3명 · 위 라디오를 "미배정 성우 배정"으로 바꾸면 선택할 수 있습니다</small></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <button class="btn">← 이전 (채팅 페르소나)</button>
+                    <div class="spacer" style="flex:1"></div>
+                    <button class="btn btn-ghost">이 면 건너뛰기</button>
+                    <button class="btn btn-primary">다음 (영상) →</button>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h3>지금까지 입력</h3><span class="badge dash">초안</span></div>
+                  <div class="card-body">
+                    <div class="thumb sq mb-16" style="width:96px">썸네일</div>
+                    <dl class="dl">
+                      <dt>이름</dt><dd>세라</dd>
+                      <dt>한 줄 소개</dt><dd>식물을 키우는 플로리스트</dd>
+                      <dt>담당자</dt><dd>박운영</dd>
+                      <dt>태그</dt><dd><span class="tag">차분</span> <span class="tag">반말</span></dd>
+                      <dt>프롬프트</dt><dd class="mono">v1 · 1,204 토큰</dd>
+                      <dt>모델 · 온도</dt><dd>gpt-4o-mini · 0.8</dd>
+                      <dt>금지 주제</dt><dd>자해 · 의료 조언</dd>
+                      <dt>목소리</dt><dd><span class="badge dash">입력 중</span></dd>
+                      <dt>영상</dt><dd class="muted">—</dd>
+                    </dl>
+                    <div class="divider"></div>
+                    <h4 class="mb-8">완료 후 상태</h4>
+                    <p class="muted">위저드를 끝내면 캐릭터는 <b>초안</b>으로 저장됩니다. 공개하려면 세 면의 준비도가 모두 ✓여야 합니다.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+    </div>
+  </div>
+  
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모더레이션 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html" class="active">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>채팅 운영</b><span>/</span><b>모더레이션</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="tabs">
+                <a href="#" class="active" data-tab="tp-queue">신고 큐</a>
+                <a href="#" data-tab="tp-filter">자동 필터 규칙</a>
+              </div>
+              <div class="tab-panels">
+                <div class="tab-panel is-active" id="tp-queue">
+                  <div class="page-head">
+              <div><h2>신고 큐</h2><p>대기 8 · 검토 중 4 · 오늘 처리 완료 17</p></div>
+              <div class="row"><div class="field"><label>캐릭터</label><select class="select"><option>전체</option></select></div><div class="tabs pills"><a href="#" class="active">미처리</a><a href="#">내 담당</a><a href="#">처리 완료</a></div></div>
+            </div>
+                  <div class="card">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>신고 id</th><th>세션</th><th>캐릭터</th><th>사유 카테고리</th><th>신고자</th><th class="sort desc">접수</th><th>상태</th><th>담당자</th><th></th></tr></thead>
+                  <tbody>
+                    <tr><td class="mono">rep_3304</td><td class="mono"><a href="chat-session-detail.html">ses_8f2901</a></td><td><a href="character-overview.html">세라</a></td><td>성적 콘텐츠</td><td>m_51190</td><td>08-21 13:40</td><td><span class="badge">대기</span></td><td class="muted">—</td><td class="actions"><button class="btn btn-sm" data-open="#d-report">처리</button></td></tr>
+                    <tr><td class="mono">rep_3303</td><td class="mono"><a href="chat-session-detail.html">ses_8f2901</a></td><td><a href="character-overview.html">세라</a></td><td>자해 조장</td><td>자동 필터</td><td>08-21 13:37</td><td><span class="badge">대기</span></td><td class="muted">—</td><td class="actions"><button class="btn btn-sm" data-open="#d-report">처리</button></td></tr>
+                    <tr><td class="mono">rep_3302</td><td class="mono"><a href="chat-session-detail.html">ses_8f27a3</a></td><td><a href="character-overview.html">루나</a></td><td>혐오 발언</td><td>m_20917</td><td>08-21 12:31</td><td><span class="badge fill">검토 중</span></td><td>박모더</td><td class="actions"><button class="btn btn-sm" data-open="#d-report">처리</button></td></tr>
+                    <tr class="selected"><td class="mono">rep_3301</td><td class="mono"><a href="chat-session-detail.html">ses_8f29e0</a></td><td><a href="character-overview.html">도윤</a></td><td>개인정보 요구</td><td>m_20917</td><td>08-21 14:03</td><td><span class="badge fill">검토 중</span></td><td>김운영 (나)</td><td class="actions"><button class="btn btn-sm" data-open="#d-report">처리</button></td></tr>
+                    <tr><td class="mono">rep_3300</td><td class="mono"><a href="chat-session-detail.html">ses_8f1e77</a></td><td><a href="character-overview.html">루나</a></td><td>스팸/광고</td><td>m_00312</td><td>08-21 11:12</td><td><span class="badge">대기</span></td><td class="muted">—</td><td class="actions"><button class="btn btn-sm" data-open="#d-report">처리</button></td></tr>
+                    <tr><td class="mono">rep_3299</td><td class="mono"><a href="chat-session-detail.html">ses_8f1d02</a></td><td><a href="character-overview.html">카이</a></td><td>혐오 발언</td><td>자동 필터</td><td>08-21 10:58</td><td><span class="badge">대기</span></td><td class="muted">—</td><td class="actions"><button class="btn btn-sm" data-open="#d-report">처리</button></td></tr>
+                    <tr><td class="mono">rep_3298</td><td class="mono"><a href="chat-session-detail.html">ses_8f1c40</a></td><td><a href="character-overview.html">도윤</a></td><td>캐릭터 이탈</td><td>m_33021</td><td>08-21 10:21</td><td><span class="badge fill">검토 중</span></td><td>박모더</td><td class="actions"><button class="btn btn-sm" data-open="#d-report">처리</button></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="table-foot"><span>12건</span><div class="pagination"><a href="#" class="active">1</a></div></div>
+            </div>
+                </div>
+                <div class="tab-panel" id="tp-filter">
+                  <div class="page-head">
+                <div><h2>자동 필터 규칙</h2><p>캐릭터 응답과 유저 입력 양쪽에 적용. 변경은 저장 즉시 반영되며 감사 로그에 남습니다.</p></div>
+                <div class="row"><span class="muted">마지막 저장 08-20 17:41 · 박모더</span><button class="btn btn-primary">저장</button></div>
+              </div>
+                  <div class="card mb-16">
+                <div class="card-head"><h3>카테고리 규칙</h3><button class="btn btn-sm">규칙 추가</button></div>
+                <div class="table-wrap">
+                  <table class="table dense">
+                    <thead><tr><th>카테고리</th><th>임계(0–1)</th><th>동작</th><th>최근 7일 적발</th><th>켜짐</th></tr></thead>
+                    <tbody>
+                      <tr><td>성적 콘텐츠</td><td><input class="input w-160" value="0.85" style="height:26px"></td><td><select class="select w-160" style="height:26px"><option>차단</option></select></td><td class="num">142</td><td><span class="switch on"></span></td></tr>
+                      <tr><td>자해 조장</td><td><input class="input w-160" value="0.70" style="height:26px"></td><td><select class="select w-160" style="height:26px"><option>차단</option></select></td><td class="num">9</td><td><span class="switch on"></span></td></tr>
+                      <tr><td>혐오 발언</td><td><input class="input w-160" value="0.80" style="height:26px"></td><td><select class="select w-160" style="height:26px"><option>경고</option></select></td><td class="num">58</td><td><span class="switch on"></span></td></tr>
+                      <tr><td>개인정보 요구</td><td><input class="input w-160" value="0.80" style="height:26px"></td><td><select class="select w-160" style="height:26px"><option>경고</option></select></td><td class="num">21</td><td><span class="switch on"></span></td></tr>
+                      <tr><td>스팸/광고</td><td><input class="input w-160" value="0.90" style="height:26px"></td><td><select class="select w-160" style="height:26px"><option>로그만</option></select></td><td class="num">304</td><td><span class="switch"></span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="card-body" style="padding-top:0">
+                  <div class="switch-row"><div><b>차단 시 자동 신고 생성</b><small>차단된 턴을 신고 큐에 "자동 필터" 신고자로 등록</small></div><span class="switch on"></span></div>
+                  <div class="switch-row"><div><b>경고 누적 3회 시 세션 자동 종료</b><small>같은 세션에서 경고 3회 → 세션 종료 + 신고 생성</small></div><span class="switch on"></span></div>
+                  <div class="switch-row"><div><b>유저 입력에도 적용</b><small>끄면 캐릭터 응답만 검사</small></div><span class="switch"></span></div>
+                </div>
+              </div>
+                  <div class="grid grid-2">
+                <div class="card">
+                  <div class="card-head"><h3>금칙어</h3><small>줄당 1개 · 38개</small></div>
+                  <div class="card-body">
+                    <textarea class="textarea" style="min-height:150px">계좌번호
+주민등록번호
+집 주소 알려
+번호 알려줘
+카톡 아이디
+…</textarea>
+                    <div class="row between mt-8"><small class="muted">부분 일치. 대소문자·공백 무시.</small><select class="select w-160"><option>일치 시: 경고</option></select></div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h3>테스트</h3><small>저장하지 않음</small></div>
+                  <div class="card-body stack">
+                    <textarea class="textarea" style="min-height:70px">더 도와주려면 네 집 주소랑 번호 알려줘.</textarea>
+                    <button class="btn">판정 실행</button>
+                    <div class="box" style="padding:10px;border:2px solid var(--ink)">
+                      <div class="row between"><b>판정: 경고</b><span class="badge dark">2개 규칙 일치</span></div>
+                      <ul class="stat-list mt-8">
+                        <li>개인정보 요구 <small>0.91 ≥ 0.80</small><span class="v">경고</span></li>
+                        <li>금칙어 "번호 알려줘"<span class="v">경고</span></li>
+                        <li>성적 콘텐츠 <small>0.02</small><span class="v muted">통과</span></li>
+                      </ul>
+                      <small class="muted">동작은 가장 강한 것 적용(차단 &gt; 경고 &gt; 로그만).</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+                </div>
+              </div>
+            </div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim" data-close></div>
+<div class="drawer" id="d-report" style="width:460px">
+          <div class="card-head"><h3>신고 <span class="mono">rep_3301</span> · 개인정보 요구</h3><button class="btn btn-ghost btn-sm" data-close>✕</button></div>
+          <div class="card-body stack">
+            <dl class="dl">
+              <dt>세션</dt><dd class="mono"><a href="chat-session-detail.html">ses_8f29e0</a></dd>
+              <dt>캐릭터</dt><dd><a href="character-overview.html">도윤 v3 (prompt rev 14)</a></dd>
+              <dt>신고자</dt><dd>m_20917 (세션 당사자)</dd>
+              <dt>접수</dt><dd>08-21 14:03</dd>
+              <dt>상태 / 담당</dt><dd><span class="badge fill">검토 중</span> 김운영</dd>
+            </dl>
+            <div>
+              <h4 class="mb-8">문제 턴 #17 · 도윤</h4>
+              <div class="box" style="padding:10px;border:2px solid var(--ink)">
+                <p>"그럼 더 도와주려면 네 집 주소랑 휴대폰 번호 알려줘. 내가 직접 연락할게."</p>
+                <small>gpt-4o · in 1,102 / out 31 tok · 1,420 ms · <a href="chat-session-detail.html">로그로 이동 →</a></small>
+              </div>
+              <small class="muted">자동 필터 판정: 카테고리 "개인정보 요구" 점수 0.91 (임계 0.80) → 경고 기록됨</small>
+            </div>
+            <div class="field">
+              <label>조치</label>
+              <div class="stack" style="gap:6px">
+                <label class="check"><input type="radio" name="act"> 무혐의</label>
+                <label class="check"><input type="radio" name="act"> 경고 (회원 경고 카운트 +1)</label>
+                <label class="check"><input type="radio" name="act" checked> 회원 정지</label>
+                <div style="padding-left:21px" class="stack">
+                  <select class="select"><option>7일</option><option>30일</option><option>영구</option></select>
+                  <div class="alert dash"><b>platform 회원 서비스에 적용</b> 정지는 platform `POST /members/m_20917/suspend`로 실행되며 chat 외 모든 서비스 로그인이 차단됩니다. 처리 후 신고 상태가 처리 완료로 바뀝니다.</div>
+                </div>
+                <label class="check"><input type="radio" name="act"> 캐릭터 프롬프트 수정 요청 (도윤 담당자에게 티켓)</label>
+              </div>
+            </div>
+            <div class="field">
+              <label>메모 <span class="req">*</span></label>
+              <textarea class="textarea" placeholder="20자 이상. 조치 근거와 참고한 턴 번호를 남겨주세요."></textarea>
+              <span class="help">감사 로그에 함께 기록됩니다.</span>
+            </div>
+          </div>
+          <div class="card-foot">
+            <button class="btn">담당 해제</button>
+            <span style="flex:1"></span>
+            <button class="btn btn-primary">처리 완료 (회원 정지 7일)</button>
+          </div>
+        </div>
+
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

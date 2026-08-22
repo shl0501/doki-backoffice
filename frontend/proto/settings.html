@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>설정 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html" class="active">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>플랫폼 운영</b><span>/</span><b>설정</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content narrow">
+            <div class="tabs pills mb-16"><a href="admins.html">운영자</a><a href="admins.html">역할·권한</a><a href="registry.html">레지스트리</a><a class="active" href="settings.html">기계 토큰 · 보안</a><a href="audit-log.html">감사 로그</a><a href="#">알림</a></div>
+
+            <div class="stack">
+              <div class="card">
+                <div class="card-head"><h3>기계 토큰</h3><button class="btn btn-sm">+ 토큰 추가</button></div>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead><tr><th>이름</th><th>용도</th><th>값</th><th>만료</th><th>마지막 사용</th><th></th></tr></thead>
+                    <tbody>
+                      <tr class="selected">
+                        <td class="mono">VOICE_SERVICE_TOKEN</td><td>voice 러너 → voice API</td>
+                        <td><span class="mono">vst_9Kq2…R7aL</span> <span class="badge fill">지금만 표시</span></td>
+                        <td>2026-11-19 <small>(90일)</small></td><td class="muted">아직 없음</td>
+                        <td class="actions"><button class="btn btn-sm">복사</button></td>
+                      </tr>
+                      <tr>
+                        <td class="mono">CALLBACK_TOKEN_8787</td><td>러너 → platform :8787 콜백</td>
+                        <td class="mono">cbt_••••••••••••••••</td>
+                        <td>2026-08-27 <span class="badge dash">D-6</span></td><td>3분 전</td>
+                        <td class="actions"><button class="btn btn-sm">재발급</button></td>
+                      </tr>
+                      <tr>
+                        <td class="mono">VIDEO_RENDER_TOKEN</td><td>video 렌더 워커 → video API</td>
+                        <td class="mono">vrt_••••••••••••••••</td>
+                        <td>2026-10-02</td><td>41초 전</td>
+                        <td class="actions"><button class="btn btn-sm">재발급</button></td>
+                      </tr>
+                      <tr>
+                        <td class="mono">CHAT_MODERATION_HOOK</td><td>chat 모더레이션 웹훅 서명</td>
+                        <td class="mono">cmh_••••••••••••••••</td>
+                        <td>2027-01-15</td><td>어제</td>
+                        <td class="actions"><button class="btn btn-sm">재발급</button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="card-body">
+                  <div class="alert"><span class="ph icon"></span><div><b>VOICE_SERVICE_TOKEN 재발급됨.</b> 이전 토큰은 10분 뒤(11:52) 폐기됩니다. 러너 환경변수에 새 값을 주입하고 재시작하세요. 이 값은 창을 닫으면 다시 볼 수 없습니다.</div></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><h3>보안 정책</h3><small>마지막 저장 2026-08-21 11:40 · 김서연</small></div>
+                <div class="card-body">
+                  <div class="field-row"><label>세션 유지</label><div class="row"><input class="input w-160" value="15"><span>분 비활동 시 만료</span></div></div>
+                  <div class="field-row"><label>refresh 토큰 만료</label><div class="row"><select class="select w-200"><option>7일</option></select><span class="muted">절대 만료, 연장 없음</span></div></div>
+                  <div class="field-row"><label>2FA 강제</label><div class="switch-row" style="padding:0;border:0"><div><b>모든 운영자에게 OTP 필수</b><small>미등록 운영자는 다음 로그인 시 등록 화면으로 이동 · 현재 미등록 1명(오세진)</small></div><span class="switch on"></span></div></div>
+                  <div class="field-row"><label>IP 허용 목록</label><div class="field"><textarea class="textarea mono">10.20.0.0/16
+203.0.113.24
+198.51.100.0/28</textarea><span class="help">비우면 제한 없음. 현재 접속 IP 10.20.4.17 은 목록에 포함됩니다.</span></div></div>
+                  <div class="field-row"><label>동시 세션</label><div class="row"><select class="select w-200"><option>운영자당 2개</option></select></div></div>
+                </div>
+                <div class="card-foot"><button class="btn">되돌리기</button><button class="btn btn-primary">정책 저장 (전 세션 즉시 적용)</button></div>
+              </div>
+
+              <div class="card" style="border-style:dashed">
+                <div class="card-head"><h3>위험 구역</h3><small>실행 시 확인 문구 입력 필요 · 감사 로그 danger.* 기록</small></div>
+                <div class="card-body">
+                  <div class="switch-row"><div><b>모든 운영자 세션 강제 종료</b><small>본인 포함 활성 세션 9개가 종료되고 재로그인해야 합니다.</small></div><button class="btn btn-danger">세션 9개 종료</button></div>
+                  <div class="switch-row"><div><b>모든 기계 토큰 즉시 폐기</b><small>유예 없이 4개 토큰이 무효화되어 voice 러너·video 워커가 멈춥니다.</small></div><button class="btn btn-danger">토큰 4개 폐기</button></div>
+                  <div class="switch-row"><div><b>서비스 레지스트리 초기화</b><small>config.json이 빈 레지스트리로 교체되어 프론트에서 모든 서비스 메뉴가 잠깁니다.</small></div><button class="btn btn-danger">레지스트리 초기화</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+    </div>
+  </div>
+  
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

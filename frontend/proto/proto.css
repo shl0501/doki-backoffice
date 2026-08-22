@@ -1,0 +1,27 @@
+@import url("../wireframe.css");
+
+/* ===== 프로토타입 전용 보강 (무채색 · 색상 코드 없음) ===== */
+
+/* 화면이 창을 채우도록 */
+.screen{min-height:100vh}
+.shell{min-height:100vh}
+
+/* 오버레이 — 기본 숨김, .is-open 일 때만 표시 */
+.drawer,.modal,.scrim,.dropdown.menu{display:none}
+.drawer.is-open{display:flex}
+.modal.is-open{display:block}
+.scrim.is-open{display:block}
+.dropdown.menu.is-open{display:block}
+
+/* 사이드바 그룹 접기/펼치기 */
+.nav-group{cursor:pointer;user-select:none}
+.nav-group:after{content:"▾";font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-left:6px}
+.nav-group.collapsed:after{content:"▸"}
+.nav-group.collapsed + .nav{display:none}
+
+/* 탭 패널 */
+.tab-panel{display:none}
+.tab-panel.is-active{display:block}
+
+/* 링크로 만든 버튼도 버튼처럼 보이게 */
+a.btn{text-decoration:none}

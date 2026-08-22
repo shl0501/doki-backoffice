@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아바타·템플릿 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="video-assets.html" class="active">아바타·템플릿</a>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>영상 운영</b><span>/</span><b>아바타·템플릿</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                <div><h2>아바타 · 템플릿</h2><p>에셋 42개 · 검수 대기 5</p></div>
+                <div class="row"><div class="btn-group"><a class="btn btn-sm" href="#">카드</a><a class="btn btn-sm" href="#">테이블</a></div><a class="btn btn-primary" href="#" data-open="#d-upload">+ 업로드</a></div>
+              </div>
+              <div class="tabs">
+                <a href="#">전체 42</a><a href="#" class="active">아바타 14</a><a href="#">배경 12</a><a href="video-template-edit.html">템플릿 9</a><a href="#">모션 7</a>
+              </div>
+              <div class="toolbar mb-16">
+                <div class="chips"><span class="chip active">전체 상태</span><span class="chip">초안 3</span><span class="chip">검수 2</span><span class="chip">승인 8</span><span class="chip">내림 1</span></div>
+                <div class="spacer"></div>
+                <select class="select w-160"><option>갱신일 최신순</option></select>
+              </div>
+              <div class="grid grid-4">
+                <div class="card">
+                  <div class="thumb">아바타<span class="dur">00:12</span></div>
+                  <div class="card-body">
+                    <div class="row between"><b><a href="video-asset-detail.html">Luna v3</a></b><span class="badge dark">승인</span></div>
+                    <small>1920×1080 · 48MB · v3</small>
+                    <div class="row mt-8" style="gap:4px;flex-wrap:wrap"><a href="character-overview.html"><span class="tag">소속 · 루나</span></a><span class="tag">현역 캐릭터 4</span></div>
+                    <small class="muted">립싱크: 성우 하린 · 2026-08-19</small>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="thumb">아바타<span class="dur">00:10</span></div>
+                  <div class="card-body">
+                    <div class="row between"><b><a href="video-asset-detail.html">Kai 기본</a></b><span class="badge dark">승인</span></div>
+                    <small>1920×1080 · 41MB · v2</small>
+                    <div class="row mt-8" style="gap:4px"><a href="character-overview.html"><span class="tag">소속 · 카이</span></a></div>
+                    <small class="muted">립싱크: 성우 도윤 · 2026-08-15</small>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="thumb">아바타<span class="dur">00:15</span></div>
+                  <div class="card-body">
+                    <div class="row between"><b><a href="video-asset-detail.html">Mia 여름 의상</a></b><span class="badge fill">검수</span></div>
+                    <small>2560×1440 · 92MB · v1</small>
+                    <div class="row mt-8" style="gap:4px"><a href="character-overview.html"><span class="tag">소속 · 미아</span></a></div>
+                    <small class="muted">립싱크: 성우 하린 · 2026-08-20</small>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="thumb">아바타<span class="dur">00:08</span></div>
+                  <div class="card-body">
+                    <div class="row between"><b><a href="video-asset-detail.html">Noah 정장</a></b><span class="badge">초안</span></div>
+                    <small>1920×1080 · 33MB · v1</small>
+                    <div class="row mt-8" style="gap:4px"><span class="tag muted">미배정</span></div>
+                    <small class="muted">립싱크: 미지정 · 2026-08-21</small>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="thumb">아바타<span class="dur">00:12</span></div>
+                  <div class="card-body">
+                    <div class="row between"><b><a href="video-asset-detail.html">Luna v2</a></b><span class="badge dash">내림</span></div>
+                    <small>1920×1080 · 45MB · v2</small>
+                    <div class="row mt-8" style="gap:4px"><a href="character-overview.html"><span class="tag">소속 · 루나</span></a></div>
+                    <small class="muted">2026-07-30 내림</small>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="thumb">아바타<span class="dur">00:09</span></div>
+                  <div class="card-body">
+                    <div class="row between"><b><a href="video-asset-detail.html">Sera 교복</a></b><span class="badge dark">승인</span></div>
+                    <small>1920×1080 · 39MB · v4</small>
+                    <div class="row mt-8" style="gap:4px"><a href="character-overview.html"><span class="tag">소속 · 세라</span></a></div>
+                    <small class="muted">립싱크: 성우 유나 · 2026-08-11</small>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="thumb">아바타<span class="dur">00:11</span></div>
+                  <div class="card-body">
+                    <div class="row between"><b><a href="video-asset-detail.html">Jin 캐주얼</a></b><span class="badge fill">검수</span></div>
+                    <small>1920×1080 · 44MB · v2</small>
+                    <div class="row mt-8" style="gap:4px"><a href="character-overview.html"><span class="tag">소속 · 진</span></a></div>
+                    <small class="muted">립싱크: 성우 도윤 · 2026-08-20</small>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="thumb">아바타<span class="dur">00:14</span></div>
+                  <div class="card-body">
+                    <div class="row between"><b><a href="video-asset-detail.html">Aria 한복</a></b><span class="badge dark">승인</span></div>
+                    <small>2560×1440 · 88MB · v1</small>
+                    <div class="row mt-8" style="gap:4px"><a href="character-overview.html"><span class="tag">소속 · 아리아</span></a></div>
+                    <small class="muted">립싱크: 성우 유나 · 2026-08-02</small>
+                  </div>
+                </div>
+              </div>
+              <div class="row between mt-16"><small>14개 중 1–8</small><div class="pagination"><a href="#" class="disabled">‹</a><a href="#" class="active">1</a><a href="#">2</a><a href="#">›</a></div></div>
+            </div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim" data-close></div>
+<div class="drawer" id="d-upload">
+          <div class="card-head"><h3>에셋 업로드</h3><a class="btn btn-ghost btn-sm" href="#" data-close>✕</a></div>
+          <div class="card-body stack">
+            <div class="ph" style="min-height:96px">파일을 끌어다 놓거나 클릭하여 선택<br><small>mp4 · webm · png · zip · fbx · json</small></div>
+            <div class="row between box" style="padding:8px 10px"><span>noah_suit_v1.mp4</span><small>33.2MB</small></div>
+            <div class="field"><label>유형 <span class="req">*</span></label><select class="select"><option>아바타</option></select></div>
+            <div class="field"><label>이름 <span class="req">*</span></label><input class="input" value="Noah 정장"></div>
+            <div class="field"><label>립싱크 기준 성우 (voice)</label><select class="select"><option>선택 안 함</option></select><span class="help">approved · active 성우만 표시</span></div>
+            <div class="field"><label>메모</label><textarea class="textarea" placeholder="촬영/제작 출처, 라이선스 등"></textarea></div>
+            <div class="divider"></div>
+            <h4>검증 결과</h4>
+            <ul class="stat-list">
+              <li><span class="ph icon"></span>포맷 <small>H.264 mp4</small><span class="v">통과</span></li>
+              <li><span class="ph icon"></span>해상도 <small>1280×720</small><span class="v">실패</span></li>
+              <li><span class="ph icon"></span>길이 <small>8s</small><span class="v">통과</span></li>
+              <li><span class="ph icon"></span>용량 <small>33MB / 500MB</small><span class="v">통과</span></li>
+            </ul>
+            <div class="alert"><b>해상도 실패</b> 아바타 에셋은 1080p(1920×1080) 이상이어야 합니다. 현재 1280×720.</div>
+          </div>
+          <div class="card-foot"><a class="btn" href="#" data-close>취소</a><a class="btn" href="#">다른 파일 선택</a><a class="btn btn-primary" href="#" style="opacity:.45">초안으로 저장</a></div>
+        </div>
+
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

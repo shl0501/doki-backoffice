@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>런 run_8f2a1c · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html" class="active">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>목소리 운영</b><span>/</span><a href="runs.html"><b>런 카탈로그</b></a><span>/</span><b>run_8f2a1c</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                  <div><h2 class="row"><span class="mono" style="font-size:18px">run_8f2a1c</span> <span class="badge dark">batch_ab</span> <span class="badge">3-ai</span> <span class="badge dark">게이트 통과</span></h2></div>
+                  <div class="row"><button class="btn">산출물 zip</button><button class="btn">평가 결과 CSV</button><button class="btn btn-primary">채점 보기</button></div>
+                </div>
+              <dl class="dl inline mb-16">
+                  <div><dt>캐릭터</dt><dd>루나</dd></div>
+                  <div><dt>성우</dt><dd>하늘 (여·30대)</dd></div>
+                  <div><dt>구성</dt><dd>24줄 × 반복 10</dd></div>
+                  <div><dt>생성</dt><dd>2026-08-20 09:12 · 이준호</dd></div>
+                </dl>
+              <div class="alert dash mb-16"><b>참고</b> 실시간 런(run_realtime_91d)은 A·B 짝이 없어 평가 대상이 아닙니다. 산출물 다운로드만 가능합니다. <small>(realtime 런 상세에서 표시되는 예시)</small></div>
+              <div class="tabs">
+                <a href="#" class="active" data-tab="tp-run-overview">개요</a>
+                <a href="#" data-tab="tp-run-eval">블라인드 평가</a>
+                <a href="#" data-tab="tp-run-score">채점</a>
+                <a href="#" data-tab="tp-run-result">결과 · 답안지</a>
+              </div>
+              <div class="tab-panels">
+                <div class="tab-panel is-active" id="tp-run-overview"><div class="grid grid-2-1">
+                  <div class="stack">
+                    <div class="card">
+                      <div class="card-head"><h3>줄별 분류</h3><small>분류 전략 full · 처리 큐 fast</small></div>
+                      <div class="table-wrap">
+                        <table class="table dense">
+                          <thead><tr><th>#</th><th>대사</th><th>감정</th><th class="num">강도</th><th>A 모델 (routed)</th><th>B 모델 (baseline)</th></tr></thead>
+                          <tbody>
+                            <tr><td class="mono">01</td><td>오늘은 왠지 좋은 일이 생길 것 같아.</td><td><span class="tag">기쁨</span></td><td class="num">0.7</td><td class="mono">haneul-joy-v3</td><td class="mono">haneul-base-v2</td></tr>
+                            <tr><td class="mono">02</td><td>…그 말을 듣고 나니 마음이 무겁네.</td><td><span class="tag">슬픔</span></td><td class="num">0.5</td><td class="mono">haneul-sad-v2</td><td class="mono">haneul-base-v2</td></tr>
+                            <tr><td class="mono">03</td><td>왜 자꾸 같은 실수를 반복하는 거야!</td><td><span class="tag">분노</span></td><td class="num">0.8</td><td class="mono">haneul-anger-v1</td><td class="mono">haneul-base-v2</td></tr>
+                            <tr><td class="mono">04</td><td>괜찮을까… 연락이 없어서.</td><td><span class="tag">걱정</span></td><td class="num">0.6</td><td class="mono">haneul-worry-v2</td><td class="mono">haneul-base-v2</td></tr>
+                            <tr><td class="mono">05</td><td>네, 알겠습니다. 확인 후 연락드릴게요.</td><td><span class="tag">중립</span></td><td class="num">0.3</td><td class="mono">haneul-base-v2</td><td class="mono">haneul-base-v2</td></tr>
+                            <tr><td class="mono">06</td><td>네가 있어서 참 다행이야.</td><td><span class="tag">애정</span></td><td class="num">0.6</td><td class="mono">haneul-love-v1</td><td class="mono">haneul-base-v2</td></tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <div class="table-foot"><span>24줄 중 1–6</span><a class="text-2" href="#">줄 탭에서 전체 보기 →</a></div>
+                    </div>
+                    <div class="card">
+                      <div class="card-head"><h3>산출물</h3><button class="btn btn-sm">전체 export</button></div>
+                      <div class="card-body">
+                        <ul class="stat-list">
+                          <li><span class="ph icon"></span><span>클립 wav (A/B × 24줄 × 10반복)</span><span class="v">480개 · 612 MB</span> <button class="btn btn-sm">다운로드</button></li>
+                          <li><span class="ph icon"></span><span>분류 결과 classification.json</span><span class="v">18 KB</span> <button class="btn btn-sm">다운로드</button></li>
+                          <li><span class="ph icon"></span><span>답안지 key.json</span><span class="v">잠금</span> <button class="btn btn-sm" disabled>공개 후</button></li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="stack">
+                    <div class="card">
+                      <div class="card-head"><h3>설정</h3></div>
+                      <div class="card-body">
+                        <dl class="dl">
+                          <dt>캐릭터</dt><dd><a href="character-overview.html">루나</a></dd>
+                          <dt>kind</dt><dd>batch_ab</dd>
+                          <dt>세트</dt><dd>3-ai (T_op 0.6149)</dd>
+                          <dt>성우</dt><dd>하늘 · actor_0412</dd>
+                          <dt>줄 수</dt><dd>24</dd>
+                          <dt>반복 수</dt><dd>10</dd>
+                          <dt>분류 전략</dt><dd>full</dd>
+                          <dt>A 구성</dt><dd>routed (감정별 현역)</dd>
+                          <dt>B 구성</dt><dd>baseline (haneul-base-v2)</dd>
+                          <dt>생성자</dt><dd>이준호 (평가 제외)</dd>
+                          <dt>생성일</dt><dd>2026-08-20 09:12</dd>
+                        </dl>
+                      </div>
+                    </div>
+                    <div class="card">
+                      <div class="card-head"><h3>진행</h3></div>
+                      <div class="card-body">
+                        <ul class="timeline">
+                          <li><b>채점 완료 · 게이트 통과</b><small>08-20 14:02 · cosine 0.71 / 위반 0</small></li>
+                          <li><b>평가 3/3 제출</b><small>08-20 13:40 · 김서연·박지민·최유진</small></li>
+                          <li><b>생성 완료</b><small>08-20 09:58 · 480 클립</small></li>
+                          <li class="muted"><b>런 생성</b><small>08-20 09:12 · 이준호</small></li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div></div>
+                <div class="tab-panel" id="tp-run-eval">
+            <div class="row between mb-16">
+              <div class="row"><h2>반복 3/10</h2><span class="badge fill">블라인드 모드</span><small>카이 · run_7be043 · 도윤(남·20대) · 1-ai · 18줄 묶음 클립</small></div>
+              <div class="row" style="width:320px"><div class="progress" style="flex:1"><i style="width:20%"></i></div><small>2 제출 · 8 남음</small><button class="btn btn-sm btn-ghost">나가기</button></div>
+            </div>
+            <div class="grid" style="grid-template-columns:1fr 260px">
+              <div class="stack">
+                <div class="grid grid-2">
+                  <div class="card">
+                    <div class="card-head"><h3>클립 A</h3><small class="mono">rep03_A.wav · 0:42</small></div>
+                    <div class="card-body">
+                      <div class="wave mb-8"></div>
+                      <div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:15 / 0:42</small></div>
+                      <div class="row mt-8"><button class="btn btn-sm">처음부터</button><button class="btn btn-sm">줄 07로 이동</button><span class="spacer"></span><small>재생 2회</small></div>
+                    </div>
+                  </div>
+                  <div class="card">
+                    <div class="card-head"><h3>클립 B</h3><small class="mono">rep03_B.wav · 0:44</small></div>
+                    <div class="card-body">
+                      <div class="wave mb-8"></div>
+                      <div class="audio"><span class="play">▶</span><span class="track"><i style="width:0"></i></span><small>0:00 / 0:44</small></div>
+                      <div class="row mt-8"><button class="btn btn-sm">처음부터</button><button class="btn btn-sm">줄 07로 이동</button><span class="spacer"></span><small>재생 0회</small></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h3>기준별 평가</h3><small>각 행에서 하나를 선택하세요</small></div>
+                  <div class="table-wrap">
+                    <table class="table bordered">
+                      <thead><tr><th style="width:40%">기준</th><th class="center">A 우세</th><th class="center">비슷</th><th class="center">B 우세</th></tr></thead>
+                      <tbody>
+                        <tr><td><b>감정 적합</b><br><small>지정된 감정이 소리에서 드러나는가</small></td><td class="center"><input type="radio" name="c1" checked></td><td class="center"><input type="radio" name="c1"></td><td class="center"><input type="radio" name="c1"></td></tr>
+                        <tr><td><b>동일 인물</b><br><small>줄이 바뀌어도 같은 성우로 들리는가</small></td><td class="center"><input type="radio" name="c2"></td><td class="center"><input type="radio" name="c2" checked></td><td class="center"><input type="radio" name="c2"></td></tr>
+                        <tr><td><b>자연스러움</b><br><small>속도·호흡·끊김</small></td><td class="center"><input type="radio" name="c3" checked></td><td class="center"><input type="radio" name="c3"></td><td class="center"><input type="radio" name="c3"></td></tr>
+                        <tr><td><b>발음</b><br><small>오독·뭉개짐 없이 또렷한가</small></td><td class="center"><input type="radio" name="c4"></td><td class="center"><input type="radio" name="c4"></td><td class="center"><input type="radio" name="c4"></td></tr>
+                        <tr><td><b>과장 없음</b><br><small>연기가 과하지 않은가</small></td><td class="center"><input type="radio" name="c5"></td><td class="center"><input type="radio" name="c5"></td><td class="center"><input type="radio" name="c5"></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="card-body">
+                    <div class="field"><label>메모 (선택)</label><textarea class="textarea" placeholder="예: 줄 07에서 B의 끝음이 올라감" style="min-height:56px"></textarea></div>
+                  </div>
+                  <div class="card-foot"><button class="btn">‹ 이전 (반복 2)</button><span class="spacer" style="flex:1"></span><small class="text-2" style="align-self:center">발음·과장 없음 미응답</small><button class="btn" disabled>다음 ›</button><button class="btn btn-primary" disabled>제출 (10/10 완료 시)</button></div>
+                </div>
+              </div>
+              <div class="stack">
+                <div class="card">
+                  <div class="card-head"><h3>평가 규율</h3></div>
+                  <div class="card-body stack" style="gap:10px">
+                    <div class="alert"><span><b>런을 돌린 사람이 아닌 사람이 평가합니다.</b><br>이 런 생성자: 이준호. 본인이면 서버가 평가 세션 생성을 거부합니다.</span></div>
+                    <ul class="stat-list">
+                      <li>A/B 라벨은 반복마다 무작위로 섞입니다.</li>
+                      <li>두 클립을 끝까지 들은 뒤 응답하세요.</li>
+                      <li>제출 후에는 응답을 수정할 수 없습니다.</li>
+                      <li>평가자 3명이 모두 제출해야 답안지를 열 수 있습니다.</li>
+                    </ul>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h3>답안지</h3><span class="badge dash">잠금</span></div>
+                  <div class="card-body">
+                    <p class="text-2 mb-8">routed/baseline 라벨은 평가자 전원 제출 전까지 잠깁니다. 현재 1/3 제출.</p>
+                    <button class="btn btn-block" disabled>답안지 공개 (평가 완료 후)</button>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h3>내 진행</h3></div>
+                  <div class="card-body">
+                    <div class="chips"><span class="chip active">1</span><span class="chip active">2</span><span class="chip" style="border-width:2px">3</span><span class="chip">4</span><span class="chip">5</span><span class="chip">6</span><span class="chip">7</span><span class="chip">8</span><span class="chip">9</span><span class="chip">10</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+                <div class="tab-panel" id="tp-run-score">
+              <div class="page-head">
+                <div><h2 class="row"><span class="mono" style="font-size:18px">run_6d91e7</span> <span class="badge">3-ai</span> <span class="badge dash">게이트 실패</span></h2></div>
+                <div class="row"><button class="btn">채점 리포트 CSV</button><button class="btn btn-primary">재채점 (화자 임베딩 120회)</button></div>
+              </div>
+              <dl class="dl inline mb-16">
+                <div><dt>캐릭터</dt><dd>루나</dd></div>
+                <div><dt>성우</dt><dd>하늘 (여·30대)</dd></div>
+                <div><dt>구성</dt><dd>24줄 × 반복 5</dd></div>
+                <div><dt>채점</dt><dd>2026-08-19 17:30</dd></div>
+              </dl>
+              <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+                <div class="card kpi accent"><span class="label">화자 cosine 평균 (routed vs 원본)</span><span class="value">0.6421</span><span class="delta">최저 0.5210 (줄 14) · 최고 0.7330 <span class="badge dark">기준 충족</span></span></div>
+                <div class="card kpi"><span class="label">T_op 기준선 · 3-ai</span><span class="value">0.6149</span><span class="delta">1-ai 0.4903 / 3-ai 0.6149 (세트별 고정)</span></div>
+                <div class="card kpi accent"><span class="label">억양 위반 수</span><span class="value">2</span><span class="delta">허용 0 · <span class="badge dash">실패</span> cosine 통과 AND 위반 0 조건 미충족</span></div>
+              </div>
+              <div class="grid grid-2 mb-16">
+                <div class="card">
+                  <div class="card-head"><h3>줄별 화자 cosine</h3><small>기준선 T_op = 0.6149 (점선 위치 안내)</small></div>
+                  <div class="card-body">
+                    <div class="row mb-8"><small class="text-2">▲ 0.8</small><span class="spacer"></span><small>빗금 = T_op 미만 줄</small></div>
+                    <div class="chart" style="height:170px">
+                      <div class="bar" style="height:82%"></div><div class="bar" style="height:78%"></div><div class="bar" style="height:85%"></div><div class="bar" style="height:74%"></div><div class="bar" style="height:80%"></div><div class="bar" style="height:70%"></div><div class="bar" style="height:76%"></div><div class="bar" style="height:88%"></div><div class="bar" style="height:72%"></div><div class="bar" style="height:79%"></div><div class="bar" style="height:83%"></div><div class="bar" style="height:77%"></div><div class="bar" style="height:69%"></div><div class="bar alt" style="height:55%"></div><div class="bar" style="height:81%"></div><div class="bar" style="height:75%"></div><div class="bar" style="height:86%"></div><div class="bar alt" style="height:60%"></div><div class="bar" style="height:79%"></div><div class="bar" style="height:84%"></div><div class="bar" style="height:73%"></div><div class="bar" style="height:80%"></div><div class="bar" style="height:78%"></div><div class="bar" style="height:82%"></div>
+                    </div>
+                    <div class="chart-axis"><span>01</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+                    <div class="divider"></div>
+                    <dl class="dl inline">
+                      <div><dt>T_op 기준선</dt><dd>0.6149 (차트 높이 ≈ 64%)</dd></div>
+                      <div><dt>기준 미만 줄</dt><dd>14 (0.5210), 18 (0.5890)</dd></div>
+                      <div><dt>평균 판정</dt><dd>0.6421 ≥ 0.6149 → 통과</dd></div>
+                    </dl>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h3>억양 위반</h3><span class="badge dash">2건</span></div>
+                  <div class="table-wrap">
+                    <table class="table dense">
+                      <thead><tr><th>#</th><th>반복</th><th>줄</th><th>감정</th><th>위반 유형</th><th>구간</th><th></th></tr></thead>
+                      <tbody>
+                        <tr><td class="mono">V1</td><td>rep02</td><td>07</td><td><span class="tag">중립</span></td><td>문미 상승 (평서문)</td><td class="mono">1.82–2.10s</td><td class="actions"><button class="btn btn-sm">듣기</button></td></tr>
+                        <tr><td class="mono">V2</td><td>rep04</td><td>14</td><td><span class="tag">슬픔</span></td><td>피치 범위 초과 (+2.1σ)</td><td class="mono">0.40–1.15s</td><td class="actions"><button class="btn btn-sm">듣기</button></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="card-body">
+                    <div class="audio"><span class="play">▶</span><span class="track"><i style="width:55%"></i></span><small>V1 · rep02 · 줄 07</small></div>
+                    <div class="wave mt-8"></div>
+                    <div class="alert dash mt-16"><span><b>게이트 규칙</b> 화자 cosine 평균 ≥ T_op <b>AND</b> 억양 위반 0건. 위반 줄을 재생성한 뒤 새 런으로 재채점해야 합니다.</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h3>반복별 요약</h3><small>5반복 × 24줄 = 120 클립</small></div>
+                <div class="table-wrap">
+                  <table class="table dense">
+                    <thead><tr><th>반복</th><th class="num">cosine 평균</th><th class="num">최저 (줄)</th><th class="num">T_op 미만 줄</th><th class="num">억양 위반</th><th>반복 판정</th><th>평가 응답 (A 우세 기준 수)</th></tr></thead>
+                    <tbody>
+                      <tr><td class="mono">rep01</td><td class="num">0.6588</td><td class="num">0.6012 (14)</td><td class="num">1</td><td class="num">0</td><td><span class="badge dark">통과</span></td><td>4/5 · 5/5 · 3/5</td></tr>
+                      <tr><td class="mono">rep02</td><td class="num">0.6390</td><td class="num">0.5440 (14)</td><td class="num">2</td><td class="num">1</td><td><span class="badge dash">실패</span></td><td>3/5 · 4/5 · 4/5</td></tr>
+                      <tr><td class="mono">rep03</td><td class="num">0.6502</td><td class="num">0.5870 (18)</td><td class="num">1</td><td class="num">0</td><td><span class="badge dark">통과</span></td><td>5/5 · 4/5 · 5/5</td></tr>
+                      <tr><td class="mono">rep04</td><td class="num">0.6217</td><td class="num">0.5210 (14)</td><td class="num">2</td><td class="num">1</td><td><span class="badge dash">실패</span></td><td>2/5 · 3/5 · 3/5</td></tr>
+                      <tr><td class="mono">rep05</td><td class="num">0.6408</td><td class="num">0.5690 (18)</td><td class="num">1</td><td class="num">0</td><td><span class="badge dark">통과</span></td><td>4/5 · 4/5 · 5/5</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+                <div class="tab-panel" id="tp-run-result">
+              <div class="page-head">
+                <div><h2 class="row"><span class="mono" style="font-size:18px">run_8f2a1c</span> <span class="badge fill">평가 3/3 완료</span> <span class="badge dash">답안지 잠금</span></h2></div>
+                <div class="row"><button class="btn">응답 CSV</button><button class="btn btn-primary" data-open="#m-reveal">답안지 공개</button></div>
+              </div>
+              <dl class="dl inline mb-16">
+                <div><dt>캐릭터</dt><dd>루나</dd></div>
+                <div><dt>평가자</dt><dd>김서연 · 박지민 · 최유진 전원 제출</dd></div>
+                <div><dt>구성</dt><dd>반복 10 · 기준 5</dd></div>
+              </dl>
+              <div class="grid grid-3-1">
+                <div class="card">
+                  <div class="card-head"><h3>평가자별 응답 매트릭스</h3><small>셀 = 기준 5개 중 A 우세 / 비슷 / B 우세 개수</small></div>
+                  <div class="table-wrap">
+                    <table class="table dense bordered">
+                      <thead><tr><th>반복</th><th class="center">김서연</th><th class="center">박지민</th><th class="center">최유진</th><th class="center">합의</th><th class="center">정답 (A=?)</th></tr></thead>
+                      <tbody>
+                        <tr><td class="mono">rep01</td><td class="matrix-cell">A4 · 1 · 0</td><td class="matrix-cell">A5 · 0 · 0</td><td class="matrix-cell">A3 · 2 · 0</td><td class="matrix-cell">A 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep02</td><td class="matrix-cell">A1 · 1 · B3</td><td class="matrix-cell">A0 · 1 · B4</td><td class="matrix-cell">A1 · 0 · B4</td><td class="matrix-cell">B 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep03</td><td class="matrix-cell">A4 · 1 · 0</td><td class="matrix-cell">A4 · 0 · B1</td><td class="matrix-cell">A5 · 0 · 0</td><td class="matrix-cell">A 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep04</td><td class="matrix-cell">A2 · 2 · B1</td><td class="matrix-cell">A2 · 3 · 0</td><td class="matrix-cell">A1 · 3 · B1</td><td class="matrix-cell">비슷</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep05</td><td class="matrix-cell">A0 · 1 · B4</td><td class="matrix-cell">A1 · 1 · B3</td><td class="matrix-cell">A0 · 0 · B5</td><td class="matrix-cell">B 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep06</td><td class="matrix-cell">A5 · 0 · 0</td><td class="matrix-cell">A4 · 1 · 0</td><td class="matrix-cell">A4 · 1 · 0</td><td class="matrix-cell">A 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep07</td><td class="matrix-cell">A1 · 0 · B4</td><td class="matrix-cell">A0 · 2 · B3</td><td class="matrix-cell">A1 · 1 · B3</td><td class="matrix-cell">B 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep08</td><td class="matrix-cell">A3 · 2 · 0</td><td class="matrix-cell">A3 · 1 · B1</td><td class="matrix-cell">A4 · 1 · 0</td><td class="matrix-cell">A 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep09</td><td class="matrix-cell">A4 · 1 · 0</td><td class="matrix-cell">A5 · 0 · 0</td><td class="matrix-cell">A4 · 0 · B1</td><td class="matrix-cell">A 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                        <tr><td class="mono">rep10</td><td class="matrix-cell">A0 · 2 · B3</td><td class="matrix-cell">A1 · 1 · B3</td><td class="matrix-cell">A0 · 1 · B4</td><td class="matrix-cell">B 우세</td><td class="matrix-cell"><span class="badge dash">잠금</span></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="table-foot"><span>평가자 간 일치율 (합의 기준) 86%</span><small>정답 열은 답안지 공개 후 routed/baseline 으로 채워집니다</small></div>
+                </div>
+                <div class="stack">
+                  <div class="card">
+                    <div class="card-head"><h3>공개 후 표시 예</h3><small>미리보기</small></div>
+                    <div class="card-body">
+                      <ul class="stat-list">
+                        <li><span class="mono">rep01</span><span class="v"><span class="badge dark">A = routed</span></span></li>
+                        <li><span class="mono">rep02</span><span class="v"><span class="badge">A = baseline</span></span></li>
+                        <li><span class="mono">rep03</span><span class="v"><span class="badge dark">A = routed</span></span></li>
+                        <li><span class="mono">…</span><span class="v"><small>공개 후 전체</small></span></li>
+                      </ul>
+                      <div class="divider"></div>
+                      <dl class="dl" style="grid-template-columns:110px 1fr">
+                        <dt>routed 우세</dt><dd>— (공개 후)</dd>
+                        <dt>baseline 우세</dt><dd>— (공개 후)</dd>
+                        <dt>비슷</dt><dd>1 반복</dd>
+                      </dl>
+                    </div>
+                  </div>
+                  <div class="card">
+                    <div class="card-head"><h3>평가자 제출</h3></div>
+                    <div class="card-body">
+                      <ul class="stat-list">
+                        <li><span class="avatar sm">김</span>김서연<span class="v">10/10</span></li>
+                        <li><span class="avatar sm">박</span>박지민<span class="v">10/10</span></li>
+                        <li><span class="avatar sm">최</span>최유진<span class="v">10/10</span></li>
+                      </ul>
+                      <small>생성자 이준호는 평가에서 제외됨</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+              </div>
+            </div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim" data-close></div>
+<div class="modal" id="m-reveal">
+          <div class="card-head"><h3>답안지 공개</h3><button class="btn btn-sm btn-ghost" data-close>✕</button></div>
+          <div class="card-body stack" style="gap:12px">
+            <p>공개하면 반복별 A/B가 routed/baseline 중 무엇인지 모든 열람자에게 보입니다. 이후 추가 평가는 블라인드로 인정되지 않으며, 되돌릴 수 없습니다.</p>
+            <dl class="dl">
+              <dt>캐릭터</dt><dd><a href="character-overview.html">루나</a></dd>
+              <dt>런</dt><dd class="mono">run_8f2a1c</dd>
+              <dt>평가 제출</dt><dd>3/3 (전원 완료)</dd>
+              <dt>채점</dt><dd>완료 · 게이트 통과</dd>
+              <dt>감사 로그</dt><dd>platform에 "reveal" 이벤트 기록</dd>
+            </dl>
+            <label class="check"><input type="checkbox" checked> 평가가 모두 끝났는지 확인했습니다 (평가자 3명 전원 제출)</label>
+            <label class="check"><input type="checkbox"> 공개가 되돌릴 수 없음을 이해합니다</label>
+          </div>
+          <div class="card-foot"><button class="btn" data-close>취소</button><button class="btn btn-primary" disabled>답안지 공개 (체크 2개 필요)</button></div>
+        </div>
+
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

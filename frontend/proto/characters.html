@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>캐릭터 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html" class="active">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>캐릭터</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                <div><h2>캐릭터</h2><p>총 48 · 공개 31 · 검수 9 · 초안 8 · 비공개 0 — 준비도 미충족 17</p></div>
+                <a class="btn btn-primary" href="character-new.html">+ 캐릭터 만들기</a>
+              </div>
+              <div class="tabs pills mb-16">
+                <a href="#" class="active">전체 48</a><a href="#">공개 31</a><a href="#">검수 9</a><a href="#">초안 8</a><a href="#">비공개 0</a>
+              </div>
+              <div class="filter-bar mb-16">
+                <div class="field"><label>상태</label><select class="select"><option>전체</option><option>초안</option><option>검수</option><option>공개</option><option>비공개</option></select></div>
+                <div class="field w-200"><label>준비도 미충족 면</label><select class="select"><option>전체</option><option>채팅</option><option>목소리</option><option>영상</option></select></div>
+                <div class="field"><label>담당자</label><select class="select"><option>전체</option><option>박운영</option><option>이운영</option><option>김운영</option></select></div>
+                <div class="field"><label>갱신 기간</label><select class="select"><option>최근 30일</option><option>최근 7일</option><option>전체</option></select></div>
+                <div class="field w-200"><label>이름·id</label><input class="input" placeholder="루나 / chr_0017"></div>
+                <div class="spacer"></div>
+                <button class="btn">필터 초기화</button>
+              </div>
+              <div class="chips mb-16">
+                <span class="chip">갱신 기간: 최근 30일 <span class="x">✕</span></span>
+                <span class="chip">담당자: 박운영 <span class="x">✕</span></span>
+              </div>
+              <div class="card">
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead><tr>
+                      <th>캐릭터</th><th>상태</th>
+                      <th class="center">채팅</th><th class="center">목소리</th><th class="center">영상</th>
+                      <th>현역 성우</th><th>현역 아바타</th><th class="num">프롬프트</th><th class="num">대화 수</th><th>담당자</th><th class="sort desc">갱신일</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                      <tr><td><a href="character-overview.html"><b>루나</b></a> <small class="mono">chr_0017</small></td><td><span class="badge fill">검수</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge dash">△</span></td><td><span class="tag">서하윤 · active</span></td><td><span class="tag">AV-017 승인 대기</span></td><td class="num">v12</td><td class="num">12,480</td><td>박운영</td><td>08-21 09:40</td><td class="actions"><a class="btn btn-sm" href="character-overview.html">열기</a></td></tr>
+                      <tr><td><a href="character-overview.html"><b>할머니 순자</b></a> <small class="mono">chr_0004</small></td><td><span class="badge dark">공개</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td><span class="tag">한순자 · active</span></td><td><span class="tag">AV-004</span></td><td class="num">v12</td><td class="num">31,902</td><td>이운영</td><td>08-20 16:08</td><td class="actions"><a class="btn btn-sm" href="character-overview.html">열기</a></td></tr>
+                      <tr><td><a href="character-overview.html"><b>미나 (영어 튜터)</b></a> <small class="mono">chr_0009</small></td><td><span class="badge dark">공개</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td><span class="tag">정미나 · active</span></td><td><span class="tag">AV-009</span></td><td class="num">v5</td><td class="num">8,211</td><td>박운영</td><td>08-19 13:31</td><td class="actions"><a class="btn btn-sm" href="character-overview.html">열기</a></td></tr>
+                      <tr><td><a href="character-overview.html"><b>강우진 코치</b></a> <small class="mono">chr_0021</small></td><td><span class="badge fill">검수</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge dash">△</span></td><td class="matrix-cell"><span class="badge dash">✗</span></td><td><span class="tag">최민준 · reviewing</span></td><td>—</td><td class="num">v3</td><td class="num">0</td><td>김운영</td><td>08-19 17:40</td><td class="actions"><a class="btn btn-sm" href="character-overview.html">열기</a></td></tr>
+                      <tr><td><a href="character-overview.html"><b>바리스타 준</b></a> <small class="mono">chr_0031</small></td><td><span class="badge fill">검수</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge dash">△</span></td><td><span class="tag">이준호 · active</span></td><td><span class="tag">AV-015 승인 대기</span></td><td class="num">v2</td><td class="num">0</td><td>이운영</td><td>08-18 09:03</td><td class="actions"><a class="btn btn-sm" href="character-overview.html">열기</a></td></tr>
+                      <tr><td><a href="character-overview.html"><b>탐정 K</b></a> <small class="mono">chr_0044</small></td><td><span class="badge">초안</span></td><td class="matrix-cell"><span class="badge dash">△</span></td><td class="matrix-cell"><span class="badge dash">✗</span></td><td class="matrix-cell"><span class="badge dash">✗</span></td><td>—</td><td>—</td><td class="num">v1</td><td class="num">0</td><td>박운영</td><td>08-18 10:12</td><td class="actions"><a class="btn btn-sm" href="character-overview.html">열기</a></td></tr>
+                      <tr><td><a href="character-overview.html"><b>요정 피피</b></a> <small class="mono">chr_0046</small></td><td><span class="badge">초안</span></td><td class="matrix-cell"><span class="badge dash">✗</span></td><td class="matrix-cell"><span class="badge dash">△</span></td><td class="matrix-cell"><span class="badge dash">✗</span></td><td><span class="tag">미배정</span></td><td>—</td><td class="num">—</td><td class="num">0</td><td>김운영</td><td>08-17 11:50</td><td class="actions"><a class="btn btn-sm" href="character-overview.html">열기</a></td></tr>
+                      <tr><td><a href="character-overview.html"><b>로봇 Z-9</b></a> <small class="mono">chr_0002</small></td><td><span class="badge dash">비공개</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td class="matrix-cell"><span class="badge">✓</span></td><td><span class="tag">제로 · inactive</span></td><td><span class="tag">AV-021</span></td><td class="num">v4</td><td class="num">2,034</td><td>이운영</td><td>07-30 18:00</td><td class="actions"><a class="btn btn-sm" href="character-overview.html">열기</a></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="table-foot"><span>48개 중 1–8 · ✓ 충족 · △ 부분 충족 · ✗ 미충족</span><div class="pagination"><a href="#" class="disabled">‹</a><a href="#" class="active">1</a><a href="#">2</a><a href="#">3</a><a href="#">4</a><a href="#">5</a><a href="#">6</a><a href="#">›</a></div></div>
+              </div>
+            </div>
+    </div>
+  </div>
+  
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>운영자·역할 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html" class="active">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>플랫폼 운영</b><span>/</span><b>운영자·역할</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                    <div><h2>운영자</h2><p>총 7명 · 활성 5 · 초대됨 1 · 정지 1</p></div>
+                    <div class="row">
+                      <select class="select w-160"><option>전역 역할: 전체</option></select>
+                      <button class="btn btn-primary" data-open="#d-invite">+ 운영자 초대</button>
+                    </div>
+                  </div>
+              <div class="tabs">
+                <a href="#" class="active" data-tab="tp-operators">운영자</a>
+                <a href="#" data-tab="tp-matrix">권한 매트릭스</a>
+              </div>
+              <div class="tab-panels">
+                <div class="tab-panel is-active" id="tp-operators">
+                  <div class="card">
+                    <div class="table-wrap">
+                      <table class="table">
+                        <thead><tr>
+                          <th class="check-col"><input type="checkbox"></th>
+                          <th class="sort asc">이름</th><th>이메일</th><th>전역 역할</th>
+                          <th class="center">chat</th><th class="center">voice</th><th class="center">video</th>
+                          <th>상태</th><th class="sort">최근 접속</th><th></th>
+                        </tr></thead>
+                        <tbody>
+                          <tr><td><input type="checkbox"></td><td><div class="user-cell"><span class="avatar sm">김</span><b>김서연</b></div></td><td class="mono">seoyeon.kim@example.com</td><td><span class="role">admin</span></td><td class="matrix-cell">☑</td><td class="matrix-cell">☑</td><td class="matrix-cell">☑</td><td><span class="badge dark">활성</span></td><td>방금 전</td><td class="actions"><button class="btn btn-sm btn-ghost">···</button></td></tr>
+                          <tr><td><input type="checkbox"></td><td><div class="user-cell"><span class="avatar sm">박</span><b>박지훈</b></div></td><td class="mono">jihoon.park@example.com</td><td><span class="role">admin</span></td><td class="matrix-cell">☑</td><td class="matrix-cell">☑</td><td class="matrix-cell">☐</td><td><span class="badge dark">활성</span></td><td>2시간 전</td><td class="actions"><button class="btn btn-sm btn-ghost">···</button></td></tr>
+                          <tr><td><input type="checkbox"></td><td><div class="user-cell"><span class="avatar sm">이</span><b>이민아</b></div></td><td class="mono">mina.lee@example.com</td><td><span class="role">operator</span></td><td class="matrix-cell">☐</td><td class="matrix-cell">☑</td><td class="matrix-cell">☐</td><td><span class="badge dark">활성</span></td><td>어제 18:42</td><td class="actions"><button class="btn btn-sm btn-ghost">···</button></td></tr>
+                          <tr><td><input type="checkbox"></td><td><div class="user-cell"><span class="avatar sm">최</span><b>최도현</b></div></td><td class="mono">dohyun.choi@example.com</td><td><span class="role">operator</span></td><td class="matrix-cell">☑</td><td class="matrix-cell">☐</td><td class="matrix-cell">☑</td><td><span class="badge dark">활성</span></td><td>2026-08-20 09:11</td><td class="actions"><button class="btn btn-sm btn-ghost">···</button></td></tr>
+                          <tr><td><input type="checkbox"></td><td><div class="user-cell"><span class="avatar sm">정</span><b>정하은</b></div></td><td class="mono">haeun.jung@example.com</td><td><span class="role">viewer</span></td><td class="matrix-cell">☑</td><td class="matrix-cell">☑</td><td class="matrix-cell">☑</td><td><span class="badge dark">활성</span></td><td>2026-08-19 14:05</td><td class="actions"><button class="btn btn-sm btn-ghost">···</button></td></tr>
+                          <tr><td><input type="checkbox"></td><td><div class="user-cell"><span class="avatar sm">오</span><b>오세진</b></div></td><td class="mono">sejin.oh@example.com</td><td><span class="role">viewer</span></td><td class="matrix-cell">☐</td><td class="matrix-cell">☐</td><td class="matrix-cell">☑</td><td><span class="badge dash">초대됨</span> <small>만료 D-2</small></td><td class="muted">—</td><td class="actions"><button class="btn btn-sm">재발송</button></td></tr>
+                          <tr><td><input type="checkbox"></td><td><div class="user-cell"><span class="avatar sm">한</span><b>한유진</b></div></td><td class="mono">yujin.han@example.com</td><td><span class="role">operator</span></td><td class="matrix-cell">☑</td><td class="matrix-cell">☐</td><td class="matrix-cell">☐</td><td><span class="badge">정지</span></td><td>2026-07-30 11:20</td><td class="actions"><button class="btn btn-sm btn-ghost">···</button></td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="table-foot"><span>1–7 / 7</span><div class="pagination"><a class="disabled" href="#">‹</a><a class="active" href="#">1</a><a class="disabled" href="#">›</a></div></div>
+                  </div>
+                </div>
+                <div class="tab-panel" id="tp-matrix">
+                  <div class="page-head">
+                <div><h2>역할 × 서비스 권한 매트릭스</h2><p>역할별로 각 서비스에서 허용되는 권한 등급을 지정합니다. 저장 시 모든 운영자의 JWT가 재발급됩니다.</p></div>
+                <div class="row"><button class="btn">기본값으로 되돌리기</button><button class="btn">변경 이력</button></div>
+              </div>
+                  <div class="alert mb-16"><span class="ph icon"></span><div><b>변경됨 · 3개 셀</b> — operator/voice 파괴, viewer/video 쓰기·과금, operator/chat 파괴. 저장 전까지 적용되지 않습니다.</div></div>
+                  <div class="card">
+                <div class="table-wrap">
+                  <table class="table bordered">
+                    <thead>
+                      <tr><th rowspan="2">역할</th><th colspan="3" class="center">platform</th><th colspan="3" class="center">chat</th><th colspan="3" class="center">voice</th><th colspan="3" class="center">video</th></tr>
+                      <tr>
+                        <th class="center">읽기</th><th class="center">쓰기·과금</th><th class="center">파괴</th>
+                        <th class="center">읽기</th><th class="center">쓰기·과금</th><th class="center">파괴</th>
+                        <th class="center">읽기</th><th class="center">쓰기·과금</th><th class="center">파괴</th>
+                        <th class="center">읽기</th><th class="center">쓰기·과금</th><th class="center">파괴</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><span class="role">viewer</span><br><small>읽기 전용</small></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox"></td><td class="matrix-cell"><input type="checkbox"></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox"></td><td class="matrix-cell"><input type="checkbox"></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox"></td><td class="matrix-cell"><input type="checkbox"></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell selected" style="background:var(--fill)"><input type="checkbox" checked> <small>변경</small></td><td class="matrix-cell"><input type="checkbox"></td>
+                      </tr>
+                      <tr>
+                        <td><span class="role">operator</span><br><small>쓰기·과금</small></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox"></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell" style="background:var(--fill)"><input type="checkbox" checked> <small>변경</small></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell" style="background:var(--fill)"><input type="checkbox" checked> <small>변경</small></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox"></td>
+                      </tr>
+                      <tr>
+                        <td><span class="role">admin</span><br><small>전체</small></td>
+                        <td class="matrix-cell"><input type="checkbox" checked disabled></td><td class="matrix-cell"><input type="checkbox" checked disabled></td><td class="matrix-cell"><input type="checkbox" checked disabled></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td>
+                      </tr>
+                      <tr>
+                        <td>캐릭터(공개/비공개)<br><small>viewer 읽기 · operator 편집·공개 요청 · admin 공개/비공개 전환</small></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox"></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox"></td>
+                        <td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox" checked></td><td class="matrix-cell"><input type="checkbox"></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="card-body">
+                  <div class="grid grid-2">
+                    <div class="alert dash"><span class="ph icon"></span><div><b>operator에 파괴 권한을 주면</b> voice의 Fish 원격 모델 삭제(복구 불가·과금 1회), chat 캐릭터 영구 삭제가 가능해집니다.</div></div>
+                    <div class="dl">
+                      <dt>admin · platform</dt><dd>항상 전체 권한 (해제 불가)</dd>
+                      <dt>영향 운영자</dt><dd>operator 3명, viewer 2명</dd>
+                      <dt>마지막 저장</dt><dd>2026-08-12 10:31 · 박지훈</dd>
+                    </div>
+                  </div>
+                </div>
+              </div>
+                </div>
+              </div>
+            </div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim" data-close></div>
+  <div class="drawer" id="d-invite">
+    <div class="card-head"><h3>운영자 초대</h3><button class="btn btn-sm btn-ghost" data-close>✕</button></div>
+    <div class="card-body stack">
+      <div class="field"><label>이메일 <span class="req">*</span></label><input class="input" placeholder="name@example.com"><span class="help">초대 링크는 72시간 후 만료됩니다.</span></div>
+      <div class="field"><label>전역 역할 <span class="req">*</span></label><select class="select"><option>viewer — 읽기 전용</option><option selected>operator — 쓰기·과금</option><option>admin — 파괴 포함 전체</option></select></div>
+      <div class="field">
+        <label>서비스별 접근</label>
+        <div class="stack" style="gap:6px">
+          <label class="check"><input type="checkbox" checked disabled> platform (기본)</label>
+          <label class="check"><input type="checkbox" checked> chat</label>
+          <label class="check"><input type="checkbox" checked> voice</label>
+          <label class="check"><input type="checkbox"> video</label>
+        </div>
+        <span class="help">체크하지 않은 서비스의 메뉴는 잠금(점선)으로 표시됩니다.</span>
+      </div>
+      <div class="field"><label>메모</label><textarea class="textarea" placeholder="감사 로그 operator.invite 에 남습니다"></textarea></div>
+      <div class="alert dash"><div><b>과금 없음</b> 초대 자체는 과금되지 않습니다. 수락 시 JWT가 발급됩니다.</div></div>
+    </div>
+    <div class="card-foot"><button class="btn" data-close>취소</button><button class="btn btn-primary">초대 메일 보내기</button></div>
+  </div>
+
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

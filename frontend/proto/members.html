@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>회원 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html" class="active">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>플랫폼 운영</b><span>/</span><b>회원</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                <div><h2>회원</h2><p>서비스 이용자 전체 · 탈퇴 제외</p></div>
+                <div class="row"><button class="btn">CSV 내보내기 (필터 결과 1,284명)</button></div>
+              </div>
+              <div class="kpi-grid">
+                <div class="card kpi"><span class="label">총원</span><span class="value">48,213</span><span class="delta">전월 대비 +1,902</span></div>
+                <div class="card kpi"><span class="label">오늘 등록</span><span class="value">137</span><span class="delta">어제 121</span></div>
+                <div class="card kpi"><span class="label">정지 중</span><span class="value">86</span><span class="delta">이번 주 +9</span></div>
+                <div class="card kpi"><span class="label">휴면</span><span class="value">6,410</span><span class="delta">전체의 13.3%</span></div>
+              </div>
+              <div class="card">
+                <div class="card-body">
+                  <div class="filter-bar">
+                    <div class="field" style="min-width:260px"><label>검색</label><div class="search"><input class="input" placeholder="회원ID · 이름 · 이메일"></div></div>
+                    <div class="field"><label>상태</label><select class="select"><option>전체</option><option>정상</option><option>휴면</option><option>정지</option><option>탈퇴</option></select></div>
+                    <div class="field"><label>플랜</label><select class="select"><option>전체</option><option>Free</option><option>Plus</option><option>Pro</option><option>Team</option></select></div>
+                    <div class="field"><label>가입경로</label><select class="select"><option>전체</option><option>이메일</option><option>Google</option><option>Apple</option><option>카카오</option></select></div>
+                    <div class="field"><label>가입 기간</label><input class="input" value="2026-07-01 ~ 2026-08-21"></div>
+                    <div class="field"><label>이용 서비스</label><select class="select"><option>전체</option><option>chat</option><option>voice</option><option>video</option></select></div>
+                    <button class="btn btn-primary">적용</button>
+                    <button class="btn btn-ghost">초기화</button>
+                  </div>
+                  <div class="chips mt-16">
+                    <span class="chip">플랜: Pro <span class="x">×</span></span>
+                    <span class="chip">가입: 2026-07-01 ~ 08-21 <span class="x">×</span></span>
+                    <span class="chip">서비스: voice <span class="x">×</span></span>
+                    <a class="muted" style="align-self:center">전체 해제</a>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead><tr>
+                      <th>회원ID</th><th class="sort">이름/이메일</th><th class="sort">플랜</th><th class="sort">상태</th><th class="sort desc">가입일</th><th class="sort">최근 접속</th><th>이용 서비스</th><th>누적 사용량</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                      <tr><td class="mono">u_8f2a91</td><td><div class="user-cell"><span class="avatar sm">서</span><div><b><a href="member-detail.html">서지우</a></b><small>jiwoo.seo@gmail.com</small></div></div></td><td><span class="badge fill">Pro</span></td><td><span class="badge">정상</span></td><td>2026-08-20</td><td>12분 전</td><td><span class="tag">chat</span> <span class="tag">voice</span></td><td class="muted">대화 42 · TTS 1,830초</td><td class="actions"><a class="btn btn-sm" href="member-detail.html">열기</a></td></tr>
+                      <tr><td class="mono">u_7c1e03</td><td><div class="user-cell"><span class="avatar sm">박</span><div><b><a href="member-detail.html">박도현</a></b><small>dohyun.p@naver.com</small></div></div></td><td><span class="badge fill">Pro</span></td><td><span class="badge">정상</span></td><td>2026-08-18</td><td>3시간 전</td><td><span class="tag">voice</span> <span class="tag">video</span></td><td class="muted">TTS 12,400초 · 렌더 9</td><td class="actions"><a class="btn btn-sm" href="member-detail.html">열기</a></td></tr>
+                      <tr><td class="mono">u_61b8d7</td><td><div class="user-cell"><span class="avatar sm">L</span><div><b><a href="member-detail.html">Lena Park</a></b><small>lena@studio-k.co</small></div></div></td><td><span class="badge fill">Pro</span></td><td><span class="badge dark">정지</span></td><td>2026-08-11</td><td>6일 전</td><td><span class="tag">chat</span> <span class="tag">voice</span> <span class="tag">video</span></td><td class="muted">대화 310 · TTS 48,010초 · 렌더 27</td><td class="actions"><a class="btn btn-sm" href="member-detail.html">열기</a></td></tr>
+                      <tr><td class="mono">u_5a0f44</td><td><div class="user-cell"><span class="avatar sm">최</span><div><b><a href="member-detail.html">최민서</a></b><small>minseo.choi@kakao.com</small></div></div></td><td><span class="badge fill">Pro</span></td><td><span class="badge">정상</span></td><td>2026-08-03</td><td>1일 전</td><td><span class="tag">voice</span></td><td class="muted">TTS 2,215초</td><td class="actions"><a class="btn btn-sm" href="member-detail.html">열기</a></td></tr>
+                      <tr><td class="mono">u_4d9c12</td><td><div class="user-cell"><span class="avatar sm">정</span><div><b><a href="member-detail.html">정하린</a></b><small>harin.j@outlook.com</small></div></div></td><td><span class="badge fill">Pro</span></td><td><span class="badge dash">휴면</span></td><td>2026-07-22</td><td>94일 전</td><td><span class="tag">voice</span></td><td class="muted">TTS 640초</td><td class="actions"><a class="btn btn-sm" href="member-detail.html">열기</a></td></tr>
+                      <tr><td class="mono">u_3e7a58</td><td><div class="user-cell"><span class="avatar sm">임</span><div><b><a href="member-detail.html">임재원</a></b><small>jw.lim@company.kr</small></div></div></td><td><span class="badge fill">Pro</span></td><td><span class="badge">정상</span></td><td>2026-07-15</td><td>40분 전</td><td><span class="tag">chat</span> <span class="tag">voice</span></td><td class="muted">대화 128 · TTS 9,902초</td><td class="actions"><a class="btn btn-sm" href="member-detail.html">열기</a></td></tr>
+                      <tr><td class="mono">u_2b6d90</td><td><div class="user-cell"><span class="avatar sm">한</span><div><b><a href="member-detail.html">한수아</a></b><small>sua.han@gmail.com</small></div></div></td><td><span class="badge fill">Pro</span></td><td><span class="badge">정상</span></td><td>2026-07-02</td><td>2일 전</td><td><span class="tag">voice</span> <span class="tag">video</span></td><td class="muted">TTS 5,110초 · 렌더 3</td><td class="actions"><a class="btn btn-sm" href="member-detail.html">열기</a></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="table-foot">
+                  <span>1,284명 중 1–50</span>
+                  <div class="pagination"><a class="disabled">‹</a><a class="active">1</a><a>2</a><a>3</a><a>…</a><a>26</a><a>›</a></div>
+                </div>
+              </div>
+            </div>
+    </div>
+  </div>
+  
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

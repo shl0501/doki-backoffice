@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>운영 큐 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html" class="active">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>목소리 운영</b><span>/</span><b>운영 큐</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                <div><h2>운영 큐</h2><p>지연 집행(202)으로 적재된 자산 삭제 작업과 처리 회선(러너)을 한 화면에서 봅니다 · <span class="role">voice</span></p></div>
+                <div class="row"><button class="btn">새로고침</button><button class="btn">실패만 보기</button></div>
+              </div>
+              <div class="kpi-grid">
+                <div class="card kpi"><span class="label">대기</span><span class="value">6</span><span class="delta">가장 오래된 것 2시간 12분</span></div>
+                <div class="card kpi"><span class="label">집행 중</span><span class="value">1</span><span class="delta">회선 q-audio-1</span></div>
+                <div class="card kpi"><span class="label">실패 · 재시도 대기</span><span class="value">2</span><span class="delta">최대 재시도 5회</span></div>
+                <div class="card kpi"><span class="label">오늘 완료</span><span class="value">31</span><span class="delta">평균 지연 4분 08초</span></div>
+              </div>
+              <div class="card mb-16">
+                <div class="card-head"><h3>자산 삭제 대기</h3><div class="toolbar"><select class="select w-160"><option>종류: 전체</option><option>음원(202)</option><option>Fish 원격</option><option>기록</option></select><select class="select w-160"><option>상태: 전체</option><option>대기</option><option>집행 중</option><option>실패</option></select><select class="select w-160"><option>캐릭터: 전체</option></select></div></div>
+                <div class="table-wrap">
+                  <table class="table dense">
+                    <thead><tr><th>큐 id</th><th>종류</th><th>대상</th><th>성우 / 버전</th><th>캐릭터</th><th>요청</th><th>재시도</th><th>상태</th><th class="actions"></th></tr></thead>
+                    <tbody>
+                      <tr><td class="mono">q_10442</td><td>음원 삭제 <span class="badge dash">202</span></td><td class="mono">fa_77d1…e2 · sad_v12.wav</td><td><a href="voice-actor-detail.html">오하린</a> / <span class="mono">슬픔 v12</span></td><td><a href="character-overview.html">노아</a></td><td>08-21 11:02 · 김운영</td><td class="num">0</td><td><span class="badge dark">집행 중</span></td><td class="actions"><button class="btn btn-sm" disabled>취소</button></td></tr>
+                      <tr><td class="mono">q_10441</td><td>음원 삭제 <span class="badge dash">202</span></td><td class="mono">fa_03bc…a8 · sad_v9.wav</td><td><a href="voice-actor-detail.html">오하린</a> / <span class="mono">슬픔 v9</span></td><td><a href="character-overview.html">노아</a></td><td>08-21 10:48 · 김운영</td><td class="num">0</td><td><span class="badge">대기</span></td><td class="actions"><button class="btn btn-sm">취소</button></td></tr>
+                      <tr><td class="mono">q_10438</td><td>Fish 원격 삭제 <span class="badge">과금 1회</span></td><td class="mono">fa_19e0…b3</td><td><a href="voice-actor-detail.html">오하린</a> / <span class="mono">슬픔 v14</span></td><td><a href="character-overview.html">노아</a></td><td>08-21 10:20 · 관리자</td><td class="num">2</td><td><span class="badge dash">실패 · 재시도 대기</span></td><td class="actions"><button class="btn btn-sm">지금 재시도</button></td></tr>
+                      <tr><td class="mono">q_10437</td><td>음원 삭제 <span class="badge dash">202</span></td><td class="mono">fa_5f90…14 · neu_v3.wav</td><td><a href="voice-actor-detail.html">서하윤</a> / <span class="mono">중립 v3</span></td><td><a href="character-overview.html">루나</a></td><td>08-21 09:55 · 박운영</td><td class="num">0</td><td><span class="badge">대기</span></td><td class="actions"><button class="btn btn-sm">취소</button></td></tr>
+                      <tr><td class="mono">q_10433</td><td>기록 삭제</td><td class="mono">mv_0771</td><td><a href="voice-actor-detail.html">민도현</a> / <span class="mono">분노 v4</span></td><td><a href="character-overview.html">카이</a></td><td>08-21 09:31 · 이운영</td><td class="num">0</td><td><span class="badge">대기</span></td><td class="actions"><button class="btn btn-sm">취소</button></td></tr>
+                      <tr><td class="mono">q_10429</td><td>Fish 원격 삭제 <span class="badge">과금 1회</span></td><td class="mono">fa_c4a2…7f</td><td><a href="voice-actor-detail.html">정유나</a> / <span class="mono">기쁨 v2</span></td><td><span class="tag">미배정</span></td><td>08-21 08:40 · 관리자</td><td class="num">4</td><td><span class="badge dash">실패 · 재시도 대기</span></td><td class="actions"><button class="btn btn-sm">지금 재시도</button></td></tr>
+                      <tr><td class="mono">q_10412</td><td>음원 삭제 <span class="badge dash">202</span></td><td class="mono">fa_9de23b…8c · sad_v11.wav</td><td><a href="voice-actor-detail.html">서하윤</a> / <span class="mono">슬픔 v11</span></td><td><a href="character-overview.html">루나</a></td><td>08-20 18:02 · 박운영</td><td class="num">0</td><td><span class="badge fill">완료</span></td><td class="actions"></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="table-foot"><span>9건 중 1–7 · 완료 건은 24시간 뒤 목록에서 사라집니다</span><div class="pagination"><a href="#" class="disabled">‹</a><a href="#" class="active">1</a><a href="#">2</a><a href="#">›</a></div></div>
+              </div>
+              <div class="grid grid-2-1">
+                <div class="card">
+                  <div class="card-head"><h3>처리 회선</h3><small>하트비트 30초 초과 시 오프라인</small></div>
+                  <div class="table-wrap">
+                    <table class="table dense">
+                      <thead><tr><th>회선</th><th>담당</th><th>동시 처리</th><th>하트비트</th><th>현재 작업</th><th>상태</th></tr></thead>
+                      <tbody>
+                        <tr><td class="mono">q-audio-1</td><td>음원 삭제 · 서명 URL 정리</td><td class="num">1 / 2</td><td>6초 전</td><td class="mono">q_10442</td><td><span class="health">정상</span></td></tr>
+                        <tr><td class="mono">q-remote-1</td><td>Fish 원격 삭제(과금)</td><td class="num">0 / 1</td><td>11초 전</td><td>—</td><td><span class="health">정상</span></td></tr>
+                        <tr><td class="mono">q-record-1</td><td>DB 기록 삭제</td><td class="num">0 / 4</td><td>4분 12초 전</td><td>—</td><td><span class="health down">오프라인</span></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="card-body">
+                    <div class="alert dash"><div><b>q-record-1 오프라인</b> — 기록 삭제 작업은 회선이 돌아올 때까지 대기 상태로 남습니다. 목록이 비어 있는 것이 "삭제됐다"는 뜻은 아닙니다.</div></div>
+                  </div>
+                </div>
+                <div class="stack">
+                  <div class="card">
+                    <div class="card-head"><h3>최근 집행</h3><a class="btn btn-sm btn-ghost" href="audit-log.html">감사 로그 →</a></div>
+                    <div class="card-body">
+                      <ul class="timeline">
+                        <li><b>q_10412 음원 삭제 완료</b><small>08-20 18:06 · 서하윤 슬픔 v11</small></li>
+                        <li class="muted"><b>q_10405 Fish 원격 삭제 완료</b><small>08-20 15:22 · 과금 1회</small></li>
+                        <li class="muted"><b>q_10399 기록 삭제 완료</b><small>08-20 13:40 · 재생성 가능</small></li>
+                      </ul>
+                    </div>
+                  </div>
+                  <div class="card">
+                    <div class="card-head"><h3>삭제 셋 규칙</h3></div>
+                    <div class="card-body">
+                      <ul class="stat-list">
+                        <li>기록(DB)<span class="v">즉시 200 · 재생성 가능</span></li>
+                        <li>Fish 원격 모델<span class="v">복구 불가 · 과금 1회</span></li>
+                        <li>음원<span class="v">지연 집행 202 · 이 큐</span></li>
+                      </ul>
+                      <small class="muted">세 가지는 독립 버튼입니다. 성우 상세의 버전 표에서 개별 실행합니다.</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+    </div>
+  </div>
+  
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

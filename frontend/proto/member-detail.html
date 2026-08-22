@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>회원 · 서지우 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html" class="active">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>플랫폼 운영</b><span>/</span><a href="members.html"><b>회원</b></a><span>/</span><b>서지우</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                <div class="user-cell"><span class="avatar lg">서</span><div><h2>서지우 <span class="badge">정상</span> <span class="badge fill">Pro</span></h2><p class="mono">u_8f2a91</p></div></div>
+                <div class="row"><button class="btn">비밀번호 초기화 메일</button><button class="btn btn-danger" data-open="#m-suspend">정지…</button></div>
+              </div>
+              <div class="grid grid-2-1">
+                <div class="stack">
+                  <div class="card">
+                    <div class="card-head"><h3>프로필</h3></div>
+                    <div class="card-body">
+                      <dl class="dl inline">
+                        <div><dt>이메일</dt><dd>jiwoo.seo@gmail.com</dd></div>
+                        <div><dt>가입</dt><dd>2026-08-20 (카카오)</dd></div>
+                        <div><dt>플랜</dt><dd>Pro · 월간</dd></div>
+                        <div><dt>최근 접속</dt><dd>12분 전 · iOS 앱</dd></div>
+                        <div><dt>이용 서비스</dt><dd><span class="tag">chat</span> <span class="tag">voice</span></dd></div>
+                        <div><dt>결제 수단</dt><dd>카드 ****4421</dd></div>
+                      </dl>
+                    </div>
+                  </div>
+                  <div class="card">
+                    <div class="card-head"><h3>서비스별 사용량 (누적)</h3><small>출처: chat · voice · video 각 /usage</small></div>
+                    <div class="card-body grid grid-3">
+                      <div class="kpi accent"><span class="label"><span class="tag">chat</span> 대화 수</span><span class="value">42</span><span class="delta">메시지 618</span></div>
+                      <div class="kpi accent"><span class="label"><span class="tag">voice</span> TTS 초</span><span class="value">1,830</span><span class="delta">테이크 96</span></div>
+                      <div class="kpi"><span class="label"><span class="tag">video</span> 렌더 수</span><span class="value">0</span><span class="delta">미사용</span></div>
+                    </div>
+                  </div>
+                  <div class="card">
+                    <div class="card-head"><h3>최근 활동</h3></div>
+                    <div class="table-wrap">
+                      <table class="table dense">
+                        <tbody>
+                          <tr><td>2026-08-21 10:02</td><td><span class="tag">chat</span></td><td>"하루" 캐릭터와 대화 · 38 메시지</td></tr>
+                          <tr><td>2026-08-21 09:40</td><td><span class="tag">voice</span></td><td>Studio 테이크 14건 생성</td></tr>
+                          <tr><td>2026-08-20 23:11</td><td><span class="tag">chat</span></td><td>신고 접수됨 (상대 사용자 신고 · 욕설)</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><h3>제재 이력</h3><span class="badge">경고 2</span></div>
+                  <div class="card-body">
+                    <ul class="timeline">
+                      <li><b>경고 발송</b><small>2026-08-21 00:10 · 모더레이션 자동 · 욕설 필터 2회</small></li>
+                      <li class="muted"><b>경고 발송</b><small>2026-08-20 22:05 · 모더레이션 자동 · 욕설 필터 1회</small></li>
+                      <li class="muted"><b>가입</b><small>2026-08-20 21:30 · 카카오</small></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim" data-close></div>
+<div class="modal" id="m-suspend" style="width:540px">
+          <div class="card-head"><h3>회원 정지 — 서지우 (u_8f2a91)</h3><button class="btn btn-sm btn-icon btn-ghost" data-close>×</button></div>
+          <div class="card-body stack">
+            <div class="alert"><b>경고</b> 정지 즉시 모든 서비스에서 로그아웃되며, 진행 중인 voice 생성 잡·video 렌더 잡은 취소됩니다. 사유와 기간은 감사 로그에 기록됩니다.</div>
+            <div class="field">
+              <label>정지 사유 <span class="req">*</span></label>
+              <select class="select"><option>선택하세요</option><option selected>커뮤니티 가이드 위반 (욕설·혐오)</option><option>정책 위반 (음성 복제 무단 사용)</option><option>결제 분쟁 / 차지백</option><option>스팸·자동화 남용</option><option>기타 (직접 입력)</option></select>
+            </div>
+            <div class="field">
+              <label>상세 메모</label>
+              <textarea class="textarea" style="min-height:60px">2026-08-20~21 욕설 필터 경고 2회 후 신고 접수. 모더레이션 케이스 #M-3310 참조.</textarea>
+              <span class="help">회원에게는 노출되지 않습니다.</span>
+            </div>
+            <div class="form-grid cols-2">
+              <div class="field">
+                <label>기간</label>
+                <select class="select"><option>7일</option><option>30일</option><option>90일</option><option>무기한 (영구)</option><option>직접 지정</option></select>
+              </div>
+              <div class="field">
+                <label>해제 예정</label>
+                <input class="input" value="2026-08-28 10:30" disabled>
+              </div>
+            </div>
+            <div class="field">
+              <label>영향 받는 서비스</label>
+              <div class="row">
+                <label class="check"><input type="checkbox" checked disabled> platform (로그인)</label>
+                <label class="check"><input type="checkbox" checked> chat</label>
+                <label class="check"><input type="checkbox" checked> voice</label>
+                <label class="check"><input type="checkbox"> video</label>
+              </div>
+              <span class="help">platform 정지는 해제할 수 없습니다. 개별 서비스만 정지하려면 해당 서비스 모더레이션에서 처리하세요.</span>
+            </div>
+            <div class="field">
+              <label>알림 발송</label>
+              <div class="row">
+                <label class="check"><input type="checkbox" checked> 이메일</label>
+                <label class="check"><input type="checkbox" checked> 앱 푸시</label>
+                <label class="check"><input type="checkbox"> 이의신청 링크 포함</label>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <button class="btn btn-ghost" data-close>취소</button>
+            <button class="btn btn-primary">정지 실행 (7일 · 3개 서비스)</button>
+          </div>
+        </div>
+
+</div>
+<script src="proto.js"></script>
+</body>
+</html>

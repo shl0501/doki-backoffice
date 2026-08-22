@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서비스 레지스트리 · BO 백오피스</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="screen">
+  <div class="shell">
+    <aside class="sidebar" style="width:240px">
+      <div class="brand"><span class="logo">BO</span><span>BO 백오피스</span></div>
+
+      <div class="nav-group row" style="padding-top:0"><span class="row" style="gap:8px"><span class="ph icon"></span>캐릭터</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="characters.html">캐릭터</a>
+        </nav>
+
+      <div class="nav-group row "><span class="row" style="gap:8px"><span class="ph icon"></span>플랫폼 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="dashboard.html">대시보드</a>
+        <a href="members.html">회원</a>
+        <a href="admins.html">운영자·역할</a>
+        <a href="registry.html" class="active">서비스 레지스트리</a>
+        <a href="audit-log.html">감사 로그</a>
+        <a href="settings.html">설정</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>채팅 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="chat-sessions.html">대화 세션</a>
+        <a href="moderation.html">모더레이션</a>
+        <a href="chat-cost.html">모델·비용</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>목소리 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <a href="voice-actors.html">성우 원장</a>
+        <a href="studio.html">제작실(Studio)</a>
+        <a href="runs.html">런 카탈로그</a>
+        <a href="generation-jobs.html">생성 잡</a>
+        <a href="voice-ops-queue.html">운영 큐</a>
+      </nav>
+
+      <div class="nav-group row collapsed"><span class="row" style="gap:8px"><span class="ph icon"></span>영상 운영</span><span class="row" style="gap:8px;margin-left:auto"><span class="health"></span></span></div>
+      <nav class="nav">
+        <small class="muted" style="display:block;padding:6px 8px">하위 메뉴 없음 — 영상은 캐릭터 › 영상 탭에서 관리</small>
+      </nav>
+
+      <div class="sidebar-foot" style="flex-wrap:wrap">
+        <span class="avatar sm">박</span><span>박운영 <span class="role">operator</span></span>
+        <span class="spacer" style="flex:1"></span>
+        <a href="login.html" class="btn btn-sm btn-ghost">로그아웃</a>
+        <button class="btn btn-sm btn-ghost btn-icon" title="사이드바 접기">⟨</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="breadcrumb" style="margin:0"><b>플랫폼 운영</b><span>/</span><b>서비스 레지스트리</b></div>
+        <div class="spacer"></div>
+        <span class="health">플랫폼</span><span class="health">채팅</span><span class="health">목소리</span><span class="health">영상</span>
+      </div>
+      <div class="content">
+              <div class="page-head">
+                <div><h2>서비스 레지스트리</h2><p>프론트가 기동 시 읽는 <span class="mono">/config.json</span>의 원본입니다. 마지막 health 수집: 14초 전</p></div>
+                <div class="row"><button class="btn">config.json 미리보기</button><button class="btn">전체 health 재확인</button></div>
+              </div>
+              <div class="alert dash mb-16"><span class="ph icon"></span><div><b>voice</b> — JWKS 검증 상태 <b>stale</b>(kid 불일치). 프론트에서 voice 메뉴가 잠금 상태로 표시됩니다.</div></div>
+              <div class="svc-grid">
+                <div class="card svc-card">
+                  <h3><span class="ph icon"></span>platform</h3>
+                  <span class="health">정상 · 42ms</span>
+                  <div class="dl" style="grid-template-columns:70px 1fr">
+                    <dt>base URL</dt><dd class="mono">https://platform.internal</dd>
+                    <dt>health</dt><dd class="mono">/healthz</dd>
+                    <dt>JWKS</dt><dd><span class="badge dark">ok</span></dd>
+                    <dt>버전</dt><dd class="mono">2.3.0</dd>
+                  </div>
+                  <div class="row" style="margin-top:auto"><button class="btn btn-sm btn-block" data-open="#m-svc-edit">편집</button></div>
+                </div>
+                <div class="card svc-card">
+                  <h3><span class="ph icon"></span>chat</h3>
+                  <span class="health">정상 · 88ms</span>
+                  <div class="dl" style="grid-template-columns:70px 1fr">
+                    <dt>base URL</dt><dd class="mono">https://chat-api.internal</dd>
+                    <dt>health</dt><dd class="mono">/healthz</dd>
+                    <dt>JWKS</dt><dd><span class="badge dark">ok</span></dd>
+                    <dt>버전</dt><dd class="mono">1.9.4</dd>
+                  </div>
+                  <div class="row" style="margin-top:auto"><button class="btn btn-sm btn-block" data-open="#m-svc-edit">편집</button></div>
+                </div>
+                <div class="card svc-card" style="border:2px solid var(--ink)">
+                  <h3><span class="ph icon"></span>voice</h3>
+                  <span class="health warn">경고 · 310ms</span>
+                  <div class="dl" style="grid-template-columns:70px 1fr">
+                    <dt>base URL</dt><dd class="mono">https://voice-api.internal:8443</dd>
+                    <dt>health</dt><dd class="mono">/healthz</dd>
+                    <dt>JWKS</dt><dd><span class="badge dash">stale</span></dd>
+                    <dt>버전</dt><dd class="mono">1.14.2</dd>
+                  </div>
+                  <div class="row" style="margin-top:auto"><button class="btn btn-sm btn-primary btn-block" data-open="#m-svc-edit">편집 중</button></div>
+                </div>
+                <div class="card svc-card">
+                  <h3><span class="ph icon"></span>video</h3>
+                  <span class="health">정상 · 121ms</span>
+                  <div class="dl" style="grid-template-columns:70px 1fr">
+                    <dt>base URL</dt><dd class="mono">https://video-api.internal</dd>
+                    <dt>health</dt><dd class="mono">/api/health</dd>
+                    <dt>JWKS</dt><dd><span class="badge dark">ok</span></dd>
+                    <dt>버전</dt><dd class="mono">0.8.1</dd>
+                  </div>
+                  <div class="row" style="margin-top:auto"><button class="btn btn-sm btn-block" data-open="#m-svc-edit">편집</button></div>
+                </div>
+              </div>
+              <div class="card mt-16">
+                <div class="card-head"><h3>health 수집 이력 (최근 24시간 · 실패 횟수)</h3><small>60초 주기</small></div>
+                <div class="card-body">
+                  <div class="chart" style="height:90px">
+                    <div class="bar" style="height:10%"></div><div class="bar" style="height:10%"></div><div class="bar" style="height:20%"></div><div class="bar" style="height:10%"></div><div class="bar alt" style="height:70%"></div><div class="bar alt" style="height:90%"></div><div class="bar" style="height:30%"></div><div class="bar" style="height:10%"></div>
+                  </div>
+                  <div class="chart-axis"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span></div>
+                </div>
+              </div>
+            </div>
+    </div>
+  </div>
+  <div class="scrim" id="scrim" data-close></div>
+  <div class="modal" id="m-svc-edit" style="width:540px">
+    <div class="card-head"><h3>서비스 편집 — <span class="mono">voice</span></h3><button class="btn btn-sm btn-ghost" data-close>✕</button></div>
+    <div class="card-body stack">
+      <div class="form-grid cols-2">
+        <div class="field span-2"><label>base URL <span class="req">*</span></label><input class="input mono" value="https://voice-api.internal:8443"></div>
+        <div class="field"><label>health 경로</label><input class="input mono" value="/healthz"></div>
+        <div class="field"><label>버전</label><input class="input mono" value="1.14.2"></div>
+        <div class="field span-2"><label>JWKS URL</label><input class="input mono" value="https://platform.internal/.well-known/jwks.json"></div>
+        <div class="field"><label>타임아웃</label><input class="input" value="8초"></div>
+        <div class="field"><label>폴링 주기</label><input class="input" value="30초"></div>
+      </div>
+      <div class="alert dash"><div><b>JWKS stale</b> — kid 불일치로 검증에 실패하고 있습니다. 저장 후 "전체 health 재확인"을 눌러 다시 수집하세요.</div></div>
+      <label class="check"><input type="checkbox"> 저장 즉시 <span class="mono">/config.json</span>을 재배포한다 (모든 세션 반영)</label>
+    </div>
+    <div class="card-foot"><button class="btn" data-close>취소</button><button class="btn">연결 테스트</button><button class="btn btn-primary">저장</button></div>
+  </div>
+
+</div>
+<script src="proto.js"></script>
+</body>
+</html>
