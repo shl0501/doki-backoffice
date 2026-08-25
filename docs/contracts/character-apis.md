@@ -4,6 +4,8 @@
 
 상위 온보딩 절차는 [api-server `docs/character-onboarding.md`](../../../api-server/docs/character-onboarding.md)다. 로컬 chat admin 기동은 [relationship-quest-chat `docs/runbooks/local-admin-api.md`](../../../relationship-quest-chat/docs/runbooks/local-admin-api.md)다.
 
+상대 링크(`../../../api-server/...`, `../../../relationship-quest-chat/...`)는 형제 저장소가 같은 부모 디렉터리에 체크아웃돼 있다는 전제다.
+
 ---
 
 ## 1. 개요
@@ -18,6 +20,8 @@
 연결 키는 원장의 `chatCharacterId`(슬러그) 하나다. `null`이면 위임하지 않고 로컬 LLM 폴백. chat은 backend2 숫자 id를 모르고, platform은 프롬프트 본문을 모른다.
 
 제안서 [D1](../../frontend/BACKOFFICE-PLATFORM-PROPOSAL.md): 프론트가 두 백엔드를 **직접** 부른다. BFF 없음.
+
+브라우저 직접 호출 한계: chat admin-api(`:8081`)는 사설 컨트롤 플레인이라 CORS가 없다. 다른 origin의 프론트는 `X-RQC-Admin-Token` / `X-Actor-Id` / `Idempotency-Key` preflight에서 막힌다. backend2도 `cors_origins` 설정 전에는 CORS가 off이므로, 로컬 개발은 same-origin 프록시(예: 프론트 dev server proxy)를 쓰거나 명시적 로컬 CORS 결정이 필요하다.
 
 | 서비스 | 로컬 origin | 인증 (현재) |
 |---|---|---|
@@ -172,6 +176,8 @@ Content-Type: application/json
 ### `PATCH /characters/{character_id}`
 
 보낸 필드만 바꾼다(`model_fields_set`). 생략은 유지, `chatCharacterId: null` 은 매핑 해제.
+
+`voiceId`는 스키마상 `null`이 허용되지만 DB가 NOT NULL이라 409로 끝난다. voiceId는 null로 지울 수 없다. 유지하려면 필드를 생략하라.
 
 ```http
 PATCH /api/v1/admin/characters/12 HTTP/1.1
@@ -547,7 +553,7 @@ reject는 `state`/`decision`이 `REJECTED`. 한 `(draftId, draftVersion)`에 ter
 
 #### `POST /admin/v1/drafts/{draftId}/promotions`
 
-target 환경은 body에 없다. 프로세스의 `RQC_DEPLOY_ENV`가 정본(로컬은 `local`). non-production은 lineage 쌍을 **둘 다 생략**해도 스키마는 통과한다. 한쪽만 보내면 422.
+target 환경은 body에 없다. 프로세스의 `RQC_DEPLOY_ENV`가 정본(로컬은 `local`). local/비프로덕션에서는 `sourceEnvironment`·`sourceReleaseId`를 아예 보내지 않는다(둘 다 보내면 정책 422, 하나만 보내면 스키마 422).
 
 `expectedReleaseId` 패턴: `^release-[0-9a-f]{32}$`. 현재 content head와 같아야 한다. **head를 돌려주는 admin GET은 없다** — content DB/배포 기록에서 읽는다. [^5]
 
@@ -642,8 +648,8 @@ X-Actor-Id: local-owner
 상위 절차 정본: [새 캐릭터 온보딩](../../../api-server/docs/character-onboarding.md) (저작 → 발행 → 원장 등록 → 스모크). 백오피스 화면은 그 순서를 아래처럼 쪼갠다.
 
 1. **원장 생성** (`character-new.html`) — platform `POST /characters`. `name`+`handle`만으로 충분. `chatCharacterId`는 아직 넣지 않는다. `voiceId` 생략 시 placeholder voice.
-2. **콘텐츠 저작·승격** (`character-chat.html`) — `data/` 트리를 tar로 아티팩트 루트에 두고(B-1), AUTHOR grant → `POST /admin/v1/drafts` → validate → submit → REVIEWER approve → PROMOTER promotions. 퀘스트 JSON의 `characterId`가 곧 슬러그.
-3. **원장 매핑** — 발행 후 카탈로그에 슬러그가 보이면 platform `PATCH /characters/{id}` 에 `chatCharacterId`를 기입한다. 이때 슬러그 검증이 자동으로 걸린다(chat-svc 200이 아니면 422).
+2. **콘텐츠 저작·승격** (`character-chat.html`) — `data/` 트리를 tar로 아티팩트 루트에 두고(B-1), AUTHOR grant → `POST /admin/v1/drafts` → validate → submit → REVIEWER approve → PROMOTER promotions. 퀘스트 JSON의 `characterId`가 곧 슬러그. **promote는 로컬에서 스모크되지 않았다**(`rqc_content`의 `content` 스키마 GRANT 부재, `expectedReleaseId` 조회용 head GET 부재). GRANT/head 후속이 끝나기 전까지 로컬 발행은 CLI(`relationship-quest-content publish`)가 정본이고, PATCH는 `GET :8010/v1/characters/{slug}`가 200이 된 뒤에 한다.
+3. **원장 매핑** — 발행 후 카탈로그에 슬러그가 보이면(`GET http://localhost:8010/v1/characters/{slug}` 200) platform `PATCH /characters/{character_id}` 에 `chatCharacterId`를 기입한다. 이때 슬러그 검증이 자동으로 걸린다(chat-svc 200이 아니면 422).
 4. **스모크** — 온보딩 문서대로 슬러그로 세션을 열고 backend2 로그에 `chat_svc.turn_ok`가 찍히는지 확인.
 
 발행 없이 3번만 하면 매 턴 404다. `chat_svc_base_url`이 비어 있으면 3번의 가드가 꺼지므로 운영에서는 설정을 비우지 않는다.
