@@ -92,6 +92,7 @@ Content-Type: application/json
 | `gender` `age` `job` `description` `hobby` `likes` `tmi` | 생략 가능 | 생략 가능 | string 또는 null | |
 | `chatCharacterId` | 생략 → `null` | 생략=유지, `null`=해제 | string 또는 null | 슬러그. 채우면 발행 검증 |
 | `voiceId` | 생략 시 placeholder Voice 생성 | 생략=유지 | int (NOT NULL) | 잘못된 FK는 409 |
+| `isActive` | 생략 → `false` | 생략=유지, `null`=422 | bool (NOT NULL) | 공개 노출 여부. 활성으로 끝나는 요청만 슬러그를 검증한다 |
 
 `height`는 Character 모델·ledger에 있으나 **이 API 스키마에 없다**. 읽고 쓸 수 없다. [^1]
 
@@ -110,7 +111,8 @@ Content-Type: application/json
   "likes": "커피",
   "tmi": null,
   "chatCharacterId": null,
-  "voiceId": 4
+  "voiceId": 4,
+  "isActive": false
 }
 ```
 
@@ -143,13 +145,16 @@ Authorization: Bearer <access_token>
       "likes": "커피",
       "tmi": null,
       "chatCharacterId": "han-seoyun",
-      "voiceId": 4
+      "voiceId": 4,
+      "isActive": true
     }
   ]
 }
 ```
 
 빈 목록은 `{"items": []}`.
+
+Admin 목록은 비활성 행도 그대로 포함한다. 공개 API `GET /api/v1/characters`는 활성 행만 돌려주므로, 백오피스가 보는 목록과 사용자가 보는 목록은 서로 다를 수 있다.
 
 ### `POST /characters` — 201
 
@@ -167,17 +172,22 @@ Content-Type: application/json
   "job": "디자이너",
   "description": "차분한 말투",
   "hobby": "사진",
-  "likes": "커피"
+  "likes": "커피",
+  "isActive": false
 }
 ```
 
-201 본문은 단건 응답과 같다. 위 예는 매핑 없이 원장만 만든다(온보딩 권장 순서). 이미 발행된 슬러그를 같이 넣으려면 `chatCharacterId`를 추가한다.
+201 본문은 단건 응답과 같고 `isActive`를 포함한다. 위 예는 매핑 없이 비활성 원장만 만든다(온보딩 권장 순서). `isActive`를 생략해도 기본값이 `false`이므로 결과는 같다.
+
+구현상 `POST`에 `isActive: true`를 실을 수도 있으며, 그 경우에도 `PATCH`와 동일한 chat-svc 검증을 통과해야 201이 된다. 다만 운영 절차로는 콘텐츠 발행 전에 활성 행을 만들지 않도록 생성 요청에 `isActive: true`를 넣지 않는다.
 
 ### `PATCH /characters/{character_id}`
 
 보낸 필드만 바꾼다(`model_fields_set`). 생략은 유지, `chatCharacterId: null` 은 매핑 해제.
 
 `voiceId`는 스키마상 `null`이 허용되지만 DB가 NOT NULL이라 409로 끝난다. voiceId는 null로 지울 수 없다. 유지하려면 필드를 생략하라.
+
+`isActive`도 `null`을 받지 않는다. 스키마는 `null`을 통과시키지만 라우트가 422로 막는다. 값을 바꾸지 않으려면 필드를 생략한다.
 
 ```http
 PATCH /api/v1/admin/characters/12 HTTP/1.1
@@ -186,19 +196,38 @@ Authorization: Bearer <access_token>
 Content-Type: application/json
 
 {
-  "chatCharacterId": "han-seoyun"
+  "chatCharacterId": "park-sera",
+  "isActive": true
 }
 ```
 
-200: 단건 응답(`chatCharacterId`가 `"han-seoyun"`로 채워진 상태).
+200: 단건 응답(`chatCharacterId`가 `"park-sera"`, `isActive`가 `true`인 상태).
 
-### 슬러그 검증 (POST/PATCH)
+PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-somin`, `park-sera`, `seo-jian`이며 각 캐릭터의 `handle`과 같은 값이다. 활성화 본문은 위 예에서 슬러그만 바꾸면 된다. 숫자 ID는 환경마다 다르므로 `GET /characters`에서 handle로 찾아 사용한다.
 
-`chatCharacterId`를 **non-null로 채울 때**만 검사한다. 해제(`null`)와 필드 생략은 건너뛴다.
+### 슬러그 검증과 활성화 (POST/PATCH)
 
-1. backend2가 런타임 chat-svc `GET {chat_svc_base_url}/v1/characters/{slug}` 를 호출한다. 헤더: `X-User-Id: admin-slug-check`, `X-RQC-Internal-Token`.
-2. **200만 통과**. 그 외 HTTP 상태(404뿐 아니라 5xx 포함)는 422.
-3. `chat_svc_base_url` 미설정, 또는 네트워크/타임아웃 예외 → 검증 **생략**하고 저장한다. 경고 로그만 남긴다. 잘못된 슬러그가 원장에 들어갈 수 있다.
+검증이 걸리는 기준은 슬러그를 채우는지가 아니라 **요청이 끝난 뒤에 행이 활성인지**다. 비활성 행에 슬러그만 넣어 두는 요청은 검증하지 않고, 활성화 경로만 검증한다.
+
+| 요청 | 검증 여부 |
+|---|---|
+| `POST`, `isActive` 생략 또는 `false` | 슬러그를 함께 보내도 검증하지 않는다 |
+| `POST`, `isActive: true` | 검증한다 |
+| `PATCH`, 최종 상태가 비활성 | 검증하지 않는다 |
+| `PATCH`, 활성 행의 일반 프로필 필드만 수정 | 검증하지 않는다 |
+| `PATCH`, `isActive: true`를 명시 | 검증한다 |
+| `PATCH`, 활성 행의 슬러그를 다른 값으로 변경 | 검증한다 |
+
+검증 절차는 다음과 같다.
+
+1. 최종 상태가 활성인데 슬러그가 비어 있으면 chat-svc를 호출하기 전에 422로 거부한다. 활성 행의 슬러그를 `null`로 지우려는 요청도 여기에 걸리므로, 활성 상태와 슬러그 부재가 동시에 성립하는 조합은 만들어지지 않는다.
+2. backend2가 런타임 chat-svc `GET {chat_svc_base_url}/v1/characters/{slug}` 를 호출한다. 헤더는 `X-User-Id: admin-slug-check`와 `X-RQC-Internal-Token`이다.
+3. **200만 통과**한다. 404는 미발행이므로 422다.
+4. 검증이 불가능한 경우에는 저장을 막는다(fail-closed). `chat_svc_base_url` 미설정, 네트워크·타임아웃 예외, 200과 404가 아닌 응답(5xx 포함)은 모두 503으로 거부한다. 이전 계약 문서는 이 상황에서 검증을 생략하고 저장한다고 기술했으나, 현재 구현은 활성화 경로에서 검증을 생략하지 않는다.
+
+422와 503 모두 예외가 커밋 이전에 발생하므로 변경이 저장되지 않고 행은 기존 상태 그대로 남는다. 따라서 절반만 완성된 캐릭터가 공개되지 않는다.
+
+재시도할 때는 `POST`를 다시 보내지 않는다. `GET /characters`로 같은 handle의 기존 행을 찾은 뒤 그 행에 `PATCH`를 보낸다. `POST`를 반복하면 handle 유일 제약에 걸려 409가 나거나 고아 행이 남는다.
 
 422 (미발행):
 
@@ -207,6 +236,26 @@ Content-Type: application/json
   "detail": "chat-svc에 발행되지 않은 슬러그입니다: han-seoyun"
 }
 ```
+
+422 (슬러그 없이 활성화):
+
+```json
+{
+  "detail": "활성화하려면 chatCharacterId가 필요합니다."
+}
+```
+
+503 (카탈로그 검증 불가):
+
+```json
+{
+  "detail": "chat-svc 슬러그를 검증할 수 없습니다."
+}
+```
+
+### 비활성 행의 가시성
+
+`isActive: false`인 행은 공개 목록·검색·탐색·프로필·팔로우 목록·신규 대화 진입점 어디에도 나타나지 않는다. 공개 프로필을 숫자 ID로 직접 조회해도 404다. 반면 Admin 목록·생성·수정은 비활성 행을 그대로 다루므로, 백오피스는 초안 상태의 캐릭터를 계속 편집하고 활성화할 수 있다.
 
 ### 에러 (원장)
 
@@ -218,6 +267,8 @@ Content-Type: application/json
 | 404 | PATCH 대상 id 없음 | `{"detail": "캐릭터를 찾을 수 없습니다."}` |
 | 409 | `IntegrityError` (handle/슬러그 unique **또는** voiceId FK) | `{"detail": "고유값 충돌 또는 참조 무결성 위반(handle/슬러그 중복 또는 잘못된 voiceId)"}` |
 | 422 | 미발행 슬러그 | 위 문자열 `detail` |
+| 422 | 슬러그 없이 활성화, 또는 `isActive: null` | 위 문자열 `detail` |
+| 503 | 카탈로그 검증 불가 | 위 문자열 `detail` |
 | 422 | Pydantic 필수값 누락 등 | FastAPI 기본 배열 `detail` [^2] |
 
 GET은 없는 id를 받지 않는다(목록만). 삭제 API 없음.
@@ -645,14 +696,16 @@ X-Actor-Id: local-owner
 
 ## 4. 온보딩 시나리오
 
-상위 절차 정본: [새 캐릭터 온보딩](../../../api-server/docs/character-onboarding.md) (저작 → 발행 → 원장 등록 → 스모크). 백오피스 화면은 그 순서를 아래처럼 쪼갠다.
+상위 절차 정본은 [새 캐릭터 온보딩](../../../api-server/docs/character-onboarding.md)이고, chat-svc 쪽 정본은 [에이전트 주도 캐릭터 온보딩 런북](../../../relationship-quest-chat/docs/runbooks/agent-character-onboarding.md)이다. 세 문서는 같은 여섯 단계를 쓴다.
 
-1. **원장 생성** (`character-new.html`) — platform `POST /characters`. `name`+`handle`만으로 충분. `chatCharacterId`는 아직 넣지 않는다. `voiceId` 생략 시 placeholder voice.
-2. **콘텐츠 저작·승격** (`character-chat.html`) — `data/` 트리를 tar로 아티팩트 루트에 두고(B-1), AUTHOR grant → `POST /admin/v1/drafts` → validate → submit → REVIEWER approve → PROMOTER promotions. 퀘스트 JSON의 `characterId`가 곧 슬러그. **promote는 로컬에서 스모크되지 않았다**(`rqc_content`의 `content` 스키마 GRANT 부재, `expectedReleaseId` 조회용 head GET 부재). GRANT/head 후속이 끝나기 전까지 로컬 발행은 CLI(`relationship-quest-content publish`)가 정본이고, PATCH는 `GET :8010/v1/characters/{slug}`가 200이 된 뒤에 한다.
-3. **원장 매핑** — 발행 후 카탈로그에 슬러그가 보이면(`GET http://localhost:8010/v1/characters/{slug}` 200) platform `PATCH /characters/{character_id}` 에 `chatCharacterId`를 기입한다. 이때 슬러그 검증이 자동으로 걸린다(chat-svc 200이 아니면 422).
-4. **스모크** — 온보딩 문서대로 슬러그로 세션을 열고 backend2 로그에 `chat_svc.turn_ok`가 찍히는지 확인.
+1. **저작·검증(Git)** (`character-chat.html`) — `data/` 트리에 캐릭터 팩을 저작하고 `pack-validate`로 검증한다. 퀘스트 JSON의 `characterId`가 곧 슬러그다. 이 단계는 데이터베이스에 쓰지 않는다.
+2. **발행·확인(chat)** — `publish` 직후에 `verify`를 실행하고, `GET http://localhost:8010/v1/characters/{slug}`가 200인지 확인한다. tar를 아티팩트 루트에 두고(B-1) AUTHOR grant → `POST /admin/v1/drafts` → validate → submit → REVIEWER approve → PROMOTER promotions로 대체할 수도 있으나, **promote는 로컬에서 스모크되지 않았다**(`rqc_content`의 `content` 스키마 GRANT 부재, `expectedReleaseId` 조회용 head GET 부재). GRANT와 head 후속이 끝나기 전까지 로컬 발행은 CLI(`relationship-quest-content publish`)가 정본이다.
+3. **비활성 원장 생성** (`character-new.html`) — platform `POST /characters`. `name`+`handle`만으로 충분하고 `isActive`는 생략해 `false`로 둔다. `chatCharacterId`는 아직 넣지 않는다. `voiceId` 생략 시 placeholder voice가 생성된다. 응답의 숫자 ID를 기록한다.
+4. **voice·미디어 부착** — 3번에서 받은 숫자 ID로 voice와 미디어를 붙인다. 이 작업은 platform 안에서만 일어나고 숫자 ID는 chat으로 나가지 않는다.
+5. **활성화** — platform `PATCH /characters/{character_id}`에 `chatCharacterId`와 `isActive: true`를 함께 보낸다. 이때 슬러그 검증이 걸리므로, 미발행이면 422이고 검증 불가면 503이다.
+6. **스모크** — 공개 프로필 조회, chat 카탈로그 조회, 대화 세션 한 건을 확인한다. backend2 로그에 `chat_svc.turn_ok`가 찍히는지 본다.
 
-발행 없이 3번만 하면 매 턴 404다. `chat_svc_base_url`이 비어 있으면 3번의 가드가 꺼지므로 운영에서는 설정을 비우지 않는다.
+2번을 건너뛰고 5번을 시도하면 활성화가 422로 거부되므로, 발행되지 않은 캐릭터가 공개되는 상황은 생기지 않는다. `chat_svc_base_url`이 비어 있으면 활성화가 503으로 실패한다. 가드가 꺼지는 것이 아니라 활성화 자체가 막히므로, 운영에서는 이 설정을 반드시 채운다.
 
 ---
 
