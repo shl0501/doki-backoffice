@@ -2,7 +2,9 @@
 
 백오피스 프론트(`character-new.html` · `character-chat.html`)가 붙는 정본이다. 계획서 초안의 `/drafts` prefix 등은 구현과 다르다 — **구현이 진실**이다.
 
-상위 온보딩 절차는 [api-server `docs/character-onboarding.md`](../../../api-server/docs/character-onboarding.md)다. 로컬 chat admin 기동은 [relationship-quest-chat `docs/runbooks/local-admin-api.md`](../../../relationship-quest-chat/docs/runbooks/local-admin-api.md)다.
+온보딩 순서의 정본은 [AI 에이전트 캐릭터 온보딩](../runbooks/character-onboarding.md)이다.
+api-server 세부 계약은 [api-server `docs/character-onboarding.md`](../../../api-server/docs/character-onboarding.md),
+로컬 chat admin 기동은 [relationship-quest-chat `docs/runbooks/local-admin-api.md`](../../../relationship-quest-chat/docs/runbooks/local-admin-api.md)를 본다.
 
 상대 링크(`../../../api-server/...`, `../../../relationship-quest-chat/...`)는 형제 저장소가 같은 부모 디렉터리에 체크아웃돼 있다는 전제다.
 
@@ -14,10 +16,12 @@
 
 | 소유자 | 소유물 | 키 |
 |---|---|---|
-| platform (backend2 `character` 테이블) | 원장: 이름·프로필·voice·미디어 | 숫자 `id` |
-| chat (chat-svc `data/` + publish) | 페르소나·챕터·퀘스트·관계 프로필 | 슬러그 |
+| platform (`character`·`character_chapter`) | 원장: 캐릭터·챕터 정체성, 프로필·voice·미디어 | UUID·숫자 `id` |
+| chat admin | 페르소나·챕터·퀘스트 v3·관계 프로필 | UUID 사본·슬러그 |
 
-연결 키는 원장의 `chatCharacterId`(슬러그) 하나다. `null`이면 위임하지 않고 로컬 LLM 폴백. chat은 backend2 숫자 id를 모르고, platform은 프롬프트 본문을 모른다.
+`characterUid`와 `chapterUid`는 원장과 발행 콘텐츠의 대응을 검증한다.
+`chatCharacterId`는 라우팅 별칭이며 `null`이면 위임하지 않고 로컬 LLM으로 폴백한다.
+chat은 backend2 숫자 id를 모르고, platform은 프롬프트 본문을 모른다.
 
 제안서 [D1](../../frontend/BACKOFFICE-PLATFORM-PROPOSAL.md): 프론트가 두 백엔드를 **직접** 부른다. BFF 없음.
 
@@ -82,11 +86,13 @@ Content-Type: application/json
 
 ### 원장 필드
 
-요청은 camelCase alias를 정본으로 쓴다(`populate_by_name=True`라 snake_case도 받지만 프론트는 camelCase). 응답에서 camelCase는 `chatCharacterId` · `voiceId` 둘뿐이다. 나머지는 snake_case 그대로다.
+요청은 camelCase alias를 정본으로 쓴다(`populate_by_name=True`라 snake_case도 받지만 프론트는 camelCase). UID는 응답 전용이다.
 
 | 필드 | 생성 | 수정 | 응답 | 메모 |
 |---|---|---|---|---|
 | `id` | — | path | int | DB PK |
+| `characterUid` | — | — | UUID string | 원장이 발급하는 읽기 전용 정체성 |
+| `chapterSlots` | — | — | `{number, chapterUid}` 3개 | 원장이 발급하는 읽기 전용 슬롯 |
 | `name` | 필수 | 생략 가능 | string 또는 null | |
 | `handle` | 필수 | 생략 가능 | string 또는 null | unique |
 | `gender` `age` `job` `description` `hobby` `likes` `tmi` | 생략 가능 | 생략 가능 | string 또는 null | |
@@ -101,6 +107,7 @@ Content-Type: application/json
 ```json
 {
   "id": 12,
+  "characterUid": "11111111-1111-4111-8111-111111111111",
   "name": "한서윤",
   "handle": "han-seoyun",
   "gender": "female",
@@ -112,7 +119,12 @@ Content-Type: application/json
   "tmi": null,
   "chatCharacterId": null,
   "voiceId": 4,
-  "isActive": false
+  "isActive": false,
+  "chapterSlots": [
+    {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111"},
+    {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111"},
+    {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111"}
+  ]
 }
 ```
 
@@ -135,6 +147,7 @@ Authorization: Bearer <access_token>
   "items": [
     {
       "id": 12,
+      "characterUid": "11111111-1111-4111-8111-111111111111",
       "name": "한서윤",
       "handle": "han-seoyun",
       "gender": "female",
@@ -146,7 +159,12 @@ Authorization: Bearer <access_token>
       "tmi": null,
       "chatCharacterId": "han-seoyun",
       "voiceId": 4,
-      "isActive": true
+      "isActive": true,
+      "chapterSlots": [
+        {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111"},
+        {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111"},
+        {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111"}
+      ]
     }
   ]
 }
@@ -227,6 +245,10 @@ PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-som
 
 422와 503 모두 예외가 커밋 이전에 발생하므로 변경이 저장되지 않고 행은 기존 상태 그대로 남는다. 따라서 절반만 완성된 캐릭터가 공개되지 않는다.
 
+카탈로그의 `characterUid`나 `chapterUid`가 누락됐거나 형식이 잘못됐거나 원장과
+다르면 422 `uid_mismatch`로 거부한다. 챕터 수가 원장 슬롯 3개와 달라도 같은 오류
+계열이며, 동기화는 슬롯을 만들거나 지우지 않는다.
+
 재시도할 때는 `POST`를 다시 보내지 않는다. `GET /characters`로 같은 handle의 기존 행을 찾은 뒤 그 행에 `PATCH`를 보낸다. `POST`를 반복하면 handle 유일 제약에 걸려 409가 나거나 고아 행이 남는다.
 
 422 (미발행):
@@ -252,6 +274,13 @@ PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-som
   "detail": "chat-svc 슬러그를 검증할 수 없습니다."
 }
 ```
+
+### `POST /characters/{character_id}/chapters/sync`
+
+비활성 행에도 호출할 수 있다. 원장의 `chatCharacterId`로 런타임 카탈로그를 읽고 UID를
+대조한 뒤, 슬롯 3개의 콘텐츠 열만 갱신한다. 성공 응답에는 `synced: 3`과 각 슬롯의
+`number`·`chapterUid`·동기화된 콘텐츠가 포함된다. UID 오류와 챕터 수 불일치는 422,
+미발행 슬러그는 422, 카탈로그 조회 불가는 503이다.
 
 ### 비활성 행의 가시성
 
@@ -696,16 +725,9 @@ X-Actor-Id: local-owner
 
 ## 4. 온보딩 시나리오
 
-상위 절차 정본은 [새 캐릭터 온보딩](../../../api-server/docs/character-onboarding.md)이고, chat-svc 쪽 정본은 [에이전트 주도 캐릭터 온보딩 런북](../../../relationship-quest-chat/docs/runbooks/agent-character-onboarding.md)이다. 세 문서는 같은 여섯 단계를 쓴다.
-
-1. **저작·검증(Git)** (`character-chat.html`) — `data/` 트리에 캐릭터 팩을 저작하고 `pack-validate`로 검증한다. 퀘스트 JSON의 `characterId`가 곧 슬러그다. 이 단계는 데이터베이스에 쓰지 않는다.
-2. **발행·확인(chat)** — `publish` 직후에 `verify`를 실행하고, `GET http://localhost:8010/v1/characters/{slug}`가 200인지 확인한다. tar를 아티팩트 루트에 두고(B-1) AUTHOR grant → `POST /admin/v1/drafts` → validate → submit → REVIEWER approve → PROMOTER promotions로 대체할 수도 있으나, **promote는 로컬에서 스모크되지 않았다**(`rqc_content`의 `content` 스키마 GRANT 부재, `expectedReleaseId` 조회용 head GET 부재). GRANT와 head 후속이 끝나기 전까지 로컬 발행은 CLI(`relationship-quest-content publish`)가 정본이다.
-3. **비활성 원장 생성** (`character-new.html`) — platform `POST /characters`. `name`+`handle`만으로 충분하고 `isActive`는 생략해 `false`로 둔다. `chatCharacterId`는 아직 넣지 않는다. `voiceId` 생략 시 placeholder voice가 생성된다. 응답의 숫자 ID를 기록한다.
-4. **voice·미디어 부착** — 3번에서 받은 숫자 ID로 voice와 미디어를 붙인다. 이 작업은 platform 안에서만 일어나고 숫자 ID는 chat으로 나가지 않는다.
-5. **활성화** — platform `PATCH /characters/{character_id}`에 `chatCharacterId`와 `isActive: true`를 함께 보낸다. 이때 슬러그 검증이 걸리므로, 미발행이면 422이고 검증 불가면 503이다.
-6. **스모크** — 공개 프로필 조회, chat 카탈로그 조회, 대화 세션 한 건을 확인한다. backend2 로그에 `chat_svc.turn_ok`가 찍히는지 본다.
-
-2번을 건너뛰고 5번을 시도하면 활성화가 422로 거부되므로, 발행되지 않은 캐릭터가 공개되는 상황은 생기지 않는다. `chat_svc_base_url`이 비어 있으면 활성화가 503으로 실패한다. 가드가 꺼지는 것이 아니라 활성화 자체가 막히므로, 운영에서는 이 설정을 반드시 채운다.
+순서의 정본은 [AI 에이전트 캐릭터 온보딩](../runbooks/character-onboarding.md)이다.
+정체성 발급, UID를 넣은 v3 팩 저작, chat admin Draft 발행, 슬러그 연결·동기화·활성화의
+네 단계를 따른다. 신규 캐릭터에는 git `data/`와 CLI 발행 경로를 사용하지 않는다.
 
 ---
 
