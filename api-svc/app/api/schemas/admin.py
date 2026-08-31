@@ -1,0 +1,158 @@
+import uuid
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class AdminLoginRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+
+
+class AdminTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class MediaVariant(BaseModel):
+    variant: str
+    url: str
+    size: int = 0
+
+
+class MediaAsset(BaseModel):
+    character_id: int
+    category: str
+    asset_id: str
+    url: str
+    variants: list[MediaVariant] = []
+    last_modified: Optional[str] = None
+    # 카탈로그(reactions·chat·calls) 미디어에서만 채워진다.
+    description: Optional[str] = None
+    triggers: list[str] = []
+    emotion: Optional[str] = None
+    intent: Optional[str] = None
+    # 통화 재생 역할: idle | speaking | reaction
+    play_type: Optional[str] = None
+    # speaking 전용 시작 무드(mood_from → emotion 전환)
+    mood_from: Optional[str] = None
+    # profile 등 character_media 연동 미디어의 순서
+    content_order: Optional[int] = None
+    # profile 슬롯 구분: explore_video(탐색용 영상) | profile_photo(기본 사진)
+    usage_type: Optional[str] = None
+    # 추천용 태그(media_tag). profile·shorts·gallery 공통.
+    tags: list[str] = []
+    # 프로필 미디어일 때만 채운다. 화질 변형·썸네일을 붙이는 데 쓴다.
+    media_id: Optional[int] = None
+
+
+class MediaListResponse(BaseModel):
+    items: list[MediaAsset]
+    count: int
+
+
+class MediaUploadResponse(BaseModel):
+    character_id: int
+    category: str
+    asset_id: str
+    key: str
+    url: str
+    # 올린 파일의 media 행 id. 화질 변형·썸네일을 이어서 붙이려면 이 값이 필요하다.
+    media_id: Optional[int] = None
+    # 카탈로그 미디어면 character_video 행이 함께 생성된다.
+    video_id: Optional[int] = None
+    description: Optional[str] = None
+    triggers: list[str] = []
+    # profile 등 character_media 연동이면 순서
+    content_order: Optional[int] = None
+    # profile 슬롯 구분(explore_video | profile_photo | stage_preview).
+    # 한 파일에 슬롯을 여러 개 달았으면 쉼표로 이어서 돌려준다.
+    usage_type: Optional[str] = None
+    # stage_preview 슬롯의 관계 단계(1~3). 단계와 무관한 슬롯이면 None.
+    stage: Optional[int] = None
+    # 저장된 추천 태그(media_tag)
+    tags: list[str] = []
+
+
+class DeleteResponse(BaseModel):
+    deleted: bool
+    asset_id: str
+    removed: int = 0
+
+
+class UpdateVideoRequest(BaseModel):
+    """카탈로그 미디어(character_video)의 설명·트리거·감정·play_type 수정. 보낸 값으로 전체 대체."""
+    description: Optional[str] = Field(default=None, max_length=2000)
+    triggers: list[str] = []
+    emotion: Optional[str] = Field(default=None, max_length=50)
+    play_type: Optional[str] = Field(default=None, pattern="^(idle|speaking|reaction)$")
+    mood_from: Optional[str] = Field(default=None, max_length=50)
+
+
+class AdminCharacterBase(BaseModel):
+    name: str | None = None
+    handle: str | None = None
+    gender: str | None = None
+    age: str | None = None
+    job: str | None = None
+    description: str | None = None
+    hobby: str | None = None
+    likes: str | None = None
+    tmi: str | None = None
+
+
+class AdminCharacterCreate(AdminCharacterBase):
+    name: str
+    handle: str
+    chat_character_id: str | None = Field(
+        default=None,
+        alias="chatCharacterId",
+        max_length=100,
+        pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    )
+    voice_id: int | None = Field(default=None, alias="voiceId")
+    is_active: bool = Field(default=False, alias="isActive")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class AdminCharacterUpdate(AdminCharacterBase):
+    # UNSET 구분: 요청에 없던 필드는 model_fields_set에 없다.
+    chat_character_id: str | None = Field(
+        default=None,
+        alias="chatCharacterId",
+        max_length=100,
+        pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    )
+    voice_id: int | None = Field(default=None, alias="voiceId")
+    is_active: bool | None = Field(default=None, alias="isActive")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class AdminChapterSlotResponse(BaseModel):
+    number: int
+    chapter_uid: uuid.UUID = Field(serialization_alias="chapterUid")
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdminCharacterResponse(BaseModel):
+    id: int
+    character_uid: uuid.UUID = Field(serialization_alias="characterUid")
+    name: str | None
+    handle: str | None
+    gender: str | None
+    age: str | None
+    job: str | None
+    description: str | None
+    hobby: str | None
+    likes: str | None
+    tmi: str | None
+    chat_character_id: str | None = Field(serialization_alias="chatCharacterId")
+    voice_id: int = Field(serialization_alias="voiceId")
+    is_active: bool = Field(serialization_alias="isActive")
+    chapter_slots: list[AdminChapterSlotResponse] = Field(
+        default_factory=list, serialization_alias="chapterSlots"
+    )
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdminCharacterListResponse(BaseModel):
+    items: list[AdminCharacterResponse]

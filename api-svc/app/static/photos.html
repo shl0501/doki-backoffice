@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>채팅 사진 관리</title>
+<style>
+:root { color-scheme: dark; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+       margin: 0; background: #111; color: #eee; }
+header { position: sticky; top: 0; z-index: 10; background: #000; padding: 14px 20px;
+         border-bottom: 1px solid #333; }
+h1 { font-size: 17px; margin: 0 0 10px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+input, select, button, textarea {
+  background: #1c1c1e; color: #eee; border: 1px solid #444; border-radius: 6px;
+  padding: 7px 10px; font-size: 13px; font-family: inherit; }
+button { cursor: pointer; }
+button:hover { background: #2a2a2e; }
+button.primary { background: #2f5d8a; border-color: #4a83b8; color: #fff; }
+button.danger { background: #6b2020; border-color: #a33; }
+main { padding: 20px; display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
+fieldset { border: 1px solid #333; border-radius: 10px; padding: 14px; margin: 0 0 16px; }
+legend { padding: 0 6px; color: #9ab; font-size: 13px; }
+label { display: block; font-size: 12px; color: #aaa; margin: 10px 0 4px; }
+label:first-of-type { margin-top: 0; }
+input[type=text], input[type=number], input[type=password], select, textarea { width: 100%; box-sizing: border-box; }
+textarea { resize: vertical; min-height: 60px; }
+.hint { font-size: 11.5px; color: #777; margin-top: 4px; line-height: 1.5; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.card { background: #1c1c1e; border-radius: 10px; padding: 10px; border: 2px solid transparent; }
+.card.paid { border-color: #8a6d1f; }
+.card img { width: 100%; border-radius: 6px; background: #000; aspect-ratio: 3/4; object-fit: cover; }
+.key { font-family: ui-monospace, monospace; font-size: 11px; color: #888; margin-top: 6px;
+       word-break: break-all; }
+.meta { font-size: 12px; margin-top: 4px; }
+.tag { font-size: 10px; padding: 1px 7px; border-radius: 9px; margin-left: 4px; }
+.tag.free { background: #22406a; color: #bcd; }
+.tag.paid { background: #6b5410; color: #f0dfae; }
+.tag.draft { background: #444; color: #bbb; }
+#log { font-size: 12px; color: #8fc9a4; margin-top: 8px; white-space: pre-wrap; }
+#log.err { color: #f0a0a0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>채팅 사진 관리 — character_photo</h1>
+  <div class="row">
+    <input type="password" id="pw" placeholder="관리자 비밀번호" style="width:200px">
+    <button class="primary" onclick="login()">로그인</button>
+    <input type="number" id="cid" placeholder="캐릭터 id" value="6" style="width:110px">
+    <button onclick="loadList()">목록 불러오기</button>
+    <span id="who" style="font-size:12px;color:#888"></span>
+  </div>
+  <div id="log"></div>
+</header>
+
+<main>
+  <section>
+    <fieldset>
+      <legend>사진 등록</legend>
+
+      <label>이미지 파일</label>
+      <input type="file" id="file" accept="image/*">
+
+      <label>photo_key <span style="color:#666">— 소문자·숫자·밑줄·하이픈만</span></label>
+      <input type="text" id="photo_key" placeholder="night_wind_down__in_bed">
+      <div class="hint">같은 키로 다시 올리면 파일과 행이 늘지 않고 갱신됩니다. S3 경로에 그대로 들어갑니다.</div>
+
+      <label>scenario</label>
+      <input type="text" id="scenario" placeholder="night_wind_down" value="night_wind_down">
+
+      <label>mood</label>
+      <select id="mood">
+        <option value="">(없음)</option>
+        <option value="good" selected>good</option>
+        <option value="bad">bad</option>
+      </select>
+
+      <label>title</label>
+      <input type="text" id="title" placeholder="침대에 누움">
+
+      <label>description <span style="color:#666">— 함께 보낼 대사로 써도 됩니다</span></label>
+      <textarea id="description" placeholder="나 이제 잘래"></textarea>
+
+      <label>sort_order <span style="color:#666">— 상황 안에서의 순서</span></label>
+      <input type="number" id="sort_order" placeholder="0">
+
+      <label>access_tier</label>
+      <select id="access_tier" onchange="toggleCost()">
+        <option value="free" selected>free — 그냥 보임</option>
+        <option value="paid">paid — 크레딧으로 해금</option>
+      </select>
+
+      <div id="costWrap" style="display:none">
+        <label>unlock_cost <span style="color:#666">— 해금에 드는 크레딧</span></label>
+        <input type="number" id="unlock_cost" placeholder="30">
+      </div>
+
+      <label>status</label>
+      <select id="photo_status">
+        <option value="draft">draft — 앱에 안 나감</option>
+        <option value="live" selected>live — 바로 나감</option>
+      </select>
+
+      <label>meta <span style="color:#666">— JSON. 비워도 됩니다</span></label>
+      <textarea id="meta" placeholder='{"tags": ["selfie", "bed"]}'></textarea>
+
+      <div style="margin-top:14px">
+        <button class="primary" id="uploadBtn" onclick="upload()">등록</button>
+      </div>
+    </fieldset>
+  </section>
+
+  <section>
+    <div class="row" style="margin-bottom:12px">
+      <strong style="font-size:14px">등록된 사진</strong>
+      <span id="count" style="color:#888;font-size:12px"></span>
+    </div>
+    <div class="grid" id="list"></div>
+  </section>
+</main>
+
+<script>
+const API = '/api/v1/admin';
+let token = localStorage.getItem('photo_admin_token') || '';
+if (token) note('저장된 토큰을 씁니다. 만료되면 다시 로그인하세요.');
+
+function note(msg, isError) {
+  const el = document.getElementById('log');
+  el.textContent = msg;
+  el.className = isError ? 'err' : '';
+}
+function toggleCost() {
+  document.getElementById('costWrap').style.display =
+    document.getElementById('access_tier').value === 'paid' ? '' : 'none';
+}
+
+async function login() {
+  const password = document.getElementById('pw').value;
+  const resp = await fetch(`${API}/login`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({password}),
+  });
+  if (!resp.ok) { note('로그인 실패: ' + await resp.text(), true); return; }
+  token = (await resp.json()).access_token;
+  localStorage.setItem('photo_admin_token', token);
+  document.getElementById('pw').value = '';
+  note('로그인됨');
+  loadList();
+}
+
+async function loadList() {
+  const cid = document.getElementById('cid').value;
+  if (!token) { note('먼저 로그인하세요.', true); return; }
+  let data;
+  try {
+    const resp = await fetch(`${API}/characters/${cid}/photos`, {
+      headers: {'Authorization': `Bearer ${token}`},
+    });
+    if (!resp.ok) {
+      const hint = resp.status === 401 ? ' — 다시 로그인하세요.' : '';
+      note(`목록 실패 HTTP ${resp.status}${hint}`, true); return;
+    }
+    data = await resp.json();
+  } catch (err) { note('목록 실패 (연결 끊김): ' + err.message, true); return; }
+  const list = document.getElementById('list');
+  document.getElementById('count').textContent = `${data.photos.length}장`;
+  list.innerHTML = data.photos.map(p => `
+    <div class="card ${p.access_tier}">
+      <img src="${p.url}" loading="lazy">
+      <div class="meta"><b>${p.title || '(제목 없음)'}</b>
+        <span class="tag ${p.access_tier}">${p.access_tier}${p.unlock_cost ? ' ' + p.unlock_cost : ''}</span>
+        ${p.status !== 'live' ? `<span class="tag draft">${p.status}</span>` : ''}
+      </div>
+      <div class="key">${p.photo_key}</div>
+      <div class="meta" style="color:#888">${p.scenario} · ${p.mood || '-'} · 해금 ${p.unlock_count}회</div>
+      <div style="margin-top:8px">
+        <button onclick="fill('${p.photo_key}','${p.scenario}','${p.mood || ''}')">불러오기</button>
+        <button class="danger" onclick="remove('${p.photo_key}')">삭제</button>
+      </div>
+    </div>`).join('');
+}
+
+function fill(key, scenario, mood) {
+  document.getElementById('photo_key').value = key;
+  document.getElementById('scenario').value = scenario;
+  document.getElementById('mood').value = mood;
+  note(`${key} 값을 불러왔습니다. 이미지를 고르고 등록하면 교체됩니다.`);
+}
+
+async function upload() {
+  const cid = document.getElementById('cid').value;
+  const file = document.getElementById('file').files[0];
+  if (!token) { note('먼저 로그인하세요.', true); return; }
+  if (!file) { note('이미지 파일을 고르세요.', true); return; }
+
+  const form = new FormData();
+  form.append('file', file);
+  for (const id of ['photo_key','scenario','mood','title','description','sort_order',
+                    'access_tier','unlock_cost','photo_status','meta']) {
+    const el = document.getElementById(id);
+    if (el && el.value !== '') form.append(id, el.value);
+  }
+
+  const btn = document.getElementById('uploadBtn');
+  btn.disabled = true;
+  note(`올리는 중… (${(file.size/1024/1024).toFixed(1)}MB)`);
+  try {
+    const resp = await fetch(`${API}/characters/${cid}/photos`, {
+      method: 'POST', headers: {'Authorization': `Bearer ${token}`}, body: form,
+    });
+    const body = await resp.text();
+    if (!resp.ok) {
+      // 401 이면 토큰이 만료된 것이다. 다시 로그인하면 된다.
+      const hint = resp.status === 401 ? ' — 토큰이 만료됐습니다. 다시 로그인하세요.' : '';
+      note(`등록 실패 HTTP ${resp.status}${hint}\n${body.slice(0, 400)}`, true);
+      return;
+    }
+    const data = JSON.parse(body);
+    note(`등록됨: ${data.photo_key} (${data.access_tier}${data.unlock_cost ? ' ' + data.unlock_cost : ''})`);
+    document.getElementById('file').value = '';
+    loadList();
+  } catch (err) {
+    // 서버가 재시작됐거나 연결이 끊기면 fetch 자체가 튕긴다. 잡지 않으면 '올리는 중…'에서 멈춘다.
+    note('등록 실패 (연결 끊김): ' + err.message + '\n서버가 살아 있는지 확인하고 다시 시도하세요.', true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function remove(key) {
+  if (!confirm(`${key} 를 지웁니다. S3 파일과 해금 기록도 함께 사라집니다.`)) return;
+  const cid = document.getElementById('cid').value;
+  const resp = await fetch(`${API}/characters/${cid}/photos/${key}`, {
+    method: 'DELETE', headers: {'Authorization': `Bearer ${token}`},
+  });
+  if (!resp.ok) { note('삭제 실패: ' + await resp.text(), true); return; }
+  note(`삭제됨: ${key}`);
+  loadList();
+}
+
+toggleCost();
+</script>
+</body>
+</html>

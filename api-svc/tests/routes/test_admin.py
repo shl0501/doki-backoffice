@@ -1,0 +1,348 @@
+import pytest
+
+from app.config import get_settings
+
+
+@pytest.fixture
+def admin_pw(monkeypatch):
+    """관리자 비밀번호를 결정적으로 세팅(실제 .env 의존 제거)."""
+    monkeypatch.setattr(get_settings(), "admin_password", "testpw", raising=False)
+    return "testpw"
+
+
+@pytest.fixture
+def s3_on(monkeypatch):
+    """S3를 켜진 것으로 보고 스토리지 함수들을 인메모리 가짜로 대체."""
+    store = {}  # asset_id -> asset dict
+
+    monkeypatch.setattr("app.services.storage.s3_enabled", lambda: True)
+    # 키 규약을 결정적으로: prefix 없음(mock key와 asset_prefix가 일치하도록)
+    monkeypatch.setattr(get_settings(), "aws_s3_prefix", "", raising=False)
+
+    def _upload(*, character_id, category, content, filename, content_type=None):
+        asset_id = f"asset{len(store)}"
+        key = f"characters/{character_id}/{category}/{asset_id}/original"
+        store[asset_id] = {
+            "character_id": character_id, "category": category, "asset_id": asset_id,
+            "url": f"https://cdn.test/{key}",
+            "variants": [{"variant": "original", "url": f"https://cdn.test/{key}", "size": len(content)}],
+            "last_modified": "2026-07-15T00:00:00",
+        }
+        return {"character_id": character_id, "category": category, "asset_id": asset_id,
+                "key": key, "url": store[asset_id]["url"]}
+
+    def _list(character_id, category=None):
+        return [a for a in store.values()
+                if a["character_id"] == character_id and (category is None or a["category"] == category)]
+
+    def _delete(character_id, category, asset_id):
+        return 1 if store.pop(asset_id, None) else 0
+
+    monkeypatch.setattr("app.services.storage.upload", _upload)
+    monkeypatch.setattr("app.services.storage.list_assets", _list)
+    monkeypatch.setattr("app.services.storage.delete_asset", _delete)
+    return store
+
+
+async def _token(client, pw="testpw"):
+    r = await client.post("/api/v1/admin/login", json={"password": pw})
+    return r.json()["access_token"]
+
+
+def _auth(tok):
+    return {"Authorization": f"Bearer {tok}"}
+
+
+# ---------------- auth ----------------
+async def test_login_rejects_wrong_password(client, admin_pw):
+    r = await client.post("/api/v1/admin/login", json={"password": "nope"})
+    assert r.status_code == 401
+
+
+async def test_login_returns_token(client, admin_pw):
+    r = await client.post("/api/v1/admin/login", json={"password": "testpw"})
+    assert r.status_code == 200 and r.json()["access_token"]
+
+
+async def test_login_disabled_when_no_password(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "admin_password", "", raising=False)
+    r = await client.post("/api/v1/admin/login", json={"password": "anything"})
+    assert r.status_code == 401
+
+
+async def test_media_requires_admin_token(client, s3_on):
+    r = await client.get("/api/v1/admin/characters/42/media")
+    assert r.status_code == 401
+
+
+async def test_user_access_token_is_not_admin(client, s3_on):
+    # 서명·iss·exp 는 유효하지만 type 이 admin 이 아닌 토큰 — 게이트가 type 을 본다.
+    from datetime import datetime, timedelta, timezone
+
+    import jwt
+
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    member_token = jwt.encode(
+        {"sub": "1", "iss": settings.app_name, "iat": now,
+         "exp": now + timedelta(minutes=5), "type": "access"},
+        settings.jwt_secret,
+        algorithm="HS256",
+    )
+    r = await client.get("/api/v1/admin/characters/42/media",
+                         headers=_auth(member_token))
+    assert r.status_code == 401
+
+
+# ---------------- character-scoped media CRUD ----------------
+async def test_upload_list_delete_scoped_to_character_and_category(client, admin_pw, s3_on):
+    tok = await _token(client)
+
+    up = await client.post("/api/v1/admin/characters/42/media", headers=_auth(tok),
+                           data={"category": "shorts"},
+                           files={"file": ("clip.mp4", b"\x00\x00fakevideo", "video/mp4")})
+    assert up.status_code == 201
+    body = up.json()
+    assert body["character_id"] == 42 and body["category"] == "shorts"
+    asset_id = body["asset_id"]
+    assert body["key"].startswith("characters/42/shorts/")
+
+    # 캐릭터+카테고리 필터 목록
+    lst = await client.get("/api/v1/admin/characters/42/media?category=shorts", headers=_auth(tok))
+    assert lst.status_code == 200 and lst.json()["count"] == 1
+    assert lst.json()["items"][0]["asset_id"] == asset_id
+
+    # 다른 캐릭터엔 안 보임
+    other = await client.get("/api/v1/admin/characters/99/media", headers=_auth(tok))
+    assert other.json()["count"] == 0
+
+    # 삭제
+    dele = await client.delete(f"/api/v1/admin/characters/42/media/{asset_id}?category=shorts",
+                               headers=_auth(tok))
+    assert dele.status_code == 200 and dele.json()["deleted"] is True
+
+    lst2 = await client.get("/api/v1/admin/characters/42/media", headers=_auth(tok))
+    assert lst2.json()["count"] == 0
+
+
+async def test_upload_rejects_invalid_category(client, admin_pw, s3_on):
+    tok = await _token(client)
+    r = await client.post("/api/v1/admin/characters/42/media", headers=_auth(tok),
+                          data={"category": "bogus"},
+                          files={"file": ("a.png", b"x", "image/png")})
+    assert r.status_code == 422
+
+
+async def test_upload_rejects_unsupported_type(client, admin_pw, s3_on):
+    tok = await _token(client)
+    r = await client.post("/api/v1/admin/characters/42/media", headers=_auth(tok),
+                          data={"category": "gallery"},
+                          files={"file": ("a.txt", b"x", "text/plain")})
+    assert r.status_code == 415
+
+
+async def test_media_503_when_storage_disabled(client, admin_pw, monkeypatch):
+    monkeypatch.setattr("app.services.storage.s3_enabled", lambda: False)
+    tok = await _token(client)
+    r = await client.get("/api/v1/admin/characters/42/media", headers=_auth(tok))
+    assert r.status_code == 503
+
+
+# ---------------- catalog(chat/call) 영상 + 설명(DB 연동) ----------------
+async def _seed_character(db):
+    from app.models.character.character import Character
+    from app.models.media.voice import Voice
+    voice = Voice(); db.add(voice); await db.flush()
+    char = Character(voice_id=voice.id, name="테스트캐릭터"); db.add(char); await db.flush()
+    return char.id
+
+
+async def test_catalog_upload_stores_description_and_triggers(client, db, admin_pw, s3_on):
+    from sqlalchemy import func, select
+    from app.models.video.character_video import CharacterVideo
+    from app.models.video.character_video_trigger import CharacterVideoTrigger
+    cid = await _seed_character(db)
+    tok = await _token(client)
+
+    up = await client.post(f"/api/v1/admin/characters/{cid}/media", headers=_auth(tok),
+                           data={"category": "calls", "description": "밝게 인사하며 손 흔드는 영상",
+                                 "trigger": "greeting, 인사, greeting", "emotion": "happy"},
+                           files={"file": ("hi.mp4", b"\x00\x00vid", "video/mp4")})
+    assert up.status_code == 201, up.text
+    body = up.json()
+    assert body["video_id"] is not None
+    assert body["description"] == "밝게 인사하며 손 흔드는 영상"
+    assert body["triggers"] == ["greeting", "인사"]  # 중복 제거
+
+    # character_video + trigger 행 확인
+    cv = await db.get(CharacterVideo, body["video_id"])
+    assert cv is not None and cv.context == "calls" and cv.emotion == "happy"
+    trigs = (await db.execute(
+        select(CharacterVideoTrigger.value).where(
+            CharacterVideoTrigger.character_video_id == cv.id))).scalars().all()
+    assert sorted(trigs) == sorted(["greeting", "인사"])
+
+    # 목록이 설명·트리거와 함께 반환
+    lst = await client.get(f"/api/v1/admin/characters/{cid}/media?category=calls", headers=_auth(tok))
+    item = lst.json()["items"][0]
+    assert item["description"] == "밝게 인사하며 손 흔드는 영상"
+    assert sorted(item["triggers"]) == sorted(["greeting", "인사"])
+
+    # 삭제 시 character_video·trigger 모두 제거
+    dele = await client.delete(
+        f"/api/v1/admin/characters/{cid}/media/{body['asset_id']}?category=calls", headers=_auth(tok))
+    assert dele.status_code == 200 and dele.json()["deleted"] is True
+    assert await db.get(CharacterVideo, body["video_id"]) is None
+    assert (await db.scalar(select(func.count()).select_from(CharacterVideoTrigger))) == 0
+
+
+async def test_catalog_update_description_and_triggers(client, db, admin_pw, s3_on):
+    from sqlalchemy import select
+    from app.models.video.character_video_trigger import CharacterVideoTrigger
+    cid = await _seed_character(db)
+    tok = await _token(client)
+
+    up = await client.post(f"/api/v1/admin/characters/{cid}/media", headers=_auth(tok),
+                           data={"category": "calls", "description": "원래 설명", "trigger": "인사"},
+                           files={"file": ("hi.mp4", b"vid", "video/mp4")})
+    asset_id = up.json()["asset_id"]
+
+    # 수정 (설명·트리거 전체 대체)
+    patch = await client.patch(
+        f"/api/v1/admin/characters/{cid}/media/{asset_id}?category=calls", headers=_auth(tok),
+        json={"description": "수정된 설명", "triggers": ["greeting", "hello"], "emotion": "happy"})
+    assert patch.status_code == 200, patch.text
+    assert patch.json()["description"] == "수정된 설명"
+    assert sorted(patch.json()["triggers"]) == ["greeting", "hello"]
+
+    # DB 반영 확인 (트리거 교체됨)
+    trigs = (await db.execute(select(CharacterVideoTrigger.value))).scalars().all()
+    assert sorted(trigs) == ["greeting", "hello"]
+
+    # 목록에도 반영
+    lst = await client.get(f"/api/v1/admin/characters/{cid}/media?category=calls", headers=_auth(tok))
+    item = lst.json()["items"][0]
+    assert item["description"] == "수정된 설명"
+    assert sorted(item["triggers"]) == ["greeting", "hello"]
+
+
+async def test_update_rejects_noncatalog_category(client, db, admin_pw, s3_on):
+    tok = await _token(client)
+    r = await client.patch("/api/v1/admin/characters/42/media/whatever?category=gallery",
+                           headers=_auth(tok), json={"description": "x", "triggers": []})
+    assert r.status_code == 400
+
+
+async def test_catalog_upload_unknown_character_404(client, db, admin_pw, s3_on):
+    tok = await _token(client)
+    r = await client.post("/api/v1/admin/characters/999999/media", headers=_auth(tok),
+                          data={"category": "calls", "description": "x"},
+                          files={"file": ("hi.mp4", b"vid", "video/mp4")})
+    assert r.status_code == 404
+
+
+# ---------------- profile → character_media (여러 장·순서) ----------------
+async def test_profile_upload_creates_ordered_character_media(client, db, admin_pw, s3_on):
+    from sqlalchemy import select
+    from app.models.character.character_media import CharacterMedia
+    cid = await _seed_character(db)
+    tok = await _token(client)
+
+    orders = []
+    for i in range(3):
+        up = await client.post(f"/api/v1/admin/characters/{cid}/media", headers=_auth(tok),
+                               data={"category": "profile"},
+                               files={"file": (f"p{i}.png", b"x" * (i + 1), "image/png")})
+        assert up.status_code == 201, up.text
+        orders.append(up.json()["content_order"])
+    assert orders == [0, 1, 2]  # 업로드 순서대로 순번
+
+    # 이미지 프로필은 usage_type=profile_photo로 저장된다.
+    rows = (await db.execute(
+        select(CharacterMedia.content_order).where(
+            CharacterMedia.character_id == cid,
+            CharacterMedia.usage_type == "profile_photo",
+        ).order_by(CharacterMedia.content_order))).scalars().all()
+    assert rows == [0, 1, 2]
+
+    # 목록은 순서대로, usage_type도 함께 내려온다.
+    lst = await client.get(f"/api/v1/admin/characters/{cid}/media?category=profile", headers=_auth(tok))
+    assert lst.json()["count"] == 3
+    assert [it["content_order"] for it in lst.json()["items"]] == [0, 1, 2]
+    assert {it["usage_type"] for it in lst.json()["items"]} == {"profile_photo"}
+
+    # 삭제 시 character_media 행도 제거
+    aid = lst.json()["items"][0]["asset_id"]
+    dele = await client.delete(f"/api/v1/admin/characters/{cid}/media/{aid}?category=profile", headers=_auth(tok))
+    assert dele.json()["deleted"] is True
+    lst2 = await client.get(f"/api/v1/admin/characters/{cid}/media?category=profile", headers=_auth(tok))
+    assert lst2.json()["count"] == 2
+
+
+async def test_profile_distinguishes_explore_video_and_photo_with_tags(client, db, admin_pw, s3_on):
+    cid = await _seed_character(db)
+    tok = await _token(client)
+
+    # 영상 프로필 → explore_video로 유추, 태그 저장(정규화: 소문자·trim)
+    vid = await client.post(f"/api/v1/admin/characters/{cid}/media", headers=_auth(tok),
+                            data={"category": "profile", "tags": "Cute, Summer , cute"},
+                            files={"file": ("intro.mp4", b"x" * 10, "video/mp4")})
+    assert vid.status_code == 201, vid.text
+    assert vid.json()["usage_type"] == "explore_video"
+    assert vid.json()["tags"] == ["cute", "summer"]  # 소문자·중복 제거
+
+    # 사진 프로필 → profile_photo로 유추
+    pic = await client.post(f"/api/v1/admin/characters/{cid}/media", headers=_auth(tok),
+                            data={"category": "profile"},
+                            files={"file": ("face.png", b"x", "image/png")})
+    assert pic.json()["usage_type"] == "profile_photo"
+
+    # usage_type과 media 종류가 어긋나면 400
+    bad = await client.post(f"/api/v1/admin/characters/{cid}/media", headers=_auth(tok),
+                            data={"category": "profile", "usage_type": "explore_video"},
+                            files={"file": ("face2.png", b"x", "image/png")})
+    assert bad.status_code == 400, bad.text
+
+    # 목록에 두 종류가 태그와 함께 내려온다.
+    lst = await client.get(f"/api/v1/admin/characters/{cid}/media?category=profile", headers=_auth(tok))
+    by_usage = {it["usage_type"]: it for it in lst.json()["items"]}
+    assert set(by_usage) == {"explore_video", "profile_photo"}
+    assert by_usage["explore_video"]["tags"] == ["cute", "summer"]
+
+
+# ---------------- DB 뷰어 ----------------
+async def test_db_viewer_tables_and_rows(client, db, admin_pw, s3_on):
+    cid = await _seed_character(db)
+    tok = await _token(client)
+    tabs = await client.get("/api/v1/admin/db/tables", headers=_auth(tok))
+    names = [t["name"] for t in tabs.json()["tables"]]
+    assert "character" in names and "character_video" in names
+
+    rows = await client.get("/api/v1/admin/db/tables/character", headers=_auth(tok))
+    assert rows.status_code == 200
+    assert "id" in rows.json()["columns"]
+    assert rows.json()["total"] >= 1
+
+
+async def test_db_viewer_unknown_table_404(client, admin_pw):
+    tok = await _token(client)
+    r = await client.get("/api/v1/admin/db/tables/no_such_table", headers=_auth(tok))
+    assert r.status_code == 404
+
+
+async def test_db_viewer_requires_admin(client, admin_pw):
+    r = await client.get("/api/v1/admin/db/tables")
+    assert r.status_code == 401
+
+
+async def test_noncatalog_upload_does_not_touch_db(client, db, admin_pw, s3_on):
+    from sqlalchemy import func, select
+    from app.models.video.character_video import CharacterVideo
+    tok = await _token(client)
+    r = await client.post("/api/v1/admin/characters/42/media", headers=_auth(tok),
+                          data={"category": "gallery", "description": "무시됨"},
+                          files={"file": ("a.png", b"x", "image/png")})
+    assert r.status_code == 201
+    assert r.json()["video_id"] is None
+    count = await db.scalar(select(func.count()).select_from(CharacterVideo))
+    assert count == 0

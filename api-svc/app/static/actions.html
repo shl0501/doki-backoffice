@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dokilabs · 고유 행동 지정</title>
+<style>
+  :root {
+    --bg:#0d1017; --panel:#151a24; --panel2:#1a2130; --border:#262f41;
+    --text:#e7eaf1; --muted:#8b94a7; --faint:#5f6a7e; --accent:#6d8bff;
+    --danger:#e8709a; --ok:#57b368;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:15px; }
+  .wrap { max-width:1080px; margin:0 auto; padding:22px 20px 80px; }
+  header.top { display:flex; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border); }
+  header.top h1 { margin:0; font-size:18px; font-weight:650; display:flex; gap:9px; align-items:baseline; }
+  header.top h1 b { font-family:var(--mono); color:#cfd6e6; font-weight:600; }
+  header.top .tag { font-family:var(--mono); font-size:11px; color:var(--faint); border:1px solid var(--border); border-radius:5px; padding:2px 7px; }
+  header.top .sp { flex:1; }
+  a.link { color:var(--accent); text-decoration:none; font-size:13px; }
+
+  .btn { font-family:var(--sans); font-size:13px; border-radius:8px; padding:8px 14px; cursor:pointer; border:1px solid var(--border); background:var(--panel2); color:var(--text); transition:background .13s; }
+  .btn:hover { background:#232c3d; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#0b0f18; font-weight:600; }
+  .btn.ghost { background:transparent; color:var(--muted); }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+
+  .login { min-height:70vh; display:flex; align-items:center; justify-content:center; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:30px 28px; width:360px; max-width:92vw; }
+  .card h2 { margin:0 0 4px; font-size:19px; }
+  .card p { margin:0 0 20px; color:var(--muted); font-size:13px; }
+  label.f { display:block; font-size:12px; color:var(--muted); margin-bottom:7px; }
+  input, select, textarea {
+    width:100%; font-family:var(--sans); font-size:14px; color:var(--text);
+    background:var(--panel2); border:1px solid var(--border); border-radius:9px; padding:10px 12px; outline:none;
+  }
+  input.mono { font-family:var(--mono); }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(109,139,255,.18); }
+  .login .btn.primary { width:100%; margin-top:16px; padding:11px; }
+
+  .bar { display:flex; align-items:flex-end; gap:12px; margin:22px 0 8px; flex-wrap:wrap; }
+  .field { display:flex; flex-direction:column; gap:6px; }
+  .field label { font-size:11px; color:var(--faint); text-transform:uppercase; letter-spacing:.05em; }
+  .field.cid select { min-width:230px; }
+  .bar .sp { flex:1; }
+  .hint { font-size:12.5px; color:var(--faint); margin:2px 0 18px; }
+
+  .composer { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:22px; display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .composer .full { grid-column:1 / -1; }
+  .composer h3 { margin:0 0 2px; font-size:14px; grid-column:1 / -1; }
+  .drop { border:1.5px dashed var(--border); border-radius:12px; padding:18px; text-align:center; color:var(--muted); font-size:13.5px; cursor:pointer; transition:border-color .15s,background .15s; grid-column:1 / -1; }
+  .drop:hover, .drop.over { border-color:var(--accent); background:rgba(109,139,255,.06); color:var(--text); }
+  .drop b { color:var(--text); }
+  .drop .picked { color:var(--accent); font-family:var(--mono); font-size:12px; }
+  .composer .actions-row { grid-column:1 / -1; display:flex; gap:10px; justify-content:flex-end; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px; }
+  figure.item { margin:0; background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+  figure.item video { width:100%; aspect-ratio:1; object-fit:cover; background:#0a0d14; display:block; }
+  figure.item figcaption { padding:11px 12px; display:flex; flex-direction:column; gap:7px; }
+  figure.item .lbl { font-size:15px; font-weight:650; display:flex; align-items:center; gap:7px; }
+  figure.item .lbl .ic { font-family:var(--mono); font-size:11px; color:var(--accent); background:rgba(109,139,255,.14); padding:2px 7px; border-radius:6px; }
+  figure.item .desc { font-size:12px; color:var(--muted); line-height:1.45; }
+  figure.item .meta { font-family:var(--mono); font-size:11px; color:var(--faint); display:flex; justify-content:space-between; }
+  figure.item .row { display:flex; gap:6px; }
+  figure.item .row .btn { flex:1; padding:6px; font-size:11.5px; text-align:center; }
+  .del { color:var(--danger); border-color:transparent; background:rgba(232,112,154,.12); }
+  .del:hover { background:rgba(232,112,154,.22); }
+
+  .empty { color:var(--faint); font-family:var(--mono); font-size:13px; text-align:center; padding:50px 0; }
+  .hidden { display:none !important; }
+  #toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:#0a0d14; border:1px solid var(--border); border-radius:9px; padding:10px 16px; font-size:13px; box-shadow:0 8px 30px rgba(0,0,0,.5); opacity:0; transition:opacity .2s; pointer-events:none; max-width:80vw; }
+  #toast.show { opacity:1; }
+  #toast.err { border-color:var(--danger); color:#ffd0e0; }
+  #toast.ok { border-color:var(--ok); }
+</style>
+</head>
+<body>
+
+<section id="login" class="login">
+  <form class="card" id="loginForm">
+    <h2>관리자 로그인</h2>
+    <p>캐릭터 고유 행동(영상통화 버튼) 지정 화면입니다.</p>
+    <label class="f" for="pw">비밀번호</label>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••" required>
+    <button class="btn primary" type="submit">로그인</button>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+  <header class="top">
+    <h1><b>dokilabs</b> 고유 행동 지정 <span class="tag">actions</span></h1>
+    <span class="sp"></span>
+    <a class="link" href="/admin">← 미디어 관리로</a>
+    <button class="btn ghost" id="logout">로그아웃</button>
+  </header>
+
+  <div class="wrap">
+    <div class="bar">
+      <div class="field cid">
+        <label>캐릭터</label>
+        <select id="cid"><option value="">캐릭터 로딩…</option></select>
+      </div>
+      <button class="btn" id="reload">목록 새로고침</button>
+      <span class="sp"></span>
+      <span class="empty" id="count" style="padding:0"></span>
+    </div>
+    <div class="hint">유저가 영상통화 화면에서 <b>버튼을 눌러 명시적으로 발동</b>하는 캐릭터별 고유 행동입니다. AI가 자동으로 고르는 반응 영상과 별개예요.</div>
+
+    <div class="composer" id="composer">
+      <h3>새 행동 추가</h3>
+      <div class="field full">
+        <label class="f">label — 버튼 이름 (필수)</label>
+        <input id="label" placeholder="예: 머리 쓰다듬기">
+      </div>
+      <div class="field">
+        <label class="f">icon — 아이콘 (선택, SF Symbol 등)</label>
+        <input id="icon" class="mono" placeholder="예: hand.wave">
+      </div>
+      <div class="field">
+        <label class="f">sort_order — 순서 (선택, 비우면 맨 뒤)</label>
+        <input id="order" type="number" inputmode="numeric" placeholder="예: 0">
+      </div>
+      <div class="field full">
+        <label class="f">description — 설명 (선택)</label>
+        <textarea id="desc" rows="2" placeholder="예: 캐릭터가 손을 뻗어 머리를 쓰다듬는 행동"></textarea>
+      </div>
+      <div class="drop" id="drop">
+        <div>행동 <b>영상</b>을 드래그하거나 <b>클릭해서 선택</b> · 최대 50MB<br>
+          <span class="picked" id="picked">선택된 파일 없음</span></div>
+        <input type="file" id="fileInput" accept="video/*,image/*" class="hidden">
+      </div>
+      <div class="actions-row">
+        <button class="btn primary" id="add">행동 추가</button>
+      </div>
+    </div>
+
+    <div id="grid" class="grid"></div>
+    <div id="empty" class="empty hidden">이 캐릭터에 지정된 고유 행동이 없습니다.</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = "/api/v1/admin";
+const KEY = "dokilabs_admin_token";
+let token = localStorage.getItem(KEY);
+let staged = null;
+
+const $ = s => document.querySelector(s);
+const loginView = $("#login"), appView = $("#app");
+const cidEl = $("#cid"), fileInput = $("#fileInput"), dropEl = $("#drop");
+
+function toast(msg, kind){ const t=$("#toast"); t.textContent=msg; t.className="show "+(kind||""); clearTimeout(toast._t); toast._t=setTimeout(()=>t.className="",2800); }
+function show(a){ loginView.classList.toggle("hidden",a); appView.classList.toggle("hidden",!a); if(a) loadCharacters(); }
+function logout(){ token=null; localStorage.removeItem(KEY); show(false); }
+function cid(){ return (cidEl.value||"").trim(); }
+function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function api(path, opts={}){
+  const headers = opts.headers || {};
+  if (token) headers["Authorization"] = "Bearer " + token;
+  const res = await fetch(API + path, { ...opts, headers });
+  if (res.status === 401){ logout(); throw new Error("인증이 만료되었습니다. 다시 로그인하세요."); }
+  if (!res.ok){ let m="요청 실패 ("+res.status+")"; try{const j=await res.json(); if(j.detail) m=j.detail;}catch(_){} throw new Error(m); }
+  return res.status === 204 ? null : res.json();
+}
+
+$("#loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector("button"); btn.disabled = true;
+  try {
+    const res = await fetch(API+"/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#pw").value})});
+    if (!res.ok){ const j=await res.json().catch(()=>({})); throw new Error(j.detail||"로그인 실패"); }
+    token = (await res.json()).access_token; localStorage.setItem(KEY, token);
+    $("#pw").value=""; show(true); toast("로그인 성공","ok");
+  } catch(err){ toast(err.message,"err"); }
+  finally { btn.disabled = false; }
+});
+$("#logout").addEventListener("click", ()=>{ logout(); toast("로그아웃됨"); });
+
+async function loadCharacters(){
+  try {
+    const data = await api("/characters");
+    const prev = cidEl.value;
+    cidEl.innerHTML = '<option value="">캐릭터 선택…</option>';
+    for (const c of data.items){
+      const o = document.createElement("option");
+      o.value = c.id;
+      o.textContent = `#${c.id} ${c.name||""}${c.handle?" @"+c.handle:""}`.trim();
+      cidEl.appendChild(o);
+    }
+    if (prev) cidEl.value = prev;
+  } catch(_){}
+}
+
+async function loadActions(){
+  if (!cid()){ $("#grid").innerHTML=""; $("#count").textContent=""; $("#empty").classList.add("hidden"); return; }
+  try {
+    const data = await api(`/characters/${cid()}/actions`);
+    const grid = $("#grid"); grid.innerHTML = "";
+    $("#count").textContent = `${data.count}개 행동 · character ${cid()}`;
+    $("#empty").classList.toggle("hidden", data.count > 0);
+    for (const a of data.actions){
+      const fig = document.createElement("figure"); fig.className="item";
+      const icon = a.icon ? `<span class="ic">${esc(a.icon)}</span>` : "";
+      const desc = a.description ? `<div class="desc">${esc(a.description)}</div>` : "";
+      fig.innerHTML = `
+        <video src="${a.url}" muted playsinline loop preload="metadata"
+               onmouseover="this.play()" onmouseout="this.pause()"></video>
+        <figcaption>
+          <div class="lbl">${esc(a.label)}${icon}</div>
+          ${desc}
+          <div class="meta"><span>순서 ${a.sort_order ?? "—"}</span><span>${a.is_active?"활성":"비활성"}</span></div>
+          <div class="row"><button class="btn copy">URL</button><button class="btn del">삭제</button></div>
+        </figcaption>`;
+      fig.querySelector(".copy").onclick = ()=>{ navigator.clipboard.writeText(a.url); toast("URL 복사됨","ok"); };
+      fig.querySelector(".del").onclick = ()=>removeAction(a);
+      grid.appendChild(fig);
+    }
+  } catch(err){ toast(err.message,"err"); }
+}
+
+async function removeAction(a){
+  if (!confirm(`행동 "${a.label}"을(를) 삭제할까요?`)) return;
+  try { await api(`/characters/${cid()}/actions/${a.asset_id}`,{method:"DELETE"}); toast("삭제됨","ok"); loadActions(); }
+  catch(err){ toast(err.message,"err"); }
+}
+
+function stageFile(f){ staged=f; $("#picked").textContent=f.name; }
+
+async function addAction(){
+  if (!cid()){ toast("캐릭터를 선택하세요","err"); return; }
+  const label = $("#label").value.trim();
+  if (!label){ toast("label(버튼 이름)을 입력하세요","err"); return; }
+  if (!staged){ toast("행동 영상을 선택하세요","err"); return; }
+  const fd = new FormData();
+  fd.append("file", staged); fd.append("label", label);
+  const icon=$("#icon").value.trim(), desc=$("#desc").value.trim(), order=$("#order").value.trim();
+  if (icon) fd.append("icon", icon);
+  if (desc) fd.append("description", desc);
+  if (order!=="") fd.append("sort_order", order);
+  const btn=$("#add"); btn.disabled=true;
+  try {
+    await api(`/characters/${cid()}/actions`,{method:"POST",body:fd});
+    toast("행동 추가됨","ok");
+    staged=null; $("#picked").textContent="선택된 파일 없음";
+    $("#label").value=""; $("#icon").value=""; $("#desc").value=""; $("#order").value="";
+    loadActions();
+  } catch(err){ toast(err.message,"err"); }
+  finally { btn.disabled=false; }
+}
+
+cidEl.addEventListener("change", loadActions);
+$("#reload").addEventListener("click", loadActions);
+$("#add").addEventListener("click", addAction);
+dropEl.addEventListener("click", ()=>fileInput.click());
+fileInput.addEventListener("change", ()=>{ if(fileInput.files.length) stageFile(fileInput.files[0]); fileInput.value=""; });
+["dragover","dragenter"].forEach(ev=>dropEl.addEventListener(ev,e=>{e.preventDefault(); dropEl.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>dropEl.addEventListener(ev,e=>{e.preventDefault(); dropEl.classList.remove("over");}));
+dropEl.addEventListener("drop", e=>{ const f=[...e.dataTransfer.files]; if(f.length) stageFile(f[0]); });
+
+show(!!token);
+</script>
+</body>
+</html>
