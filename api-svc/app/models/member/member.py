@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from app.models.credit.payment import Payment
     from app.models.credit.user_credit import UserCredit
     from app.models.shorts.shorts_like import ShortsLike
-    from app.models.video.video_chatting import VideoChatting
+    from app.models.chatting.video_chatting import VideoChatting
 
 
 class Member(Base):

@@ -159,8 +159,8 @@ async def _seed_character(db):
 
 async def test_catalog_upload_stores_description_and_triggers(client, db, admin_pw, s3_on):
     from sqlalchemy import func, select
-    from app.models.video.character_video import CharacterVideo
-    from app.models.video.character_video_trigger import CharacterVideoTrigger
+    from app.models.character.character_video import CharacterVideo
+    from app.models.character.character_video_trigger import CharacterVideoTrigger
     cid = await _seed_character(db)
     tok = await _token(client)
 
@@ -198,7 +198,7 @@ async def test_catalog_upload_stores_description_and_triggers(client, db, admin_
 
 async def test_catalog_update_description_and_triggers(client, db, admin_pw, s3_on):
     from sqlalchemy import select
-    from app.models.video.character_video_trigger import CharacterVideoTrigger
+    from app.models.character.character_video_trigger import CharacterVideoTrigger
     cid = await _seed_character(db)
     tok = await _token(client)
 
@@ -337,7 +337,7 @@ async def test_db_viewer_requires_admin(client, admin_pw):
 
 async def test_noncatalog_upload_does_not_touch_db(client, db, admin_pw, s3_on):
     from sqlalchemy import func, select
-    from app.models.video.character_video import CharacterVideo
+    from app.models.character.character_video import CharacterVideo
     tok = await _token(client)
     r = await client.post("/api/v1/admin/characters/42/media", headers=_auth(tok),
                           data={"category": "gallery", "description": "무시됨"},

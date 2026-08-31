@@ -41,7 +41,7 @@ from app.models.character.character_media import ProfileUsage
 from app.models.character.character_photo import PhotoAccessTier, PhotoStatus
 from app.models.media.file_store import FileStore
 from app.models.media.media import Media
-from app.models.video.character_video import CallVideoType
+from app.models.character.character_video import CallVideoType
 from app.services import storage
 from app.services.auth import create_admin_token, verify_admin_password
 from app.services.character import action as action_service

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
-    from app.models.video.character_video import CharacterVideo
+    from app.models.character.character_video import CharacterVideo
 
 
 class CharacterVideoTrigger(Base):

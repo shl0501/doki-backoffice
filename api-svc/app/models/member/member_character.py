@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from app.models.character.character import Character
     from app.models.chatting.chatting_room import ChattingRoom
     from app.models.member.member import Member
-    from app.models.video.video_chatting import VideoChatting
+    from app.models.chatting.video_chatting import VideoChatting
 
 
 class MemberCharacter(Base):

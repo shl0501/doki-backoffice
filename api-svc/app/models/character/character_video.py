@@ -12,7 +12,7 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.models.character.character import Character
     from app.models.media.media import Media
-    from app.models.video.character_video_trigger import CharacterVideoTrigger
+    from app.models.character.character_video_trigger import CharacterVideoTrigger
 
 
 class CallVideoType:

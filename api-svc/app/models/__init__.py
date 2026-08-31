@@ -37,9 +37,9 @@ from app.models.credit.payment import Payment
 from app.models.credit.user_credit import UserCredit
 from app.models.shorts.shorts import Shorts
 from app.models.shorts.shorts_like import ShortsLike
-from app.models.video.video_chatting import VideoChatting
-from app.models.video.character_video import CharacterVideo
-from app.models.video.character_video_trigger import CharacterVideoTrigger
+from app.models.chatting.video_chatting import VideoChatting
+from app.models.character.character_video import CharacterVideo
+from app.models.character.character_video_trigger import CharacterVideoTrigger
 # api-svc 의 __init__ 에는 빠져 있던 moderation 모델 — 백오피스는 /db/tables 로
 # 전체 테이블을 열람하는 게 목적이라 여기서 등록한다.
 from app.models.moderation.character_block import CharacterBlock

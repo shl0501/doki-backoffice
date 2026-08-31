@@ -12,7 +12,7 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.models.chatting.chatting_media import ChattingMedia
     from app.models.chatting.chatting_room import ChattingRoom
-    from app.models.video.video_chatting import VideoChatting
+    from app.models.chatting.video_chatting import VideoChatting
 
 
 class ChattingHistory(Base):

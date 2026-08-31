@@ -7,8 +7,8 @@ from sqlalchemy.orm import selectinload
 from app.models.character.character import Character
 from app.models.media.file_store import FileStore
 from app.models.media.media import Media
-from app.models.video.character_video import CallVideoType, CharacterVideo
-from app.models.video.character_video_trigger import CharacterVideoTrigger
+from app.models.character.character_video import CallVideoType, CharacterVideo
+from app.models.character.character_video_trigger import CharacterVideoTrigger
 from app.services import storage
 
 

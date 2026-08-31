@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from app.models.media.media_tag import MediaTag
     from app.models.gallery.gallery_media import GalleryMedia
     from app.models.shorts.shorts import Shorts
-    from app.models.video.character_video import CharacterVideo
+    from app.models.character.character_video import CharacterVideo
     from app.models.character.character_action import CharacterAction
     from app.models.character.character_clip import CharacterClip
     from app.models.character.character_photo import CharacterPhoto

@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from app.models.gallery.gallery import Gallery
     from app.models.member.member_character import MemberCharacter
     from app.models.shorts.shorts import Shorts
-    from app.models.video.video_chatting import VideoChatting
-    from app.models.video.character_video import CharacterVideo
+    from app.models.chatting.video_chatting import VideoChatting
+    from app.models.character.character_video import CharacterVideo
     from app.models.character.character_swipe import CharacterSwipe
     from app.models.character.character_action import CharacterAction
     from app.models.character.character_photo import CharacterPhoto
