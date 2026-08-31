@@ -1,0 +1,26 @@
+{
+  "name": "voice-svc",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite frontend",
+    "build": "vite build frontend",
+    "preview": "vite preview frontend",
+    "serve": "node backend/bin/serve.mjs",
+    "db:apply": "node backend/commands/apply-database.mjs",
+    "storage:migrate": "node backend/commands/migrate-storage.mjs",
+    "test": "node --test backend/tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1106.0",
+    "pg": "^8.23.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "recharts": "^3.2.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.1.9"
+  }
+}

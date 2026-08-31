@@ -1,0 +1,68 @@
+# Fish Audio Backoffice
+
+내부 관리 화면, run 카탈로그 API, Voice Lab을 함께 관리하는 독립 저장소다. 제품 API인 `fish-audio-server`의 코드를 import하지 않고 HTTP/WS로만 연결한다.
+
+## 구성
+
+- `backoffice/frontend`: React+Vite 관리 화면
+- `backoffice/backend`: PostgreSQL+S3 기반 백오피스 API(8788) — run 카탈로그, 생성 잡 우편함, 잡 청취 자산
+- `voice-lab`: 8787 제품 API와 8788 백오피스 run 카탈로그를 사용하는 생성·평가 도구
+- `voice-lab/runner`: 화면에서 등록한 생성 잡을 운영자 머신에서 실행하는 러너(`pnpm.cmd voice-lab:runner`)
+- `api-tests`: Fish Audio TTS API 파라미터 탐침 CLI와 그 자동 테스트
+
+백오피스 API(8788)의 책임은 셋이다 — run 메타데이터·평가·산출물, **생성 잡 우편함**(잡을 저장·중계만 하고
+Fish·OpenAI를 부르지 않는다), **잡 청취 자산**(러너가 올린 후보 오디오·검토 클립을 S3의
+`generation-jobs/*`에 두고 `GET /objects`로 재생한다). 경계는
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 계약은
+[backoffice/backend/docs/contract/v1.md](backoffice/backend/docs/contract/v1.md)에 있다.
+
+## 로컬 실행
+
+```powershell
+Copy-Item .env.example .env
+pnpm.cmd install --frozen-lockfile
+docker compose up -d postgres minio minio-init
+pnpm.cmd db:apply
+pnpm.cmd serve
+pnpm.cmd dev
+```
+
+전체 컨테이너는 `docker compose up -d --build`로 실행한다. 최초 한 번은 다음 명령으로 스키마를 적용한다.
+
+```powershell
+docker compose run --rm backoffice-api node backoffice/backend/commands/apply-database.mjs
+```
+
+화면의 Runs·Blind·Scores·GenerationJobs 넷은 백오피스 API(8788)만 필요하다. Studio(제작실)·성우 관리는 `VITE_EMOTION_VOICE_BASE`가 가리키는 외부 제품 API(8787)가 필요하다. 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.
+
+## Voice Lab CLI
+
+```powershell
+pnpm.cmd voice-lab            # 생성 파이프라인 (voice-lab/run-pipeline.mjs)
+pnpm.cmd voice-lab:runner     # 생성 잡 러너 — 잡을 폴링해 파이프라인을 돌린다
+pnpm.cmd fish-voice-router    # A/B 배치 실행 (voice-lab/tools/run-ab-batch.mjs)
+```
+
+이 셋만 외부 API를 부른다(과금 있음). 백오피스 API(8788)는 부르지 않는다.
+
+## 환경 변수
+
+`.env.example`을 복사해 채운다. 키가 필요한 것은 Voice Lab 쪽뿐이다.
+
+| 변수 | 누가 쓰나 | 없으면 |
+|---|---|---|
+| `API_TOKEN` | 백오피스 API(8788) + 화면 (제품 API(8787)와 **같은 값**) | 인증을 끄고 경고 |
+| `DATABASE_URL` · `S3_*` | 백오피스 API(8788) | 백엔드가 뜨지 않는다 |
+| `FISH_AUDIO_API_KEY` | Voice Lab(생성 파이프라인·러너·평가 배치의 직접 모드) · api-tests | TTS 경로 실패 |
+| `OPENAI_API_KEY` | Voice Lab (분류·임베딩) | 해당 경로 실패 |
+| `GEMINI_API_KEY` | Voice Lab의 Gemini 경로 — 축 검증 세트 생성(`tools/build-axis-validation-set.mjs`), 라벨 상한 프로브(`tools/probe-label-ceiling.mjs`), 분류 벤치(`tools/classify-latency-bench.mjs`·`classify-context-bench.mjs`), Gemini 텍스트 임베딩(`lib/text-embed-client.mjs`) | 그 도구들이 "GEMINI_API_KEY가 없습니다"로 중단 |
+
+## 검증
+
+```powershell
+pnpm.cmd test
+pnpm.cmd build
+docker compose config
+```
+
+데이터 인프라 분리 절차는 [docs/STORAGE-MIGRATION.md](docs/STORAGE-MIGRATION.md)를 따른다.

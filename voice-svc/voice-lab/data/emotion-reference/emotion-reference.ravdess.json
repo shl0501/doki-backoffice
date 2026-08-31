@@ -1,0 +1,1847 @@
+{
+  "tool": "build-emotion-reference",
+  "generated_at": "2026-08-13T11:20:08.186Z",
+  "corpus": {
+    "id": "ravdess",
+    "language": "en",
+    "license": "CC BY-NC-SA 4.0",
+    "source": "https://zenodo.org/records/1188976",
+    "note": "배우 24명이 고정된 두 문장을 8감정 2강도로 연기. 병렬 수록."
+  },
+  "our_voices_used": false,
+  "method": {
+    "unit": "같은 배우·같은 문장·같은 회차에서 (감정 − 중립)",
+    "measured_at": "16kHz mono (우리 클립과 같은 조건으로 맞춤)",
+    "statistic": "중앙값과 사분위 — 배우마다 연기 강도가 달라 분포가 늘어진다",
+    "test": "두쪽 정확 부호검정",
+    "features": [
+      "f0_median_hz",
+      "f0_std_st",
+      "f0_range_st",
+      "intensity_mean_db",
+      "intensity_range_db",
+      "hnr_mean_db",
+      "voiced_rate_hz",
+      "jitter_local_pct",
+      "shimmer_local_pct",
+      "alpha_ratio_db",
+      "hammarberg_db"
+    ],
+    "arousal_features": [
+      "f0_median_hz",
+      "intensity_mean_db",
+      "voiced_rate_hz"
+    ],
+    "direction_source": "emotion-gate.mjs AXIS_AROUSAL (eGeMAPS · Juslin & Laukka)"
+  },
+  "counts": {
+    "wav_found": 1440,
+    "skipped_files": 0,
+    "neutral_anchors": 96,
+    "pairs": 1344,
+    "unpaired": 0,
+    "measured": 1440,
+    "measure_failed": 21,
+    "repetition_pairs": 720,
+    "repetition_pairs_neutral": 48
+  },
+  "repetition_noise": {
+    "unit": "같은 배우·같은 문장·같은 감정·같은 강도의 재수록 |차이|",
+    "neutral": {
+      "f0_median_hz": {
+        "n": 47,
+        "median_abs": 5.242,
+        "p75_abs": 14.257,
+        "mad": 3.266
+      },
+      "f0_std_st": {
+        "n": 47,
+        "median_abs": 0.534,
+        "p75_abs": 1.148,
+        "mad": 0.389
+      },
+      "f0_range_st": {
+        "n": 47,
+        "median_abs": 0.884,
+        "p75_abs": 1.908,
+        "mad": 0.527
+      },
+      "intensity_mean_db": {
+        "n": 47,
+        "median_abs": 0.85,
+        "p75_abs": 1.91,
+        "mad": 0.54
+      },
+      "intensity_range_db": {
+        "n": 47,
+        "median_abs": 1.18,
+        "p75_abs": 2.51,
+        "mad": 0.89
+      },
+      "hnr_mean_db": {
+        "n": 47,
+        "median_abs": 0.7,
+        "p75_abs": 1.29,
+        "mad": 0.49
+      },
+      "voiced_rate_hz": {
+        "n": 47,
+        "median_abs": 0.267,
+        "p75_abs": 0.349,
+        "mad": 0.192
+      },
+      "jitter_local_pct": {
+        "n": 47,
+        "median_abs": 0.283,
+        "p75_abs": 0.556,
+        "mad": 0.144
+      },
+      "shimmer_local_pct": {
+        "n": 47,
+        "median_abs": 0.972,
+        "p75_abs": 1.726,
+        "mad": 0.64
+      },
+      "alpha_ratio_db": {
+        "n": 47,
+        "median_abs": 1.14,
+        "p75_abs": 1.785,
+        "mad": 0.63
+      },
+      "hammarberg_db": {
+        "n": 47,
+        "median_abs": 2.26,
+        "p75_abs": 3.67,
+        "mad": 1.55
+      }
+    },
+    "pooled": {
+      "f0_median_hz": {
+        "n": 700,
+        "median_abs": 12.058,
+        "p75_abs": 28.023,
+        "mad": 8.823
+      },
+      "f0_std_st": {
+        "n": 700,
+        "median_abs": 0.689,
+        "p75_abs": 1.28,
+        "mad": 0.457
+      },
+      "f0_range_st": {
+        "n": 700,
+        "median_abs": 1.743,
+        "p75_abs": 3.581,
+        "mad": 1.241
+      },
+      "intensity_mean_db": {
+        "n": 700,
+        "median_abs": 1.55,
+        "p75_abs": 2.993,
+        "mad": 1.005
+      },
+      "intensity_range_db": {
+        "n": 700,
+        "median_abs": 1.49,
+        "p75_abs": 2.71,
+        "mad": 0.885
+      },
+      "hnr_mean_db": {
+        "n": 700,
+        "median_abs": 0.93,
+        "p75_abs": 1.693,
+        "mad": 0.59
+      },
+      "voiced_rate_hz": {
+        "n": 700,
+        "median_abs": 0.279,
+        "p75_abs": 0.497,
+        "mad": 0.202
+      },
+      "jitter_local_pct": {
+        "n": 700,
+        "median_abs": 0.352,
+        "p75_abs": 0.607,
+        "mad": 0.205
+      },
+      "shimmer_local_pct": {
+        "n": 700,
+        "median_abs": 1.212,
+        "p75_abs": 2.121,
+        "mad": 0.742
+      },
+      "alpha_ratio_db": {
+        "n": 700,
+        "median_abs": 1.24,
+        "p75_abs": 2.385,
+        "mad": 0.81
+      },
+      "hammarberg_db": {
+        "n": 700,
+        "median_abs": 2.265,
+        "p75_abs": 4.102,
+        "mad": 1.43
+      }
+    }
+  },
+  "axes_without_reference": [
+    "affectionate",
+    "wistful"
+  ],
+  "axis_mapping": {
+    "neutral": "neutral",
+    "happy": "happy",
+    "sad": "sad",
+    "angry": "angry",
+    "anxious": "fearful",
+    "affectionate": null,
+    "wistful": null
+  },
+  "emotions": [
+    {
+      "emotion": "angry",
+      "intensity": "normal",
+      "pairs": 95,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 95,
+          "median": 29.263,
+          "q25": 5.613,
+          "q75": 53.397,
+          "mad": 24.076,
+          "sign_rate": 0.811,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 95,
+          "median": 0.522,
+          "q25": -0.09,
+          "q75": 1.088,
+          "mad": 0.609,
+          "sign_rate": 0.726,
+          "sign_direction": 1,
+          "p_sign": 0.000012
+        },
+        "f0_range_st": {
+          "n": 95,
+          "median": 1.829,
+          "q25": 0.257,
+          "q75": 4.349,
+          "mad": 1.936,
+          "sign_rate": 0.768,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_mean_db": {
+          "n": 95,
+          "median": 9.35,
+          "q25": 6.15,
+          "q75": 12.305,
+          "mad": 2.98,
+          "sign_rate": 0.968,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 95,
+          "median": 1.05,
+          "q25": -0.15,
+          "q75": 2.62,
+          "mad": 1.46,
+          "sign_rate": 0.716,
+          "sign_direction": 1,
+          "p_sign": 0.000031
+        },
+        "hnr_mean_db": {
+          "n": 95,
+          "median": -1.49,
+          "q25": -2.755,
+          "q75": -0.295,
+          "mad": 1.22,
+          "sign_rate": 0.8,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "voiced_rate_hz": {
+          "n": 95,
+          "median": 0.207,
+          "q25": -0.103,
+          "q75": 0.45,
+          "mad": 0.306,
+          "sign_rate": 0.628,
+          "sign_direction": 1,
+          "p_sign": 0.01721
+        },
+        "jitter_local_pct": {
+          "n": 95,
+          "median": 0.132,
+          "q25": -0.248,
+          "q75": 0.425,
+          "mad": 0.357,
+          "sign_rate": 0.558,
+          "sign_direction": 1,
+          "p_sign": 0.304885
+        },
+        "shimmer_local_pct": {
+          "n": 95,
+          "median": 0.784,
+          "q25": -0.943,
+          "q75": 2.169,
+          "mad": 1.523,
+          "sign_rate": 0.632,
+          "sign_direction": 1,
+          "p_sign": 0.013379
+        },
+        "alpha_ratio_db": {
+          "n": 95,
+          "median": 2.74,
+          "q25": 0.69,
+          "q75": 4.865,
+          "mad": 2.11,
+          "sign_rate": 0.821,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "hammarberg_db": {
+          "n": 95,
+          "median": -2.88,
+          "q25": -7.595,
+          "q75": 0.965,
+          "mad": 4.04,
+          "sign_rate": 0.705,
+          "sign_direction": -1,
+          "p_sign": 0.000078
+        }
+      }
+    },
+    {
+      "emotion": "angry",
+      "intensity": "strong",
+      "pairs": 95,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 95,
+          "median": 119.678,
+          "q25": 75.059,
+          "q75": 167.194,
+          "mad": 46.166,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 95,
+          "median": 1.071,
+          "q25": 0.319,
+          "q75": 2.284,
+          "mad": 0.967,
+          "sign_rate": 0.811,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_range_st": {
+          "n": 95,
+          "median": 3.144,
+          "q25": 1.196,
+          "q75": 6.716,
+          "mad": 2.569,
+          "sign_rate": 0.832,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_mean_db": {
+          "n": 95,
+          "median": 20.85,
+          "q25": 17.66,
+          "q75": 27.065,
+          "mad": 4.31,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 95,
+          "median": 2.59,
+          "q25": 1.205,
+          "q75": 4.45,
+          "mad": 1.56,
+          "sign_rate": 0.916,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "hnr_mean_db": {
+          "n": 95,
+          "median": -0.8,
+          "q25": -2.405,
+          "q75": 0.175,
+          "mad": 1.35,
+          "sign_rate": 0.681,
+          "sign_direction": -1,
+          "p_sign": 0.000588
+        },
+        "voiced_rate_hz": {
+          "n": 95,
+          "median": 0.36,
+          "q25": 0.057,
+          "q75": 0.735,
+          "mad": 0.355,
+          "sign_rate": 0.787,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "jitter_local_pct": {
+          "n": 95,
+          "median": 0.053,
+          "q25": -0.42,
+          "q75": 0.489,
+          "mad": 0.446,
+          "sign_rate": 0.521,
+          "sign_direction": 1,
+          "p_sign": 0.757189
+        },
+        "shimmer_local_pct": {
+          "n": 95,
+          "median": 0.545,
+          "q25": -0.798,
+          "q75": 2.331,
+          "mad": 1.642,
+          "sign_rate": 0.642,
+          "sign_direction": 1,
+          "p_sign": 0.007313
+        },
+        "alpha_ratio_db": {
+          "n": 95,
+          "median": 5.78,
+          "q25": 4.095,
+          "q75": 8.4,
+          "mad": 2.1,
+          "sign_rate": 0.989,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "hammarberg_db": {
+          "n": 95,
+          "median": -6.02,
+          "q25": -10.325,
+          "q75": -1.08,
+          "mad": 4.64,
+          "sign_rate": 0.853,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "calm",
+      "intensity": "normal",
+      "pairs": 94,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 94,
+          "median": -5.534,
+          "q25": -15.094,
+          "q75": 4.03,
+          "mad": 9.654,
+          "sign_rate": 0.691,
+          "sign_direction": -1,
+          "p_sign": 0.000262
+        },
+        "f0_std_st": {
+          "n": 94,
+          "median": -0.266,
+          "q25": -0.958,
+          "q75": 0.486,
+          "mad": 0.702,
+          "sign_rate": 0.574,
+          "sign_direction": -1,
+          "p_sign": 0.179665
+        },
+        "f0_range_st": {
+          "n": 94,
+          "median": -0.945,
+          "q25": -2.475,
+          "q75": 1.826,
+          "mad": 2.205,
+          "sign_rate": 0.564,
+          "sign_direction": -1,
+          "p_sign": 0.256442
+        },
+        "intensity_mean_db": {
+          "n": 94,
+          "median": -3.205,
+          "q25": -4.56,
+          "q75": -0.543,
+          "mad": 1.97,
+          "sign_rate": 0.809,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 94,
+          "median": 0.115,
+          "q25": -1.535,
+          "q75": 1.162,
+          "mad": 1.485,
+          "sign_rate": 0.521,
+          "sign_direction": 1,
+          "p_sign": 0.757189
+        },
+        "hnr_mean_db": {
+          "n": 94,
+          "median": 0.525,
+          "q25": -0.835,
+          "q75": 1.34,
+          "mad": 0.975,
+          "sign_rate": 0.649,
+          "sign_direction": 1,
+          "p_sign": 0.005078
+        },
+        "voiced_rate_hz": {
+          "n": 94,
+          "median": -0.06,
+          "q25": -0.246,
+          "q75": 0.207,
+          "mad": 0.224,
+          "sign_rate": 0.581,
+          "sign_direction": -1,
+          "p_sign": 0.146177
+        },
+        "jitter_local_pct": {
+          "n": 94,
+          "median": -0.143,
+          "q25": -0.538,
+          "q75": 0.271,
+          "mad": 0.411,
+          "sign_rate": 0.585,
+          "sign_direction": -1,
+          "p_sign": 0.121371
+        },
+        "shimmer_local_pct": {
+          "n": 94,
+          "median": -0.958,
+          "q25": -2.597,
+          "q75": 0.869,
+          "mad": 1.805,
+          "sign_rate": 0.67,
+          "sign_direction": -1,
+          "p_sign": 0.001261
+        },
+        "alpha_ratio_db": {
+          "n": 94,
+          "median": -1.575,
+          "q25": -3.235,
+          "q75": 0.018,
+          "mad": 1.665,
+          "sign_rate": 0.745,
+          "sign_direction": -1,
+          "p_sign": 0.000002
+        },
+        "hammarberg_db": {
+          "n": 94,
+          "median": 1.71,
+          "q25": -1.61,
+          "q75": 4.855,
+          "mad": 3.19,
+          "sign_rate": 0.638,
+          "sign_direction": 1,
+          "p_sign": 0.009548
+        }
+      }
+    },
+    {
+      "emotion": "calm",
+      "intensity": "strong",
+      "pairs": 93,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 93,
+          "median": -5.632,
+          "q25": -16.577,
+          "q75": 4.266,
+          "mad": 10.378,
+          "sign_rate": 0.624,
+          "sign_direction": -1,
+          "p_sign": 0.022019
+        },
+        "f0_std_st": {
+          "n": 93,
+          "median": -0.277,
+          "q25": -1.106,
+          "q75": 0.499,
+          "mad": 0.803,
+          "sign_rate": 0.57,
+          "sign_direction": -1,
+          "p_sign": 0.213153
+        },
+        "f0_range_st": {
+          "n": 93,
+          "median": -1.315,
+          "q25": -3.01,
+          "q75": 1.011,
+          "mad": 1.998,
+          "sign_rate": 0.624,
+          "sign_direction": -1,
+          "p_sign": 0.022019
+        },
+        "intensity_mean_db": {
+          "n": 93,
+          "median": -3.48,
+          "q25": -5.44,
+          "q75": -1.3,
+          "mad": 2.04,
+          "sign_rate": 0.87,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 93,
+          "median": 0.52,
+          "q25": -0.91,
+          "q75": 1.97,
+          "mad": 1.45,
+          "sign_rate": 0.613,
+          "sign_direction": 1,
+          "p_sign": 0.037514
+        },
+        "hnr_mean_db": {
+          "n": 93,
+          "median": 1.26,
+          "q25": -0.29,
+          "q75": 2.08,
+          "mad": 1.37,
+          "sign_rate": 0.667,
+          "sign_direction": 1,
+          "p_sign": 0.001713
+        },
+        "voiced_rate_hz": {
+          "n": 93,
+          "median": -0.149,
+          "q25": -0.418,
+          "q75": 0.189,
+          "mad": 0.295,
+          "sign_rate": 0.688,
+          "sign_direction": -1,
+          "p_sign": 0.000366
+        },
+        "jitter_local_pct": {
+          "n": 93,
+          "median": -0.245,
+          "q25": -0.639,
+          "q75": 0.289,
+          "mad": 0.454,
+          "sign_rate": 0.634,
+          "sign_direction": -1,
+          "p_sign": 0.012401
+        },
+        "shimmer_local_pct": {
+          "n": 93,
+          "median": -1.768,
+          "q25": -2.803,
+          "q75": -0.503,
+          "mad": 1.11,
+          "sign_rate": 0.774,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "alpha_ratio_db": {
+          "n": 93,
+          "median": -2.29,
+          "q25": -3.4,
+          "q75": -0.05,
+          "mad": 1.49,
+          "sign_rate": 0.763,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "hammarberg_db": {
+          "n": 93,
+          "median": 2.68,
+          "q25": 0.28,
+          "q75": 5.07,
+          "mad": 2.4,
+          "sign_rate": 0.763,
+          "sign_direction": 1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "disgust",
+      "intensity": "normal",
+      "pairs": 94,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 94,
+          "median": -0.574,
+          "q25": -14.596,
+          "q75": 16.552,
+          "mad": 15.673,
+          "sign_rate": 0.511,
+          "sign_direction": -1,
+          "p_sign": 0.917923
+        },
+        "f0_std_st": {
+          "n": 94,
+          "median": 0.66,
+          "q25": -0.258,
+          "q75": 1.454,
+          "mad": 0.892,
+          "sign_rate": 0.713,
+          "sign_direction": 1,
+          "p_sign": 0.000045
+        },
+        "f0_range_st": {
+          "n": 94,
+          "median": 1.961,
+          "q25": -0.436,
+          "q75": 4.366,
+          "mad": 2.423,
+          "sign_rate": 0.723,
+          "sign_direction": 1,
+          "p_sign": 0.000017
+        },
+        "intensity_mean_db": {
+          "n": 94,
+          "median": 0.625,
+          "q25": -1.192,
+          "q75": 4.66,
+          "mad": 2.81,
+          "sign_rate": 0.57,
+          "sign_direction": 1,
+          "p_sign": 0.213153
+        },
+        "intensity_range_db": {
+          "n": 94,
+          "median": 0.865,
+          "q25": -0.955,
+          "q75": 2.403,
+          "mad": 1.705,
+          "sign_rate": 0.617,
+          "sign_direction": 1,
+          "p_sign": 0.029766
+        },
+        "hnr_mean_db": {
+          "n": 94,
+          "median": -1.975,
+          "q25": -3.448,
+          "q75": -0.822,
+          "mad": 1.235,
+          "sign_rate": 0.862,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "voiced_rate_hz": {
+          "n": 94,
+          "median": 0.193,
+          "q25": -0.115,
+          "q75": 0.425,
+          "mad": 0.275,
+          "sign_rate": 0.656,
+          "sign_direction": 1,
+          "p_sign": 0.003462
+        },
+        "jitter_local_pct": {
+          "n": 94,
+          "median": 0.219,
+          "q25": -0.236,
+          "q75": 0.658,
+          "mad": 0.455,
+          "sign_rate": 0.67,
+          "sign_direction": 1,
+          "p_sign": 0.001261
+        },
+        "shimmer_local_pct": {
+          "n": 94,
+          "median": 1.043,
+          "q25": -0.681,
+          "q75": 2.453,
+          "mad": 1.492,
+          "sign_rate": 0.638,
+          "sign_direction": 1,
+          "p_sign": 0.009548
+        },
+        "alpha_ratio_db": {
+          "n": 94,
+          "median": 0.55,
+          "q25": -1.602,
+          "q75": 2.682,
+          "mad": 2.155,
+          "sign_rate": 0.564,
+          "sign_direction": 1,
+          "p_sign": 0.256442
+        },
+        "hammarberg_db": {
+          "n": 94,
+          "median": -0.25,
+          "q25": -4.922,
+          "q75": 2.87,
+          "mad": 3.645,
+          "sign_rate": 0.511,
+          "sign_direction": -1,
+          "p_sign": 0.917923
+        }
+      }
+    },
+    {
+      "emotion": "disgust",
+      "intensity": "strong",
+      "pairs": 91,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 91,
+          "median": 28.51,
+          "q25": 8.452,
+          "q75": 61.586,
+          "mad": 23.087,
+          "sign_rate": 0.868,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 91,
+          "median": 0.672,
+          "q25": -0.221,
+          "q75": 1.941,
+          "mad": 1.055,
+          "sign_rate": 0.681,
+          "sign_direction": 1,
+          "p_sign": 0.000705
+        },
+        "f0_range_st": {
+          "n": 91,
+          "median": 2.581,
+          "q25": 0.076,
+          "q75": 5.649,
+          "mad": 3.045,
+          "sign_rate": 0.758,
+          "sign_direction": 1,
+          "p_sign": 0.000001
+        },
+        "intensity_mean_db": {
+          "n": 91,
+          "median": 5.88,
+          "q25": 3.54,
+          "q75": 9.715,
+          "mad": 3.39,
+          "sign_rate": 0.923,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 91,
+          "median": 1.7,
+          "q25": -0.045,
+          "q75": 3.37,
+          "mad": 1.77,
+          "sign_rate": 0.733,
+          "sign_direction": 1,
+          "p_sign": 0.000011
+        },
+        "hnr_mean_db": {
+          "n": 91,
+          "median": -1.4,
+          "q25": -2.78,
+          "q75": -0.045,
+          "mad": 1.42,
+          "sign_rate": 0.747,
+          "sign_direction": -1,
+          "p_sign": 0.000003
+        },
+        "voiced_rate_hz": {
+          "n": 91,
+          "median": 0.063,
+          "q25": -0.169,
+          "q75": 0.425,
+          "mad": 0.267,
+          "sign_rate": 0.549,
+          "sign_direction": 1,
+          "p_sign": 0.401813
+        },
+        "jitter_local_pct": {
+          "n": 91,
+          "median": 0.207,
+          "q25": -0.247,
+          "q75": 0.717,
+          "mad": 0.482,
+          "sign_rate": 0.604,
+          "sign_direction": 1,
+          "p_sign": 0.058574
+        },
+        "shimmer_local_pct": {
+          "n": 91,
+          "median": 0.541,
+          "q25": -1.523,
+          "q75": 1.662,
+          "mad": 1.688,
+          "sign_rate": 0.538,
+          "sign_direction": 1,
+          "p_sign": 0.529602
+        },
+        "alpha_ratio_db": {
+          "n": 91,
+          "median": 0.91,
+          "q25": -1.965,
+          "q75": 3.9,
+          "mad": 2.97,
+          "sign_rate": 0.626,
+          "sign_direction": 1,
+          "p_sign": 0.020584
+        },
+        "hammarberg_db": {
+          "n": 91,
+          "median": 0.47,
+          "q25": -6.1,
+          "q75": 2.75,
+          "mad": 3.97,
+          "sign_rate": 0.527,
+          "sign_direction": 1,
+          "p_sign": 0.675222
+        }
+      }
+    },
+    {
+      "emotion": "fearful",
+      "intensity": "normal",
+      "pairs": 95,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 95,
+          "median": 38.09,
+          "q25": 18.2,
+          "q75": 71.831,
+          "mad": 24.506,
+          "sign_rate": 0.905,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 95,
+          "median": -0.185,
+          "q25": -1.229,
+          "q75": 0.67,
+          "mad": 0.961,
+          "sign_rate": 0.621,
+          "sign_direction": -1,
+          "p_sign": 0.023488
+        },
+        "f0_range_st": {
+          "n": 95,
+          "median": -0.898,
+          "q25": -3.097,
+          "q75": 1.962,
+          "mad": 2.453,
+          "sign_rate": 0.568,
+          "sign_direction": -1,
+          "p_sign": 0.218054
+        },
+        "intensity_mean_db": {
+          "n": 95,
+          "median": 4.61,
+          "q25": 1.33,
+          "q75": 9.13,
+          "mad": 3.9,
+          "sign_rate": 0.832,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 95,
+          "median": 0.95,
+          "q25": -1.135,
+          "q75": 2.705,
+          "mad": 1.84,
+          "sign_rate": 0.611,
+          "sign_direction": 1,
+          "p_sign": 0.039608
+        },
+        "hnr_mean_db": {
+          "n": 95,
+          "median": -0.61,
+          "q25": -2.01,
+          "q75": 0.9,
+          "mad": 1.48,
+          "sign_rate": 0.611,
+          "sign_direction": -1,
+          "p_sign": 0.039608
+        },
+        "voiced_rate_hz": {
+          "n": 95,
+          "median": 0,
+          "q25": -0.201,
+          "q75": 0.309,
+          "mad": 0.26,
+          "sign_rate": 0.505,
+          "sign_direction": 1,
+          "p_sign": 1
+        },
+        "jitter_local_pct": {
+          "n": 95,
+          "median": 0.195,
+          "q25": -0.23,
+          "q75": 0.58,
+          "mad": 0.411,
+          "sign_rate": 0.632,
+          "sign_direction": 1,
+          "p_sign": 0.013379
+        },
+        "shimmer_local_pct": {
+          "n": 95,
+          "median": 0.022,
+          "q25": -1.088,
+          "q75": 1.441,
+          "mad": 1.282,
+          "sign_rate": 0.516,
+          "sign_direction": 1,
+          "p_sign": 0.837556
+        },
+        "alpha_ratio_db": {
+          "n": 95,
+          "median": 0.02,
+          "q25": -2.025,
+          "q75": 1.9,
+          "mad": 1.94,
+          "sign_rate": 0.505,
+          "sign_direction": 1,
+          "p_sign": 1
+        },
+        "hammarberg_db": {
+          "n": 95,
+          "median": 0.59,
+          "q25": -3.19,
+          "q75": 3.315,
+          "mad": 3.16,
+          "sign_rate": 0.6,
+          "sign_direction": 1,
+          "p_sign": 0.064213
+        }
+      }
+    },
+    {
+      "emotion": "fearful",
+      "intensity": "strong",
+      "pairs": 94,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 94,
+          "median": 137.149,
+          "q25": 77.186,
+          "q75": 176.688,
+          "mad": 47.22,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 94,
+          "median": 0.086,
+          "q25": -0.635,
+          "q75": 1.26,
+          "mad": 1.016,
+          "sign_rate": 0.532,
+          "sign_direction": 1,
+          "p_sign": 0.606296
+        },
+        "f0_range_st": {
+          "n": 94,
+          "median": 0.128,
+          "q25": -1.676,
+          "q75": 2.484,
+          "mad": 2.209,
+          "sign_rate": 0.521,
+          "sign_direction": 1,
+          "p_sign": 0.757189
+        },
+        "intensity_mean_db": {
+          "n": 94,
+          "median": 18.52,
+          "q25": 14.705,
+          "q75": 20.968,
+          "mad": 3.365,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 94,
+          "median": 2.15,
+          "q25": 0.518,
+          "q75": 3.94,
+          "mad": 1.725,
+          "sign_rate": 0.787,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "hnr_mean_db": {
+          "n": 94,
+          "median": 0.245,
+          "q25": -1.142,
+          "q75": 1.968,
+          "mad": 1.695,
+          "sign_rate": 0.553,
+          "sign_direction": 1,
+          "p_sign": 0.353328
+        },
+        "voiced_rate_hz": {
+          "n": 94,
+          "median": 0.061,
+          "q25": -0.262,
+          "q75": 0.511,
+          "mad": 0.364,
+          "sign_rate": 0.587,
+          "sign_direction": 1,
+          "p_sign": 0.11737
+        },
+        "jitter_local_pct": {
+          "n": 94,
+          "median": 0.084,
+          "q25": -0.338,
+          "q75": 0.503,
+          "mad": 0.422,
+          "sign_rate": 0.564,
+          "sign_direction": 1,
+          "p_sign": 0.256442
+        },
+        "shimmer_local_pct": {
+          "n": 94,
+          "median": 0.589,
+          "q25": -1.292,
+          "q75": 1.907,
+          "mad": 1.756,
+          "sign_rate": 0.574,
+          "sign_direction": 1,
+          "p_sign": 0.179665
+        },
+        "alpha_ratio_db": {
+          "n": 94,
+          "median": 4.205,
+          "q25": 1.15,
+          "q75": 6.407,
+          "mad": 2.515,
+          "sign_rate": 0.851,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "hammarberg_db": {
+          "n": 94,
+          "median": -3.51,
+          "q25": -6.41,
+          "q75": 0.395,
+          "mad": 3.34,
+          "sign_rate": 0.723,
+          "sign_direction": -1,
+          "p_sign": 0.000017
+        }
+      }
+    },
+    {
+      "emotion": "happy",
+      "intensity": "normal",
+      "pairs": 94,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 94,
+          "median": 21.874,
+          "q25": 8.459,
+          "q75": 46.073,
+          "mad": 16.303,
+          "sign_rate": 0.894,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 94,
+          "median": 0.479,
+          "q25": -0.117,
+          "q75": 1.349,
+          "mad": 0.776,
+          "sign_rate": 0.691,
+          "sign_direction": 1,
+          "p_sign": 0.000262
+        },
+        "f0_range_st": {
+          "n": 94,
+          "median": 1.849,
+          "q25": 0.09,
+          "q75": 3.985,
+          "mad": 2.025,
+          "sign_rate": 0.755,
+          "sign_direction": 1,
+          "p_sign": 0.000001
+        },
+        "intensity_mean_db": {
+          "n": 94,
+          "median": 4.695,
+          "q25": 3.37,
+          "q75": 7.055,
+          "mad": 1.79,
+          "sign_rate": 0.979,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 94,
+          "median": -0.135,
+          "q25": -1.662,
+          "q75": 1.605,
+          "mad": 1.625,
+          "sign_rate": 0.511,
+          "sign_direction": -1,
+          "p_sign": 0.917923
+        },
+        "hnr_mean_db": {
+          "n": 94,
+          "median": -0.595,
+          "q25": -1.447,
+          "q75": 0.745,
+          "mad": 1.13,
+          "sign_rate": 0.628,
+          "sign_direction": -1,
+          "p_sign": 0.01721
+        },
+        "voiced_rate_hz": {
+          "n": 94,
+          "median": -0.103,
+          "q25": -0.309,
+          "q75": 0.127,
+          "mad": 0.21,
+          "sign_rate": 0.66,
+          "sign_direction": -1,
+          "p_sign": 0.002587
+        },
+        "jitter_local_pct": {
+          "n": 94,
+          "median": -0.043,
+          "q25": -0.375,
+          "q75": 0.596,
+          "mad": 0.47,
+          "sign_rate": 0.521,
+          "sign_direction": -1,
+          "p_sign": 0.757189
+        },
+        "shimmer_local_pct": {
+          "n": 94,
+          "median": 0.529,
+          "q25": -0.624,
+          "q75": 1.499,
+          "mad": 1.083,
+          "sign_rate": 0.585,
+          "sign_direction": 1,
+          "p_sign": 0.121371
+        },
+        "alpha_ratio_db": {
+          "n": 94,
+          "median": 1.47,
+          "q25": -0.022,
+          "q75": 3.232,
+          "mad": 1.575,
+          "sign_rate": 0.742,
+          "sign_direction": 1,
+          "p_sign": 0.000003
+        },
+        "hammarberg_db": {
+          "n": 94,
+          "median": -1.72,
+          "q25": -4.508,
+          "q75": 1.797,
+          "mad": 3.14,
+          "sign_rate": 0.638,
+          "sign_direction": -1,
+          "p_sign": 0.009548
+        }
+      }
+    },
+    {
+      "emotion": "happy",
+      "intensity": "strong",
+      "pairs": 92,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 92,
+          "median": 97.045,
+          "q25": 63.383,
+          "q75": 131.312,
+          "mad": 34.994,
+          "sign_rate": 0.989,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 92,
+          "median": 0.984,
+          "q25": 0.09,
+          "q75": 2.013,
+          "mad": 0.963,
+          "sign_rate": 0.783,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_range_st": {
+          "n": 92,
+          "median": 2.82,
+          "q25": 0.576,
+          "q75": 5.707,
+          "mad": 2.455,
+          "sign_rate": 0.815,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_mean_db": {
+          "n": 92,
+          "median": 13.74,
+          "q25": 10.743,
+          "q75": 17.865,
+          "mad": 3.785,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 92,
+          "median": 1.06,
+          "q25": -0.842,
+          "q75": 2.575,
+          "mad": 1.855,
+          "sign_rate": 0.637,
+          "sign_direction": 1,
+          "p_sign": 0.011456
+        },
+        "hnr_mean_db": {
+          "n": 92,
+          "median": 0.255,
+          "q25": -1.27,
+          "q75": 1.442,
+          "mad": 1.49,
+          "sign_rate": 0.522,
+          "sign_direction": 1,
+          "p_sign": 0.754652
+        },
+        "voiced_rate_hz": {
+          "n": 92,
+          "median": -0.058,
+          "q25": -0.333,
+          "q75": 0.324,
+          "mad": 0.302,
+          "sign_rate": 0.511,
+          "sign_direction": -1,
+          "p_sign": 0.917041
+        },
+        "jitter_local_pct": {
+          "n": 92,
+          "median": -0.119,
+          "q25": -0.539,
+          "q75": 0.377,
+          "mad": 0.453,
+          "sign_rate": 0.554,
+          "sign_direction": -1,
+          "p_sign": 0.348141
+        },
+        "shimmer_local_pct": {
+          "n": 92,
+          "median": 0.492,
+          "q25": -1.141,
+          "q75": 1.715,
+          "mad": 1.461,
+          "sign_rate": 0.543,
+          "sign_direction": 1,
+          "p_sign": 0.465707
+        },
+        "alpha_ratio_db": {
+          "n": 92,
+          "median": 3.78,
+          "q25": 1.663,
+          "q75": 6.402,
+          "mad": 2.245,
+          "sign_rate": 0.826,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "hammarberg_db": {
+          "n": 92,
+          "median": -3.24,
+          "q25": -7.103,
+          "q75": 1.018,
+          "mad": 4.165,
+          "sign_rate": 0.696,
+          "sign_direction": -1,
+          "p_sign": 0.000223
+        }
+      }
+    },
+    {
+      "emotion": "sad",
+      "intensity": "normal",
+      "pairs": 93,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 93,
+          "median": 0.341,
+          "q25": -12.406,
+          "q75": 10.186,
+          "mad": 11.562,
+          "sign_rate": 0.505,
+          "sign_direction": 1,
+          "p_sign": 1
+        },
+        "f0_std_st": {
+          "n": 93,
+          "median": -0.308,
+          "q25": -0.979,
+          "q75": 0.665,
+          "mad": 0.792,
+          "sign_rate": 0.656,
+          "sign_direction": -1,
+          "p_sign": 0.003462
+        },
+        "f0_range_st": {
+          "n": 93,
+          "median": -1.329,
+          "q25": -3.017,
+          "q75": 0.48,
+          "mad": 1.809,
+          "sign_rate": 0.667,
+          "sign_direction": -1,
+          "p_sign": 0.001713
+        },
+        "intensity_mean_db": {
+          "n": 93,
+          "median": -2.61,
+          "q25": -5.3,
+          "q75": 0.84,
+          "mad": 2.81,
+          "sign_rate": 0.699,
+          "sign_direction": -1,
+          "p_sign": 0.000158
+        },
+        "intensity_range_db": {
+          "n": 93,
+          "median": 0.82,
+          "q25": -0.88,
+          "q75": 2.18,
+          "mad": 1.65,
+          "sign_rate": 0.634,
+          "sign_direction": 1,
+          "p_sign": 0.012401
+        },
+        "hnr_mean_db": {
+          "n": 93,
+          "median": -0.01,
+          "q25": -1.19,
+          "q75": 0.99,
+          "mad": 1.04,
+          "sign_rate": 0.511,
+          "sign_direction": -1,
+          "p_sign": 0.917041
+        },
+        "voiced_rate_hz": {
+          "n": 93,
+          "median": 0.034,
+          "q25": -0.259,
+          "q75": 0.297,
+          "mad": 0.272,
+          "sign_rate": 0.543,
+          "sign_direction": 1,
+          "p_sign": 0.465707
+        },
+        "jitter_local_pct": {
+          "n": 93,
+          "median": 0.068,
+          "q25": -0.385,
+          "q75": 0.477,
+          "mad": 0.453,
+          "sign_rate": 0.565,
+          "sign_direction": 1,
+          "p_sign": 0.251322
+        },
+        "shimmer_local_pct": {
+          "n": 93,
+          "median": -0.389,
+          "q25": -1.607,
+          "q75": 0.964,
+          "mad": 1.329,
+          "sign_rate": 0.602,
+          "sign_direction": -1,
+          "p_sign": 0.061386
+        },
+        "alpha_ratio_db": {
+          "n": 93,
+          "median": -1.24,
+          "q25": -2.56,
+          "q75": 0.66,
+          "mad": 1.66,
+          "sign_rate": 0.696,
+          "sign_direction": -1,
+          "p_sign": 0.000223
+        },
+        "hammarberg_db": {
+          "n": 93,
+          "median": 1.38,
+          "q25": -1.69,
+          "q75": 4.76,
+          "mad": 3.24,
+          "sign_rate": 0.559,
+          "sign_direction": 1,
+          "p_sign": 0.299732
+        }
+      }
+    },
+    {
+      "emotion": "sad",
+      "intensity": "strong",
+      "pairs": 92,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 92,
+          "median": 45.851,
+          "q25": 26.854,
+          "q75": 75.154,
+          "mad": 26.32,
+          "sign_rate": 0.967,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 92,
+          "median": 0.389,
+          "q25": -0.214,
+          "q75": 1.534,
+          "mad": 0.835,
+          "sign_rate": 0.685,
+          "sign_direction": 1,
+          "p_sign": 0.000509
+        },
+        "f0_range_st": {
+          "n": 92,
+          "median": 1.184,
+          "q25": -0.631,
+          "q75": 4.458,
+          "mad": 2.576,
+          "sign_rate": 0.696,
+          "sign_direction": 1,
+          "p_sign": 0.000223
+        },
+        "intensity_mean_db": {
+          "n": 92,
+          "median": 4.285,
+          "q25": 0.848,
+          "q75": 8.96,
+          "mad": 4.345,
+          "sign_rate": 0.783,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 92,
+          "median": 1.45,
+          "q25": 0.085,
+          "q75": 3.087,
+          "mad": 1.565,
+          "sign_rate": 0.75,
+          "sign_direction": 1,
+          "p_sign": 0.000002
+        },
+        "hnr_mean_db": {
+          "n": 92,
+          "median": -0.155,
+          "q25": -1.748,
+          "q75": 1.492,
+          "mad": 1.65,
+          "sign_rate": 0.543,
+          "sign_direction": -1,
+          "p_sign": 0.465707
+        },
+        "voiced_rate_hz": {
+          "n": 92,
+          "median": 0.233,
+          "q25": -0.119,
+          "q75": 0.554,
+          "mad": 0.346,
+          "sign_rate": 0.681,
+          "sign_direction": 1,
+          "p_sign": 0.000705
+        },
+        "jitter_local_pct": {
+          "n": 92,
+          "median": 0.236,
+          "q25": -0.144,
+          "q75": 0.603,
+          "mad": 0.382,
+          "sign_rate": 0.674,
+          "sign_direction": 1,
+          "p_sign": 0.001111
+        },
+        "shimmer_local_pct": {
+          "n": 92,
+          "median": 0.674,
+          "q25": -1.142,
+          "q75": 2.516,
+          "mad": 1.846,
+          "sign_rate": 0.587,
+          "sign_direction": 1,
+          "p_sign": 0.11737
+        },
+        "alpha_ratio_db": {
+          "n": 92,
+          "median": 0.645,
+          "q25": -1.26,
+          "q75": 2.088,
+          "mad": 1.755,
+          "sign_rate": 0.587,
+          "sign_direction": 1,
+          "p_sign": 0.11737
+        },
+        "hammarberg_db": {
+          "n": 92,
+          "median": -0.14,
+          "q25": -4.165,
+          "q75": 4.898,
+          "mad": 4.25,
+          "sign_rate": 0.5,
+          "sign_direction": 0,
+          "p_sign": 1
+        }
+      }
+    },
+    {
+      "emotion": "surprised",
+      "intensity": "normal",
+      "pairs": 95,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 95,
+          "median": 47.194,
+          "q25": 24.837,
+          "q75": 80.913,
+          "mad": 26.134,
+          "sign_rate": 0.968,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 95,
+          "median": 1.842,
+          "q25": 0.942,
+          "q75": 2.452,
+          "mad": 0.819,
+          "sign_rate": 0.853,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_range_st": {
+          "n": 95,
+          "median": 5.488,
+          "q25": 2.794,
+          "q75": 8.621,
+          "mad": 3.077,
+          "sign_rate": 0.905,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_mean_db": {
+          "n": 95,
+          "median": 5.27,
+          "q25": 2.72,
+          "q75": 7.85,
+          "mad": 2.58,
+          "sign_rate": 0.958,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 95,
+          "median": -0.47,
+          "q25": -2.005,
+          "q75": 1.49,
+          "mad": 1.88,
+          "sign_rate": 0.579,
+          "sign_direction": -1,
+          "p_sign": 0.150518
+        },
+        "hnr_mean_db": {
+          "n": 95,
+          "median": -2.33,
+          "q25": -3.445,
+          "q75": -1.13,
+          "mad": 1.18,
+          "sign_rate": 0.874,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "voiced_rate_hz": {
+          "n": 95,
+          "median": 0.064,
+          "q25": -0.203,
+          "q75": 0.348,
+          "mad": 0.278,
+          "sign_rate": 0.579,
+          "sign_direction": 1,
+          "p_sign": 0.150518
+        },
+        "jitter_local_pct": {
+          "n": 95,
+          "median": 0.598,
+          "q25": 0.105,
+          "q75": 0.991,
+          "mad": 0.447,
+          "sign_rate": 0.789,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "shimmer_local_pct": {
+          "n": 95,
+          "median": 2.227,
+          "q25": 1.056,
+          "q75": 3.312,
+          "mad": 1.12,
+          "sign_rate": 0.895,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "alpha_ratio_db": {
+          "n": 95,
+          "median": 0.29,
+          "q25": -0.605,
+          "q75": 2.195,
+          "mad": 1.48,
+          "sign_rate": 0.558,
+          "sign_direction": 1,
+          "p_sign": 0.304885
+        },
+        "hammarberg_db": {
+          "n": 95,
+          "median": -0.26,
+          "q25": -2.91,
+          "q75": 2.505,
+          "mad": 2.72,
+          "sign_rate": 0.537,
+          "sign_direction": -1,
+          "p_sign": 0.538394
+        }
+      }
+    },
+    {
+      "emotion": "surprised",
+      "intensity": "strong",
+      "pairs": 93,
+      "per_feature": {
+        "f0_median_hz": {
+          "n": 93,
+          "median": 86.853,
+          "q25": 45.359,
+          "q75": 113.71,
+          "mad": 36.412,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_std_st": {
+          "n": 93,
+          "median": 1.709,
+          "q25": 0.745,
+          "q75": 2.483,
+          "mad": 0.878,
+          "sign_rate": 0.892,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "f0_range_st": {
+          "n": 93,
+          "median": 5.432,
+          "q25": 2.338,
+          "q75": 8.017,
+          "mad": 3.086,
+          "sign_rate": 0.914,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_mean_db": {
+          "n": 93,
+          "median": 10.36,
+          "q25": 8.32,
+          "q75": 12.04,
+          "mad": 1.95,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "intensity_range_db": {
+          "n": 93,
+          "median": 0.55,
+          "q25": -1.45,
+          "q75": 1.94,
+          "mad": 1.76,
+          "sign_rate": 0.57,
+          "sign_direction": 1,
+          "p_sign": 0.213153
+        },
+        "hnr_mean_db": {
+          "n": 93,
+          "median": -2.33,
+          "q25": -3.41,
+          "q75": -1.09,
+          "mad": 1.13,
+          "sign_rate": 0.882,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "voiced_rate_hz": {
+          "n": 93,
+          "median": 0.204,
+          "q25": 0,
+          "q75": 0.516,
+          "mad": 0.301,
+          "sign_rate": 0.747,
+          "sign_direction": 1,
+          "p_sign": 0.000003
+        },
+        "jitter_local_pct": {
+          "n": 93,
+          "median": 0.689,
+          "q25": 0.259,
+          "q75": 1.106,
+          "mad": 0.43,
+          "sign_rate": 0.849,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "shimmer_local_pct": {
+          "n": 93,
+          "median": 2.128,
+          "q25": 0.363,
+          "q75": 3.403,
+          "mad": 1.587,
+          "sign_rate": 0.806,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "alpha_ratio_db": {
+          "n": 93,
+          "median": 1.97,
+          "q25": -0.04,
+          "q75": 3.5,
+          "mad": 1.68,
+          "sign_rate": 0.742,
+          "sign_direction": 1,
+          "p_sign": 0.000003
+        },
+        "hammarberg_db": {
+          "n": 93,
+          "median": -1,
+          "q25": -4.27,
+          "q75": 1.09,
+          "mad": 2.62,
+          "sign_rate": 0.645,
+          "sign_direction": -1,
+          "p_sign": 0.006695
+        }
+      }
+    }
+  ],
+  "limits": [
+    "이 표는 **크기의 출처**일 뿐 게이트 임계가 아니다. 임계로 승격하려면 사람 청취 보정이 남는다(D-02).",
+    "언어가 다르다. 각성 지표는 언어를 비교적 덜 타지만 정서가는 그렇지 않다 — 이 표도 각성만 믿는다.",
+    "affectionate·wistful은 표준 감정 범주가 아니라 어느 코퍼스에도 없다. 인접 감정으로 대리하지 않고 비워 둔다.",
+    "연기된 감정이지 자연 발화가 아니다. 배우는 감정을 과장하는 경향이 있어 크기가 상한 쪽으로 치우칠 수 있다.",
+    "음원은 재배포하지 않는다. 이 파일에 담긴 것은 측정 수치와 출처뿐이다."
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "set_name": "smoke",
+  "voice_actor_name": "smoke",
+  "fish": {
+    "tts_endpoint": "https://api.fish.audio/v1/tts",
+    "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+    "model": "s2.1-pro-free",
+    "tts_defaults": {
+      "temperature": 0.7,
+      "top_p": 0.7,
+      "prosody": {
+        "speed": 1,
+        "volume": 0,
+        "normalize_loudness": true
+      },
+      "chunk_length": 300,
+      "normalize": true,
+      "format": "mp3",
+      "sample_rate": 44100,
+      "mp3_bitrate": 128,
+      "latency": "normal",
+      "max_new_tokens": 1024,
+      "repetition_penalty": 1.2,
+      "min_chunk_length": 50,
+      "condition_on_previous_chunks": true,
+      "early_stop_threshold": 1
+    }
+  },
+  "calibration": {
+    "language": "ja",
+    "sort_by": "task_count",
+    "voice_count": 3,
+    "lines_per_emotion": 1,
+    "diff_pair_count": 30,
+    "seed": 20260807,
+    "margin": 0.05,
+    "sigma_mult": 3
+  },
+  "voice_design": {
+    "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+    "language": "ko",
+    "n": 2,
+    "rounds_cap": 1,
+    "seed": 20260807
+  },
+  "base": {
+    "script_file": "assets/emotion-coverage-script.txt",
+    "clip_count": 3,
+    "lines_per_clip": 2,
+    "centroid_line_count": 3,
+    "reanchor_margin": 0.02
+  },
+  "output_file": "generation/artifacts/emotion-voices.smoke.json",
+  "emotion_loop": {
+    "script_file": "assets/emotion-script-ko.json",
+    "validation_file": "assets/validation-script-ko.txt",
+    "signature_file": "assets/emotion-signature-texts.1ai.json",
+    "target_clips": 2,
+    "target_seconds": 20,
+    "min_clip_seconds": 4,
+    "per_emotion_tts_cap": 6,
+    "final_gate_min_delta": 0.03,
+    "clone_max_seconds": 60,
+    "reclone_retries": 0,
+    "acceptance_evidence": false,
+    "auto_stress_reps": 0
+  },
+  "embedding": {
+    "min_clip_seconds_embed": 1.5
+  },
+  "budget": {
+    "tts_calls": 60,
+    "voice_design_requests": 1,
+    "model_creates": 7
+  }
+}

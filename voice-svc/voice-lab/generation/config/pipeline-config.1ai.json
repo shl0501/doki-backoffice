@@ -1,0 +1,82 @@
+{
+  "set_name": "1ai",
+  "voice_actor_name": "1-ai",
+  "fish": {
+    "tts_endpoint": "https://api.fish.audio/v1/tts",
+    "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+    "model": "s2.1-pro-free",
+    "tts_defaults": {
+      "temperature": 0.7,
+      "top_p": 0.7,
+      "prosody": {
+        "speed": 1,
+        "volume": 0,
+        "normalize_loudness": true
+      },
+      "chunk_length": 300,
+      "normalize": true,
+      "format": "mp3",
+      "sample_rate": 44100,
+      "mp3_bitrate": 128,
+      "latency": "normal",
+      "max_new_tokens": 1024,
+      "repetition_penalty": 1.2,
+      "min_chunk_length": 50,
+      "condition_on_previous_chunks": true,
+      "early_stop_threshold": 1
+    }
+  },
+  "calibration": {
+    "language": "ja",
+    "sort_by": "task_count",
+    "voice_count": 8,
+    "lines_per_emotion": 2,
+    "diff_pair_count": 400,
+    "seed": 20260807,
+    "margin": 0.05,
+    "sigma_mult": 3
+  },
+  "voice_design": {
+    "instruction": "",
+    "language": "ko",
+    "n": 4,
+    "rounds_cap": 3,
+    "seed": 20260807
+  },
+  "base": {
+    "reference_id": "124422217cc34d65ba068c15495a8044",
+    "script_file": "assets/emotion-coverage-script.txt",
+    "clip_count": 10,
+    "lines_per_clip": 2,
+    "centroid_line_count": 6,
+    "reanchor_margin": 0.02
+  },
+  "output_file": "generation/artifacts/emotion-voices.1ai.json",
+  "emotion_loop": {
+    "script_file": "assets/emotion-script-ko.json",
+    "validation_file": "assets/validation-script-ko.txt",
+    "signature_file": "assets/emotion-signature-texts.1ai.json",
+    "title_template": "1-ai-{title_ko}{version}",
+    "visibility": "public",
+    "target_clips": 16,
+    "target_seconds": 80,
+    "min_clip_seconds": 5,
+    "per_emotion_tts_cap": 64,
+    "final_gate_min_delta": 0.03,
+    "clone_max_seconds": 120,
+    "reclone_retries": 1,
+    "emotion_gate": {
+      "enabled": true
+    },
+    "acceptance_evidence": true,
+    "auto_stress_reps": 10
+  },
+  "embedding": {
+    "min_clip_seconds_embed": 1.5
+  },
+  "budget": {
+    "tts_calls": 2000,
+    "voice_design_requests": 3,
+    "model_creates": 40
+  }
+}

@@ -1,0 +1,981 @@
+{
+  "tool": "validate-emotion-dims",
+  "decision": "D-49",
+  "generated_at": "2026-08-13T03:17:07.145Z",
+  "corpus": {
+    "id": "ravdess",
+    "language": "en",
+    "license": "CC BY-NC-SA 4.0",
+    "source": "https://zenodo.org/records/1188976",
+    "note": "배우 24명이 고정된 두 문장을 8감정 2강도로 연기. 병렬 수록."
+  },
+  "our_voices_used": false,
+  "archive_used": false,
+  "method": {
+    "model": "audeering/wav2vec2-large-robust-12-ft-emotion-msp-dim (emotion_embed.py dims)",
+    "unit": "같은 배우·같은 문장·같은 회차에서 (감정 − 중립)의 dims 차이",
+    "why_not_absolute": "모델 고정 편향 — 절대값으로는 angry가 가장 긍정적으로 나온다 (docs/emotion/audio-probe.md §5)",
+    "statistic": "중앙값·부호 일치율·두쪽 정확 부호검정 (기준표와 같은 자루)",
+    "judged_on": "강도 통합(pooled) 짝 — 뒤집힘 검사만 강도별 버킷"
+  },
+  "criteria_preregistered": {
+    "min_sign_rate": 0.7,
+    "max_p": 0.01,
+    "rules": [
+      {
+        "dimension": "dominance",
+        "emotion": "angry",
+        "direction": 1
+      },
+      {
+        "dimension": "dominance",
+        "emotion": "fearful",
+        "direction": -1
+      },
+      {
+        "dimension": "valence",
+        "emotion": "happy",
+        "direction": 1
+      },
+      {
+        "dimension": "valence",
+        "emotion": "angry",
+        "direction": -1
+      },
+      {
+        "dimension": "valence",
+        "emotion": "sad",
+        "direction": -1
+      },
+      {
+        "dimension": "valence",
+        "emotion": "fearful",
+        "direction": -1
+      }
+    ]
+  },
+  "counts": {
+    "wav_found": 1440,
+    "skipped_files": 0,
+    "neutral_anchors": 96,
+    "pairs": 1344,
+    "unpaired": 0,
+    "measured": 1440
+  },
+  "pooled": [
+    {
+      "emotion": "angry",
+      "intensity": null,
+      "pairs": 192,
+      "per_feature": {
+        "arousal": {
+          "n": 192,
+          "median": 0.315,
+          "q25": 0.191,
+          "q75": 0.42,
+          "mad": 0.117,
+          "sign_rate": 0.99,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 192,
+          "median": 0.236,
+          "q25": 0.145,
+          "q75": 0.321,
+          "mad": 0.088,
+          "sign_rate": 0.99,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 192,
+          "median": -0.137,
+          "q25": -0.193,
+          "q75": -0.075,
+          "mad": 0.058,
+          "sign_rate": 0.943,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "calm",
+      "intensity": null,
+      "pairs": 192,
+      "per_feature": {
+        "arousal": {
+          "n": 192,
+          "median": -0.087,
+          "q25": -0.127,
+          "q75": -0.045,
+          "mad": 0.042,
+          "sign_rate": 0.922,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 192,
+          "median": -0.071,
+          "q25": -0.102,
+          "q75": -0.039,
+          "mad": 0.031,
+          "sign_rate": 0.922,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 192,
+          "median": -0.018,
+          "q25": -0.04,
+          "q75": 0.005,
+          "mad": 0.023,
+          "sign_rate": 0.677,
+          "sign_direction": -1,
+          "p_sign": 0.000001
+        }
+      }
+    },
+    {
+      "emotion": "disgust",
+      "intensity": null,
+      "pairs": 192,
+      "per_feature": {
+        "arousal": {
+          "n": 192,
+          "median": 0.13,
+          "q25": 0.051,
+          "q75": 0.199,
+          "mad": 0.074,
+          "sign_rate": 0.896,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 192,
+          "median": 0.088,
+          "q25": 0.02,
+          "q75": 0.14,
+          "mad": 0.06,
+          "sign_rate": 0.839,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 192,
+          "median": -0.079,
+          "q25": -0.122,
+          "q75": -0.043,
+          "mad": 0.039,
+          "sign_rate": 0.911,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "fearful",
+      "intensity": null,
+      "pairs": 192,
+      "per_feature": {
+        "arousal": {
+          "n": 192,
+          "median": 0.219,
+          "q25": 0.106,
+          "q75": 0.358,
+          "mad": 0.124,
+          "sign_rate": 0.917,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 192,
+          "median": 0.138,
+          "q25": 0.056,
+          "q75": 0.215,
+          "mad": 0.081,
+          "sign_rate": 0.875,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 192,
+          "median": -0.064,
+          "q25": -0.121,
+          "q75": -0.008,
+          "mad": 0.057,
+          "sign_rate": 0.766,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "happy",
+      "intensity": null,
+      "pairs": 192,
+      "per_feature": {
+        "arousal": {
+          "n": 192,
+          "median": 0.176,
+          "q25": 0.104,
+          "q75": 0.276,
+          "mad": 0.084,
+          "sign_rate": 0.979,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 192,
+          "median": 0.118,
+          "q25": 0.066,
+          "q75": 0.192,
+          "mad": 0.062,
+          "sign_rate": 0.953,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 192,
+          "median": -0.007,
+          "q25": -0.067,
+          "q75": 0.024,
+          "mad": 0.042,
+          "sign_rate": 0.542,
+          "sign_direction": -1,
+          "p_sign": 0.278982
+        }
+      }
+    },
+    {
+      "emotion": "sad",
+      "intensity": null,
+      "pairs": 192,
+      "per_feature": {
+        "arousal": {
+          "n": 192,
+          "median": -0.005,
+          "q25": -0.079,
+          "q75": 0.111,
+          "mad": 0.087,
+          "sign_rate": 0.516,
+          "sign_direction": -1,
+          "p_sign": 0.718319
+        },
+        "dominance": {
+          "n": 192,
+          "median": -0.019,
+          "q25": -0.072,
+          "q75": 0.059,
+          "mad": 0.062,
+          "sign_rate": 0.578,
+          "sign_direction": -1,
+          "p_sign": 0.036083
+        },
+        "valence": {
+          "n": 192,
+          "median": -0.035,
+          "q25": -0.063,
+          "q75": 0.003,
+          "mad": 0.035,
+          "sign_rate": 0.724,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "surprised",
+      "intensity": null,
+      "pairs": 192,
+      "per_feature": {
+        "arousal": {
+          "n": 192,
+          "median": 0.237,
+          "q25": 0.158,
+          "q75": 0.303,
+          "mad": 0.068,
+          "sign_rate": 0.995,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 192,
+          "median": 0.167,
+          "q25": 0.109,
+          "q75": 0.21,
+          "mad": 0.051,
+          "sign_rate": 0.995,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 192,
+          "median": -0.033,
+          "q25": -0.08,
+          "q75": 0.019,
+          "mad": 0.05,
+          "sign_rate": 0.661,
+          "sign_direction": -1,
+          "p_sign": 0.000009
+        }
+      }
+    }
+  ],
+  "by_intensity": [
+    {
+      "emotion": "angry",
+      "intensity": "normal",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.192,
+          "q25": 0.128,
+          "q75": 0.252,
+          "mad": 0.063,
+          "sign_rate": 0.979,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.147,
+          "q25": 0.1,
+          "q75": 0.191,
+          "mad": 0.046,
+          "sign_rate": 0.979,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.084,
+          "q25": -0.129,
+          "q75": -0.045,
+          "mad": 0.042,
+          "sign_rate": 0.885,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "angry",
+      "intensity": "strong",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.418,
+          "q25": 0.358,
+          "q75": 0.499,
+          "mad": 0.068,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.319,
+          "q25": 0.255,
+          "q75": 0.382,
+          "mad": 0.064,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.188,
+          "q25": -0.23,
+          "q75": -0.147,
+          "mad": 0.042,
+          "sign_rate": 1,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "calm",
+      "intensity": "normal",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": -0.07,
+          "q25": -0.108,
+          "q75": -0.028,
+          "mad": 0.041,
+          "sign_rate": 0.865,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": -0.057,
+          "q25": -0.088,
+          "q75": -0.021,
+          "mad": 0.035,
+          "sign_rate": 0.875,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.008,
+          "q25": -0.034,
+          "q75": 0.01,
+          "mad": 0.024,
+          "sign_rate": 0.615,
+          "sign_direction": -1,
+          "p_sign": 0.031548
+        }
+      }
+    },
+    {
+      "emotion": "calm",
+      "intensity": "strong",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": -0.103,
+          "q25": -0.142,
+          "q75": -0.06,
+          "mad": 0.042,
+          "sign_rate": 0.979,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": -0.084,
+          "q25": -0.115,
+          "q75": -0.06,
+          "mad": 0.029,
+          "sign_rate": 0.969,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.022,
+          "q25": -0.046,
+          "q75": 0.001,
+          "mad": 0.024,
+          "sign_rate": 0.74,
+          "sign_direction": -1,
+          "p_sign": 0.000003
+        }
+      }
+    },
+    {
+      "emotion": "disgust",
+      "intensity": "normal",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.078,
+          "q25": 0.015,
+          "q75": 0.152,
+          "mad": 0.069,
+          "sign_rate": 0.813,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.058,
+          "q25": 0.002,
+          "q75": 0.113,
+          "mad": 0.055,
+          "sign_rate": 0.76,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.062,
+          "q25": -0.096,
+          "q75": -0.022,
+          "mad": 0.039,
+          "sign_rate": 0.854,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "disgust",
+      "intensity": "strong",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.169,
+          "q25": 0.083,
+          "q75": 0.249,
+          "mad": 0.085,
+          "sign_rate": 0.979,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.112,
+          "q25": 0.056,
+          "q75": 0.171,
+          "mad": 0.058,
+          "sign_rate": 0.917,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.099,
+          "q25": -0.145,
+          "q75": -0.054,
+          "mad": 0.046,
+          "sign_rate": 0.969,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "fearful",
+      "intensity": "normal",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.111,
+          "q25": 0.04,
+          "q75": 0.18,
+          "mad": 0.071,
+          "sign_rate": 0.833,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.059,
+          "q25": 0.007,
+          "q75": 0.116,
+          "mad": 0.058,
+          "sign_rate": 0.75,
+          "sign_direction": 1,
+          "p_sign": 0.000001
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.055,
+          "q25": -0.102,
+          "q75": -0.008,
+          "mad": 0.047,
+          "sign_rate": 0.771,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "fearful",
+      "intensity": "strong",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.357,
+          "q25": 0.293,
+          "q75": 0.428,
+          "mad": 0.069,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.214,
+          "q25": 0.169,
+          "q75": 0.28,
+          "mad": 0.053,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.076,
+          "q25": -0.151,
+          "q75": -0.006,
+          "mad": 0.074,
+          "sign_rate": 0.76,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "happy",
+      "intensity": "normal",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.103,
+          "q25": 0.058,
+          "q75": 0.156,
+          "mad": 0.049,
+          "sign_rate": 0.958,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.067,
+          "q25": 0.035,
+          "q75": 0.103,
+          "mad": 0.035,
+          "sign_rate": 0.906,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": 0.005,
+          "q25": -0.022,
+          "q75": 0.024,
+          "mad": 0.02,
+          "sign_rate": 0.563,
+          "sign_direction": 1,
+          "p_sign": 0.261469
+        }
+      }
+    },
+    {
+      "emotion": "happy",
+      "intensity": "strong",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.275,
+          "q25": 0.208,
+          "q75": 0.366,
+          "mad": 0.081,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.189,
+          "q25": 0.135,
+          "q75": 0.249,
+          "mad": 0.06,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.042,
+          "q25": -0.111,
+          "q75": 0.026,
+          "mad": 0.07,
+          "sign_rate": 0.646,
+          "sign_direction": -1,
+          "p_sign": 0.005573
+        }
+      }
+    },
+    {
+      "emotion": "sad",
+      "intensity": "normal",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": -0.048,
+          "q25": -0.114,
+          "q75": -0.005,
+          "mad": 0.054,
+          "sign_rate": 0.771,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": -0.046,
+          "q25": -0.093,
+          "q75": -0.01,
+          "mad": 0.043,
+          "sign_rate": 0.802,
+          "sign_direction": -1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.04,
+          "q25": -0.06,
+          "q75": -0.007,
+          "mad": 0.025,
+          "sign_rate": 0.833,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    },
+    {
+      "emotion": "sad",
+      "intensity": "strong",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.103,
+          "q25": -0.015,
+          "q75": 0.228,
+          "mad": 0.123,
+          "sign_rate": 0.74,
+          "sign_direction": 1,
+          "p_sign": 0.000003
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.046,
+          "q25": -0.03,
+          "q75": 0.127,
+          "mad": 0.079,
+          "sign_rate": 0.646,
+          "sign_direction": 1,
+          "p_sign": 0.005573
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.031,
+          "q25": -0.073,
+          "q75": 0.041,
+          "mad": 0.055,
+          "sign_rate": 0.615,
+          "sign_direction": -1,
+          "p_sign": 0.031548
+        }
+      }
+    },
+    {
+      "emotion": "surprised",
+      "intensity": "normal",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.19,
+          "q25": 0.125,
+          "q75": 0.246,
+          "mad": 0.064,
+          "sign_rate": 0.99,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.133,
+          "q25": 0.082,
+          "q75": 0.179,
+          "mad": 0.05,
+          "sign_rate": 0.99,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.004,
+          "q25": -0.045,
+          "q75": 0.037,
+          "mad": 0.042,
+          "sign_rate": 0.531,
+          "sign_direction": -1,
+          "p_sign": 0.610068
+        }
+      }
+    },
+    {
+      "emotion": "surprised",
+      "intensity": "strong",
+      "pairs": 96,
+      "per_feature": {
+        "arousal": {
+          "n": 96,
+          "median": 0.282,
+          "q25": 0.232,
+          "q75": 0.332,
+          "mad": 0.05,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "dominance": {
+          "n": 96,
+          "median": 0.193,
+          "q25": 0.157,
+          "q75": 0.243,
+          "mad": 0.042,
+          "sign_rate": 1,
+          "sign_direction": 1,
+          "p_sign": 0
+        },
+        "valence": {
+          "n": 96,
+          "median": -0.063,
+          "q25": -0.096,
+          "q75": -0.019,
+          "mad": 0.043,
+          "sign_rate": 0.792,
+          "sign_direction": -1,
+          "p_sign": 0
+        }
+      }
+    }
+  ],
+  "judgment": {
+    "per_rule": [
+      {
+        "dimension": "dominance",
+        "emotion": "angry",
+        "direction": 1,
+        "passed": true,
+        "checks": {
+          "direction": true,
+          "sign_rate": true,
+          "p": true,
+          "no_flip": true
+        },
+        "n": 192,
+        "sign_rate": 0.99,
+        "sign_direction": 1,
+        "p_sign": 0,
+        "median": 0.236,
+        "flipped": false
+      },
+      {
+        "dimension": "dominance",
+        "emotion": "fearful",
+        "direction": -1,
+        "passed": false,
+        "checks": {
+          "direction": false,
+          "sign_rate": true,
+          "p": true,
+          "no_flip": true
+        },
+        "n": 192,
+        "sign_rate": 0.875,
+        "sign_direction": 1,
+        "p_sign": 0,
+        "median": 0.138,
+        "flipped": false
+      },
+      {
+        "dimension": "valence",
+        "emotion": "happy",
+        "direction": 1,
+        "passed": false,
+        "checks": {
+          "direction": false,
+          "sign_rate": false,
+          "p": false,
+          "no_flip": false
+        },
+        "n": 192,
+        "sign_rate": 0.542,
+        "sign_direction": -1,
+        "p_sign": 0.278982,
+        "median": -0.007,
+        "flipped": true
+      },
+      {
+        "dimension": "valence",
+        "emotion": "angry",
+        "direction": -1,
+        "passed": true,
+        "checks": {
+          "direction": true,
+          "sign_rate": true,
+          "p": true,
+          "no_flip": true
+        },
+        "n": 192,
+        "sign_rate": 0.943,
+        "sign_direction": -1,
+        "p_sign": 0,
+        "median": -0.137,
+        "flipped": false
+      },
+      {
+        "dimension": "valence",
+        "emotion": "sad",
+        "direction": -1,
+        "passed": true,
+        "checks": {
+          "direction": true,
+          "sign_rate": true,
+          "p": true,
+          "no_flip": true
+        },
+        "n": 192,
+        "sign_rate": 0.724,
+        "sign_direction": -1,
+        "p_sign": 0,
+        "median": -0.035,
+        "flipped": false
+      },
+      {
+        "dimension": "valence",
+        "emotion": "fearful",
+        "direction": -1,
+        "passed": true,
+        "checks": {
+          "direction": true,
+          "sign_rate": true,
+          "p": true,
+          "no_flip": true
+        },
+        "n": 192,
+        "sign_rate": 0.766,
+        "sign_direction": -1,
+        "p_sign": 0,
+        "median": -0.064,
+        "flipped": false
+      }
+    ],
+    "per_dimension": {
+      "dominance": {
+        "rules_passed": 1,
+        "rules_total": 2,
+        "flipped_emotions": [],
+        "passed": false
+      },
+      "valence": {
+        "rules_passed": 3,
+        "rules_total": 4,
+        "flipped_emotions": [
+          "happy"
+        ],
+        "passed": false
+      }
+    },
+    "promoted_dimensions": []
+  },
+  "policy": [
+    "통과한 차원도 즉시 승격하지 않는다 — 첫 세트 한 사이클은 기록만, 사람 귀(D-02) 대조 뒤 판정 참여 (D-49 ⑤).",
+    "기각된 차원은 폐기로 기록한다 — 미완 3축(sad·affectionate·wistful)은 사람 귀 전담 (D-49 ⑥).",
+    "영어 단일 출처 — 승격해도 세 언어 생존(D-47 ③) 전까지 잠정 지위를 공유한다.",
+    "음원은 재배포하지 않는다. 이 파일에 담긴 것은 측정 수치와 출처뿐이다."
+  ]
+}

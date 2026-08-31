@@ -1,0 +1,9 @@
+.git
+.env*
+**/node_modules
+**/frontend/dist
+voice-lab/**
+!voice-lab/package.json
+voice-lab/py/.venv
+voice-lab/results
+voice-lab/runs

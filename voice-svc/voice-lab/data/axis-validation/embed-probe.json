@@ -1,0 +1,4942 @@
+{
+  "generated_at": "2026-08-14T11:05:48.415Z",
+  "labels": "voice-lab/data/axis-validation/labels.informed.json",
+  "ceiling": "voice-lab/data/axis-validation/ceiling.json",
+  "profiles_file": "server/config/fish-voice-profiles.1ai.json",
+  "archive_used": false,
+  "ceiling_rate": 0.552,
+  "allowed_vote_floor": 2,
+  "allowed_sets": {
+    "s01:0": [
+      "sad"
+    ],
+    "s01:1": [
+      "wistful"
+    ],
+    "s01:2": [
+      "neutral"
+    ],
+    "s01:3": [
+      "affectionate"
+    ],
+    "s01:4": [
+      "angry"
+    ],
+    "s01:5": [
+      "anxious"
+    ],
+    "s01:6": [
+      "affectionate"
+    ],
+    "s02:0": [
+      "anxious"
+    ],
+    "s02:1": [
+      "happy"
+    ],
+    "s02:2": [
+      "angry"
+    ],
+    "s02:3": [
+      "anxious"
+    ],
+    "s02:4": [
+      "affectionate"
+    ],
+    "s02:5": [
+      "anxious"
+    ],
+    "s02:6": [
+      "anxious"
+    ],
+    "s03:0": [
+      "neutral"
+    ],
+    "s03:1": [
+      "neutral"
+    ],
+    "s03:2": [
+      "neutral"
+    ],
+    "s03:3": [
+      "sad"
+    ],
+    "s03:4": [
+      "wistful"
+    ],
+    "s03:5": [
+      "affectionate"
+    ],
+    "s03:6": [
+      "angry"
+    ],
+    "s04:0": [
+      "affectionate",
+      "anxious",
+      "neutral"
+    ],
+    "s04:1": [
+      "wistful"
+    ],
+    "s04:2": [
+      "affectionate"
+    ],
+    "s04:3": [
+      "affectionate"
+    ],
+    "s04:4": [
+      "wistful"
+    ],
+    "s04:5": [
+      "wistful"
+    ],
+    "s04:6": [
+      "affectionate"
+    ],
+    "s05:0": [
+      "sad"
+    ],
+    "s05:1": [
+      "sad"
+    ],
+    "s05:2": [
+      "affectionate"
+    ],
+    "s05:3": [
+      "anxious"
+    ],
+    "s05:4": [
+      "affectionate",
+      "happy",
+      "wistful"
+    ],
+    "s05:5": [
+      "sad"
+    ],
+    "s05:6": [
+      "sad"
+    ],
+    "s07:0": [
+      "neutral"
+    ],
+    "s07:1": [
+      "neutral"
+    ],
+    "s07:2": [
+      "affectionate"
+    ],
+    "s07:3": [
+      "angry"
+    ],
+    "s07:4": [
+      "anxious"
+    ],
+    "s07:5": [
+      "wistful"
+    ],
+    "s07:6": [
+      "happy"
+    ],
+    "s08:0": [
+      "angry"
+    ],
+    "s08:1": [
+      "happy"
+    ],
+    "s08:2": [
+      "anxious"
+    ],
+    "s08:3": [
+      "affectionate"
+    ],
+    "s08:4": [
+      "neutral"
+    ],
+    "s08:5": [
+      "wistful"
+    ],
+    "s08:6": [
+      "affectionate"
+    ],
+    "s09:0": [
+      "anxious",
+      "neutral"
+    ],
+    "s09:1": [
+      "anxious",
+      "sad"
+    ],
+    "s09:2": [
+      "sad"
+    ],
+    "s09:3": [
+      "anxious"
+    ],
+    "s09:4": [
+      "happy"
+    ],
+    "s09:5": [
+      "anxious",
+      "neutral"
+    ],
+    "s09:6": [
+      "affectionate",
+      "angry",
+      "neutral"
+    ],
+    "s10:0": [
+      "affectionate"
+    ],
+    "s10:1": [
+      "affectionate"
+    ],
+    "s10:2": [
+      "neutral",
+      "wistful"
+    ],
+    "s10:3": [
+      "wistful"
+    ],
+    "s10:4": [
+      "affectionate"
+    ],
+    "s10:5": [
+      "sad"
+    ],
+    "s10:6": [
+      "sad"
+    ],
+    "s11:0": [
+      "wistful"
+    ],
+    "s11:2": [
+      "neutral"
+    ],
+    "s11:3": [
+      "sad"
+    ],
+    "s11:4": [
+      "affectionate",
+      "wistful"
+    ],
+    "s11:5": [
+      "angry"
+    ],
+    "s11:6": [
+      "angry"
+    ],
+    "s12:0": [
+      "sad"
+    ],
+    "s12:1": [
+      "happy"
+    ],
+    "s12:2": [
+      "neutral"
+    ],
+    "s12:3": [
+      "anxious"
+    ],
+    "s12:4": [
+      "affectionate"
+    ],
+    "s12:5": [
+      "anxious"
+    ],
+    "s12:6": [
+      "affectionate"
+    ],
+    "s13:0": [
+      "sad",
+      "wistful"
+    ],
+    "s13:1": [
+      "anxious"
+    ],
+    "s13:2": [
+      "affectionate"
+    ],
+    "s13:3": [
+      "affectionate"
+    ],
+    "s13:4": [
+      "wistful"
+    ],
+    "s13:5": [
+      "affectionate"
+    ],
+    "s13:6": [
+      "affectionate"
+    ],
+    "s14:0": [
+      "happy"
+    ],
+    "s14:1": [
+      "happy"
+    ],
+    "s14:2": [
+      "affectionate"
+    ],
+    "s14:3": [
+      "anxious"
+    ],
+    "s14:4": [
+      "angry"
+    ],
+    "s14:5": [
+      "sad"
+    ],
+    "s14:6": [
+      "wistful"
+    ],
+    "s15:0": [
+      "neutral"
+    ],
+    "s15:1": [
+      "affectionate"
+    ],
+    "s15:2": [
+      "affectionate"
+    ],
+    "s15:3": [
+      "angry"
+    ],
+    "s15:4": [
+      "affectionate",
+      "neutral"
+    ],
+    "s15:5": [
+      "anxious",
+      "sad",
+      "wistful"
+    ],
+    "s16:0": [
+      "happy"
+    ],
+    "s16:2": [
+      "affectionate",
+      "neutral"
+    ],
+    "s16:3": [
+      "angry"
+    ],
+    "s16:4": [
+      "affectionate"
+    ],
+    "s16:5": [
+      "happy"
+    ],
+    "s16:6": [
+      "anxious"
+    ],
+    "s17:0": [
+      "angry"
+    ],
+    "s17:1": [
+      "angry"
+    ],
+    "s17:2": [
+      "anxious"
+    ],
+    "s17:3": [
+      "anxious"
+    ],
+    "s17:4": [
+      "sad"
+    ],
+    "s17:5": [
+      "affectionate"
+    ],
+    "s17:6": [
+      "affectionate",
+      "sad",
+      "wistful"
+    ],
+    "s18:0": [
+      "anxious"
+    ],
+    "s18:1": [
+      "happy"
+    ],
+    "s18:2": [
+      "affectionate"
+    ],
+    "s18:3": [
+      "affectionate"
+    ],
+    "s18:4": [
+      "affectionate"
+    ],
+    "s18:5": [
+      "happy"
+    ],
+    "s18:6": [
+      "sad"
+    ],
+    "s19:0": [
+      "affectionate"
+    ],
+    "s19:1": [
+      "wistful"
+    ],
+    "s19:2": [
+      "affectionate"
+    ],
+    "s19:3": [
+      "happy"
+    ],
+    "s19:4": [
+      "wistful"
+    ],
+    "s19:5": [
+      "affectionate"
+    ],
+    "s19:6": [
+      "affectionate"
+    ],
+    "s20:0": [
+      "happy"
+    ],
+    "s20:1": [
+      "anxious"
+    ],
+    "s20:2": [
+      "affectionate",
+      "neutral",
+      "wistful"
+    ],
+    "s20:3": [
+      "anxious"
+    ],
+    "s20:4": [
+      "angry"
+    ],
+    "s20:5": [
+      "affectionate"
+    ],
+    "s20:6": [
+      "angry",
+      "neutral",
+      "wistful"
+    ]
+  },
+  "items": 130,
+  "results": {
+    "openai": {
+      "model": "text-embedding-3-large",
+      "dimensions": 512,
+      "variants": {
+        "labels": {
+          "n": 130,
+          "strict": 40,
+          "strict_rate": 0.3076923076923077,
+          "allowed": 43,
+          "allowed_rate": 0.33076923076923076,
+          "by_axis": {
+            "sad": {
+              "n": 14,
+              "strict": 3,
+              "allowed": 3
+            },
+            "wistful": {
+              "n": 16,
+              "strict": 1,
+              "allowed": 3
+            },
+            "neutral": {
+              "n": 13,
+              "strict": 2,
+              "allowed": 2
+            },
+            "affectionate": {
+              "n": 38,
+              "strict": 10,
+              "allowed": 11
+            },
+            "angry": {
+              "n": 14,
+              "strict": 3,
+              "allowed": 3
+            },
+            "anxious": {
+              "n": 22,
+              "strict": 14,
+              "allowed": 14
+            },
+            "happy": {
+              "n": 13,
+              "strict": 7,
+              "allowed": 7
+            }
+          },
+          "predicted_counts": {
+            "anxious": 50,
+            "happy": 25,
+            "affectionate": 17,
+            "sad": 18,
+            "angry": 8,
+            "wistful": 10,
+            "neutral": 2
+          },
+          "confusion": {
+            "sad": {
+              "anxious": 7,
+              "wistful": 2,
+              "angry": 1,
+              "affectionate": 1
+            },
+            "wistful": {
+              "happy": 5,
+              "affectionate": 1,
+              "anxious": 5,
+              "sad": 4
+            },
+            "neutral": {
+              "affectionate": 2,
+              "anxious": 4,
+              "angry": 1,
+              "wistful": 1,
+              "sad": 1,
+              "happy": 2
+            },
+            "affectionate": {
+              "sad": 7,
+              "happy": 9,
+              "angry": 2,
+              "anxious": 9,
+              "wistful": 1
+            },
+            "anxious": {
+              "affectionate": 1,
+              "wistful": 4,
+              "happy": 1,
+              "angry": 1,
+              "sad": 1
+            },
+            "happy": {
+              "affectionate": 2,
+              "anxious": 3,
+              "sad": 1
+            },
+            "angry": {
+              "anxious": 8,
+              "wistful": 1,
+              "happy": 1,
+              "sad": 1
+            }
+          },
+          "margin_mean": 0.0395870582030804,
+          "predictions": [
+            {
+              "id": "s01:0",
+              "predicted": "anxious",
+              "margin": 0.05181711426942498
+            },
+            {
+              "id": "s01:1",
+              "predicted": "happy",
+              "margin": 0.07702607153535378
+            },
+            {
+              "id": "s01:2",
+              "predicted": "affectionate",
+              "margin": 0.023191245359362345
+            },
+            {
+              "id": "s01:3",
+              "predicted": "sad",
+              "margin": 0.011681958040335214
+            },
+            {
+              "id": "s01:4",
+              "predicted": "angry",
+              "margin": 0.01962143564536198
+            },
+            {
+              "id": "s01:5",
+              "predicted": "affectionate",
+              "margin": 0.011377946539462183
+            },
+            {
+              "id": "s01:6",
+              "predicted": "affectionate",
+              "margin": 0.16885380007002954
+            },
+            {
+              "id": "s02:0",
+              "predicted": "anxious",
+              "margin": 0.06460947098124421
+            },
+            {
+              "id": "s02:1",
+              "predicted": "affectionate",
+              "margin": 0.0008931378367538767
+            },
+            {
+              "id": "s02:2",
+              "predicted": "anxious",
+              "margin": 0.031095470493015392
+            },
+            {
+              "id": "s02:3",
+              "predicted": "anxious",
+              "margin": 0.009436121426616345
+            },
+            {
+              "id": "s02:4",
+              "predicted": "happy",
+              "margin": 0.09760208410848342
+            },
+            {
+              "id": "s02:5",
+              "predicted": "wistful",
+              "margin": 0.018377085916982006
+            },
+            {
+              "id": "s02:6",
+              "predicted": "anxious",
+              "margin": 0.025492443168212836
+            },
+            {
+              "id": "s03:0",
+              "predicted": "anxious",
+              "margin": 0.026787897756334736
+            },
+            {
+              "id": "s03:1",
+              "predicted": "angry",
+              "margin": 0.0017757050728104164
+            },
+            {
+              "id": "s03:2",
+              "predicted": "affectionate",
+              "margin": 0.011266885565951928
+            },
+            {
+              "id": "s03:3",
+              "predicted": "anxious",
+              "margin": 0.013941470112103505
+            },
+            {
+              "id": "s03:4",
+              "predicted": "affectionate",
+              "margin": 0.013717529873698536
+            },
+            {
+              "id": "s03:5",
+              "predicted": "angry",
+              "margin": 0.019184211953377356
+            },
+            {
+              "id": "s03:6",
+              "predicted": "wistful",
+              "margin": 0.004807256614025368
+            },
+            {
+              "id": "s04:0",
+              "predicted": "anxious",
+              "margin": 0.03269151463830895
+            },
+            {
+              "id": "s04:1",
+              "predicted": "wistful",
+              "margin": 0.02268801658596302
+            },
+            {
+              "id": "s04:2",
+              "predicted": "anxious",
+              "margin": 0.08556648737199024
+            },
+            {
+              "id": "s04:3",
+              "predicted": "anxious",
+              "margin": 0.02306765299001251
+            },
+            {
+              "id": "s04:4",
+              "predicted": "anxious",
+              "margin": 0.042363759835335746
+            },
+            {
+              "id": "s04:5",
+              "predicted": "anxious",
+              "margin": 0.0014205379187445244
+            },
+            {
+              "id": "s04:6",
+              "predicted": "sad",
+              "margin": 0.0308078719496995
+            },
+            {
+              "id": "s05:0",
+              "predicted": "wistful",
+              "margin": 0.017012126790741156
+            },
+            {
+              "id": "s05:1",
+              "predicted": "anxious",
+              "margin": 0.016164919589642418
+            },
+            {
+              "id": "s05:2",
+              "predicted": "affectionate",
+              "margin": 0.1381362885137781
+            },
+            {
+              "id": "s05:3",
+              "predicted": "anxious",
+              "margin": 0.06539587786140456
+            },
+            {
+              "id": "s05:4",
+              "predicted": "happy",
+              "margin": 0.11736010313766562
+            },
+            {
+              "id": "s05:5",
+              "predicted": "angry",
+              "margin": 0.02913335796586744
+            },
+            {
+              "id": "s05:6",
+              "predicted": "anxious",
+              "margin": 0.01790832112572119
+            },
+            {
+              "id": "s07:0",
+              "predicted": "anxious",
+              "margin": 0.06930177641571668
+            },
+            {
+              "id": "s07:1",
+              "predicted": "anxious",
+              "margin": 0.015028513377294203
+            },
+            {
+              "id": "s07:2",
+              "predicted": "anxious",
+              "margin": 0.0006264540169097499
+            },
+            {
+              "id": "s07:3",
+              "predicted": "anxious",
+              "margin": 0.043879477888792595
+            },
+            {
+              "id": "s07:4",
+              "predicted": "anxious",
+              "margin": 0.04391189350739738
+            },
+            {
+              "id": "s07:5",
+              "predicted": "sad",
+              "margin": 0.033527160609748
+            },
+            {
+              "id": "s07:6",
+              "predicted": "happy",
+              "margin": 0.07975732191949947
+            },
+            {
+              "id": "s08:0",
+              "predicted": "anxious",
+              "margin": 0.014235433965157418
+            },
+            {
+              "id": "s08:1",
+              "predicted": "happy",
+              "margin": 0.015656252471239418
+            },
+            {
+              "id": "s08:2",
+              "predicted": "anxious",
+              "margin": 0.016887294612066853
+            },
+            {
+              "id": "s08:3",
+              "predicted": "affectionate",
+              "margin": 0.054880017466730324
+            },
+            {
+              "id": "s08:4",
+              "predicted": "anxious",
+              "margin": 0.0413642262114456
+            },
+            {
+              "id": "s08:5",
+              "predicted": "anxious",
+              "margin": 0.17361985709745079
+            },
+            {
+              "id": "s08:6",
+              "predicted": "anxious",
+              "margin": 0.02093314178183675
+            },
+            {
+              "id": "s09:0",
+              "predicted": "wistful",
+              "margin": 0.032138016478504144
+            },
+            {
+              "id": "s09:1",
+              "predicted": "wistful",
+              "margin": 0.04405245273308567
+            },
+            {
+              "id": "s09:2",
+              "predicted": "sad",
+              "margin": 0.003837543320820258
+            },
+            {
+              "id": "s09:3",
+              "predicted": "anxious",
+              "margin": 0.08120044094073674
+            },
+            {
+              "id": "s09:4",
+              "predicted": "happy",
+              "margin": 0.11331400982839462
+            },
+            {
+              "id": "s09:5",
+              "predicted": "wistful",
+              "margin": 0.017906179071671996
+            },
+            {
+              "id": "s09:6",
+              "predicted": "sad",
+              "margin": 0.03796464365199012
+            },
+            {
+              "id": "s10:0",
+              "predicted": "affectionate",
+              "margin": 0.09360237489426323
+            },
+            {
+              "id": "s10:1",
+              "predicted": "sad",
+              "margin": 0.046572205973437586
+            },
+            {
+              "id": "s10:2",
+              "predicted": "neutral",
+              "margin": 0.00837196115618076
+            },
+            {
+              "id": "s10:3",
+              "predicted": "anxious",
+              "margin": 0.08369503423263695
+            },
+            {
+              "id": "s10:4",
+              "predicted": "affectionate",
+              "margin": 0.0807811504628751
+            },
+            {
+              "id": "s10:5",
+              "predicted": "sad",
+              "margin": 0.04157573271923878
+            },
+            {
+              "id": "s10:6",
+              "predicted": "anxious",
+              "margin": 0.0012803703913801118
+            },
+            {
+              "id": "s11:0",
+              "predicted": "anxious",
+              "margin": 0.02587190479911522
+            },
+            {
+              "id": "s11:2",
+              "predicted": "happy",
+              "margin": 0.01076126039901619
+            },
+            {
+              "id": "s11:3",
+              "predicted": "anxious",
+              "margin": 0.0928679279730169
+            },
+            {
+              "id": "s11:4",
+              "predicted": "happy",
+              "margin": 0.009657122772139981
+            },
+            {
+              "id": "s11:5",
+              "predicted": "anxious",
+              "margin": 0.017579169231040484
+            },
+            {
+              "id": "s11:6",
+              "predicted": "happy",
+              "margin": 0.003980256464025462
+            },
+            {
+              "id": "s12:0",
+              "predicted": "affectionate",
+              "margin": 0.036959064051384716
+            },
+            {
+              "id": "s12:1",
+              "predicted": "happy",
+              "margin": 0.026718002853987816
+            },
+            {
+              "id": "s12:2",
+              "predicted": "neutral",
+              "margin": 0.0037482642955971174
+            },
+            {
+              "id": "s12:3",
+              "predicted": "anxious",
+              "margin": 0.055328720758512806
+            },
+            {
+              "id": "s12:4",
+              "predicted": "anxious",
+              "margin": 0.039372777078469146
+            },
+            {
+              "id": "s12:5",
+              "predicted": "anxious",
+              "margin": 0.0967144673768087
+            },
+            {
+              "id": "s12:6",
+              "predicted": "happy",
+              "margin": 0.10522088737879212
+            },
+            {
+              "id": "s13:0",
+              "predicted": "sad",
+              "margin": 0.013654638392201796
+            },
+            {
+              "id": "s13:1",
+              "predicted": "happy",
+              "margin": 0.052011231776718875
+            },
+            {
+              "id": "s13:2",
+              "predicted": "happy",
+              "margin": 0.006010211204789083
+            },
+            {
+              "id": "s13:3",
+              "predicted": "happy",
+              "margin": 0.0013555657404180493
+            },
+            {
+              "id": "s13:4",
+              "predicted": "happy",
+              "margin": 0.0031176064418676763
+            },
+            {
+              "id": "s13:5",
+              "predicted": "happy",
+              "margin": 0.011138766898248276
+            },
+            {
+              "id": "s13:6",
+              "predicted": "happy",
+              "margin": 0.10089874560496981
+            },
+            {
+              "id": "s14:0",
+              "predicted": "anxious",
+              "margin": 0.03248502322992833
+            },
+            {
+              "id": "s14:1",
+              "predicted": "anxious",
+              "margin": 0.08642384208925033
+            },
+            {
+              "id": "s14:2",
+              "predicted": "sad",
+              "margin": 0.007766410826530248
+            },
+            {
+              "id": "s14:3",
+              "predicted": "anxious",
+              "margin": 0.01607765721119575
+            },
+            {
+              "id": "s14:4",
+              "predicted": "anxious",
+              "margin": 0.0350258566948039
+            },
+            {
+              "id": "s14:5",
+              "predicted": "sad",
+              "margin": 0.024618423561842906
+            },
+            {
+              "id": "s14:6",
+              "predicted": "happy",
+              "margin": 0.022284643372832272
+            },
+            {
+              "id": "s15:0",
+              "predicted": "happy",
+              "margin": 0.01445285120865955
+            },
+            {
+              "id": "s15:1",
+              "predicted": "happy",
+              "margin": 0.050516601730214356
+            },
+            {
+              "id": "s15:2",
+              "predicted": "affectionate",
+              "margin": 0.03313893280863622
+            },
+            {
+              "id": "s15:3",
+              "predicted": "anxious",
+              "margin": 0.019743061881042717
+            },
+            {
+              "id": "s15:4",
+              "predicted": "anxious",
+              "margin": 0.06942163864291043
+            },
+            {
+              "id": "s15:5",
+              "predicted": "angry",
+              "margin": 0.014341780500797319
+            },
+            {
+              "id": "s16:0",
+              "predicted": "happy",
+              "margin": 0.015761759045656965
+            },
+            {
+              "id": "s16:2",
+              "predicted": "happy",
+              "margin": 0.0214476415936537
+            },
+            {
+              "id": "s16:3",
+              "predicted": "anxious",
+              "margin": 0.03694701962195321
+            },
+            {
+              "id": "s16:4",
+              "predicted": "happy",
+              "margin": 0.0009192655320333087
+            },
+            {
+              "id": "s16:5",
+              "predicted": "happy",
+              "margin": 0.05045663189509733
+            },
+            {
+              "id": "s16:6",
+              "predicted": "anxious",
+              "margin": 0.06018637467951801
+            },
+            {
+              "id": "s17:0",
+              "predicted": "angry",
+              "margin": 0.014601325159465023
+            },
+            {
+              "id": "s17:1",
+              "predicted": "angry",
+              "margin": 0.03249313568430387
+            },
+            {
+              "id": "s17:2",
+              "predicted": "anxious",
+              "margin": 0.018224907607290466
+            },
+            {
+              "id": "s17:3",
+              "predicted": "anxious",
+              "margin": 0.0680110229567859
+            },
+            {
+              "id": "s17:4",
+              "predicted": "anxious",
+              "margin": 0.020373690184945836
+            },
+            {
+              "id": "s17:5",
+              "predicted": "affectionate",
+              "margin": 0.03615580315460422
+            },
+            {
+              "id": "s17:6",
+              "predicted": "anxious",
+              "margin": 0.0075295868830546064
+            },
+            {
+              "id": "s18:0",
+              "predicted": "wistful",
+              "margin": 0.0026192361298137956
+            },
+            {
+              "id": "s18:1",
+              "predicted": "anxious",
+              "margin": 0.08773903165414926
+            },
+            {
+              "id": "s18:2",
+              "predicted": "affectionate",
+              "margin": 0.2067558289176252
+            },
+            {
+              "id": "s18:3",
+              "predicted": "anxious",
+              "margin": 0.030828685607457038
+            },
+            {
+              "id": "s18:4",
+              "predicted": "sad",
+              "margin": 0.013475181396757865
+            },
+            {
+              "id": "s18:5",
+              "predicted": "happy",
+              "margin": 0.11239770418241626
+            },
+            {
+              "id": "s18:6",
+              "predicted": "wistful",
+              "margin": 0.019084083604876192
+            },
+            {
+              "id": "s19:0",
+              "predicted": "sad",
+              "margin": 0.023168740400942633
+            },
+            {
+              "id": "s19:1",
+              "predicted": "sad",
+              "margin": 0.0030626263431644263
+            },
+            {
+              "id": "s19:2",
+              "predicted": "angry",
+              "margin": 0.04444725785493768
+            },
+            {
+              "id": "s19:3",
+              "predicted": "affectionate",
+              "margin": 0.0807218578924801
+            },
+            {
+              "id": "s19:4",
+              "predicted": "sad",
+              "margin": 0.040794454673149905
+            },
+            {
+              "id": "s19:5",
+              "predicted": "affectionate",
+              "margin": 0.04492696970786664
+            },
+            {
+              "id": "s19:6",
+              "predicted": "wistful",
+              "margin": 0.008912825751808295
+            },
+            {
+              "id": "s20:0",
+              "predicted": "sad",
+              "margin": 0.04493046980538229
+            },
+            {
+              "id": "s20:1",
+              "predicted": "anxious",
+              "margin": 0.06932324387372768
+            },
+            {
+              "id": "s20:2",
+              "predicted": "sad",
+              "margin": 0.030840834023045244
+            },
+            {
+              "id": "s20:3",
+              "predicted": "sad",
+              "margin": 0.07513489486578565
+            },
+            {
+              "id": "s20:4",
+              "predicted": "sad",
+              "margin": 0.0008008051997536875
+            },
+            {
+              "id": "s20:5",
+              "predicted": "affectionate",
+              "margin": 0.000991282422312667
+            },
+            {
+              "id": "s20:6",
+              "predicted": "anxious",
+              "margin": 0.030815957034557473
+            }
+          ]
+        },
+        "labels+desc": {
+          "n": 130,
+          "strict": 41,
+          "strict_rate": 0.3153846153846154,
+          "allowed": 45,
+          "allowed_rate": 0.34615384615384615,
+          "by_axis": {
+            "sad": {
+              "n": 14,
+              "strict": 3,
+              "allowed": 3
+            },
+            "wistful": {
+              "n": 16,
+              "strict": 3,
+              "allowed": 4
+            },
+            "neutral": {
+              "n": 13,
+              "strict": 2,
+              "allowed": 4
+            },
+            "affectionate": {
+              "n": 38,
+              "strict": 11,
+              "allowed": 12
+            },
+            "angry": {
+              "n": 14,
+              "strict": 5,
+              "allowed": 5
+            },
+            "anxious": {
+              "n": 22,
+              "strict": 12,
+              "allowed": 12
+            },
+            "happy": {
+              "n": 13,
+              "strict": 5,
+              "allowed": 5
+            }
+          },
+          "predicted_counts": {
+            "anxious": 50,
+            "happy": 19,
+            "wistful": 10,
+            "angry": 9,
+            "affectionate": 21,
+            "sad": 15,
+            "neutral": 6
+          },
+          "confusion": {
+            "sad": {
+              "anxious": 7,
+              "wistful": 2,
+              "angry": 1,
+              "neutral": 1
+            },
+            "wistful": {
+              "happy": 3,
+              "sad": 5,
+              "angry": 1,
+              "anxious": 4
+            },
+            "neutral": {
+              "anxious": 8,
+              "angry": 1,
+              "affectionate": 2
+            },
+            "affectionate": {
+              "wistful": 2,
+              "happy": 7,
+              "anxious": 12,
+              "sad": 4,
+              "angry": 1,
+              "neutral": 1
+            },
+            "anxious": {
+              "wistful": 3,
+              "happy": 2,
+              "affectionate": 3,
+              "neutral": 1,
+              "sad": 1
+            },
+            "happy": {
+              "affectionate": 5,
+              "anxious": 2,
+              "sad": 1
+            },
+            "angry": {
+              "anxious": 5,
+              "sad": 1,
+              "neutral": 1,
+              "happy": 2
+            }
+          },
+          "margin_mean": 0.03228025258161241,
+          "predictions": [
+            {
+              "id": "s01:0",
+              "predicted": "anxious",
+              "margin": 0.05787635137945679
+            },
+            {
+              "id": "s01:1",
+              "predicted": "happy",
+              "margin": 0.034276101227215056
+            },
+            {
+              "id": "s01:2",
+              "predicted": "anxious",
+              "margin": 0.003480769835646519
+            },
+            {
+              "id": "s01:3",
+              "predicted": "wistful",
+              "margin": 0.017893381659839863
+            },
+            {
+              "id": "s01:4",
+              "predicted": "angry",
+              "margin": 0.013824454341220399
+            },
+            {
+              "id": "s01:5",
+              "predicted": "wistful",
+              "margin": 0.0006381602330666619
+            },
+            {
+              "id": "s01:6",
+              "predicted": "affectionate",
+              "margin": 0.01812415189640293
+            },
+            {
+              "id": "s02:0",
+              "predicted": "happy",
+              "margin": 0.0167191077060915
+            },
+            {
+              "id": "s02:1",
+              "predicted": "affectionate",
+              "margin": 0.026099392719457215
+            },
+            {
+              "id": "s02:2",
+              "predicted": "angry",
+              "margin": 0.024118786123300928
+            },
+            {
+              "id": "s02:3",
+              "predicted": "affectionate",
+              "margin": 0.02044934692743003
+            },
+            {
+              "id": "s02:4",
+              "predicted": "happy",
+              "margin": 0.014659684911864757
+            },
+            {
+              "id": "s02:5",
+              "predicted": "anxious",
+              "margin": 0.027198078941621906
+            },
+            {
+              "id": "s02:6",
+              "predicted": "affectionate",
+              "margin": 0.0005497853499742966
+            },
+            {
+              "id": "s03:0",
+              "predicted": "anxious",
+              "margin": 0.06889960943208115
+            },
+            {
+              "id": "s03:1",
+              "predicted": "angry",
+              "margin": 0.01625722826185466
+            },
+            {
+              "id": "s03:2",
+              "predicted": "anxious",
+              "margin": 0.010677211156038618
+            },
+            {
+              "id": "s03:3",
+              "predicted": "wistful",
+              "margin": 0.028360625141608975
+            },
+            {
+              "id": "s03:4",
+              "predicted": "sad",
+              "margin": 0.004157420569810055
+            },
+            {
+              "id": "s03:5",
+              "predicted": "anxious",
+              "margin": 0.05737030275471733
+            },
+            {
+              "id": "s03:6",
+              "predicted": "anxious",
+              "margin": 0.04701996086798582
+            },
+            {
+              "id": "s04:0",
+              "predicted": "anxious",
+              "margin": 0.027902685014619677
+            },
+            {
+              "id": "s04:1",
+              "predicted": "angry",
+              "margin": 0.0071141790097814794
+            },
+            {
+              "id": "s04:2",
+              "predicted": "anxious",
+              "margin": 0.03451173482456442
+            },
+            {
+              "id": "s04:3",
+              "predicted": "anxious",
+              "margin": 0.04346730679398483
+            },
+            {
+              "id": "s04:4",
+              "predicted": "anxious",
+              "margin": 0.001723308883426089
+            },
+            {
+              "id": "s04:5",
+              "predicted": "sad",
+              "margin": 0.03103780333271186
+            },
+            {
+              "id": "s04:6",
+              "predicted": "affectionate",
+              "margin": 0.01966828469806753
+            },
+            {
+              "id": "s05:0",
+              "predicted": "angry",
+              "margin": 0.016726200522930168
+            },
+            {
+              "id": "s05:1",
+              "predicted": "anxious",
+              "margin": 0.023162566568877885
+            },
+            {
+              "id": "s05:2",
+              "predicted": "affectionate",
+              "margin": 0.12457308898489275
+            },
+            {
+              "id": "s05:3",
+              "predicted": "anxious",
+              "margin": 0.07002961736181576
+            },
+            {
+              "id": "s05:4",
+              "predicted": "happy",
+              "margin": 0.004691473469493224
+            },
+            {
+              "id": "s05:5",
+              "predicted": "anxious",
+              "margin": 0.06346350738792134
+            },
+            {
+              "id": "s05:6",
+              "predicted": "anxious",
+              "margin": 0.040517573499131904
+            },
+            {
+              "id": "s07:0",
+              "predicted": "anxious",
+              "margin": 0.07163658211878193
+            },
+            {
+              "id": "s07:1",
+              "predicted": "affectionate",
+              "margin": 0.00283609657239442
+            },
+            {
+              "id": "s07:2",
+              "predicted": "anxious",
+              "margin": 0.05554542266269494
+            },
+            {
+              "id": "s07:3",
+              "predicted": "sad",
+              "margin": 0.009816079468805916
+            },
+            {
+              "id": "s07:4",
+              "predicted": "anxious",
+              "margin": 0.02115131090938037
+            },
+            {
+              "id": "s07:5",
+              "predicted": "sad",
+              "margin": 0.03640698184467733
+            },
+            {
+              "id": "s07:6",
+              "predicted": "happy",
+              "margin": 0.06831401296282347
+            },
+            {
+              "id": "s08:0",
+              "predicted": "anxious",
+              "margin": 0.0142172572075554
+            },
+            {
+              "id": "s08:1",
+              "predicted": "happy",
+              "margin": 0.0033574535736569655
+            },
+            {
+              "id": "s08:2",
+              "predicted": "wistful",
+              "margin": 0.0266436507352604
+            },
+            {
+              "id": "s08:3",
+              "predicted": "affectionate",
+              "margin": 0.002656389492031702
+            },
+            {
+              "id": "s08:4",
+              "predicted": "anxious",
+              "margin": 0.06678143993061994
+            },
+            {
+              "id": "s08:5",
+              "predicted": "anxious",
+              "margin": 0.08740084745974203
+            },
+            {
+              "id": "s08:6",
+              "predicted": "anxious",
+              "margin": 0.06503657856860715
+            },
+            {
+              "id": "s09:0",
+              "predicted": "anxious",
+              "margin": 0.0556694726192783
+            },
+            {
+              "id": "s09:1",
+              "predicted": "anxious",
+              "margin": 0.02590609634201982
+            },
+            {
+              "id": "s09:2",
+              "predicted": "anxious",
+              "margin": 0.07051487957078786
+            },
+            {
+              "id": "s09:3",
+              "predicted": "anxious",
+              "margin": 0.06121431603052005
+            },
+            {
+              "id": "s09:4",
+              "predicted": "happy",
+              "margin": 0.10838150284329989
+            },
+            {
+              "id": "s09:5",
+              "predicted": "anxious",
+              "margin": 0.044817531279180756
+            },
+            {
+              "id": "s09:6",
+              "predicted": "affectionate",
+              "margin": 0.018912911387941184
+            },
+            {
+              "id": "s10:0",
+              "predicted": "affectionate",
+              "margin": 0.06295353284534533
+            },
+            {
+              "id": "s10:1",
+              "predicted": "sad",
+              "margin": 0.004119099855166869
+            },
+            {
+              "id": "s10:2",
+              "predicted": "neutral",
+              "margin": 0.014966074965984844
+            },
+            {
+              "id": "s10:3",
+              "predicted": "anxious",
+              "margin": 0.06934102218369112
+            },
+            {
+              "id": "s10:4",
+              "predicted": "affectionate",
+              "margin": 0.06563636289911343
+            },
+            {
+              "id": "s10:5",
+              "predicted": "sad",
+              "margin": 0.011459728853553619
+            },
+            {
+              "id": "s10:6",
+              "predicted": "neutral",
+              "margin": 0.023739703862336287
+            },
+            {
+              "id": "s11:0",
+              "predicted": "wistful",
+              "margin": 0.005578553809772208
+            },
+            {
+              "id": "s11:2",
+              "predicted": "anxious",
+              "margin": 0.009635540186034547
+            },
+            {
+              "id": "s11:3",
+              "predicted": "anxious",
+              "margin": 0.08733753687956425
+            },
+            {
+              "id": "s11:4",
+              "predicted": "happy",
+              "margin": 0.005484409474389246
+            },
+            {
+              "id": "s11:5",
+              "predicted": "anxious",
+              "margin": 0.031087893601073974
+            },
+            {
+              "id": "s11:6",
+              "predicted": "neutral",
+              "margin": 0.05390804360407603
+            },
+            {
+              "id": "s12:0",
+              "predicted": "sad",
+              "margin": 0.00866046632192885
+            },
+            {
+              "id": "s12:1",
+              "predicted": "happy",
+              "margin": 0.0001966728111322813
+            },
+            {
+              "id": "s12:2",
+              "predicted": "neutral",
+              "margin": 0.04607271256120819
+            },
+            {
+              "id": "s12:3",
+              "predicted": "anxious",
+              "margin": 0.0715072152121233
+            },
+            {
+              "id": "s12:4",
+              "predicted": "anxious",
+              "margin": 0.05252682125390387
+            },
+            {
+              "id": "s12:5",
+              "predicted": "anxious",
+              "margin": 0.02145012972446153
+            },
+            {
+              "id": "s12:6",
+              "predicted": "happy",
+              "margin": 0.05935515726612156
+            },
+            {
+              "id": "s13:0",
+              "predicted": "wistful",
+              "margin": 0.0032400553178180136
+            },
+            {
+              "id": "s13:1",
+              "predicted": "happy",
+              "margin": 0.04924313655194404
+            },
+            {
+              "id": "s13:2",
+              "predicted": "happy",
+              "margin": 0.011056794580930646
+            },
+            {
+              "id": "s13:3",
+              "predicted": "angry",
+              "margin": 0.035884703379943705
+            },
+            {
+              "id": "s13:4",
+              "predicted": "wistful",
+              "margin": 0.02470385773770517
+            },
+            {
+              "id": "s13:5",
+              "predicted": "happy",
+              "margin": 0.009760486075059416
+            },
+            {
+              "id": "s13:6",
+              "predicted": "affectionate",
+              "margin": 0.021274894177534892
+            },
+            {
+              "id": "s14:0",
+              "predicted": "anxious",
+              "margin": 0.03924480228792679
+            },
+            {
+              "id": "s14:1",
+              "predicted": "anxious",
+              "margin": 0.0727114759626207
+            },
+            {
+              "id": "s14:2",
+              "predicted": "sad",
+              "margin": 0.013869656829422539
+            },
+            {
+              "id": "s14:3",
+              "predicted": "neutral",
+              "margin": 0.03278254774794842
+            },
+            {
+              "id": "s14:4",
+              "predicted": "anxious",
+              "margin": 0.04205488587573428
+            },
+            {
+              "id": "s14:5",
+              "predicted": "sad",
+              "margin": 0.014183989743501199
+            },
+            {
+              "id": "s14:6",
+              "predicted": "anxious",
+              "margin": 0.022985288136837395
+            },
+            {
+              "id": "s15:0",
+              "predicted": "anxious",
+              "margin": 0.0014550531740528116
+            },
+            {
+              "id": "s15:1",
+              "predicted": "happy",
+              "margin": 0.01767409000906922
+            },
+            {
+              "id": "s15:2",
+              "predicted": "anxious",
+              "margin": 0.0028274646453181895
+            },
+            {
+              "id": "s15:3",
+              "predicted": "angry",
+              "margin": 0.0022554190796157114
+            },
+            {
+              "id": "s15:4",
+              "predicted": "anxious",
+              "margin": 0.01988904395892846
+            },
+            {
+              "id": "s15:5",
+              "predicted": "anxious",
+              "margin": 0.006005922636893757
+            },
+            {
+              "id": "s16:0",
+              "predicted": "affectionate",
+              "margin": 0.03302998105589833
+            },
+            {
+              "id": "s16:2",
+              "predicted": "happy",
+              "margin": 0.0060605626122122724
+            },
+            {
+              "id": "s16:3",
+              "predicted": "happy",
+              "margin": 0.03161506531829056
+            },
+            {
+              "id": "s16:4",
+              "predicted": "affectionate",
+              "margin": 0.018911534599687835
+            },
+            {
+              "id": "s16:5",
+              "predicted": "affectionate",
+              "margin": 0.07742713598541007
+            },
+            {
+              "id": "s16:6",
+              "predicted": "anxious",
+              "margin": 0.053567515147748046
+            },
+            {
+              "id": "s17:0",
+              "predicted": "angry",
+              "margin": 0.005093298182328981
+            },
+            {
+              "id": "s17:1",
+              "predicted": "angry",
+              "margin": 0.003171105860188983
+            },
+            {
+              "id": "s17:2",
+              "predicted": "anxious",
+              "margin": 0.02232652067797325
+            },
+            {
+              "id": "s17:3",
+              "predicted": "wistful",
+              "margin": 0.03882671915459207
+            },
+            {
+              "id": "s17:4",
+              "predicted": "anxious",
+              "margin": 0.002952244561276629
+            },
+            {
+              "id": "s17:5",
+              "predicted": "wistful",
+              "margin": 0.0195382690381026
+            },
+            {
+              "id": "s17:6",
+              "predicted": "anxious",
+              "margin": 0.01712029436813603
+            },
+            {
+              "id": "s18:0",
+              "predicted": "affectionate",
+              "margin": 0.048896421118804656
+            },
+            {
+              "id": "s18:1",
+              "predicted": "affectionate",
+              "margin": 0.04563854384037125
+            },
+            {
+              "id": "s18:2",
+              "predicted": "affectionate",
+              "margin": 0.22645088133083144
+            },
+            {
+              "id": "s18:3",
+              "predicted": "sad",
+              "margin": 0.0055569895331835095
+            },
+            {
+              "id": "s18:4",
+              "predicted": "anxious",
+              "margin": 0.018832430736143616
+            },
+            {
+              "id": "s18:5",
+              "predicted": "happy",
+              "margin": 0.05412344153336884
+            },
+            {
+              "id": "s18:6",
+              "predicted": "wistful",
+              "margin": 0.03359772109048342
+            },
+            {
+              "id": "s19:0",
+              "predicted": "happy",
+              "margin": 0.0013557071677368637
+            },
+            {
+              "id": "s19:1",
+              "predicted": "sad",
+              "margin": 0.009907826017533955
+            },
+            {
+              "id": "s19:2",
+              "predicted": "neutral",
+              "margin": 0.009672066708030613
+            },
+            {
+              "id": "s19:3",
+              "predicted": "affectionate",
+              "margin": 0.0580458102469118
+            },
+            {
+              "id": "s19:4",
+              "predicted": "sad",
+              "margin": 0.03451944207631946
+            },
+            {
+              "id": "s19:5",
+              "predicted": "affectionate",
+              "margin": 0.044491581980485584
+            },
+            {
+              "id": "s19:6",
+              "predicted": "anxious",
+              "margin": 0.02145119054577399
+            },
+            {
+              "id": "s20:0",
+              "predicted": "sad",
+              "margin": 0.026342513475818147
+            },
+            {
+              "id": "s20:1",
+              "predicted": "anxious",
+              "margin": 0.05685406004415122
+            },
+            {
+              "id": "s20:2",
+              "predicted": "sad",
+              "margin": 0.010234600085199635
+            },
+            {
+              "id": "s20:3",
+              "predicted": "sad",
+              "margin": 0.02883240602250492
+            },
+            {
+              "id": "s20:4",
+              "predicted": "anxious",
+              "margin": 0.0006462357966989796
+            },
+            {
+              "id": "s20:5",
+              "predicted": "affectionate",
+              "margin": 0.02272113732812253
+            },
+            {
+              "id": "s20:6",
+              "predicted": "happy",
+              "margin": 0.026045280920541952
+            }
+          ]
+        },
+        "labels+desc-avoid": {
+          "n": 130,
+          "strict": 39,
+          "strict_rate": 0.3,
+          "allowed": 43,
+          "allowed_rate": 0.33076923076923076,
+          "by_axis": {
+            "sad": {
+              "n": 14,
+              "strict": 2,
+              "allowed": 2
+            },
+            "wistful": {
+              "n": 16,
+              "strict": 2,
+              "allowed": 4
+            },
+            "neutral": {
+              "n": 13,
+              "strict": 2,
+              "allowed": 3
+            },
+            "affectionate": {
+              "n": 38,
+              "strict": 15,
+              "allowed": 16
+            },
+            "angry": {
+              "n": 14,
+              "strict": 3,
+              "allowed": 3
+            },
+            "anxious": {
+              "n": 22,
+              "strict": 11,
+              "allowed": 11
+            },
+            "happy": {
+              "n": 13,
+              "strict": 4,
+              "allowed": 4
+            }
+          },
+          "predicted_counts": {
+            "anxious": 39,
+            "happy": 17,
+            "sad": 23,
+            "wistful": 10,
+            "angry": 6,
+            "affectionate": 24,
+            "neutral": 11
+          },
+          "confusion": {
+            "sad": {
+              "anxious": 5,
+              "wistful": 2,
+              "angry": 1,
+              "affectionate": 1,
+              "neutral": 2,
+              "happy": 1
+            },
+            "wistful": {
+              "happy": 4,
+              "sad": 6,
+              "neutral": 1,
+              "anxious": 3
+            },
+            "neutral": {
+              "sad": 3,
+              "anxious": 5,
+              "wistful": 1,
+              "affectionate": 1,
+              "angry": 1
+            },
+            "affectionate": {
+              "wistful": 2,
+              "happy": 3,
+              "anxious": 8,
+              "sad": 6,
+              "neutral": 3,
+              "angry": 1
+            },
+            "anxious": {
+              "wistful": 3,
+              "happy": 3,
+              "affectionate": 2,
+              "neutral": 1,
+              "sad": 2
+            },
+            "happy": {
+              "affectionate": 5,
+              "anxious": 3,
+              "sad": 1
+            },
+            "angry": {
+              "sad": 3,
+              "anxious": 4,
+              "neutral": 2,
+              "happy": 2
+            }
+          },
+          "margin_mean": 0.03381327235002706,
+          "predictions": [
+            {
+              "id": "s01:0",
+              "predicted": "anxious",
+              "margin": 0.03668200941204164
+            },
+            {
+              "id": "s01:1",
+              "predicted": "happy",
+              "margin": 0.010084775490001724
+            },
+            {
+              "id": "s01:2",
+              "predicted": "sad",
+              "margin": 0.009176148001851972
+            },
+            {
+              "id": "s01:3",
+              "predicted": "wistful",
+              "margin": 0.019479455958393843
+            },
+            {
+              "id": "s01:4",
+              "predicted": "angry",
+              "margin": 0.007938286632737462
+            },
+            {
+              "id": "s01:5",
+              "predicted": "wistful",
+              "margin": 0.017772459930023916
+            },
+            {
+              "id": "s01:6",
+              "predicted": "affectionate",
+              "margin": 0.030840086734293642
+            },
+            {
+              "id": "s02:0",
+              "predicted": "happy",
+              "margin": 0.0016748603531007433
+            },
+            {
+              "id": "s02:1",
+              "predicted": "affectionate",
+              "margin": 0.05570929386625312
+            },
+            {
+              "id": "s02:2",
+              "predicted": "angry",
+              "margin": 0.04354105677896081
+            },
+            {
+              "id": "s02:3",
+              "predicted": "affectionate",
+              "margin": 0.03951715824714748
+            },
+            {
+              "id": "s02:4",
+              "predicted": "happy",
+              "margin": 0.010100225252212242
+            },
+            {
+              "id": "s02:5",
+              "predicted": "anxious",
+              "margin": 0.022615533852494416
+            },
+            {
+              "id": "s02:6",
+              "predicted": "happy",
+              "margin": 0.00021683743252878807
+            },
+            {
+              "id": "s03:0",
+              "predicted": "anxious",
+              "margin": 0.06618361922044602
+            },
+            {
+              "id": "s03:1",
+              "predicted": "anxious",
+              "margin": 0.007248166216256874
+            },
+            {
+              "id": "s03:2",
+              "predicted": "wistful",
+              "margin": 0.014666208990086999
+            },
+            {
+              "id": "s03:3",
+              "predicted": "wistful",
+              "margin": 0.005876242103766721
+            },
+            {
+              "id": "s03:4",
+              "predicted": "sad",
+              "margin": 0.00446915433076403
+            },
+            {
+              "id": "s03:5",
+              "predicted": "anxious",
+              "margin": 0.021160663336463117
+            },
+            {
+              "id": "s03:6",
+              "predicted": "sad",
+              "margin": 0.007282432396738259
+            },
+            {
+              "id": "s04:0",
+              "predicted": "anxious",
+              "margin": 0.031905942972568796
+            },
+            {
+              "id": "s04:1",
+              "predicted": "neutral",
+              "margin": 0.007441824489354015
+            },
+            {
+              "id": "s04:2",
+              "predicted": "anxious",
+              "margin": 0.050074869855123015
+            },
+            {
+              "id": "s04:3",
+              "predicted": "anxious",
+              "margin": 0.03463427187723106
+            },
+            {
+              "id": "s04:4",
+              "predicted": "anxious",
+              "margin": 0.02084398367069354
+            },
+            {
+              "id": "s04:5",
+              "predicted": "sad",
+              "margin": 0.05716573495315458
+            },
+            {
+              "id": "s04:6",
+              "predicted": "affectionate",
+              "margin": 0.03403252689501768
+            },
+            {
+              "id": "s05:0",
+              "predicted": "angry",
+              "margin": 0.022556847128535368
+            },
+            {
+              "id": "s05:1",
+              "predicted": "affectionate",
+              "margin": 0.0014505327662456269
+            },
+            {
+              "id": "s05:2",
+              "predicted": "affectionate",
+              "margin": 0.11595896479642431
+            },
+            {
+              "id": "s05:3",
+              "predicted": "anxious",
+              "margin": 0.08847545515319269
+            },
+            {
+              "id": "s05:4",
+              "predicted": "happy",
+              "margin": 0.021406949765174155
+            },
+            {
+              "id": "s05:5",
+              "predicted": "anxious",
+              "margin": 0.026890895754291294
+            },
+            {
+              "id": "s05:6",
+              "predicted": "neutral",
+              "margin": 0.0034430805824123556
+            },
+            {
+              "id": "s07:0",
+              "predicted": "anxious",
+              "margin": 0.05313409016705808
+            },
+            {
+              "id": "s07:1",
+              "predicted": "affectionate",
+              "margin": 0.01826273200518594
+            },
+            {
+              "id": "s07:2",
+              "predicted": "anxious",
+              "margin": 0.020323899989524094
+            },
+            {
+              "id": "s07:3",
+              "predicted": "sad",
+              "margin": 0.005327044917547763
+            },
+            {
+              "id": "s07:4",
+              "predicted": "anxious",
+              "margin": 0.04022437673425752
+            },
+            {
+              "id": "s07:5",
+              "predicted": "sad",
+              "margin": 0.06162428357094446
+            },
+            {
+              "id": "s07:6",
+              "predicted": "happy",
+              "margin": 0.05027333179163171
+            },
+            {
+              "id": "s08:0",
+              "predicted": "anxious",
+              "margin": 0.030830944644515246
+            },
+            {
+              "id": "s08:1",
+              "predicted": "anxious",
+              "margin": 0.0051192945774140575
+            },
+            {
+              "id": "s08:2",
+              "predicted": "wistful",
+              "margin": 0.02985789053660684
+            },
+            {
+              "id": "s08:3",
+              "predicted": "affectionate",
+              "margin": 0.011409190917931106
+            },
+            {
+              "id": "s08:4",
+              "predicted": "anxious",
+              "margin": 0.03550585154348117
+            },
+            {
+              "id": "s08:5",
+              "predicted": "anxious",
+              "margin": 0.07732592074660338
+            },
+            {
+              "id": "s08:6",
+              "predicted": "anxious",
+              "margin": 0.042559153974570635
+            },
+            {
+              "id": "s09:0",
+              "predicted": "anxious",
+              "margin": 0.02537772679769013
+            },
+            {
+              "id": "s09:1",
+              "predicted": "anxious",
+              "margin": 0.03734954255295203
+            },
+            {
+              "id": "s09:2",
+              "predicted": "anxious",
+              "margin": 0.06377074136077227
+            },
+            {
+              "id": "s09:3",
+              "predicted": "anxious",
+              "margin": 0.053190554273078325
+            },
+            {
+              "id": "s09:4",
+              "predicted": "happy",
+              "margin": 0.09774323194705742
+            },
+            {
+              "id": "s09:5",
+              "predicted": "anxious",
+              "margin": 0.023572051241269418
+            },
+            {
+              "id": "s09:6",
+              "predicted": "sad",
+              "margin": 0.006708724145170625
+            },
+            {
+              "id": "s10:0",
+              "predicted": "affectionate",
+              "margin": 0.0746922393874328
+            },
+            {
+              "id": "s10:1",
+              "predicted": "sad",
+              "margin": 0.027475306991318754
+            },
+            {
+              "id": "s10:2",
+              "predicted": "neutral",
+              "margin": 0.000584627667051682
+            },
+            {
+              "id": "s10:3",
+              "predicted": "anxious",
+              "margin": 0.05037329391758179
+            },
+            {
+              "id": "s10:4",
+              "predicted": "affectionate",
+              "margin": 0.06430416687694371
+            },
+            {
+              "id": "s10:5",
+              "predicted": "happy",
+              "margin": 0.00029018307551950673
+            },
+            {
+              "id": "s10:6",
+              "predicted": "neutral",
+              "margin": 0.026769499703518523
+            },
+            {
+              "id": "s11:0",
+              "predicted": "wistful",
+              "margin": 0.012941510702944858
+            },
+            {
+              "id": "s11:2",
+              "predicted": "angry",
+              "margin": 0.010551397339928152
+            },
+            {
+              "id": "s11:3",
+              "predicted": "anxious",
+              "margin": 0.09936265728364088
+            },
+            {
+              "id": "s11:4",
+              "predicted": "happy",
+              "margin": 0.022998786475472655
+            },
+            {
+              "id": "s11:5",
+              "predicted": "anxious",
+              "margin": 0.04209561870259676
+            },
+            {
+              "id": "s11:6",
+              "predicted": "neutral",
+              "margin": 0.07994967368832635
+            },
+            {
+              "id": "s12:0",
+              "predicted": "anxious",
+              "margin": 0.006913304865327402
+            },
+            {
+              "id": "s12:1",
+              "predicted": "happy",
+              "margin": 0.022271974542737133
+            },
+            {
+              "id": "s12:2",
+              "predicted": "neutral",
+              "margin": 0.0740666913482436
+            },
+            {
+              "id": "s12:3",
+              "predicted": "anxious",
+              "margin": 0.07164466935557633
+            },
+            {
+              "id": "s12:4",
+              "predicted": "anxious",
+              "margin": 0.059784461086748036
+            },
+            {
+              "id": "s12:5",
+              "predicted": "anxious",
+              "margin": 0.018435120016314505
+            },
+            {
+              "id": "s12:6",
+              "predicted": "happy",
+              "margin": 0.05250620790250188
+            },
+            {
+              "id": "s13:0",
+              "predicted": "sad",
+              "margin": 0.0027102008615662587
+            },
+            {
+              "id": "s13:1",
+              "predicted": "happy",
+              "margin": 0.03157789790647195
+            },
+            {
+              "id": "s13:2",
+              "predicted": "neutral",
+              "margin": 0.010823507899416218
+            },
+            {
+              "id": "s13:3",
+              "predicted": "angry",
+              "margin": 0.04968226749558154
+            },
+            {
+              "id": "s13:4",
+              "predicted": "wistful",
+              "margin": 0.010663855167233505
+            },
+            {
+              "id": "s13:5",
+              "predicted": "sad",
+              "margin": 0.00395192400717935
+            },
+            {
+              "id": "s13:6",
+              "predicted": "affectionate",
+              "margin": 0.01605855506195114
+            },
+            {
+              "id": "s14:0",
+              "predicted": "anxious",
+              "margin": 0.024737766278712797
+            },
+            {
+              "id": "s14:1",
+              "predicted": "anxious",
+              "margin": 0.06994884330760354
+            },
+            {
+              "id": "s14:2",
+              "predicted": "sad",
+              "margin": 0.032211562361903895
+            },
+            {
+              "id": "s14:3",
+              "predicted": "neutral",
+              "margin": 0.02670540317326811
+            },
+            {
+              "id": "s14:4",
+              "predicted": "anxious",
+              "margin": 0.0028514852292807757
+            },
+            {
+              "id": "s14:5",
+              "predicted": "sad",
+              "margin": 0.0488887832294277
+            },
+            {
+              "id": "s14:6",
+              "predicted": "sad",
+              "margin": 0.028590885205770078
+            },
+            {
+              "id": "s15:0",
+              "predicted": "sad",
+              "margin": 0.029127043085756338
+            },
+            {
+              "id": "s15:1",
+              "predicted": "affectionate",
+              "margin": 0.01188098195572812
+            },
+            {
+              "id": "s15:2",
+              "predicted": "affectionate",
+              "margin": 0.03331549380524555
+            },
+            {
+              "id": "s15:3",
+              "predicted": "neutral",
+              "margin": 0.0051804945905562505
+            },
+            {
+              "id": "s15:4",
+              "predicted": "anxious",
+              "margin": 0.00850752363307189
+            },
+            {
+              "id": "s15:5",
+              "predicted": "anxious",
+              "margin": 0.0068700285926965796
+            },
+            {
+              "id": "s16:0",
+              "predicted": "affectionate",
+              "margin": 0.045285652510329455
+            },
+            {
+              "id": "s16:2",
+              "predicted": "affectionate",
+              "margin": 0.0018265305967910817
+            },
+            {
+              "id": "s16:3",
+              "predicted": "happy",
+              "margin": 0.0509083030274429
+            },
+            {
+              "id": "s16:4",
+              "predicted": "affectionate",
+              "margin": 0.03068029897485497
+            },
+            {
+              "id": "s16:5",
+              "predicted": "affectionate",
+              "margin": 0.09645646334043556
+            },
+            {
+              "id": "s16:6",
+              "predicted": "anxious",
+              "margin": 0.08805274724084647
+            },
+            {
+              "id": "s17:0",
+              "predicted": "angry",
+              "margin": 0.010122463702246287
+            },
+            {
+              "id": "s17:1",
+              "predicted": "anxious",
+              "margin": 0.02625030337510248
+            },
+            {
+              "id": "s17:2",
+              "predicted": "sad",
+              "margin": 0.013260273269388403
+            },
+            {
+              "id": "s17:3",
+              "predicted": "wistful",
+              "margin": 0.03271991780808442
+            },
+            {
+              "id": "s17:4",
+              "predicted": "sad",
+              "margin": 0.04930524204891887
+            },
+            {
+              "id": "s17:5",
+              "predicted": "wistful",
+              "margin": 0.013735169654571527
+            },
+            {
+              "id": "s17:6",
+              "predicted": "affectionate",
+              "margin": 0.009360543389400372
+            },
+            {
+              "id": "s18:0",
+              "predicted": "affectionate",
+              "margin": 0.04674309116183717
+            },
+            {
+              "id": "s18:1",
+              "predicted": "affectionate",
+              "margin": 0.03654192227332115
+            },
+            {
+              "id": "s18:2",
+              "predicted": "affectionate",
+              "margin": 0.23077757282551473
+            },
+            {
+              "id": "s18:3",
+              "predicted": "sad",
+              "margin": 0.008318758347752503
+            },
+            {
+              "id": "s18:4",
+              "predicted": "sad",
+              "margin": 0.005917421065809267
+            },
+            {
+              "id": "s18:5",
+              "predicted": "happy",
+              "margin": 0.06326468890836157
+            },
+            {
+              "id": "s18:6",
+              "predicted": "wistful",
+              "margin": 0.01865988340955127
+            },
+            {
+              "id": "s19:0",
+              "predicted": "happy",
+              "margin": 0.004079004165928352
+            },
+            {
+              "id": "s19:1",
+              "predicted": "happy",
+              "margin": 0.00563155455951303
+            },
+            {
+              "id": "s19:2",
+              "predicted": "neutral",
+              "margin": 0.016669308546474165
+            },
+            {
+              "id": "s19:3",
+              "predicted": "affectionate",
+              "margin": 0.07954346208847829
+            },
+            {
+              "id": "s19:4",
+              "predicted": "sad",
+              "margin": 0.09827624979671984
+            },
+            {
+              "id": "s19:5",
+              "predicted": "affectionate",
+              "margin": 0.0608053538400537
+            },
+            {
+              "id": "s19:6",
+              "predicted": "neutral",
+              "margin": 0.01307148814186294
+            },
+            {
+              "id": "s20:0",
+              "predicted": "sad",
+              "margin": 0.03778653115159117
+            },
+            {
+              "id": "s20:1",
+              "predicted": "anxious",
+              "margin": 0.06033931974245188
+            },
+            {
+              "id": "s20:2",
+              "predicted": "sad",
+              "margin": 0.0116384068157811
+            },
+            {
+              "id": "s20:3",
+              "predicted": "sad",
+              "margin": 0.0461475599355724
+            },
+            {
+              "id": "s20:4",
+              "predicted": "sad",
+              "margin": 0.02874761281754061
+            },
+            {
+              "id": "s20:5",
+              "predicted": "affectionate",
+              "margin": 0.019133277396535156
+            },
+            {
+              "id": "s20:6",
+              "predicted": "happy",
+              "margin": 0.0253660021650621
+            }
+          ]
+        }
+      }
+    },
+    "gemini": {
+      "model": "gemini-embedding-001",
+      "dimensions": 512,
+      "variants": {
+        "labels": {
+          "n": 130,
+          "strict": 47,
+          "strict_rate": 0.36153846153846153,
+          "allowed": 52,
+          "allowed_rate": 0.4,
+          "by_axis": {
+            "sad": {
+              "n": 14,
+              "strict": 1,
+              "allowed": 1
+            },
+            "wistful": {
+              "n": 16,
+              "strict": 4,
+              "allowed": 5
+            },
+            "neutral": {
+              "n": 13,
+              "strict": 6,
+              "allowed": 7
+            },
+            "affectionate": {
+              "n": 38,
+              "strict": 15,
+              "allowed": 17
+            },
+            "angry": {
+              "n": 14,
+              "strict": 8,
+              "allowed": 8
+            },
+            "anxious": {
+              "n": 22,
+              "strict": 8,
+              "allowed": 9
+            },
+            "happy": {
+              "n": 13,
+              "strict": 5,
+              "allowed": 5
+            }
+          },
+          "predicted_counts": {
+            "sad": 4,
+            "happy": 10,
+            "neutral": 22,
+            "affectionate": 27,
+            "wistful": 26,
+            "anxious": 20,
+            "angry": 21
+          },
+          "confusion": {
+            "wistful": {
+              "happy": 2,
+              "affectionate": 3,
+              "sad": 2,
+              "anxious": 2,
+              "neutral": 3
+            },
+            "angry": {
+              "wistful": 3,
+              "anxious": 2,
+              "affectionate": 1
+            },
+            "anxious": {
+              "angry": 4,
+              "neutral": 6,
+              "wistful": 3,
+              "sad": 1
+            },
+            "affectionate": {
+              "happy": 3,
+              "neutral": 5,
+              "angry": 8,
+              "wistful": 5,
+              "anxious": 2
+            },
+            "neutral": {
+              "wistful": 2,
+              "affectionate": 2,
+              "anxious": 2,
+              "angry": 1
+            },
+            "sad": {
+              "wistful": 9,
+              "affectionate": 2,
+              "neutral": 1,
+              "anxious": 1
+            },
+            "happy": {
+              "anxious": 3,
+              "affectionate": 4,
+              "neutral": 1
+            }
+          },
+          "margin_mean": 0.031925072256744534,
+          "predictions": [
+            {
+              "id": "s01:0",
+              "predicted": "sad",
+              "margin": 0.008613712786963545
+            },
+            {
+              "id": "s01:1",
+              "predicted": "happy",
+              "margin": 0.05028465107016711
+            },
+            {
+              "id": "s01:2",
+              "predicted": "neutral",
+              "margin": 0.02981071374337435
+            },
+            {
+              "id": "s01:3",
+              "predicted": "affectionate",
+              "margin": 0.016577172131233386
+            },
+            {
+              "id": "s01:4",
+              "predicted": "wistful",
+              "margin": 0.019239287785002057
+            },
+            {
+              "id": "s01:5",
+              "predicted": "anxious",
+              "margin": 0.02393542991047004
+            },
+            {
+              "id": "s01:6",
+              "predicted": "affectionate",
+              "margin": 0.12799239269542118
+            },
+            {
+              "id": "s02:0",
+              "predicted": "angry",
+              "margin": 0.009391486841325847
+            },
+            {
+              "id": "s02:1",
+              "predicted": "happy",
+              "margin": 0.010870831507602818
+            },
+            {
+              "id": "s02:2",
+              "predicted": "angry",
+              "margin": 0.08068830301035845
+            },
+            {
+              "id": "s02:3",
+              "predicted": "anxious",
+              "margin": 0.0009482018728801389
+            },
+            {
+              "id": "s02:4",
+              "predicted": "happy",
+              "margin": 0.01559932759652699
+            },
+            {
+              "id": "s02:5",
+              "predicted": "anxious",
+              "margin": 0.13525317854068664
+            },
+            {
+              "id": "s02:6",
+              "predicted": "neutral",
+              "margin": 0.036669631870378194
+            },
+            {
+              "id": "s03:0",
+              "predicted": "neutral",
+              "margin": 0.012760825549501753
+            },
+            {
+              "id": "s03:1",
+              "predicted": "wistful",
+              "margin": 0.06451994255103505
+            },
+            {
+              "id": "s03:2",
+              "predicted": "affectionate",
+              "margin": 0.01214518182314206
+            },
+            {
+              "id": "s03:3",
+              "predicted": "wistful",
+              "margin": 0.07500217424315936
+            },
+            {
+              "id": "s03:4",
+              "predicted": "affectionate",
+              "margin": 0.028551780736298937
+            },
+            {
+              "id": "s03:5",
+              "predicted": "affectionate",
+              "margin": 0.006603484269380733
+            },
+            {
+              "id": "s03:6",
+              "predicted": "wistful",
+              "margin": 0.002345480542387701
+            },
+            {
+              "id": "s04:0",
+              "predicted": "neutral",
+              "margin": 0.008000714025542977
+            },
+            {
+              "id": "s04:1",
+              "predicted": "wistful",
+              "margin": 0.0688389709296916
+            },
+            {
+              "id": "s04:2",
+              "predicted": "neutral",
+              "margin": 0.007238627050389246
+            },
+            {
+              "id": "s04:3",
+              "predicted": "angry",
+              "margin": 0.030577088709453415
+            },
+            {
+              "id": "s04:4",
+              "predicted": "wistful",
+              "margin": 0.018322983921462588
+            },
+            {
+              "id": "s04:5",
+              "predicted": "sad",
+              "margin": 0.026858197919662374
+            },
+            {
+              "id": "s04:6",
+              "predicted": "angry",
+              "margin": 0.023614393401243383
+            },
+            {
+              "id": "s05:0",
+              "predicted": "wistful",
+              "margin": 0.04701821953501473
+            },
+            {
+              "id": "s05:1",
+              "predicted": "affectionate",
+              "margin": 0.025553273422035394
+            },
+            {
+              "id": "s05:2",
+              "predicted": "affectionate",
+              "margin": 0.09345922794408168
+            },
+            {
+              "id": "s05:3",
+              "predicted": "anxious",
+              "margin": 0.06175787002031896
+            },
+            {
+              "id": "s05:4",
+              "predicted": "affectionate",
+              "margin": 0.0038916554791093017
+            },
+            {
+              "id": "s05:5",
+              "predicted": "affectionate",
+              "margin": 0.010362599922913829
+            },
+            {
+              "id": "s05:6",
+              "predicted": "wistful",
+              "margin": 0.029256721535104502
+            },
+            {
+              "id": "s07:0",
+              "predicted": "anxious",
+              "margin": 0.0129805328231416
+            },
+            {
+              "id": "s07:1",
+              "predicted": "affectionate",
+              "margin": 0.028477346846873253
+            },
+            {
+              "id": "s07:2",
+              "predicted": "wistful",
+              "margin": 0.005720857315433592
+            },
+            {
+              "id": "s07:3",
+              "predicted": "wistful",
+              "margin": 0.0182693728138536
+            },
+            {
+              "id": "s07:4",
+              "predicted": "neutral",
+              "margin": 0.030348141845320642
+            },
+            {
+              "id": "s07:5",
+              "predicted": "sad",
+              "margin": 0.03184532093506309
+            },
+            {
+              "id": "s07:6",
+              "predicted": "happy",
+              "margin": 0.06266504920001148
+            },
+            {
+              "id": "s08:0",
+              "predicted": "angry",
+              "margin": 0.023017989454707177
+            },
+            {
+              "id": "s08:1",
+              "predicted": "anxious",
+              "margin": 0.010820684922352886
+            },
+            {
+              "id": "s08:2",
+              "predicted": "anxious",
+              "margin": 0.10230428616958442
+            },
+            {
+              "id": "s08:3",
+              "predicted": "affectionate",
+              "margin": 0.10157868274515103
+            },
+            {
+              "id": "s08:4",
+              "predicted": "neutral",
+              "margin": 0.06062916109504535
+            },
+            {
+              "id": "s08:5",
+              "predicted": "anxious",
+              "margin": 0.02024721946628094
+            },
+            {
+              "id": "s08:6",
+              "predicted": "anxious",
+              "margin": 0.008085620834009655
+            },
+            {
+              "id": "s09:0",
+              "predicted": "neutral",
+              "margin": 0.01916159902488196
+            },
+            {
+              "id": "s09:1",
+              "predicted": "wistful",
+              "margin": 0.001587234624631173
+            },
+            {
+              "id": "s09:2",
+              "predicted": "wistful",
+              "margin": 0.03675135125834472
+            },
+            {
+              "id": "s09:3",
+              "predicted": "anxious",
+              "margin": 0.01700143546732269
+            },
+            {
+              "id": "s09:4",
+              "predicted": "anxious",
+              "margin": 0.021326072127744955
+            },
+            {
+              "id": "s09:5",
+              "predicted": "anxious",
+              "margin": 0.027119210824156137
+            },
+            {
+              "id": "s09:6",
+              "predicted": "wistful",
+              "margin": 0.015913198012422414
+            },
+            {
+              "id": "s10:0",
+              "predicted": "affectionate",
+              "margin": 0.0771267708765851
+            },
+            {
+              "id": "s10:1",
+              "predicted": "wistful",
+              "margin": 0.02137121910291312
+            },
+            {
+              "id": "s10:2",
+              "predicted": "neutral",
+              "margin": 0.03914328704280884
+            },
+            {
+              "id": "s10:3",
+              "predicted": "anxious",
+              "margin": 0.06679808986900337
+            },
+            {
+              "id": "s10:4",
+              "predicted": "affectionate",
+              "margin": 0.08652854658471743
+            },
+            {
+              "id": "s10:5",
+              "predicted": "wistful",
+              "margin": 0.05187707291889959
+            },
+            {
+              "id": "s10:6",
+              "predicted": "neutral",
+              "margin": 0.022328627427133485
+            },
+            {
+              "id": "s11:0",
+              "predicted": "affectionate",
+              "margin": 0.04983666658267527
+            },
+            {
+              "id": "s11:2",
+              "predicted": "neutral",
+              "margin": 0.0035821200333984726
+            },
+            {
+              "id": "s11:3",
+              "predicted": "anxious",
+              "margin": 0.08813667904258493
+            },
+            {
+              "id": "s11:4",
+              "predicted": "wistful",
+              "margin": 0.029101777222212966
+            },
+            {
+              "id": "s11:5",
+              "predicted": "anxious",
+              "margin": 0.03821977495666773
+            },
+            {
+              "id": "s11:6",
+              "predicted": "angry",
+              "margin": 0.039689577731342074
+            },
+            {
+              "id": "s12:0",
+              "predicted": "wistful",
+              "margin": 0.017150525751338797
+            },
+            {
+              "id": "s12:1",
+              "predicted": "happy",
+              "margin": 0.03470053814494495
+            },
+            {
+              "id": "s12:2",
+              "predicted": "angry",
+              "margin": 0.027940906560457224
+            },
+            {
+              "id": "s12:3",
+              "predicted": "angry",
+              "margin": 0.00842349696739586
+            },
+            {
+              "id": "s12:4",
+              "predicted": "affectionate",
+              "margin": 0.006507498544865542
+            },
+            {
+              "id": "s12:5",
+              "predicted": "neutral",
+              "margin": 0.021185163435816445
+            },
+            {
+              "id": "s12:6",
+              "predicted": "wistful",
+              "margin": 0.023952160568711578
+            },
+            {
+              "id": "s13:0",
+              "predicted": "neutral",
+              "margin": 0.048447847159307056
+            },
+            {
+              "id": "s13:1",
+              "predicted": "wistful",
+              "margin": 0.010340100166310262
+            },
+            {
+              "id": "s13:2",
+              "predicted": "angry",
+              "margin": 0.0003672686908633427
+            },
+            {
+              "id": "s13:3",
+              "predicted": "angry",
+              "margin": 0.001001000051098655
+            },
+            {
+              "id": "s13:4",
+              "predicted": "wistful",
+              "margin": 0.01389425257114929
+            },
+            {
+              "id": "s13:5",
+              "predicted": "neutral",
+              "margin": 0.005687605063999679
+            },
+            {
+              "id": "s13:6",
+              "predicted": "angry",
+              "margin": 0.03034528879335019
+            },
+            {
+              "id": "s14:0",
+              "predicted": "happy",
+              "margin": 0.04766021798747905
+            },
+            {
+              "id": "s14:1",
+              "predicted": "affectionate",
+              "margin": 0.018281236591969396
+            },
+            {
+              "id": "s14:2",
+              "predicted": "wistful",
+              "margin": 0.011281158441733496
+            },
+            {
+              "id": "s14:3",
+              "predicted": "neutral",
+              "margin": 0.008481114371642007
+            },
+            {
+              "id": "s14:4",
+              "predicted": "angry",
+              "margin": 0.05926792337172487
+            },
+            {
+              "id": "s14:5",
+              "predicted": "wistful",
+              "margin": 0.04883905614934819
+            },
+            {
+              "id": "s14:6",
+              "predicted": "neutral",
+              "margin": 0.009398919342503531
+            },
+            {
+              "id": "s15:0",
+              "predicted": "neutral",
+              "margin": 0.027884489576966487
+            },
+            {
+              "id": "s15:1",
+              "predicted": "happy",
+              "margin": 0.010654613538465585
+            },
+            {
+              "id": "s15:2",
+              "predicted": "angry",
+              "margin": 0.000020613668524627204
+            },
+            {
+              "id": "s15:3",
+              "predicted": "angry",
+              "margin": 0.02510745700418865
+            },
+            {
+              "id": "s15:4",
+              "predicted": "affectionate",
+              "margin": 0.0006722434259678334
+            },
+            {
+              "id": "s15:5",
+              "predicted": "angry",
+              "margin": 0.013469530588203327
+            },
+            {
+              "id": "s16:0",
+              "predicted": "affectionate",
+              "margin": 0.007095234011209928
+            },
+            {
+              "id": "s16:2",
+              "predicted": "neutral",
+              "margin": 0.0468949434858737
+            },
+            {
+              "id": "s16:3",
+              "predicted": "anxious",
+              "margin": 0.033051618433455165
+            },
+            {
+              "id": "s16:4",
+              "predicted": "happy",
+              "margin": 0.00036225158435598814
+            },
+            {
+              "id": "s16:5",
+              "predicted": "affectionate",
+              "margin": 0.0399126215095863
+            },
+            {
+              "id": "s16:6",
+              "predicted": "anxious",
+              "margin": 0.013077954692827465
+            },
+            {
+              "id": "s17:0",
+              "predicted": "affectionate",
+              "margin": 0.024460021160003342
+            },
+            {
+              "id": "s17:1",
+              "predicted": "angry",
+              "margin": 0.06558668628294262
+            },
+            {
+              "id": "s17:2",
+              "predicted": "neutral",
+              "margin": 0.013956494442890488
+            },
+            {
+              "id": "s17:3",
+              "predicted": "anxious",
+              "margin": 0.0737699963496753
+            },
+            {
+              "id": "s17:4",
+              "predicted": "wistful",
+              "margin": 0.009419623196311067
+            },
+            {
+              "id": "s17:5",
+              "predicted": "affectionate",
+              "margin": 0.12185794811140194
+            },
+            {
+              "id": "s17:6",
+              "predicted": "affectionate",
+              "margin": 0.05735198097848915
+            },
+            {
+              "id": "s18:0",
+              "predicted": "wistful",
+              "margin": 0.04371225326076478
+            },
+            {
+              "id": "s18:1",
+              "predicted": "anxious",
+              "margin": 0.005389160547808025
+            },
+            {
+              "id": "s18:2",
+              "predicted": "affectionate",
+              "margin": 0.12961771503739683
+            },
+            {
+              "id": "s18:3",
+              "predicted": "wistful",
+              "margin": 0.016341921749283728
+            },
+            {
+              "id": "s18:4",
+              "predicted": "affectionate",
+              "margin": 0.021057039483118933
+            },
+            {
+              "id": "s18:5",
+              "predicted": "happy",
+              "margin": 0.06682378318001314
+            },
+            {
+              "id": "s18:6",
+              "predicted": "wistful",
+              "margin": 0.005714080177701697
+            },
+            {
+              "id": "s19:0",
+              "predicted": "neutral",
+              "margin": 0.002477182543235812
+            },
+            {
+              "id": "s19:1",
+              "predicted": "happy",
+              "margin": 0.019779643067020458
+            },
+            {
+              "id": "s19:2",
+              "predicted": "angry",
+              "margin": 0.057669947595540505
+            },
+            {
+              "id": "s19:3",
+              "predicted": "affectionate",
+              "margin": 0.03861012209775394
+            },
+            {
+              "id": "s19:4",
+              "predicted": "neutral",
+              "margin": 0.0009532563666362348
+            },
+            {
+              "id": "s19:5",
+              "predicted": "affectionate",
+              "margin": 0.004591691616535498
+            },
+            {
+              "id": "s19:6",
+              "predicted": "affectionate",
+              "margin": 0.020812601603982905
+            },
+            {
+              "id": "s20:0",
+              "predicted": "neutral",
+              "margin": 0.005241636305228337
+            },
+            {
+              "id": "s20:1",
+              "predicted": "angry",
+              "margin": 0.011727258947814234
+            },
+            {
+              "id": "s20:2",
+              "predicted": "angry",
+              "margin": 0.020231592451943836
+            },
+            {
+              "id": "s20:3",
+              "predicted": "sad",
+              "margin": 0.058838010906440696
+            },
+            {
+              "id": "s20:4",
+              "predicted": "angry",
+              "margin": 0.06213717603259111
+            },
+            {
+              "id": "s20:5",
+              "predicted": "anxious",
+              "margin": 0.015181685682537804
+            },
+            {
+              "id": "s20:6",
+              "predicted": "angry",
+              "margin": 0.01344772186549692
+            }
+          ]
+        },
+        "labels+desc": {
+          "n": 130,
+          "strict": 43,
+          "strict_rate": 0.33076923076923076,
+          "allowed": 52,
+          "allowed_rate": 0.4,
+          "by_axis": {
+            "sad": {
+              "n": 14,
+              "strict": 2,
+              "allowed": 2
+            },
+            "wistful": {
+              "n": 16,
+              "strict": 6,
+              "allowed": 7
+            },
+            "neutral": {
+              "n": 13,
+              "strict": 8,
+              "allowed": 9
+            },
+            "affectionate": {
+              "n": 38,
+              "strict": 8,
+              "allowed": 12
+            },
+            "angry": {
+              "n": 14,
+              "strict": 5,
+              "allowed": 6
+            },
+            "anxious": {
+              "n": 22,
+              "strict": 7,
+              "allowed": 9
+            },
+            "happy": {
+              "n": 13,
+              "strict": 7,
+              "allowed": 7
+            }
+          },
+          "predicted_counts": {
+            "sad": 9,
+            "happy": 10,
+            "neutral": 43,
+            "wistful": 30,
+            "anxious": 18,
+            "affectionate": 11,
+            "angry": 9
+          },
+          "confusion": {
+            "wistful": {
+              "happy": 1,
+              "sad": 3,
+              "affectionate": 1,
+              "anxious": 2,
+              "neutral": 3
+            },
+            "affectionate": {
+              "neutral": 17,
+              "happy": 2,
+              "angry": 3,
+              "wistful": 5,
+              "anxious": 1,
+              "sad": 2
+            },
+            "angry": {
+              "wistful": 3,
+              "neutral": 4,
+              "anxious": 2
+            },
+            "anxious": {
+              "neutral": 9,
+              "wistful": 4,
+              "sad": 2
+            },
+            "neutral": {
+              "wistful": 3,
+              "anxious": 1,
+              "angry": 1
+            },
+            "sad": {
+              "wistful": 8,
+              "neutral": 2,
+              "anxious": 2
+            },
+            "happy": {
+              "anxious": 3,
+              "wistful": 1,
+              "affectionate": 2
+            }
+          },
+          "margin_mean": 0.02488283086535553,
+          "predictions": [
+            {
+              "id": "s01:0",
+              "predicted": "sad",
+              "margin": 0.01826386828030324
+            },
+            {
+              "id": "s01:1",
+              "predicted": "happy",
+              "margin": 0.021634818796378297
+            },
+            {
+              "id": "s01:2",
+              "predicted": "neutral",
+              "margin": 0.026029466964188286
+            },
+            {
+              "id": "s01:3",
+              "predicted": "neutral",
+              "margin": 0.0235319749454157
+            },
+            {
+              "id": "s01:4",
+              "predicted": "wistful",
+              "margin": 0.010898097474863533
+            },
+            {
+              "id": "s01:5",
+              "predicted": "anxious",
+              "margin": 0.046608670584177114
+            },
+            {
+              "id": "s01:6",
+              "predicted": "affectionate",
+              "margin": 0.054640982340762534
+            },
+            {
+              "id": "s02:0",
+              "predicted": "neutral",
+              "margin": 0.0238623449541826
+            },
+            {
+              "id": "s02:1",
+              "predicted": "happy",
+              "margin": 0.018420931288266718
+            },
+            {
+              "id": "s02:2",
+              "predicted": "angry",
+              "margin": 0.05016850971569542
+            },
+            {
+              "id": "s02:3",
+              "predicted": "neutral",
+              "margin": 0.020244779164090176
+            },
+            {
+              "id": "s02:4",
+              "predicted": "happy",
+              "margin": 0.009215854118361122
+            },
+            {
+              "id": "s02:5",
+              "predicted": "anxious",
+              "margin": 0.11159022227537407
+            },
+            {
+              "id": "s02:6",
+              "predicted": "neutral",
+              "margin": 0.0477766119253733
+            },
+            {
+              "id": "s03:0",
+              "predicted": "neutral",
+              "margin": 0.036652130257076365
+            },
+            {
+              "id": "s03:1",
+              "predicted": "wistful",
+              "margin": 0.0417584677702551
+            },
+            {
+              "id": "s03:2",
+              "predicted": "wistful",
+              "margin": 0.009322585304362474
+            },
+            {
+              "id": "s03:3",
+              "predicted": "wistful",
+              "margin": 0.010227859281396356
+            },
+            {
+              "id": "s03:4",
+              "predicted": "wistful",
+              "margin": 0.036698073169278644
+            },
+            {
+              "id": "s03:5",
+              "predicted": "neutral",
+              "margin": 0.022274099084681864
+            },
+            {
+              "id": "s03:6",
+              "predicted": "neutral",
+              "margin": 0.04333771560670718
+            },
+            {
+              "id": "s04:0",
+              "predicted": "neutral",
+              "margin": 0.02660396199014914
+            },
+            {
+              "id": "s04:1",
+              "predicted": "wistful",
+              "margin": 0.029915418981575237
+            },
+            {
+              "id": "s04:2",
+              "predicted": "neutral",
+              "margin": 0.023358493506072775
+            },
+            {
+              "id": "s04:3",
+              "predicted": "angry",
+              "margin": 0.032261518216458285
+            },
+            {
+              "id": "s04:4",
+              "predicted": "wistful",
+              "margin": 0.0030774222989790045
+            },
+            {
+              "id": "s04:5",
+              "predicted": "sad",
+              "margin": 0.015283252742051556
+            },
+            {
+              "id": "s04:6",
+              "predicted": "angry",
+              "margin": 0.004697470847384921
+            },
+            {
+              "id": "s05:0",
+              "predicted": "wistful",
+              "margin": 0.018212009833350695
+            },
+            {
+              "id": "s05:1",
+              "predicted": "neutral",
+              "margin": 0.006539670449283386
+            },
+            {
+              "id": "s05:2",
+              "predicted": "affectionate",
+              "margin": 0.057198120523037854
+            },
+            {
+              "id": "s05:3",
+              "predicted": "anxious",
+              "margin": 0.04380043814286638
+            },
+            {
+              "id": "s05:4",
+              "predicted": "affectionate",
+              "margin": 0.044954970631488345
+            },
+            {
+              "id": "s05:5",
+              "predicted": "wistful",
+              "margin": 0.022087693700880262
+            },
+            {
+              "id": "s05:6",
+              "predicted": "wistful",
+              "margin": 0.0065157500374462
+            },
+            {
+              "id": "s07:0",
+              "predicted": "neutral",
+              "margin": 0.0026164635426541016
+            },
+            {
+              "id": "s07:1",
+              "predicted": "neutral",
+              "margin": 0.04394909768804539
+            },
+            {
+              "id": "s07:2",
+              "predicted": "neutral",
+              "margin": 0.005714921994740885
+            },
+            {
+              "id": "s07:3",
+              "predicted": "wistful",
+              "margin": 0.02042483941158979
+            },
+            {
+              "id": "s07:4",
+              "predicted": "neutral",
+              "margin": 0.05385380263825068
+            },
+            {
+              "id": "s07:5",
+              "predicted": "sad",
+              "margin": 0.004884466836913126
+            },
+            {
+              "id": "s07:6",
+              "predicted": "happy",
+              "margin": 0.09969596996126628
+            },
+            {
+              "id": "s08:0",
+              "predicted": "wistful",
+              "margin": 0.010122136084090183
+            },
+            {
+              "id": "s08:1",
+              "predicted": "anxious",
+              "margin": 0.013822953595642784
+            },
+            {
+              "id": "s08:2",
+              "predicted": "anxious",
+              "margin": 0.0956844522355762
+            },
+            {
+              "id": "s08:3",
+              "predicted": "affectionate",
+              "margin": 0.046529077262868146
+            },
+            {
+              "id": "s08:4",
+              "predicted": "neutral",
+              "margin": 0.04301143203034763
+            },
+            {
+              "id": "s08:5",
+              "predicted": "anxious",
+              "margin": 0.012718655647559363
+            },
+            {
+              "id": "s08:6",
+              "predicted": "neutral",
+              "margin": 0.004594594939130725
+            },
+            {
+              "id": "s09:0",
+              "predicted": "neutral",
+              "margin": 0.0346232211494637
+            },
+            {
+              "id": "s09:1",
+              "predicted": "wistful",
+              "margin": 0.011581643783382223
+            },
+            {
+              "id": "s09:2",
+              "predicted": "wistful",
+              "margin": 0.005311930885174232
+            },
+            {
+              "id": "s09:3",
+              "predicted": "neutral",
+              "margin": 0.002912210547755145
+            },
+            {
+              "id": "s09:4",
+              "predicted": "anxious",
+              "margin": 0.013523660484063504
+            },
+            {
+              "id": "s09:5",
+              "predicted": "anxious",
+              "margin": 0.002849417956446665
+            },
+            {
+              "id": "s09:6",
+              "predicted": "neutral",
+              "margin": 0.0054315866044557515
+            },
+            {
+              "id": "s10:0",
+              "predicted": "affectionate",
+              "margin": 0.0397204022190113
+            },
+            {
+              "id": "s10:1",
+              "predicted": "wistful",
+              "margin": 0.015487361419228796
+            },
+            {
+              "id": "s10:2",
+              "predicted": "neutral",
+              "margin": 0.0462815071736391
+            },
+            {
+              "id": "s10:3",
+              "predicted": "anxious",
+              "margin": 0.06953679075961683
+            },
+            {
+              "id": "s10:4",
+              "predicted": "affectionate",
+              "margin": 0.0008252999523592486
+            },
+            {
+              "id": "s10:5",
+              "predicted": "wistful",
+              "margin": 0.05117343761154647
+            },
+            {
+              "id": "s10:6",
+              "predicted": "neutral",
+              "margin": 0.03888477806873547
+            },
+            {
+              "id": "s11:0",
+              "predicted": "neutral",
+              "margin": 0.01676341896393918
+            },
+            {
+              "id": "s11:2",
+              "predicted": "wistful",
+              "margin": 0.009273064780340068
+            },
+            {
+              "id": "s11:3",
+              "predicted": "anxious",
+              "margin": 0.07660373068901016
+            },
+            {
+              "id": "s11:4",
+              "predicted": "wistful",
+              "margin": 0.027067143751349776
+            },
+            {
+              "id": "s11:5",
+              "predicted": "anxious",
+              "margin": 0.04593962709951843
+            },
+            {
+              "id": "s11:6",
+              "predicted": "neutral",
+              "margin": 0.015979518703390205
+            },
+            {
+              "id": "s12:0",
+              "predicted": "wistful",
+              "margin": 0.010008772877288519
+            },
+            {
+              "id": "s12:1",
+              "predicted": "happy",
+              "margin": 0.01024033962089932
+            },
+            {
+              "id": "s12:2",
+              "predicted": "angry",
+              "margin": 0.004802797337249476
+            },
+            {
+              "id": "s12:3",
+              "predicted": "anxious",
+              "margin": 0.01984470588867271
+            },
+            {
+              "id": "s12:4",
+              "predicted": "anxious",
+              "margin": 0.006988727056117527
+            },
+            {
+              "id": "s12:5",
+              "predicted": "neutral",
+              "margin": 0.003931580097561338
+            },
+            {
+              "id": "s12:6",
+              "predicted": "wistful",
+              "margin": 0.020053873565221036
+            },
+            {
+              "id": "s13:0",
+              "predicted": "neutral",
+              "margin": 0.0037163051598961827
+            },
+            {
+              "id": "s13:1",
+              "predicted": "wistful",
+              "margin": 0.032245638379186925
+            },
+            {
+              "id": "s13:2",
+              "predicted": "neutral",
+              "margin": 0.022872157068591137
+            },
+            {
+              "id": "s13:3",
+              "predicted": "neutral",
+              "margin": 0.02709902486689697
+            },
+            {
+              "id": "s13:4",
+              "predicted": "wistful",
+              "margin": 0.006384521525239162
+            },
+            {
+              "id": "s13:5",
+              "predicted": "neutral",
+              "margin": 0.013692806112674871
+            },
+            {
+              "id": "s13:6",
+              "predicted": "neutral",
+              "margin": 0.005648452979439
+            },
+            {
+              "id": "s14:0",
+              "predicted": "happy",
+              "margin": 0.040962924437724535
+            },
+            {
+              "id": "s14:1",
+              "predicted": "wistful",
+              "margin": 0.00039647209511073367
+            },
+            {
+              "id": "s14:2",
+              "predicted": "sad",
+              "margin": 0.005482295876723775
+            },
+            {
+              "id": "s14:3",
+              "predicted": "neutral",
+              "margin": 0.010320565753934252
+            },
+            {
+              "id": "s14:4",
+              "predicted": "angry",
+              "margin": 0.024514922109062698
+            },
+            {
+              "id": "s14:5",
+              "predicted": "wistful",
+              "margin": 0.0007204327156040691
+            },
+            {
+              "id": "s14:6",
+              "predicted": "neutral",
+              "margin": 0.03637634918956223
+            },
+            {
+              "id": "s15:0",
+              "predicted": "neutral",
+              "margin": 0.045817768418193294
+            },
+            {
+              "id": "s15:1",
+              "predicted": "happy",
+              "margin": 0.01902632031421858
+            },
+            {
+              "id": "s15:2",
+              "predicted": "neutral",
+              "margin": 0.014774507659351677
+            },
+            {
+              "id": "s15:3",
+              "predicted": "neutral",
+              "margin": 0.011722969396272376
+            },
+            {
+              "id": "s15:4",
+              "predicted": "neutral",
+              "margin": 0.00178457277475208
+            },
+            {
+              "id": "s15:5",
+              "predicted": "wistful",
+              "margin": 0.009536669696116884
+            },
+            {
+              "id": "s16:0",
+              "predicted": "happy",
+              "margin": 0.005429310841826518
+            },
+            {
+              "id": "s16:2",
+              "predicted": "neutral",
+              "margin": 0.02258778092532554
+            },
+            {
+              "id": "s16:3",
+              "predicted": "anxious",
+              "margin": 0.03971250713770469
+            },
+            {
+              "id": "s16:4",
+              "predicted": "wistful",
+              "margin": 0.0017846456915321385
+            },
+            {
+              "id": "s16:5",
+              "predicted": "affectionate",
+              "margin": 0.02511360106967775
+            },
+            {
+              "id": "s16:6",
+              "predicted": "anxious",
+              "margin": 0.008906264020074217
+            },
+            {
+              "id": "s17:0",
+              "predicted": "angry",
+              "margin": 0.006629018698209088
+            },
+            {
+              "id": "s17:1",
+              "predicted": "angry",
+              "margin": 0.05566928312539832
+            },
+            {
+              "id": "s17:2",
+              "predicted": "neutral",
+              "margin": 0.03419197691794629
+            },
+            {
+              "id": "s17:3",
+              "predicted": "anxious",
+              "margin": 0.05306360277821187
+            },
+            {
+              "id": "s17:4",
+              "predicted": "sad",
+              "margin": 0.014009045387711527
+            },
+            {
+              "id": "s17:5",
+              "predicted": "affectionate",
+              "margin": 0.057664389862184584
+            },
+            {
+              "id": "s17:6",
+              "predicted": "affectionate",
+              "margin": 0.004046588147490593
+            },
+            {
+              "id": "s18:0",
+              "predicted": "wistful",
+              "margin": 0.05928161648883712
+            },
+            {
+              "id": "s18:1",
+              "predicted": "anxious",
+              "margin": 0.04054372361563752
+            },
+            {
+              "id": "s18:2",
+              "predicted": "affectionate",
+              "margin": 0.06792640883450929
+            },
+            {
+              "id": "s18:3",
+              "predicted": "wistful",
+              "margin": 0.02127108288318713
+            },
+            {
+              "id": "s18:4",
+              "predicted": "wistful",
+              "margin": 0.016566457218721076
+            },
+            {
+              "id": "s18:5",
+              "predicted": "happy",
+              "margin": 0.028084634622435045
+            },
+            {
+              "id": "s18:6",
+              "predicted": "anxious",
+              "margin": 0.012055526046463205
+            },
+            {
+              "id": "s19:0",
+              "predicted": "neutral",
+              "margin": 0.020013290680306883
+            },
+            {
+              "id": "s19:1",
+              "predicted": "wistful",
+              "margin": 0.009310415542191697
+            },
+            {
+              "id": "s19:2",
+              "predicted": "angry",
+              "margin": 0.04527796790499594
+            },
+            {
+              "id": "s19:3",
+              "predicted": "affectionate",
+              "margin": 0.010570008778735263
+            },
+            {
+              "id": "s19:4",
+              "predicted": "sad",
+              "margin": 0.011636080105031477
+            },
+            {
+              "id": "s19:5",
+              "predicted": "neutral",
+              "margin": 0.010766366172777486
+            },
+            {
+              "id": "s19:6",
+              "predicted": "neutral",
+              "margin": 0.014620365249619405
+            },
+            {
+              "id": "s20:0",
+              "predicted": "happy",
+              "margin": 0.009661308799372603
+            },
+            {
+              "id": "s20:1",
+              "predicted": "sad",
+              "margin": 0.004775313378996837
+            },
+            {
+              "id": "s20:2",
+              "predicted": "neutral",
+              "margin": 0.017462017101320226
+            },
+            {
+              "id": "s20:3",
+              "predicted": "sad",
+              "margin": 0.02181012042578967
+            },
+            {
+              "id": "s20:4",
+              "predicted": "angry",
+              "margin": 0.05451070813058745
+            },
+            {
+              "id": "s20:5",
+              "predicted": "sad",
+              "margin": 0.0034226224701620067
+            },
+            {
+              "id": "s20:6",
+              "predicted": "neutral",
+              "margin": 0.012370618798369093
+            }
+          ]
+        },
+        "labels+desc-avoid": {
+          "n": 130,
+          "strict": 44,
+          "strict_rate": 0.3384615384615385,
+          "allowed": 52,
+          "allowed_rate": 0.4,
+          "by_axis": {
+            "sad": {
+              "n": 14,
+              "strict": 4,
+              "allowed": 4
+            },
+            "wistful": {
+              "n": 16,
+              "strict": 6,
+              "allowed": 7
+            },
+            "neutral": {
+              "n": 13,
+              "strict": 9,
+              "allowed": 9
+            },
+            "affectionate": {
+              "n": 38,
+              "strict": 6,
+              "allowed": 10
+            },
+            "angry": {
+              "n": 14,
+              "strict": 5,
+              "allowed": 6
+            },
+            "anxious": {
+              "n": 22,
+              "strict": 8,
+              "allowed": 10
+            },
+            "happy": {
+              "n": 13,
+              "strict": 6,
+              "allowed": 6
+            }
+          },
+          "predicted_counts": {
+            "sad": 9,
+            "neutral": 46,
+            "wistful": 31,
+            "anxious": 18,
+            "affectionate": 9,
+            "happy": 9,
+            "angry": 8
+          },
+          "confusion": {
+            "wistful": {
+              "neutral": 4,
+              "sad": 3,
+              "affectionate": 1,
+              "anxious": 2
+            },
+            "affectionate": {
+              "neutral": 19,
+              "happy": 2,
+              "angry": 3,
+              "wistful": 6,
+              "sad": 1,
+              "anxious": 1
+            },
+            "angry": {
+              "wistful": 3,
+              "neutral": 4,
+              "anxious": 2
+            },
+            "anxious": {
+              "neutral": 7,
+              "wistful": 6,
+              "sad": 1
+            },
+            "neutral": {
+              "wistful": 3,
+              "happy": 1
+            },
+            "sad": {
+              "wistful": 6,
+              "neutral": 2,
+              "anxious": 2
+            },
+            "happy": {
+              "anxious": 3,
+              "wistful": 1,
+              "neutral": 1,
+              "affectionate": 2
+            }
+          },
+          "margin_mean": 0.02909319010036175,
+          "predictions": [
+            {
+              "id": "s01:0",
+              "predicted": "sad",
+              "margin": 0.02217284003464931
+            },
+            {
+              "id": "s01:1",
+              "predicted": "neutral",
+              "margin": 0.0015038634081245839
+            },
+            {
+              "id": "s01:2",
+              "predicted": "neutral",
+              "margin": 0.03271451514024004
+            },
+            {
+              "id": "s01:3",
+              "predicted": "neutral",
+              "margin": 0.032355802983693116
+            },
+            {
+              "id": "s01:4",
+              "predicted": "wistful",
+              "margin": 0.027598381143403405
+            },
+            {
+              "id": "s01:5",
+              "predicted": "anxious",
+              "margin": 0.04091697014283685
+            },
+            {
+              "id": "s01:6",
+              "predicted": "affectionate",
+              "margin": 0.0573562779793832
+            },
+            {
+              "id": "s02:0",
+              "predicted": "neutral",
+              "margin": 0.01079086340491392
+            },
+            {
+              "id": "s02:1",
+              "predicted": "happy",
+              "margin": 0.033626523112796514
+            },
+            {
+              "id": "s02:2",
+              "predicted": "angry",
+              "margin": 0.05553838737966177
+            },
+            {
+              "id": "s02:3",
+              "predicted": "neutral",
+              "margin": 0.031781080068453094
+            },
+            {
+              "id": "s02:4",
+              "predicted": "happy",
+              "margin": 0.006203609835704005
+            },
+            {
+              "id": "s02:5",
+              "predicted": "anxious",
+              "margin": 0.1188731607714722
+            },
+            {
+              "id": "s02:6",
+              "predicted": "neutral",
+              "margin": 0.050540756794011654
+            },
+            {
+              "id": "s03:0",
+              "predicted": "neutral",
+              "margin": 0.03674393939316156
+            },
+            {
+              "id": "s03:1",
+              "predicted": "wistful",
+              "margin": 0.062258140347737134
+            },
+            {
+              "id": "s03:2",
+              "predicted": "wistful",
+              "margin": 0.007343204888357435
+            },
+            {
+              "id": "s03:3",
+              "predicted": "sad",
+              "margin": 0.008596477269950387
+            },
+            {
+              "id": "s03:4",
+              "predicted": "wistful",
+              "margin": 0.037062999353165926
+            },
+            {
+              "id": "s03:5",
+              "predicted": "neutral",
+              "margin": 0.023768351162717527
+            },
+            {
+              "id": "s03:6",
+              "predicted": "neutral",
+              "margin": 0.04025773253260895
+            },
+            {
+              "id": "s04:0",
+              "predicted": "neutral",
+              "margin": 0.04130983094728702
+            },
+            {
+              "id": "s04:1",
+              "predicted": "wistful",
+              "margin": 0.03343085532561668
+            },
+            {
+              "id": "s04:2",
+              "predicted": "neutral",
+              "margin": 0.02503698501530549
+            },
+            {
+              "id": "s04:3",
+              "predicted": "angry",
+              "margin": 0.061121111025993435
+            },
+            {
+              "id": "s04:4",
+              "predicted": "wistful",
+              "margin": 0.010951526054033656
+            },
+            {
+              "id": "s04:5",
+              "predicted": "sad",
+              "margin": 0.0203217646578307
+            },
+            {
+              "id": "s04:6",
+              "predicted": "angry",
+              "margin": 0.03434158362099937
+            },
+            {
+              "id": "s05:0",
+              "predicted": "wistful",
+              "margin": 0.0036691598422544103
+            },
+            {
+              "id": "s05:1",
+              "predicted": "neutral",
+              "margin": 0.012611790026352432
+            },
+            {
+              "id": "s05:2",
+              "predicted": "affectionate",
+              "margin": 0.059640830144330526
+            },
+            {
+              "id": "s05:3",
+              "predicted": "anxious",
+              "margin": 0.048253824256168476
+            },
+            {
+              "id": "s05:4",
+              "predicted": "affectionate",
+              "margin": 0.05728634209322625
+            },
+            {
+              "id": "s05:5",
+              "predicted": "wistful",
+              "margin": 0.02567718540538283
+            },
+            {
+              "id": "s05:6",
+              "predicted": "wistful",
+              "margin": 0.014487110203750875
+            },
+            {
+              "id": "s07:0",
+              "predicted": "neutral",
+              "margin": 0.01660606237895762
+            },
+            {
+              "id": "s07:1",
+              "predicted": "neutral",
+              "margin": 0.04582029529161391
+            },
+            {
+              "id": "s07:2",
+              "predicted": "neutral",
+              "margin": 0.0031642099340313257
+            },
+            {
+              "id": "s07:3",
+              "predicted": "wistful",
+              "margin": 0.036097274160701076
+            },
+            {
+              "id": "s07:4",
+              "predicted": "neutral",
+              "margin": 0.04529868526308356
+            },
+            {
+              "id": "s07:5",
+              "predicted": "sad",
+              "margin": 0.005606387896817
+            },
+            {
+              "id": "s07:6",
+              "predicted": "happy",
+              "margin": 0.11517856057891401
+            },
+            {
+              "id": "s08:0",
+              "predicted": "wistful",
+              "margin": 0.025647219433868107
+            },
+            {
+              "id": "s08:1",
+              "predicted": "anxious",
+              "margin": 0.018439254794654747
+            },
+            {
+              "id": "s08:2",
+              "predicted": "anxious",
+              "margin": 0.11740102718402967
+            },
+            {
+              "id": "s08:3",
+              "predicted": "affectionate",
+              "margin": 0.06041381023713582
+            },
+            {
+              "id": "s08:4",
+              "predicted": "neutral",
+              "margin": 0.05149079325001804
+            },
+            {
+              "id": "s08:5",
+              "predicted": "anxious",
+              "margin": 0.008351559457959956
+            },
+            {
+              "id": "s08:6",
+              "predicted": "neutral",
+              "margin": 0.006707676089596382
+            },
+            {
+              "id": "s09:0",
+              "predicted": "neutral",
+              "margin": 0.02756510698752551
+            },
+            {
+              "id": "s09:1",
+              "predicted": "wistful",
+              "margin": 0.01611168550006281
+            },
+            {
+              "id": "s09:2",
+              "predicted": "wistful",
+              "margin": 0.014264849865790408
+            },
+            {
+              "id": "s09:3",
+              "predicted": "neutral",
+              "margin": 0.01551598899900608
+            },
+            {
+              "id": "s09:4",
+              "predicted": "anxious",
+              "margin": 0.004310734771170055
+            },
+            {
+              "id": "s09:5",
+              "predicted": "neutral",
+              "margin": 0.006213311701162683
+            },
+            {
+              "id": "s09:6",
+              "predicted": "neutral",
+              "margin": 0.00557779284450044
+            },
+            {
+              "id": "s10:0",
+              "predicted": "affectionate",
+              "margin": 0.0396718564100923
+            },
+            {
+              "id": "s10:1",
+              "predicted": "wistful",
+              "margin": 0.019763464450894663
+            },
+            {
+              "id": "s10:2",
+              "predicted": "neutral",
+              "margin": 0.05126273769437978
+            },
+            {
+              "id": "s10:3",
+              "predicted": "anxious",
+              "margin": 0.07474269277926776
+            },
+            {
+              "id": "s10:4",
+              "predicted": "wistful",
+              "margin": 0.015340468759566905
+            },
+            {
+              "id": "s10:5",
+              "predicted": "wistful",
+              "margin": 0.052597222398107824
+            },
+            {
+              "id": "s10:6",
+              "predicted": "neutral",
+              "margin": 0.04250744843447035
+            },
+            {
+              "id": "s11:0",
+              "predicted": "neutral",
+              "margin": 0.029546166008123875
+            },
+            {
+              "id": "s11:2",
+              "predicted": "wistful",
+              "margin": 0.0064011174069451005
+            },
+            {
+              "id": "s11:3",
+              "predicted": "anxious",
+              "margin": 0.09019923340262798
+            },
+            {
+              "id": "s11:4",
+              "predicted": "wistful",
+              "margin": 0.025203888147724618
+            },
+            {
+              "id": "s11:5",
+              "predicted": "anxious",
+              "margin": 0.032828411468071916
+            },
+            {
+              "id": "s11:6",
+              "predicted": "neutral",
+              "margin": 0.018234769217017777
+            },
+            {
+              "id": "s12:0",
+              "predicted": "sad",
+              "margin": 0.0015589389689679156
+            },
+            {
+              "id": "s12:1",
+              "predicted": "happy",
+              "margin": 0.003961535153730378
+            },
+            {
+              "id": "s12:2",
+              "predicted": "happy",
+              "margin": 0.0007765000413671452
+            },
+            {
+              "id": "s12:3",
+              "predicted": "anxious",
+              "margin": 0.003634643868451193
+            },
+            {
+              "id": "s12:4",
+              "predicted": "neutral",
+              "margin": 0.008850242967730515
+            },
+            {
+              "id": "s12:5",
+              "predicted": "wistful",
+              "margin": 0.00941594799236145
+            },
+            {
+              "id": "s12:6",
+              "predicted": "wistful",
+              "margin": 0.03145013471267005
+            },
+            {
+              "id": "s13:0",
+              "predicted": "neutral",
+              "margin": 0.0009352466611627919
+            },
+            {
+              "id": "s13:1",
+              "predicted": "wistful",
+              "margin": 0.04306631145991868
+            },
+            {
+              "id": "s13:2",
+              "predicted": "neutral",
+              "margin": 0.04732989483400085
+            },
+            {
+              "id": "s13:3",
+              "predicted": "neutral",
+              "margin": 0.04781514401754
+            },
+            {
+              "id": "s13:4",
+              "predicted": "wistful",
+              "margin": 0.012880739265400343
+            },
+            {
+              "id": "s13:5",
+              "predicted": "neutral",
+              "margin": 0.01356510762490154
+            },
+            {
+              "id": "s13:6",
+              "predicted": "neutral",
+              "margin": 0.007165540355228817
+            },
+            {
+              "id": "s14:0",
+              "predicted": "happy",
+              "margin": 0.04722794088241483
+            },
+            {
+              "id": "s14:1",
+              "predicted": "wistful",
+              "margin": 0.0029307800978552456
+            },
+            {
+              "id": "s14:2",
+              "predicted": "sad",
+              "margin": 0.00023421896237429962
+            },
+            {
+              "id": "s14:3",
+              "predicted": "wistful",
+              "margin": 0.0058955762485427
+            },
+            {
+              "id": "s14:4",
+              "predicted": "angry",
+              "margin": 0.013803910349221404
+            },
+            {
+              "id": "s14:5",
+              "predicted": "wistful",
+              "margin": 0.00036272088212363496
+            },
+            {
+              "id": "s14:6",
+              "predicted": "neutral",
+              "margin": 0.04963566571101674
+            },
+            {
+              "id": "s15:0",
+              "predicted": "neutral",
+              "margin": 0.0647441269349352
+            },
+            {
+              "id": "s15:1",
+              "predicted": "happy",
+              "margin": 0.00724047185952742
+            },
+            {
+              "id": "s15:2",
+              "predicted": "neutral",
+              "margin": 0.01592775295155302
+            },
+            {
+              "id": "s15:3",
+              "predicted": "neutral",
+              "margin": 0.014482974269224902
+            },
+            {
+              "id": "s15:4",
+              "predicted": "neutral",
+              "margin": 0.004143518550083547
+            },
+            {
+              "id": "s15:5",
+              "predicted": "wistful",
+              "margin": 0.017799437188356082
+            },
+            {
+              "id": "s16:0",
+              "predicted": "neutral",
+              "margin": 0.008853819734790158
+            },
+            {
+              "id": "s16:2",
+              "predicted": "neutral",
+              "margin": 0.027009027264664254
+            },
+            {
+              "id": "s16:3",
+              "predicted": "anxious",
+              "margin": 0.06021076131278352
+            },
+            {
+              "id": "s16:4",
+              "predicted": "wistful",
+              "margin": 0.004450998130624162
+            },
+            {
+              "id": "s16:5",
+              "predicted": "affectionate",
+              "margin": 0.05055351703397687
+            },
+            {
+              "id": "s16:6",
+              "predicted": "anxious",
+              "margin": 0.033291046733611274
+            },
+            {
+              "id": "s17:0",
+              "predicted": "angry",
+              "margin": 0.005007404204171506
+            },
+            {
+              "id": "s17:1",
+              "predicted": "angry",
+              "margin": 0.06771740002642118
+            },
+            {
+              "id": "s17:2",
+              "predicted": "neutral",
+              "margin": 0.04405785112032157
+            },
+            {
+              "id": "s17:3",
+              "predicted": "anxious",
+              "margin": 0.04522774848746136
+            },
+            {
+              "id": "s17:4",
+              "predicted": "sad",
+              "margin": 0.009928153902497738
+            },
+            {
+              "id": "s17:5",
+              "predicted": "affectionate",
+              "margin": 0.06628363828482475
+            },
+            {
+              "id": "s17:6",
+              "predicted": "neutral",
+              "margin": 0.0024472493330014444
+            },
+            {
+              "id": "s18:0",
+              "predicted": "wistful",
+              "margin": 0.07744680038601914
+            },
+            {
+              "id": "s18:1",
+              "predicted": "anxious",
+              "margin": 0.028718631614501056
+            },
+            {
+              "id": "s18:2",
+              "predicted": "affectionate",
+              "margin": 0.08286558509270359
+            },
+            {
+              "id": "s18:3",
+              "predicted": "wistful",
+              "margin": 0.026034754269779248
+            },
+            {
+              "id": "s18:4",
+              "predicted": "wistful",
+              "margin": 0.01926150495893514
+            },
+            {
+              "id": "s18:5",
+              "predicted": "happy",
+              "margin": 0.03418365534454082
+            },
+            {
+              "id": "s18:6",
+              "predicted": "anxious",
+              "margin": 0.009941320029268064
+            },
+            {
+              "id": "s19:0",
+              "predicted": "neutral",
+              "margin": 0.034750001877545844
+            },
+            {
+              "id": "s19:1",
+              "predicted": "wistful",
+              "margin": 0.015001945592356458
+            },
+            {
+              "id": "s19:2",
+              "predicted": "angry",
+              "margin": 0.04646817939184078
+            },
+            {
+              "id": "s19:3",
+              "predicted": "affectionate",
+              "margin": 0.0036957050490740717
+            },
+            {
+              "id": "s19:4",
+              "predicted": "sad",
+              "margin": 0.010117652759859264
+            },
+            {
+              "id": "s19:5",
+              "predicted": "neutral",
+              "margin": 0.0076995942073211365
+            },
+            {
+              "id": "s19:6",
+              "predicted": "neutral",
+              "margin": 0.031118859295246715
+            },
+            {
+              "id": "s20:0",
+              "predicted": "happy",
+              "margin": 0.008552527366784357
+            },
+            {
+              "id": "s20:1",
+              "predicted": "anxious",
+              "margin": 0.004414113494391525
+            },
+            {
+              "id": "s20:2",
+              "predicted": "neutral",
+              "margin": 0.012443790151550393
+            },
+            {
+              "id": "s20:3",
+              "predicted": "sad",
+              "margin": 0.02306027462518112
+            },
+            {
+              "id": "s20:4",
+              "predicted": "angry",
+              "margin": 0.05567938317326809
+            },
+            {
+              "id": "s20:5",
+              "predicted": "anxious",
+              "margin": 0.003285567108807508
+            },
+            {
+              "id": "s20:6",
+              "predicted": "neutral",
+              "margin": 0.01527568991477507
+            }
+          ]
+        }
+      }
+    }
+  }
+}

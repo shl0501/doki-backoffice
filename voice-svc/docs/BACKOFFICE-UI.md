@@ -1,0 +1,270 @@
+# 백오피스 화면 설계
+
+`backoffice/frontend`(React + Vite)의 **설계 원칙과 그 근거**를 적는다. 무엇이 어떻게 그려지는지는
+코드가 말하고, 이 문서는 "왜 이 형태를 골랐나"를 맡는다.
+
+화면은 두 백엔드에 붙는다 — 제품·성우 관리는 제품 API(8787, `VITE_EMOTION_VOICE_BASE`), 런 카탈로그와
+생성 잡은 백오피스 API(8788, `VITE_RUN_CATALOG_BASE`). 계약은 각 백엔드의 문서가 정한다
+(`backoffice/backend/docs/contract/v1.md`, `docs/product-api-v1.md`).
+
+제품 API(8787)는 다시 두 면으로 갈린다. 분류·TTS·asset·`GET /voice-actors`(active 고정)는
+제품 면(`/api/v1/…`, `docs/product-api-v1.md`)이고, 성우를 만들고 검수하고 운영하는 호출은
+backoffice 면(`/api/v1/backoffice/…`, `docs/backoffice-api-v1.md`)이다. 구 무접두 경로는 `404`다.
+
+## 1. 골격 — 라우터를 두지 않는다
+
+`backoffice/frontend/src/App.jsx`는 `useState` 하나로 화면을 고른다.
+
+```
+{name:"studio"} | {name:"actors"} | {name:"runs"} | {name:"blind",id} | {name:"scores",id} | {name:"generation"}
+```
+
+화면이 여섯(탭은 넷)뿐이고 딥링크 요구가 없다. 라우터 라이브러리를 넣으면 번들과 개념이 하나씩
+늘고 돌아오는 것이 없어서 상태 하나로 오간다. 런 계열 셋(`runs`·`blind`·`scores`)은
+`RUN_VIEWS` 배열로 묶여 탭 하나를 공유한다 — 블라인드와 채점은 목록에서 들어가는 자리라
+독립 탭이 아니다.
+
+**탭 넷 중 하나(생성 잡)만 백오피스 API(8788) 전용이다.** Runs·Blind·Scores도 백오피스 API(8788)만 있으면 되고,
+제작실(Studio)과 성우 관리(VoiceActors)는 제품 API(8787)가 있어야 뜬다.
+
+### API 클라이언트가 둘인 이유
+
+`backoffice/frontend/src/api/client.js`의 `createClient({ base })`는 base를 **모듈 상수가 아니라 인자**로 받는다.
+백엔드가 둘이라 클라이언트도 두 벌 필요하고, 바인딩 파일(`backoffice/frontend/src/api/emotionVoice.js`·`backoffice/frontend/src/api/runCatalog.js`)이
+각자 한 벌씩 든다. 백엔드가 더 붙어도 `backoffice/frontend/src/api/client.js`는 그대로고 바인딩 파일만 는다.
+
+**토큰은 하나다** — 두 백엔드가 같은 `API_TOKEN`을 검사한다(`docs/ARCHITECTURE.md` §실행 경계).
+`VITE_API_TOKEN` 하나만 빌드에 박으면 양쪽에 붙는다.
+
+`backoffice/frontend/src/api/runCatalog.js`만 코드 기본값(`http://localhost:8788`)을 갖는다. base가 비면 vite dev 프록시가
+제품 API(8787)로 보내 404가 나기 때문이다. 컨테이너 빌드는 `backoffice/frontend/Dockerfile`의 ARG가 같은
+값을 채우고, 배포에서는 실제 주소로 덮어쓴다 — **VITE_\*는 빌드 시점에 번들에 박히므로
+런타임 env로는 못 바꾼다.**
+
+### dev 서버의 env는 `frontend/`에서 읽는다
+
+패키지 하나(`backoffice/`)가 `frontend/`·`backend/`로 갈려 있고 vite는 `backoffice/`에서
+`vite frontend`로 뜬다. 그래서 `backoffice/frontend/vite.config.js`는 `loadEnv`에
+`process.cwd()`가 아니라 **설정 파일 자신의 디렉터리**를 넘긴다 — cwd를 쓰면 `backoffice/`를
+보게 되어 vite 자신의 `envDir`(= root = `frontend/`)와 어긋난다.
+
+같은 파일의 `/api` 프록시는 **dev 서버 전용**이다. 배포에서는 정적 파일이 nginx에 올라가고
+화면이 백엔드를 절대 URL로 부른다(`docs/ARCHITECTURE.md` §배포 경계).
+
+### 테마는 첫 페인트 전에 정한다
+
+`backoffice/frontend/src/main.jsx`가 `createRoot` **전에** `document.documentElement.dataset.theme`을 세운다.
+React 렌더 안에서 정하면 밝은 화면이 한 프레임 번쩍인 뒤 어두워진다. 저장값(`localStorage`)이
+없으면 `prefers-color-scheme`을 따르고, 제작실 상단의 토글이 값을 뒤집어 저장한다.
+
+### 팔레트는 전부 토큰이다
+
+`backoffice/frontend/src/styles/app.css`의 `:root`가 색을 전부 CSS 변수로 들고, `:root[data-theme="dark"]`가 그 값만
+갈아 끼운다. 컴포넌트는 리터럴 색을 쓰지 않는다 — 브랜드 색이 정해지면 `:root` 블록 하나만
+바꾸면 되고, 다크 모드가 컴포넌트마다 갈리지 않는다.
+
+## 2. Runs — 목록의 기본 필터가 A/B인 이유
+
+`backoffice/frontend/src/views/Runs.jsx`의 `FILTERS`는 `A/B (평가 대상)` · `실시간` · `전체` 셋이고 **기본값이
+`batch_ab`**다.
+
+평가 대상은 A/B 런뿐이다. 실시간 런에는 A·B 짝도 봉인(`run_blind_mappings`)도 없다
+(`docs/DB-SCHEMA.md` §4). 둘을 섞어 놓으면 목록 대부분의 행이 "들어가 봐야 평가할 것이 없는
+막다른 길"이 된다. 평가하러 오는 것이 이 화면의 주 용도라 A/B를 기본으로 세운다.
+
+같은 이유로 **평가·채점 버튼이 목록 행에 직접 붙어 있다.** 상세를 거치지 않는다 — 목록이
+목적지로 가는 통로지 그 자체가 목적지가 아니다.
+
+실시간 런 상세에서는 버튼 대신 한 줄을 띄운다: "실시간 런은 A·B 짝이 없어 블라인드 평가
+대상이 아닙니다." **없는 것과 고장난 것을 구분할 수 있어야 한다** — 버튼이 그냥 사라지면
+사용자는 로딩 실패를 의심한다.
+
+## 3. Blind — 봉인이 감추는 것은 라벨뿐이다
+
+`backoffice/frontend/src/views/Blind.jsx`는 `GET /runs/:id/blind`만 읽는다. 그 응답에는 `condition`·`profile_id`가
+구조적으로 없다(`runs_blind` 뷰에 컬럼 자체가 없다).
+
+**그러나 이 화면은 완전한 블라인드가 아니다.** 두 가지 새는 곳이 있다:
+
+- routed 조건은 줄마다 성우가 바뀌므로 **조건 자체는 귀로 갈린다.** 감춘 것은 "어느 쪽이
+  routed인가"라는 라벨이지 조건의 존재가 아니다.
+- 자기가 돌린 런은 실행 로그로 이미 안다.
+
+그래서 규율이 하나 붙는다: **진짜 블라인드가 필요하면 런을 돌린 사람이 아닌 사람이 이 화면을
+연다.** 서버는 이것을 강제할 수 없다. 답안지(`GET /runs/:id/answer-key`)도 마찬가지로
+"평가를 끝내기 전에 부르지 않는다"는 사람의 규율이고 서버는 막지 않는다.
+
+평가 기준 다섯은 화면 상수다: 감정 적합 · 동일 인물 · 자연스러움 · 발음 · 과장 없음.
+
+## 4. Studio(제작실) — 대본이 곧 UI다
+
+`backoffice/frontend/src/views/Studio.jsx`. 대본을 쓴 자리가 그대로 줄별 카드로 바뀌고, 각 줄에서 감정을 바꾸고
+들어본다. **엔지니어링 지표는 "진단" 뒤에 접어둔다** — 주 사용자가 제작자이지 엔지니어가
+아니기 때문이다.
+
+명령형 코드는 훅 둘에 갇힌다.
+
+- `backoffice/frontend/src/hooks/useSocket.js` — WebSocket 세션. **순서 보장이 이 훅의 존재 이유다.** 오디오 프레임에는
+  줄 번호가 없고 `line-start` → 바이너리… → `line-end` 괄호로만 소속이 정해지므로, 이벤트 처리
+  순서가 곧 정확성이다. 화면은 `connect`/`send`/`expect`만 안다. `connect()`는 인증까지 끝나야
+  소켓을 돌려준다 — 서버는 authed 전에 어떤 작업도 받지 않고, 과금이 전부 그 아래 있다.
+- `backoffice/frontend/src/hooks/useAudioPlayer.js` — Web Audio 스케줄링. 줄 사이 `LINE_GAP_MS = 120`은 서버 합본과
+  같은 값이다. 화면에서 들은 것과 저장본이 다르게 들리면 검수가 성립하지 않는다.
+
+### 테이크를 전부 남기는 이유
+
+`audioRef`는 `index → { takes: [...], selected, stale }` 맵이다. **Fish에는 seed가 없다** —
+다시 뽑을 때마다 다른 연기가 나오고 버린 것은 복구 불가다. 그래서 쌓아두고 넘겨 볼 수 있게 한다
+(`.takes` 컴포넌트). 같은 성질이 DB 쪽에서는 `run_outputs`에 테이크를 쌓는 설계로 나타난다
+(`docs/DB-SCHEMA.md` §3).
+
+같은 이유로 **[전체 만들기]는 언제나 `force = true`다.** "현재 설정으로 모든 테이크를 새로
+생성한다"가 UI 계약이며, 캐시를 재사용하면 설정을 바꾼 의미가 사라진다.
+
+오디오 테이크는 `AudioBuffer`라 React 상태로 들 수 없어 `ref` + `tick` 카운터로 다룬다.
+
+### 과금을 상시 고지한다
+
+감정 분석 버튼의 라벨이 `감정 분석 (OpenAI N회)`다. 분류 입력 전략에 따라 **호출 수가 1에서
+줄 수로 바뀌기 때문에** 버튼 자체가 그 수를 말한다. 전략을 바꾸면 토스트가 바뀐 호출 수를
+다시 알린다.
+
+### 분류 전략·처리 큐는 실측이 정한다
+
+- **문맥(`classify_strategy`)** — `full`은 대본 전체를 한 번에 놓고 감정을 배분하고,
+  `accum-last`는 줄마다 앞줄만 문맥으로 보며 그 줄을 태깅한다. cue 재현과 태그 다양성이
+  서로 반대로 움직인다.
+- **처리(`service_tier`)** — `fast`는 전용 용량이라 빠르지만 토큰 프리미엄이 붙는다.
+
+> **두 선택의 trade-off와 실측 수치는 이 문서에 적지 않는다.** 지연·재현율 실측의 유일한
+> 자리는 [`voice-lab/docs/classification/latency-bench.md`](../voice-lab/docs/classification/latency-bench.md)다
+> (전략 비교는 §실험 9·9-2·10·10-2, 큐 비교는 §실험 2). 수치를 두 곳에 두면 재측정할 때
+> 한쪽만 낡는다. 화면 툴팁도 값이 아니라 그 문서를 가리킨다.
+
+같은 이유로 미리보기 카드의 체감 지연("첫 줄 몇 초")도 그 문서가 정본이다.
+
+**분류기·처리·문맥 변경은 전부 "다음 감정 분석부터" 적용된다.** 이미 분류된 줄을 소급해
+바꾸지 않고, 토스트가 그 사실을 매번 말한다.
+
+### 진단은 "재지 않음"과 "0"을 구분한다
+
+`diag`·`stalls`·`audibleAt`의 초기값이 `null`이고 측정이 시작되면 숫자가 된다. 0으로 초기화하면
+"끊김이 0번이었다"와 "아직 안 쟀다"가 같은 화면이 된다.
+
+첫 소리까지의 기준점은 **[만들기]를 누른 시각**이다(`playStartRef`). 소켓 연결 시각으로 재면
+분류 대기 시간이 함께 들어가 값의 뜻이 달라진다.
+
+## 5. VoiceActors · VoiceModelHistory — 규칙은 서버가 갖는다
+
+`backoffice/frontend/src/views/VoiceActors.jsx`는 갈 수 있는 단계를 서버의 `allowed_stages`로 받고, 막히는 요청
+(현역 삭제·건너뛰는 전이)은 **서버가 돌려준 문장을 그대로 띄운다.** 화면이 규칙을 복사하면
+한쪽만 고쳐졌을 때 "버튼은 있는데 눌리지 않는" 상태가 된다. `STAGE_LABEL`·`STATUS_LABEL`에
+있는 것은 값의 **화면 표기**뿐이고, 모르는 값이 오면 값 그대로 보여준다.
+
+`backoffice/frontend/src/views/VoiceModelHistory.jsx`는 **반려된 버전까지 보여준다.** "왜 내려갔나"가 검수의 핵심이라
+요약만으로는 판단할 수 없다. 이력은 `GET /api/v1/backoffice/voice-actors/:id/model-versions`로 읽고,
+삭제 셋은 `DELETE /api/v1/backoffice/voice-model-versions/:id`(·`/remote`·`/audio`)로 건다.
+
+### 삭제 셋을 한 버튼으로 묶지 않는 이유
+
+`TARGETS` 셋은 대상도 되돌릴 수 있는 정도도 다르다.
+
+| 대상 | 무엇을 지우나 | 되돌릴 수 있나 |
+|---|---|---|
+| 기록 | 이 저장소의 모델 행 + 검증 결과 | 재생성 가능 |
+| Fish 모델 | Fish 계정의 원격 모델 (`/remote`, 외부 1회 호출) | **불가 — 같은 목소리는 다시 못 만든다** |
+| 음원 | 오디오 자산 (요청만 남고 voice-lab이 나중에 집행) | 지연 집행 |
+
+한 버튼으로 묶으면 "기록만 지우려다 목소리를 잃는" 사고가 가능해진다. 셋을 독립 버튼으로 두고
+확인 줄에서 각각 무엇이 사라지는지 풀어 말한다. 되돌릴 수 없는 자리는 `.danger-zone`으로
+화면에서도 따로 선다 — 실수로 스치듯 누르지 않게 한다.
+
+## 6. Scores — 게이트 두 개를 나란히
+
+`backoffice/frontend/src/views/Scores.jsx`는 화자 cosine과 억양 위반을 함께 그린다. 게이트는
+**화자 cosine이 세트 T_op 통과 AND 억양 위반 0**이므로 둘을 따로 보면 합불을 알 수 없다.
+
+`GET /runs/:id/scores`는 이 API에서 유일하게 껍데기를 씌우지 않는 응답이다 — 차트가
+`{ speaker, prosody }`를 그대로 받는다.
+
+### T_OP 값의 출처
+
+```js
+const T_OP = { "1-ai": 0.4903, "3-ai": 0.6149 };
+```
+
+이 값은 화면이 정한 것이 아니라 **voice-lab 보정 파이프라인이 계산해 확정한 값**이다.
+계산식의 정의처는 `voice-lab/lib/threshold.mjs`의 `operationalThreshold()`:
+
+```
+T_op = max(threshold_eer + margin, μ_diff + sigma_mult · σ_diff)
+```
+
+각 세트의 base 화자 분포에서 나오므로 **세트마다 다르다.** 파이프라인은 이 값을
+calibration·design 상태에 기록하고, 화면은 채점 차트의 기준선(`ReferenceLine`)을 그리기 위해
+그 확정값을 하드코딩해 든다.
+
+> 보정 절차·표본·언어 재앵커링(`reanchorThreshold`)의 설계 근거는
+> `voice-lab/docs/emotion/calibration.md`가 맡는다. 세트를 새로 보정하면 그 문서의 표와
+> 여기 상수를 함께 갱신한다.
+
+## 7. GenerationJobs — "queued는 실행 중이 아니다"
+
+`backoffice/frontend/src/views/GenerationJobs.jsx`. **이 화면은 파이프라인을 돌리지 않는다.** 잡을 넣는 쪽은
+브라우저이고, 꺼내서 실제로 도는 쪽은 운영자 기계의 러너 프로세스다
+(`docs/ARCHITECTURE.md` §생성 잡).
+
+그래서 `queued`는 "실행 중"이 아니라 "줄 서 있다"이고, 러너가 오프라인이면 영원히 줄 서 있을
+수 있다. 화면은 그 사실을 **배너로 먼저 말한다** — 하트비트(`generation_runners.last_seen_at`)가
+`RUNNER_STALE_MS = 30000`보다 오래됐으면 "러너 오프라인 — 작업은 대기열에 남습니다"를 띄운다.
+폴링 주기는 `POLL_MS = 5000`이다.
+
+같은 사실이 색으로도 나타난다: `backoffice/frontend/src/styles/app.css`의 생성 잡 절이 **도는 색(호박)과 서 있는 색(회청)을
+다르게** 둔다.
+
+**세트 목록을 화면이 지어내지 않는다.** 고를 수 있는 config 세트는 러너가 하트비트로 신고한
+`config_sets`의 합집합뿐이다. 러너가 한 번도 붙지 않았으면 목록이 비고, 화면은 그 이유를
+문장으로 말한다 — 존재하지 않는 세트로 잡을 넣어 실패하는 것보다 낫다.
+
+**재개는 같은 런을 두 러너가 밀지 않을 때만 열린다.** `ACTIVE = {queued, running}`인 잡의
+`run_id`와 `flags.resume`을 모아 `busyRuns`를 만들고, 거기 걸린 런의 재개 버튼을 막는다.
+서버도 같은 규칙을 409로 강제하지만(`docs/DB-SCHEMA.md` §5), 화면이 먼저 막아 실패한 요청을
+보여주지 않는다.
+
+**잡 id는 클라이언트가 만든다**(`crypto.randomUUID()`). 재시도해도 같은 id면 잡이 두 번 서지
+않는다.
+
+**취소는 요청이지 종료가 아니다.** 확인 줄이 상태에 따라 다른 문장을 띄운다 — `queued`면
+"대기 중인 잡을 여기서 끝냅니다", 그 밖이면 "취소를 요청합니다 — 러너가 다음 체크포인트에서
+접습니다. 즉시 멈추지 않습니다."
+
+`snapshot.state`는 voice-lab의 `state.json`을 그대로 실은 것이라 **이 화면이 스키마의 주인이
+아니다.** 필드는 전부 있을 수도 없을 수도 있다고 보고 방어적으로 읽는다.
+
+### 클립 검토 패널의 기본값
+
+감정 루프가 클론 전에 멈추면(`state.review.stage === "clips"`) `ClipReviewPanel`이 뜬다.
+결정의 단위는 **클립**이고 기본값이 둘 있다.
+
+- **기본은 승인이다.** 제외할 클립만 토글한다. 통과 클립 수십 개를 하나씩 승인하게 하면
+  검토가 형식이 되고, 실제로 걸러야 하는 것은 소수이기 때문이다.
+- **미결정 클립만 보여준다.** 이전 사이클에서 이미 승인·거절된 클립
+  (`state.emotions.<축>.review.approved` / `.rejected`)은 목록에서 빠진다. 재수집이 돌면 같은
+  화면을 다시 거치는데, 결정한 것이 계속 남아 있으면 무엇이 새로 온 것인지 알 수 없다.
+
+제외하면 그 클립은 클론 재료와 수집 목표에서 빠지고 부족분이 자동으로 재수집된다.
+추가 샘플링(`resample`)은 축의 목표 클립 수를 그만큼 올린다. **재수집분은 다시 이 화면을
+거친다 — 검토 없이 클론되는 클립은 없다.**
+
+청취용 오디오는 러너가 잡 자산으로 올리고 스냅샷의 클립에 `object_key`를 달아 보낸다.
+화면의 `<audio>`는 그 키로 `GET /objects`를 재생한다(`docs/ARCHITECTURE.md` §생성 잡).
+
+## 8. 화면이 지키는 경계
+
+- 프론트는 DB·S3 드라이버를 import하지 않는다. 백엔드는 화면 코드를 import하지 않는다.
+  주장이 아니라 검사다 — `backoffice/backend/tests/api-boundary.test.mjs`가 import 그래프를
+  정적으로 훑는다.
+- 화면은 서버 규칙을 복사하지 않는다. 어휘(감정·cue 허용값)는 `GET /voices`·`GET /tones` 응답에서
+  받고, 전이 규칙은 `allowed_stages`로 받는다.
+- 판정(`primary_emotion`·`intensity`·`reason`)은 생성 요청에 실어 보내지 않는다 — 서버 보관본이
+  진실이다.

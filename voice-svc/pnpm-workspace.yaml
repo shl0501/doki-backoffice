@@ -1,0 +1,4 @@
+packages:
+  - "backoffice"
+  - "voice-lab"
+  - "api-tests"

@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "created_at": "2026-08-07T15:33:07.163Z",
+  "run_id": "20260807-011431",
+  "tts_model": "s2.1-pro-free",
+  "threshold": {
+    "t_op": 0.490258199226189,
+    "calibration_threshold_eer": 0.4632616048029262,
+    "calibration_eer": 0.06319444444444444,
+    "calibration_auc": 0.9828958333333333,
+    "reanchor": {
+      "ok": true,
+      "adjusted": true,
+      "t_op": 0.490258199226189,
+      "reason": "비율 보정 (×0.9503)"
+    }
+  },
+  "base": {
+    "reference_id": "124422217cc34d65ba068c15495a8044",
+    "centroid_within": {
+      "count": 15,
+      "mean": 0.6824267098775767,
+      "std": 0.0958511659316926,
+      "min": 0.4810938427227837,
+      "p10": 0.556748677925521,
+      "p50": 0.7113785698163154,
+      "p90": 0.77589928305315,
+      "max": 0.8111518893461177
+    }
+  },
+  "profiles": [
+    {
+      "emotion": "neutral",
+      "label_ko": "중립",
+      "reference_id": "a8362ebb034a445eb0be66fe7e7d26fc",
+      "primary_cues": [
+        "calm"
+      ],
+      "gate": {
+        "mean": 0.8348725737323361,
+        "min": 0.8063808977954353
+      },
+      "clone_clip_count": 10
+    },
+    {
+      "emotion": "sad",
+      "label_ko": "슬픔",
+      "reference_id": "979d182775804e479ed7806cb12b5670",
+      "primary_cues": [
+        "sad"
+      ],
+      "gate": {
+        "mean": 0.8647134441022046,
+        "min": 0.8471526474474477
+      },
+      "clone_clip_count": 16
+    },
+    {
+      "emotion": "happy",
+      "label_ko": "기쁨",
+      "reference_id": "5f1cdc73f0d545f5ad88bc866704b4b2",
+      "primary_cues": [
+        "happy"
+      ],
+      "gate": {
+        "mean": 0.8567975935698682,
+        "min": 0.8455399436735425
+      },
+      "clone_clip_count": 16
+    },
+    {
+      "emotion": "angry",
+      "label_ko": "화남",
+      "reference_id": "7edd83b2528d4145b70cbbd58514eb75",
+      "primary_cues": [
+        "angry"
+      ],
+      "gate": {
+        "mean": 0.8581821980688096,
+        "min": 0.8522946637913583
+      },
+      "clone_clip_count": 16
+    },
+    {
+      "emotion": "anxious",
+      "label_ko": "걱정/불안",
+      "reference_id": "70b95ce8380c40d09e7827884a9532a5",
+      "primary_cues": [
+        "nervous"
+      ],
+      "gate": {
+        "mean": 0.8633388151242075,
+        "min": 0.8380223892392042
+      },
+      "clone_clip_count": 16
+    },
+    {
+      "emotion": "affectionate",
+      "label_ko": "애정/친밀",
+      "reference_id": "09f5395c6fc64df99b01c06a8f4690c4",
+      "primary_cues": [
+        "empathetic"
+      ],
+      "gate": {
+        "mean": 0.8655116804280404,
+        "min": 0.8508523246777168
+      },
+      "clone_clip_count": 16
+    },
+    {
+      "emotion": "wistful",
+      "label_ko": "아쉬움",
+      "reference_id": "e17d1dc8201244afb839a64c6297fab4",
+      "primary_cues": [
+        "disappointed"
+      ],
+      "gate": {
+        "mean": 0.8728456203140625,
+        "min": 0.8595476580356335
+      },
+      "clone_clip_count": 10
+    }
+  ],
+  "similarity_matrix": {
+    "base": {
+      "base": 1,
+      "neutral": 0.8867,
+      "sad": 0.9119,
+      "happy": 0.902,
+      "angry": 0.9017,
+      "anxious": 0.9163,
+      "affectionate": 0.915,
+      "wistful": 0.9283
+    },
+    "neutral": {
+      "base": 0.8867,
+      "neutral": 1,
+      "sad": 0.9271,
+      "happy": 0.9514,
+      "angry": 0.944,
+      "anxious": 0.9269,
+      "affectionate": 0.955,
+      "wistful": 0.9005
+    },
+    "sad": {
+      "base": 0.9119,
+      "neutral": 0.9271,
+      "sad": 1,
+      "happy": 0.9588,
+      "angry": 0.9427,
+      "anxious": 0.9601,
+      "affectionate": 0.9509,
+      "wistful": 0.9517
+    },
+    "happy": {
+      "base": 0.902,
+      "neutral": 0.9514,
+      "sad": 0.9588,
+      "happy": 1,
+      "angry": 0.9743,
+      "anxious": 0.9662,
+      "affectionate": 0.9757,
+      "wistful": 0.9464
+    },
+    "angry": {
+      "base": 0.9017,
+      "neutral": 0.944,
+      "sad": 0.9427,
+      "happy": 0.9743,
+      "angry": 1,
+      "anxious": 0.9515,
+      "affectionate": 0.9717,
+      "wistful": 0.932
+    },
+    "anxious": {
+      "base": 0.9163,
+      "neutral": 0.9269,
+      "sad": 0.9601,
+      "happy": 0.9662,
+      "angry": 0.9515,
+      "anxious": 1,
+      "affectionate": 0.9539,
+      "wistful": 0.9642
+    },
+    "affectionate": {
+      "base": 0.915,
+      "neutral": 0.955,
+      "sad": 0.9509,
+      "happy": 0.9757,
+      "angry": 0.9717,
+      "anxious": 0.9539,
+      "affectionate": 1,
+      "wistful": 0.9369
+    },
+    "wistful": {
+      "base": 0.9283,
+      "neutral": 0.9005,
+      "sad": 0.9517,
+      "happy": 0.9464,
+      "angry": 0.932,
+      "anxious": 0.9642,
+      "affectionate": 0.9369,
+      "wistful": 1
+    }
+  }
+}

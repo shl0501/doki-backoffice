@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "language": "ja",
+  "note": "임계값 보정용 일본어 감정 대본. 보정 재현성을 위해 이 파일을 기준으로 사용한다.",
+  "lines": [
+    {
+      "emotion": "neutral",
+      "cues": [
+        "calm"
+      ],
+      "text": "今日は予定どおりに進みそうだから、帰りに駅で買い物をしていこうかな。"
+    },
+    {
+      "emotion": "neutral",
+      "cues": [
+        "calm"
+      ],
+      "text": "この資料はあとで確認しておくね。急ぎなら、先に言ってくれれば大丈夫だよ。"
+    },
+    {
+      "emotion": "neutral",
+      "cues": [
+        "calm"
+      ],
+      "text": "朝は少し涼しかったけど、昼にはいつもの気温に戻りそうだね。"
+    },
+    {
+      "emotion": "neutral",
+      "cues": [
+        "calm"
+      ],
+      "text": "そこに置いてある箱、あとで倉庫へ運ぶから、そのままにしておいて。"
+    },
+    {
+      "emotion": "sad",
+      "cues": [
+        "sad"
+      ],
+      "text": "楽しみにしていたのに、今日はもう会えないんだね。帰り道がすごく長く感じるよ。"
+    },
+    {
+      "emotion": "sad",
+      "cues": [
+        "sad"
+      ],
+      "text": "何度考えても、あの時もっと話しておけばよかったって思ってしまう。"
+    },
+    {
+      "emotion": "sad",
+      "cues": [
+        "sad"
+      ],
+      "text": "大丈夫って言いたいけど、今は声を出すだけでも少しつらいんだ。"
+    },
+    {
+      "emotion": "sad",
+      "cues": [
+        "sad"
+      ],
+      "text": "いつもの場所に来たのに、隣に誰もいないとこんなに寂しいんだね。"
+    },
+    {
+      "emotion": "happy",
+      "cues": [
+        "happy"
+      ],
+      "text": "やった、ずっと探していたものが見つかったよ。今日はいい日になりそうだね。"
+    },
+    {
+      "emotion": "happy",
+      "cues": [
+        "happy"
+      ],
+      "text": "みんなと一緒に笑えて、本当に楽しかった。またすぐに集まろうよ。"
+    },
+    {
+      "emotion": "happy",
+      "cues": [
+        "happy"
+      ],
+      "text": "朝からうれしい知らせが届いたんだ。何をしていても顔がにやけちゃうよ。"
+    },
+    {
+      "emotion": "happy",
+      "cues": [
+        "happy"
+      ],
+      "text": "こんなにきれいな景色を見られるなんて、来てよかったね。写真もたくさん撮ろう。"
+    },
+    {
+      "emotion": "angry",
+      "cues": [
+        "angry"
+      ],
+      "text": "何度も同じことを頼んだのに、どうしてまだ終わっていないの。本当に困るよ。"
+    },
+    {
+      "emotion": "angry",
+      "cues": [
+        "angry"
+      ],
+      "text": "勝手に決めないでよ。こっちは何も聞かされていなくて、すごく困ってるんだから。"
+    },
+    {
+      "emotion": "angry",
+      "cues": [
+        "angry"
+      ],
+      "text": "約束を破ったことより、何も説明しない態度がいちばん腹立たしいよ。"
+    },
+    {
+      "emotion": "angry",
+      "cues": [
+        "angry"
+      ],
+      "text": "もうこれ以上は我慢できない。今すぐきちんと話して、理由を聞かせて。"
+    },
+    {
+      "emotion": "anxious",
+      "cues": [
+        "nervous"
+      ],
+      "text": "明日の発表、ちゃんと話せるかな。考えるほど緊張して、眠れなくなりそう。"
+    },
+    {
+      "emotion": "anxious",
+      "cues": [
+        "nervous"
+      ],
+      "text": "連絡が来ないけど、何かあったのかな。悪い想像ばかり浮かんで落ち着かないよ。"
+    },
+    {
+      "emotion": "anxious",
+      "cues": [
+        "nervous"
+      ],
+      "text": "このまま進んで大丈夫なのか、自信がないんだ。誰かにもう一度確認したい。"
+    },
+    {
+      "emotion": "anxious",
+      "cues": [
+        "nervous"
+      ],
+      "text": "時間に間に合うか心配で、何度も時計を見てしまう。少し早く出たほうがいいよね。"
+    },
+    {
+      "emotion": "affectionate",
+      "cues": [
+        "empathetic"
+      ],
+      "text": "今日も一日おつかれさま。声を聞くだけで、なんだか心があたたかくなるよ。"
+    },
+    {
+      "emotion": "affectionate",
+      "cues": [
+        "empathetic"
+      ],
+      "text": "こうして隣にいられるだけで十分なんだ。もう少しだけ、このままでいようね。"
+    },
+    {
+      "emotion": "affectionate",
+      "cues": [
+        "empathetic"
+      ],
+      "text": "寒くない?手をつないで歩こう。ゆっくりでいいから、遠回りして帰ろうよ。"
+    },
+    {
+      "emotion": "affectionate",
+      "cues": [
+        "empathetic"
+      ],
+      "text": "眠る前に、どうしても声が聞きたくなって電話しちゃった。おやすみ、いい夢を見てね。"
+    },
+    {
+      "emotion": "wistful",
+      "cues": [
+        "disappointed"
+      ],
+      "text": "あと少しだけ勇気があれば、結果は違ったのかもしれないね。"
+    },
+    {
+      "emotion": "wistful",
+      "cues": [
+        "disappointed"
+      ],
+      "text": "言いたいことはたくさんあったのに、結局何も伝えられなかった。"
+    },
+    {
+      "emotion": "wistful",
+      "cues": [
+        "regretful"
+      ],
+      "text": "写真にだけ残ったあの日が、最近やけに思い出されるんだ。"
+    },
+    {
+      "emotion": "wistful",
+      "cues": [
+        "regretful"
+      ],
+      "text": "おめでとうって笑って言ったけど、心の中は少し寂しかった。"
+    }
+  ]
+}

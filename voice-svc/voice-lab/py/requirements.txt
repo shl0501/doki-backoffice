@@ -1,0 +1,7 @@
+speechbrain>=1.0
+torch>=2.2
+torchaudio>=2.2
+numpy>=1.26
+scikit-learn>=1.4
+praat-parselmouth>=0.4   # py/prosody_check.py의 F0 분석
+transformers>=4.40       # py/emotion_embed.py의 감정 표현 모델 (사용자 승인 2026-08-12)
