@@ -15,7 +15,8 @@ test("카탈로그가 run 읽기와 쓰기를 함께 소유한다", () => {
     "cancelGenerationJob", "claimGenerationJob", "enqueueGenerationJob", "getAnswerKey", "getBlind",
     "getCalls", "getGenerationJob", "getLines", "getOutputs", "getRun", "getScores",
     "listGenerationJobs", "listRuns", "saveBlindMappings", "saveCallAudio", "saveEvaluations", "saveGenerationJobAsset",
-    "saveGenerationJobState", "saveOutput", "saveProsodySegments", "saveSpeakerScores", "saveStudioSession", "streamObject",
+    "saveGenerationJobModelResults", "saveGenerationJobState", "saveOutput", "saveProsodySegments", "saveSpeakerScores",
+    "saveStudioSession", "saveVoiceEvent", "streamObject",
     "upsertCall", "upsertRun",
   ], "카탈로그가 노출하는 함수 목록");
   assert.equal(pg.engine, "pg", "engine 문자열은 GET /health의 storage 필드로 나간다");

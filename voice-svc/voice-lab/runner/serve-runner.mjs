@@ -17,6 +17,7 @@ import { statePath } from "../generation/run-state.mjs";
 import { GENERATION_CONFIG_ROOT, PIPELINE_ROOT } from "../lib/paths.mjs";
 import { loadPipelineConfig } from "../lib/pipeline-config.mjs";
 import { createRunCatalogApi } from "../lib/run-catalog-api.mjs";
+import { createProductApi } from "../lib/product-api.mjs";
 import {
   buildPipelineArgs, buildSnapshot, mapResultToStatus, pendingCandidateUploads,
   pendingClipReviewUploads, validateBaseOverrideFlags, validateConfigSet,
@@ -41,6 +42,10 @@ const SECRETS = () => [process.env.FISH_AUDIO_API_KEY, process.env.OPENAI_API_KE
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 const api = createRunCatalogApi();
+const voiceApi = createProductApi({
+  base: process.env.EMOTION_VOICE_SERVER || "http://127.0.0.1:8787",
+  token: process.env.BACKOFFICE_TOKEN || process.env.API_TOKEN || null,
+});
 let stopping = false;
 let active = null; // 지금 도는 잡 하나 (동시 실행은 하나) — { job, runId, child, exited, cancel() }
 
@@ -89,9 +94,22 @@ async function readStateFile(path) {
 async function runJob(job, configSets) {
   let configPath;
   let budgetCaps = null;
+  let effectiveJob = job;
   try {
     validateConfigSet(job.config_set, configSets);
-    validateBaseOverrideFlags(job.flags);
+    if (!job.voice_id || !job.baseline_version_id) throw new Error("voice_id와 baseline_version_id가 없는 legacy job은 실행할 수 없습니다.");
+    const voice = await voiceApi.voice(job.voice_id);
+    const baseline = voice.baselines.find((entry) => entry.id === job.baseline_version_id);
+    if (!baseline) throw new Error("선택한 baseline_version_id가 Voice에 속하지 않습니다.");
+    effectiveJob = {
+      ...job,
+      flags: {
+        ...(job.flags ?? {}),
+        base_reference_id: baseline.provider_reference_id,
+        voice_actor_name: voice.name,
+      },
+    };
+    validateBaseOverrideFlags(effectiveJob.flags);
     configPath = configPathFor(job.config_set);
     // 예산 상한은 스냅샷에 실어 화면의 진행률 눈금이 된다.
     budgetCaps = (await loadPipelineConfig(configPath)).budget;
@@ -121,11 +139,16 @@ async function runJob(job, configSets) {
     decisionsPath = join(dirname(stateFile), "clip-decisions.json");
     await writeFile(decisionsPath, `${JSON.stringify(job.review, null, 2)}\n`, "utf8");
   }
-  const args = buildPipelineArgs({ ...job, run_id: runId }, configPath, { decisionsPath });
+  const args = buildPipelineArgs({ ...effectiveJob, run_id: runId }, configPath, { decisionsPath });
   console.log(`잡 ${job.id} 시작 — run ${runId} (${args.join(" ")})`);
 
   const child = spawn(process.execPath, [PIPELINE_ENTRY, ...args], {
-    cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
+    cwd: ROOT,
+    env: {
+      ...process.env, VOICE_ID: job.voice_id,
+      BASELINE_VERSION_ID: job.baseline_version_id, GENERATION_JOB_ID: job.id,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
   });
 
   // 마지막 LOG_TAIL_LINES줄만 백오피스 API(8788)로 간다. 전문은 이 기계의 runner.log에 쌓인다.
@@ -226,6 +249,28 @@ async function runJob(job, configSets) {
   }
 
   const status = mapResultToStatus(finalState, result.code ?? 1);
+  if (status === "done") {
+    const candidates = Object.entries(finalState?.emotions ?? {})
+      .filter(([, record]) => record?.reference_id && record?.final_gate?.passed)
+      .map(([emotion, record], candidateIndex) => ({
+        emotion, candidate_index: candidateIndex,
+        provider: "fish", provider_reference_id: record.reference_id,
+        title: `${job.id}-${emotion}-${candidateIndex}`,
+        provenance: { run_id: runId, final_gate: record.final_gate },
+      }));
+    if (candidates.length) {
+      const registered = await voiceApi.registerEmotionCandidates(job.voice_id, {
+        baseline_version_id: job.baseline_version_id,
+        generation_job_id: job.id,
+        candidates,
+      });
+      await api.saveGenerationJobModelResults(job.id, registered.models.map((model) => ({
+        emotion: candidates.find((candidate) => candidate.candidate_index === model.candidate_index)?.emotion,
+        candidate_index: model.candidate_index,
+        emotion_model_id: model.id,
+      })));
+    }
+  }
   await report(job.id, {
     status, run_id: runId, snapshot, finished: true,
     note: finalState?.note

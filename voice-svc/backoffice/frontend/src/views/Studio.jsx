@@ -99,7 +99,7 @@ export default function Studio() {
         setLines((all) => {
           const line = message.line;
           const next = all.filter((item) => item.index !== line.index);
-          next.push({ index: line.index, text: line.text, profile_id: line.profile_id, cues: line.cues, reason: line.reason });
+          next.push({ index: line.index, text: line.text, profile_id: line.emotion, cues: line.cues, reason: line.reason });
           next.sort((a, b) => a.index - b.index);
           return next;
         });
@@ -202,8 +202,8 @@ export default function Studio() {
     setBusy(true);
     setStatus("감정 분석 중…", "busy");
     // 성우 목록을 부팅 때 받은 세트 정보로 먼저 채운다. classified가 오면 덮는다.
-    const activeSet = voiceData?.sets.find((set) => set.set === form.set);
-    if (activeSet) setProfiles(activeSet.profiles.map((profile) => ({ id: profile.id, label: profile.short_label ?? profile.id })));
+    const activeSet = voiceData?.voices.find((voice) => voice.id === form.set);
+    if (activeSet) setProfiles(activeSet.emotions.map((entry) => ({ id: entry.emotion, label: entry.display_name ?? entry.emotion })));
     setLines([]);
     audioRef.current.clear();
     setPicked(new Set());
@@ -211,7 +211,7 @@ export default function Studio() {
     try {
       await socket.connect();
       socket.send({
-        type: "classify", text, set: form.set, config: readConfig(),
+        type: "classify", text, voice_id: form.set, config: readConfig(),
         ...(form.classifier ? { classifier_model: form.classifier } : {}),
         ...(form.tier ? { service_tier: form.tier } : {}),
         ...(form.strategy ? { classify_strategy: form.strategy } : {}),
@@ -220,7 +220,7 @@ export default function Studio() {
       // 미리보기로 채워 둔 성우·줄 목록을 최종 결과로 덮는다.
       setProfiles(result.profiles.map((profile) => ({ id: profile.id, label: profile.short_label ?? profile.id })));
       setLines(result.lines.map((line) => ({
-        index: line.index, text: line.text, profile_id: line.profile_id, cues: line.cues, reason: line.reason,
+        index: line.index, text: line.text, profile_id: line.emotion, cues: line.cues, reason: line.reason,
       })));
       setStatus("감정을 확인하고 만들어 보세요");
     } catch (error) {
@@ -258,7 +258,7 @@ export default function Studio() {
   async function synthesize(only = null, force = false) {
     // 판정(primary_emotion·intensity·reason)은 싣지 않는다 — 서버 보관본을 쓴다.
     const payload = linesRef.current.map((line) => ({
-      index: line.index, text: line.text, selected_profile_id: line.profile_id, cues: line.cues,
+      index: line.index, text: line.text, emotion: line.profile_id, cues: line.cues,
     }));
     playStartRef.current = performance.now();
     setAudibleAt(null);
@@ -335,8 +335,9 @@ export default function Studio() {
 
   // ── 부팅: 세트·톤 로드, 테마·진단 상태 ──
   useEffect(() => {
-    Promise.all([emotionVoice.voices(), emotionVoice.tones()])
-      .then(([voices, tonesData]) => {
+    Promise.all([emotionVoice.voices(), emotionVoice.voiceCapabilities(), emotionVoice.tones()])
+      .then(([catalog, capabilities, tonesData]) => {
+        const voices = { ...capabilities, ...catalog };
         setVoiceData(voices);
         setTones(tonesData.tones);
         setForm((f) => ({
@@ -345,7 +346,7 @@ export default function Studio() {
           classifier: voices.classifier_model ?? "",
           tier: voices.service_tier ?? "",
           strategy: voices.classify_strategy ?? "",
-          set: voices.sets[0]?.set ?? "",
+          set: voices.voices[0]?.id ?? "",
         }));
         const missing = [];
         if (!voices.has_key) missing.push("FISH_AUDIO_API_KEY");
@@ -415,7 +416,7 @@ export default function Studio() {
               <span className="field-label">캐릭터</span>
               <select value={form.set} aria-label="캐릭터 보이스 세트"
                 onChange={(event) => { setForm((f) => ({ ...f, set: event.target.value })); if (lines.length) toast("캐릭터를 바꾸면 감정 분석부터 다시 해야 합니다."); }}>
-                {(voiceData?.sets ?? []).map((set) => <option key={set.set} value={set.set}>{set.label ?? set.set}</option>)}
+                {(voiceData?.voices ?? []).map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}
               </select>
             </label>
             <label className="field inline">

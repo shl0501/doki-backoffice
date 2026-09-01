@@ -14,6 +14,7 @@ export const emotionVoice = {
   health: () => getJson("/api/v1/health"),
   tones: () => getJson("/api/v1/tones"),
   voices: () => getJson("/api/v1/voices"),
+  voiceCapabilities: () => getJson("/api/v1/voice-capabilities"),
   socketUrl: () => socketUrl("/api/v1/tts/studio"),
   assetUrl: (id) => apiUrl(
     `/api/v1/tts/assets/${encodeURIComponent(id)}/content${apiToken ? `?token=${encodeURIComponent(apiToken)}` : ""}`,
@@ -22,21 +23,41 @@ export const emotionVoice = {
   // ── 성우 제작 상태·이력 (backoffice 면) ──
   // deleteVoiceModel의 target: 없으면 기록, `remote`는 Fish 계정의 원격 모델,
   // `audio`는 오디오 자산. 설계: docs/BACKOFFICE-UI.md §5
-  listVoiceActors: ({ stage = null, includeInactive = false } = {}) => {
-    const params = new URLSearchParams();
-    if (stage) params.set("stage", stage);
-    if (includeInactive) params.set("include_inactive", "true");
-    return getJson(`${BACKOFFICE}/voice-actors${params.size ? `?${params}` : ""}`);
+  // Voice/baseline/emotion-model/version publication API.
+  listVoices: () => getJson(`${BACKOFFICE}/voices`),
+  createVoice: ({ name, providerReferenceId, title = null }) => postJson(`${BACKOFFICE}/voices`, {
+    name, baseline: { provider: "fish", provider_reference_id: providerReferenceId, title },
+  }),
+  getVoice: (id) => getJson(`${BACKOFFICE}/voices/${id}`),
+  addVoiceBaseline: (id, providerReferenceId, title = null) => postJson(
+    `${BACKOFFICE}/voices/${id}/baselines`,
+    { provider: "fish", provider_reference_id: providerReferenceId, title },
+  ),
+  upsertVoiceEmotion: (id, emotion, metadata) => sendJson(
+    "PUT", `${BACKOFFICE}/voices/${id}/emotions/${encodeURIComponent(emotion)}`, metadata,
+  ),
+  reviewEmotionModel: (modelId, reviewStatus, rejectionReason = null) => sendJson(
+    "PATCH", `${BACKOFFICE}/voice-emotion-models/${modelId}/review`,
+    { review_status: reviewStatus, rejection_reason: rejectionReason },
+  ),
+  saveVoiceDraft: (id, { baselineVersionId, emotionModelIds, expectedRevision = null }) => sendJson(
+    "PUT", `${BACKOFFICE}/voices/${id}/draft`,
+    { baseline_version_id: baselineVersionId, emotion_model_ids: emotionModelIds, expected_revision: expectedRevision },
+  ),
+  publishVoice: (id, expectedRevision = null) => postJson(
+    `${BACKOFFICE}/voices/${id}/publish`, { expected_revision: expectedRevision },
+  ),
+  evaluateVoice: async (id, payload) => {
+    const response = await fetch(apiUrl(`${BACKOFFICE}/voices/${id}/evaluation`), {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(apiToken ? { authorization: `Bearer ${apiToken}` } : {}) },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      let body = null;
+      try { body = await response.json(); } catch { /* audio/error body is not guaranteed to be JSON */ }
+      throw new Error(body?.error ?? `HTTP ${response.status}`);
+    }
+    return response.blob();
   },
-  createVoiceActor: (name) => postJson(`${BACKOFFICE}/voice-actors`, { name }),
-  getVoiceActor: (id) => getJson(`${BACKOFFICE}/voice-actors/${id}`),
-  listVoiceModels: (id, emotion) =>
-    getJson(`${BACKOFFICE}/voice-actors/${id}/model-versions${emotion ? `?emotion=${encodeURIComponent(emotion)}` : ""}`),
-  setServingModel: (id, emotion, modelId) =>
-    sendJson("PUT", `${BACKOFFICE}/voice-actors/${id}/emotions/${encodeURIComponent(emotion)}/serving`, { model_id: modelId }),
-  setVoiceActorStage: (id, stage) => sendJson("PATCH", `${BACKOFFICE}/voice-actors/${id}/stage`, { stage }),
-  setVoiceActorStatus: (id, status) => sendJson("PATCH", `${BACKOFFICE}/voice-actors/${id}/status`, { status }),
-  deleteVoiceModel: (modelId, target = null) =>
-    sendJson("DELETE", `${BACKOFFICE}/voice-model-versions/${modelId}${target ? `/${target}` : ""}`),
-  deleteVoiceActor: (id) => sendJson("DELETE", `${BACKOFFICE}/voice-actors/${id}`),
 };

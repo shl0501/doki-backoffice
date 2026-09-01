@@ -3,7 +3,7 @@
 // 설계: docs/BACKOFFICE-UI.md §1
 import { useState } from "react";
 import Studio from "./views/Studio.jsx";
-import VoiceActors from "./views/VoiceActors.jsx";
+import Voices from "./views/Voices.jsx";
 import Runs from "./views/Runs.jsx";
 import Blind from "./views/Blind.jsx";
 import Scores from "./views/Scores.jsx";
@@ -22,14 +22,14 @@ export default function App() {
         <button type="button" className={view.name === "studio" ? "active" : ""}
           onClick={() => setView({ name: "studio" })}>제작실</button>
         <button type="button" className={view.name === "actors" ? "active" : ""}
-          onClick={() => setView({ name: "actors" })}>성우 관리</button>
+          onClick={() => setView({ name: "actors" })}>Voice 관리</button>
         <button type="button" className={RUN_VIEWS.includes(view.name) ? "active" : ""}
           onClick={() => setView({ name: "runs" })}>런 기록</button>
         <button type="button" className={view.name === "generation" ? "active" : ""}
           onClick={() => setView({ name: "generation" })}>생성</button>
       </nav>
       {view.name === "studio" && <Studio />}
-      {view.name === "actors" && <VoiceActors />}
+      {view.name === "actors" && <Voices />}
       {view.name === "runs" && <Runs onOpenBlind={(id) => setView({ name: "blind", id })} onOpenScores={(id) => setView({ name: "scores", id })} />}
       {view.name === "blind" && <Blind runId={view.id} onBack={() => setView({ name: "runs" })} />}
       {view.name === "scores" && <Scores runId={view.id} onBack={() => setView({ name: "runs" })} />}

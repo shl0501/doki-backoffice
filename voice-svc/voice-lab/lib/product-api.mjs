@@ -71,19 +71,14 @@ export function createProductApi({ base, token = null, fetchImpl = fetch, timeou
 
     /** 세트·프로필 목록과 어휘 허용 목록. 외부 과금 없음. */
     voices: () => getJson(endpoint("/voices")),
+    voiceCapabilities: () => getJson(endpoint("/voice-capabilities")),
 
     /** Fish 요청 조립 레시피 — 평가 TTS 몸통의 정본. 외부 과금 없음. */
     recipe: () => getJson(endpoint("/tts/recipe")),
-    voiceActors: () => getJson(backoffice("/voice-actors?include_inactive=true")),
-    voiceActor: (actorId) => getJson(backoffice(`/voice-actors/${encodeURIComponent(actorId)}`)),
-    voiceModels: (actorId) => getJson(backoffice(`/voice-actors/${encodeURIComponent(actorId)}/model-versions`)),
-    saveVoiceRegistry: (actorId, registry) => sendJson(
-      "PUT", backoffice(`/voice-actors/${encodeURIComponent(actorId)}/model-versions`), { registry },
-    ),
-    setServing: (actorId, emotion, modelId) => sendJson(
-      "PUT",
-      backoffice(`/voice-actors/${encodeURIComponent(actorId)}/emotions/${encodeURIComponent(emotion)}/serving`),
-      { model_id: modelId },
+    adminVoices: () => getJson(backoffice("/voices")),
+    voice: (voiceId) => getJson(backoffice(`/voices/${encodeURIComponent(voiceId)}`)),
+    registerEmotionCandidates: (voiceId, body) => postJson(
+      backoffice(`/voices/${encodeURIComponent(voiceId)}/emotion-models/bulk`), body,
     ),
     pendingAssetDeletions: () => getJson(backoffice("/operations/asset-deletions")),
     completeAssetDeletion: (id, removed) => postJson(backoffice(`/operations/asset-deletions/${id}/complete`), { removed }),

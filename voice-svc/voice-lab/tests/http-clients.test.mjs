@@ -24,7 +24,7 @@ test("product client는 run 쓰기를 노출하지 않고 제품 명령만 제�
   assert.equal(api.saveRun, undefined);
 });
 
-test("성우 제작·운영 호출은 backoffice 면으로, 제품 조회는 제품 면으로 나간다", async () => {
+test("Voice 제작 호출은 새 backoffice 면으로, 제품 조회는 제품 면으로 나간다", async () => {
   const seen = [];
   const api = createProductApi({
     base: "http://product:8787",
@@ -33,20 +33,20 @@ test("성우 제작·운영 호출은 backoffice 면으로, 제품 조회는 제
   });
 
   await api.voices();
-  await api.voiceActors();
-  await api.voiceActor("a-1");
-  await api.voiceModels("a-1");
-  await api.saveVoiceRegistry("a-1", { version: 1, emotions: {} });
-  await api.setServing("a-1", "sad", "m-1");
+  await api.voiceCapabilities();
+  await api.adminVoices();
+  await api.voice("v-1");
+  await api.registerEmotionCandidates("v-1", {
+    baseline_version_id: "b-1", generation_job_id: "j-1", candidates: [],
+  });
   await api.pendingAssetDeletions();
 
   assert.deepEqual(seen, [
     ["GET", "http://product:8787/api/v1/voices"],
-    ["GET", "http://product:8787/api/v1/backoffice/voice-actors?include_inactive=true"],
-    ["GET", "http://product:8787/api/v1/backoffice/voice-actors/a-1"],
-    ["GET", "http://product:8787/api/v1/backoffice/voice-actors/a-1/model-versions"],
-    ["PUT", "http://product:8787/api/v1/backoffice/voice-actors/a-1/model-versions"],
-    ["PUT", "http://product:8787/api/v1/backoffice/voice-actors/a-1/emotions/sad/serving"],
+    ["GET", "http://product:8787/api/v1/voice-capabilities"],
+    ["GET", "http://product:8787/api/v1/backoffice/voices"],
+    ["GET", "http://product:8787/api/v1/backoffice/voices/v-1"],
+    ["POST", "http://product:8787/api/v1/backoffice/voices/v-1/emotion-models/bulk"],
     ["GET", "http://product:8787/api/v1/backoffice/operations/asset-deletions"],
   ]);
 });

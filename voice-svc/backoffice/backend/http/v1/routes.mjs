@@ -69,6 +69,14 @@ export function createHttpHandler({ cors, auth, catalog }) {
       const denied = auth.checkRequest(req);
       if (denied) return sendJson(res, 401, { error: denied });
 
+      if (req.method === "POST" && path === `${PREFIX}/voice-events`) {
+        const body = await readBody(req);
+        if (!body?.id || !body?.topic || !body?.payload) {
+          return sendJson(res, 400, { error: "id, topic, payload가 필요합니다." });
+        }
+        return sendJson(res, 202, await catalog.saveVoiceEvent(body));
+      }
+
       // run 쓰기는 전부 멱등 PUT이다.
       const runWrite = path.match(new RegExp(`^${PREFIX}/runs/([\\w-]+)$`));
       if (runWrite && req.method === "PUT") {
@@ -189,9 +197,13 @@ export function createHttpHandler({ cors, auth, catalog }) {
         if (req.method === "PUT" && !action) {
           const body = await readBody(req);
           if (!body?.config_set) return sendJson(res, 400, { error: "config_set이 필요합니다." });
+          if (!body?.voice_id) return sendJson(res, 400, { error: "voice_id가 필요합니다." });
+          if (!body?.baseline_version_id) return sendJson(res, 400, { error: "baseline_version_id가 필요합니다." });
           return sendJson(res, 200, await catalog.enqueueGenerationJob(jobId, {
             // flags·review는 해석 없이 그대로 넘긴다.
-            config_set: body.config_set, flags: body.flags ?? null, review: body.review ?? null,
+            config_set: body.config_set, voice_id: body.voice_id,
+            baseline_version_id: body.baseline_version_id,
+            flags: body.flags ?? null, review: body.review ?? null,
           }));
         }
 
@@ -213,6 +225,17 @@ export function createHttpHandler({ cors, auth, catalog }) {
           if (!result.cancelled) return sendJson(res, 404, { error: "generation job not found" });
           return sendJson(res, 200, result);
         }
+      }
+
+      const jobResults = path.match(new RegExp(`^${PREFIX}/generation-jobs/([\\w-]+)/model-results$`));
+      if (jobResults && req.method === "PUT") {
+        const body = await readBody(req);
+        if (!Array.isArray(body?.results) || !body.results.length) {
+          return sendJson(res, 400, { error: "results 배열이 필요합니다." });
+        }
+        return sendJson(res, 200, {
+          results: await catalog.saveGenerationJobModelResults(jobResults[1], body.results),
+        });
       }
 
       return sendJson(res, 404, { error: "not found" });

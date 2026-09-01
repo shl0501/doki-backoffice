@@ -50,6 +50,19 @@ export function createPgCatalog(env = process.env) {
   return {
     engine: "pg",
 
+    async saveVoiceEvent(event) {
+      const voiceId = event?.payload?.voice_id;
+      if (!voiceId) {
+        const error = new Error("voice_id is required"); error.status = 400; throw error;
+      }
+      await query(
+        `insert into voice_events (id,topic,voice_id,payload) values ($1,$2,$3,$4)
+         on conflict (id) do nothing`,
+        [event.id, event.topic, voiceId, json(event.payload)], env,
+      );
+      return { accepted: true };
+    },
+
     async listRuns({ kind, limit = 50 } = {}) {
       const { rows } = await query(
         `select id, kind, status, started_at, finished_at, character_id, model, repetitions, planned_fish_calls
@@ -286,7 +299,10 @@ export function createPgCatalog(env = process.env) {
      * `enqueued: false`다. 같은 런을 재개(`flags.resume`)하는 잡이 이미
      * `queued`·`running`이면 status 409를 실은 오류를 던진다.
      */
-    async enqueueGenerationJob(id, { config_set: configSet, flags = null, review = null } = {}) {
+    async enqueueGenerationJob(id, {
+      config_set: configSet, voice_id: voiceId, baseline_version_id: baselineVersionId,
+      flags = null, review = null,
+    } = {}) {
       const resume = flags?.resume ?? null;
       if (resume) {
         const { rows } = await query(
@@ -301,9 +317,10 @@ export function createPgCatalog(env = process.env) {
         }
       }
       const { rows } = await query(
-        `insert into generation_jobs (id, config_set, flags, review) values ($1,$2,$3,$4)
+        `insert into generation_jobs (id, config_set, voice_id, baseline_version_id, flags, review)
+         values ($1,$2,$3,$4,$5,$6)
          on conflict (id) do nothing returning id`,
-        [id, configSet, json(flags), json(review)], env,
+        [id, configSet, voiceId, baselineVersionId, json(flags), json(review)], env,
       );
       return { job_id: id, enqueued: rows.length > 0 };
     },
@@ -312,7 +329,7 @@ export function createPgCatalog(env = process.env) {
     async listGenerationJobs({ limit = 50 } = {}) {
       const [jobs, runners] = await Promise.all([
         query(
-          `select id, status, config_set, flags, run_id, runner_id, cancel_requested,
+          `select id, status, config_set, voice_id, baseline_version_id, flags, run_id, runner_id, cancel_requested,
                   snapshot - 'log_tail'::text as snapshot, note,
                   created_at, claimed_at, updated_at, finished_at
            from generation_jobs order by created_at desc limit $1`, [limit], env,
@@ -325,6 +342,23 @@ export function createPgCatalog(env = process.env) {
     async getGenerationJob(id) {
       const { rows } = await query("select * from generation_jobs where id = $1", [id], env);
       return rows[0] ?? null;
+    },
+
+    async saveGenerationJobModelResults(jobId, results) {
+      const saved = [];
+      for (const result of results) {
+        const { rows } = await query(
+          `insert into generation_job_model_results
+             (job_id,emotion,candidate_index,emotion_model_id)
+           values ($1,$2,$3,$4)
+           on conflict (job_id,emotion,candidate_index) do update set
+             emotion_model_id=excluded.emotion_model_id,registered_at=now()
+           returning *`,
+          [jobId, result.emotion, result.candidate_index, result.emotion_model_id], env,
+        );
+        saved.push(rows[0]);
+      }
+      return saved;
     },
 
     /**

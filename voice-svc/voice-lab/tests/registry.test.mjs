@@ -97,17 +97,24 @@ test("bestActive: 활성 중 최고 점수, 전부 비활성이면 null", () => 
   assert.equal(bestActive(registry, "sad"), null);
 });
 
-test("protectedReferenceIds: GET /voices의 현재 reference_id를 모은다", async () => {
-  const api = { voices: async () => ({ sets: [
-    { profiles: [{ reference_id: "ref-sad" }, { reference_id: "ref-happy" }] },
-    { profiles: [{ reference_id: "ref-sad" }] },
-  ] }) };
+test("protectedReferenceIds: current Voice version의 모델 reference만 모은다", async () => {
+  const api = {
+    adminVoices: async () => ({ voices: [{ id: "v1", current_version_id: "published-1" }] }),
+    voice: async () => ({
+      versions: [{ id: "published-1", emotions: [{ emotion_model_id: "m1" }, { emotion_model_id: "m2" }] }],
+      emotion_models: [
+        { id: "m1", provider_reference_id: "ref-sad" },
+        { id: "m2", provider_reference_id: "ref-happy" },
+        { id: "draft-only", provider_reference_id: "not-protected" },
+      ],
+    }),
+  };
   const ids = await protectedReferenceIds({ api });
   assert.deepEqual([...ids].sort(), ["ref-happy", "ref-sad"]);
 });
 
 test("protectedReferenceIds: 진열 세트가 없으면 빈 집합", async () => {
-  const ids = await protectedReferenceIds({ api: { voices: async () => ({ sets: [] }) } });
+  const ids = await protectedReferenceIds({ api: { adminVoices: async () => ({ voices: [] }) } });
   assert.equal(ids.size, 0);
 });
 

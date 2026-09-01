@@ -12,6 +12,8 @@ import { createHttpHandler } from "../http/v1/routes.mjs";
 
 const TOKEN = "test-token-0123456789";
 const JOB_ID = "4f0c2b7a-9d31-4a55-8f10-2c6b0a1e77d3";
+const VOICE_ID = "aaaaaaaa-1111-4111-8111-111111111111";
+const BASELINE_VERSION_ID = "bbbbbbbb-2222-4222-8222-222222222222";
 
 /** 잡 카탈로그 스텁 — 무엇이 어떤 인자로 불렸는지만 기록한다. */
 function stubCatalog(overrides = {}) {
@@ -105,7 +107,10 @@ test("같은 id로 두 번 넣어도 화면은 같은 200을 받는다", async (
     enqueueGenerationJob: (...args) => { calls.push(["enqueueGenerationJob", ...args]); return replies.shift(); },
   });
   const handler = handlerFor(catalog);
-  const body = { config_set: "set-a", flags: { resume: null, auto_select: true } };
+  const body = {
+    config_set: "set-a", voice_id: VOICE_ID, baseline_version_id: BASELINE_VERSION_ID,
+    flags: { resume: null, auto_select: true },
+  };
 
   const first = await call(handler, { method: "PUT", url: `/api/v1/generation-jobs/${JOB_ID}`, body });
   const second = await call(handler, { method: "PUT", url: `/api/v1/generation-jobs/${JOB_ID}`, body });
@@ -114,8 +119,8 @@ test("같은 id로 두 번 넣어도 화면은 같은 200을 받는다", async (
   assert.deepEqual(first.payload, { job_id: JOB_ID, enqueued: true });
   assert.deepEqual(second.payload, { job_id: JOB_ID, enqueued: false }, "두 번째는 넣지 않았다고 말한다");
   assert.deepEqual(calls, [
-    ["enqueueGenerationJob", JOB_ID, { config_set: "set-a", flags: body.flags, review: null }],
-    ["enqueueGenerationJob", JOB_ID, { config_set: "set-a", flags: body.flags, review: null }],
+    ["enqueueGenerationJob", JOB_ID, { config_set: "set-a", voice_id: VOICE_ID, baseline_version_id: BASELINE_VERSION_ID, flags: body.flags, review: null }],
+    ["enqueueGenerationJob", JOB_ID, { config_set: "set-a", voice_id: VOICE_ID, baseline_version_id: BASELINE_VERSION_ID, flags: body.flags, review: null }],
   ], "flags는 손대지 않고 그대로 넘어간다");
 });
 
@@ -125,13 +130,15 @@ test("review와 새 flags 키는 해석 없이 카탈로그로 지나간다", as
   const handler = handlerFor(catalog);
   const body = {
     config_set: "anyvoice",
-    flags: { resume: "20260820-101010", base_reference_id: "abc123", voice_actor_name: "새성우" },
+    voice_id: VOICE_ID,
+    baseline_version_id: BASELINE_VERSION_ID,
+    flags: { resume: "20260820-101010" },
     review: { decisions: { sad: { approved: ["sad-s0-a0"], rejected: ["sad-s1-a0"], resample: 2 } } },
   };
   const res = await call(handler, { method: "PUT", url: `/api/v1/generation-jobs/${JOB_ID}`, body });
   assert.equal(res.status, 200);
   assert.deepEqual(calls, [
-    ["enqueueGenerationJob", JOB_ID, { config_set: "anyvoice", flags: body.flags, review: body.review }],
+    ["enqueueGenerationJob", JOB_ID, { config_set: "anyvoice", voice_id: VOICE_ID, baseline_version_id: BASELINE_VERSION_ID, flags: body.flags, review: body.review }],
   ]);
 });
 
@@ -146,7 +153,7 @@ test("중복 재개는 409로 떨어진다", async () => {
   });
   const res = await call(handlerFor(catalog), {
     method: "PUT", url: `/api/v1/generation-jobs/${JOB_ID}`,
-    body: { config_set: "set-a", flags: { resume: "20260819-101010" } },
+    body: { config_set: "set-a", voice_id: VOICE_ID, baseline_version_id: BASELINE_VERSION_ID, flags: { resume: "20260819-101010" } },
   });
   assert.equal(res.status, 409);
   assert.match(res.payload.message, /이미 대기·실행 중/);

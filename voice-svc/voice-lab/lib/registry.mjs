@@ -37,22 +37,27 @@ function createHttpRegistryStore() {
     base: process.env.EMOTION_VOICE_SERVER || "http://127.0.0.1:8787",
     token: process.env.API_TOKEN || null,
   });
-  let actors = null;
-  async function actorFor(name, required = true) {
-    actors ??= (await api.voiceActors()).voice_actors;
-    const actor = actors.find((entry) => entry.name === name);
-    if (!actor && required) throw new Error(`원장에 없는 성우입니다: ${name}`);
-    return actor ?? null;
+  const cache = new Map();
+  async function voiceFor(key) {
+    if (/^[0-9a-f-]{36}$/i.test(key)) return api.voice(key);
+    const listed = (await api.adminVoices()).voices;
+    const voice = listed.find((entry) => entry.name === key);
+    if (!voice) throw new Error(`등록되지 않은 Voice입니다: ${key}`);
+    return api.voice(voice.id);
   }
   return {
-    async loadRegistry(actorName) {
-      const actor = await actorFor(actorName, false);
-      if (!actor) return { version: 1, emotions: {} };
-      return toRegistryDoc((await api.voiceModels(actor.id)).models);
+    async loadRegistry(key) {
+      if (cache.has(key)) return cache.get(key);
+      const voice = await voiceFor(key);
+      const rows = voice.emotion_models.map((model) => ({
+        ...model, reference_id: model.provider_reference_id,
+      }));
+      const registry = toRegistryDoc(rows);
+      cache.set(key, registry);
+      return registry;
     },
-    async saveRegistry(actorName, registry) {
-      const actor = await actorFor(actorName);
-      await api.saveVoiceRegistry(actor.id, registry);
+    async saveRegistry(key, registry) {
+      cache.set(key, registry);
       return registry;
     },
   };
@@ -66,12 +71,12 @@ export async function closeRegistry() {
 
 /** 성우의 제작 이력 전부. 아직 원장에 없으면 빈 문서(`{version:1, emotions:{}}`)다. */
 export async function loadRegistry(config) {
-  return registryStore().loadRegistry(voiceActorNameFor(config));
+  return registryStore().loadRegistry(process.env.VOICE_ID || voiceActorNameFor(config));
 }
 
 /** 문서를 통째로 올린다. 문서에서 빠진 버전을 원장에서 지우지는 않는다. */
 export async function saveRegistry(registry, config) {
-  return registryStore().saveRegistry(voiceActorNameFor(config), registry);
+  return registryStore().saveRegistry(process.env.VOICE_ID || voiceActorNameFor(config), registry);
 }
 
 export function activeModels(registry, emotionId) {
@@ -150,10 +155,14 @@ export async function protectedReferenceIds({
   }),
 } = {}) {
   const ids = new Set();
-  const voices = await api.voices();
-  for (const set of voices.sets ?? []) {
-    for (const profile of set.profiles ?? []) {
-      if (profile.reference_id) ids.add(profile.reference_id);
+  const response = await api.adminVoices();
+  for (const listed of response.voices ?? []) {
+    if (!listed.current_version_id) continue;
+    const voice = await api.voice(listed.id);
+    const published = voice.versions.find((version) => version.id === listed.current_version_id);
+    const selected = new Set((published?.emotions ?? []).map((entry) => entry.emotion_model_id));
+    for (const model of voice.emotion_models ?? []) {
+      if (selected.has(model.id) && model.provider_reference_id) ids.add(model.provider_reference_id);
     }
   }
   return ids;

@@ -32,9 +32,10 @@ export const runCatalog = {
    * 같은 런을 재개하는 잡이 이미 대기·실행 중이면 409로 거절된다.
    * `review`는 클립 검토 결정으로, 재개 잡에만 실린다.
    */
-  enqueueGenerationJob: (id, { config_set, flags, review }) =>
+  enqueueGenerationJob: (id, { config_set, voice_id, baseline_version_id, flags, review }) =>
     sendJson("PUT", `/api/v1/generation-jobs/${id}`, {
-      config_set, flags: flags ?? null, ...(review ? { review } : {}),
+      config_set, voice_id, baseline_version_id,
+      flags: flags ?? null, ...(review ? { review } : {}),
     }),
   /** 취소 요청. queued면 여기서 끝나고, running이면 러너가 다음 체크포인트에서 접는다. */
   cancelGenerationJob: (id) => postJson(`/api/v1/generation-jobs/${id}/cancel`),

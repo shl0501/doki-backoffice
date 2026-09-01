@@ -79,6 +79,9 @@ export function createRunCatalogApi({
     saveGenerationJobState: (jobId, body) => sendJson(
       "PUT", `/generation-jobs/${encodeURIComponent(jobId)}/state`, body,
     ),
+    saveGenerationJobModelResults: (jobId, results) => sendJson(
+      "PUT", `/generation-jobs/${encodeURIComponent(jobId)}/model-results`, { results },
+    ),
     // 청취 자산 업로드. 화면은 반환된 object_key를 /objects로 재생한다.
     uploadGenerationJobAsset: (jobId, name, body, contentType) => putBinary(
       `/generation-jobs/${encodeURIComponent(jobId)}/assets/${encodeURIComponent(name)}`, body, contentType,

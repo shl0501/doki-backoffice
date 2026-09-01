@@ -4,6 +4,7 @@
 // 설계: docs/BACKOFFICE-UI.md §7
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { runCatalog } from "../api/runCatalog.js";
+import { emotionVoice } from "../api/emotionVoice.js";
 
 const POLL_MS = 5000;
 /** 마지막 하트비트가 이보다 오래되면 러너를 오프라인으로 표시한다. */
@@ -37,13 +38,8 @@ const flagSummary = (flags) => {
   if (flags.auto_select) parts.push("자동 선택");
   if (flags.rebuild_axis) parts.push(`축 재생성 ${flags.rebuild_axis}`);
   if (flags.rebuild_mode) parts.push(`모드 ${flags.rebuild_mode}`);
-  if (flags.base_reference_id) parts.push(`base ${flags.base_reference_id}`);
-  if (flags.voice_actor_name) parts.push(`성우 ${flags.voice_actor_name}`);
   return parts.length ? parts.join(" · ") : "—";
 };
-
-// base 보이스 ID 형식 — 러너·파이프라인이 받는 것과 같은 규칙이다.
-const REFERENCE_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 export default function GenerationJobs() {
   const [data, setData] = useState(null);       // { jobs, runners }
@@ -54,8 +50,10 @@ export default function GenerationJobs() {
   const [detail, setDetail] = useState(null);   // GET /:id — snapshot.log_tail이 여기에만 있다
   const [busy, setBusy] = useState(false);
   const [configSet, setConfigSet] = useState("");
-  const [baseReferenceId, setBaseReferenceId] = useState("");
-  const [voiceActorName, setVoiceActorName] = useState("");
+  const [voiceOptions, setVoiceOptions] = useState([]);
+  const [voiceId, setVoiceId] = useState("");
+  const [voiceDetail, setVoiceDetail] = useState(null);
+  const [baselineVersionId, setBaselineVersionId] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(null);
   const openIdRef = useRef(null);
   openIdRef.current = openId;
@@ -84,6 +82,21 @@ export default function GenerationJobs() {
     const timer = setInterval(reload, POLL_MS);
     return () => clearInterval(timer);
   }, [reload]);
+
+  useEffect(() => {
+    emotionVoice.listVoices().then(({ voices }) => {
+      setVoiceOptions(voices);
+      if (voices.length) setVoiceId((current) => current || voices[0].id);
+    }).catch((err) => setActionError(err.message));
+  }, []);
+
+  useEffect(() => {
+    if (!voiceId) { setVoiceDetail(null); setBaselineVersionId(""); return; }
+    emotionVoice.getVoice(voiceId).then((detail) => {
+      setVoiceDetail(detail);
+      setBaselineVersionId(detail.baselines[0]?.id ?? "");
+    }).catch((err) => setActionError(err.message));
+  }, [voiceId]);
 
   const jobs = data?.jobs ?? [];
   const runners = data?.runners ?? [];
@@ -147,26 +160,22 @@ export default function GenerationJobs() {
     }
   }
 
-  async function enqueue(set, flags, message, review) {
-    const result = await act(() => runCatalog.enqueueGenerationJob(newJobId(), { config_set: set, flags, review }));
+  async function enqueue(set, flags, message, review, identity = null) {
+    const selected = identity ?? { voice_id: voiceId, baseline_version_id: baselineVersionId };
+    const result = await act(() => runCatalog.enqueueGenerationJob(newJobId(), {
+      config_set: set, voice_id: selected.voice_id,
+      baseline_version_id: selected.baseline_version_id, flags, review,
+    }));
     if (result) setNotice(result.enqueued === false ? "이미 서 있는 잡입니다." : message);
   }
 
   async function submitNew(event) {
     event.preventDefault();
     if (!configSet) return;
-    const baseId = baseReferenceId.trim();
-    const actorName = voiceActorName.trim();
-    if (baseId && !REFERENCE_ID_PATTERN.test(baseId)) {
-      setActionError("base 보이스 ID 형식이 잘못되었습니다 (영숫자·하이픈·밑줄 1~128자).");
-      return;
+    if (!voiceId || !baselineVersionId) {
+      setActionError("Voice와 Baseline 버전을 선택하세요."); return;
     }
-    if (baseId && !actorName) {
-      setActionError("base ID로 돌리는 잡은 원장 성우 이름이 필요합니다 — 제작 이력이 귀속될 성우를 원장(VoiceActors)에 먼저 만들어 두세요.");
-      return;
-    }
-    const flags = baseId ? { base_reference_id: baseId, voice_actor_name: actorName } : null;
-    await enqueue(configSet, flags, `${configSet} 잡을 대기열에 넣었습니다.`);
+    await enqueue(configSet, null, `${configSet} 잡을 대기열에 넣었습니다.`);
   }
 
   async function open(id) {
@@ -206,7 +215,9 @@ export default function GenerationJobs() {
         error={actionError} notice={notice} runnerLive={runnerLive}
         busyRuns={busyRuns} confirmCancel={confirmCancel} setConfirmCancel={setConfirmCancel}
         onBack={back}
-        onResume={(flags, message, review) => enqueue(detail?.config_set, flags, message, review)}
+        onResume={(flags, message, review) => enqueue(detail?.config_set, flags, message, review, {
+          voice_id: detail?.voice_id, baseline_version_id: detail?.baseline_version_id,
+        })}
         onCancel={(id) => act(async () => {
           const result = await runCatalog.cancelGenerationJob(id);
           setNotice(result.status === "cancelled" ? "잡을 취소했습니다." : "취소를 요청했습니다 — 러너가 다음 체크포인트에서 접습니다.");
@@ -238,15 +249,17 @@ export default function GenerationJobs() {
           {configSets.length === 0 && <option value="">—</option>}
           {configSets.map((set) => <option key={set} value={set}>{set}</option>)}
         </select>
-        <span className="field-label">base 보이스 ID (선택)</span>
-        <input type="text" value={baseReferenceId} disabled={busy}
-          placeholder="voice design 결과 ID — 비우면 세트 설정대로"
-          onChange={(event) => setBaseReferenceId(event.target.value)} />
-        <span className="field-label">원장 성우 이름</span>
-        <input type="text" value={voiceActorName} disabled={busy || !baseReferenceId.trim()}
-          placeholder="base ID 사용 시 필수 — 원장에 실존해야 함"
-          onChange={(event) => setVoiceActorName(event.target.value)} />
-        <button type="submit" className="primary-button small" disabled={!configSets.length || busy}>
+        <span className="field-label">Voice</span>
+        <select value={voiceId} disabled={busy} onChange={(event) => setVoiceId(event.target.value)}>
+          {voiceOptions.map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}
+        </select>
+        <span className="field-label">Baseline 버전</span>
+        <select value={baselineVersionId} disabled={busy} onChange={(event) => setBaselineVersionId(event.target.value)}>
+          {(voiceDetail?.baselines ?? []).map((baseline) => (
+            <option key={baseline.id} value={baseline.id}>v{baseline.version} · {baseline.provider_reference_id}</option>
+          ))}
+        </select>
+        <button type="submit" className="primary-button small" disabled={!configSets.length || !baselineVersionId || busy}>
           새 잡 넣기
         </button>
         {configSets.length === 0 && (
