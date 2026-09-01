@@ -3,11 +3,13 @@ from uuid import uuid4
 import pytest
 
 from app.services.character import ledger
+from app.services.character.availability import is_chat_ready
 from app.services.character.chapter_sync import (
     ChapterSyncError,
     apply_chapters,
     list_chapters,
     parse_chapters,
+    sync_character_chapters,
 )
 
 
@@ -19,13 +21,14 @@ def _payload(character_uid: str, chapter_uids: list[str]) -> dict:
         "characterUid": character_uid,
         "chapters": [
             {
-                "chapterId": f"CHAPTER_{number}",
                 "chapterUid": chapter_uids[number - 1],
+                "chapterSlug": f"chapter-{number}",
                 "number": number,
                 "title": f"{number}장",
                 "goal": f"{number}장의 목표",
                 "turnLimit": 15,
                 "entryStage": ENTRY_STAGES[number],
+                "chapterRevision": f"chapter-{number}-v1",
             }
             for number in (1, 2, 3)
         ],
@@ -53,20 +56,21 @@ def test_parse_requires_exact_three_chapter_stage_chain():
     assert error.value.code == "stage_mismatch"
 
 
-def test_parse_rejects_duplicate_chapter_ids():
-    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(3)])
-    payload["chapters"][1]["chapterId"] = payload["chapters"][0]["chapterId"]
+def test_parse_rejects_duplicate_chapter_uids():
+    duplicate_uid = str(uuid4())
+    payload = _payload(
+        str(uuid4()), [duplicate_uid, duplicate_uid, str(uuid4())]
+    )
 
     with pytest.raises(ChapterSyncError) as error:
         parse_chapters(payload)
 
-    assert error.value.code == "stage_mismatch"
+    assert error.value.code == "uid_mismatch"
 
 
 @pytest.mark.parametrize(
     ("field", "value"),
     [
-        ("chapterId", "c" * 201),
         ("title", "t" * 201),
         ("chapterRevision", "r" * 201),
     ],
@@ -115,6 +119,43 @@ async def test_apply_preserves_slot_identity_and_updates_only_content(db):
     assert [(slot.id, slot.chapter_uid) for slot in after] == before
     assert [slot.title for slot in after] == ["1장", "2장", "3장"]
     assert result.synced == 3
+
+
+async def test_sync_persists_non_authoritative_slug_variants_without_identity_changes(
+    db,
+):
+    character, slots, payload = await _character_and_payload(db)
+    before = [(slot.id, slot.chapter_uid) for slot in slots]
+    variants = [
+        ("missing", None, None),
+        ("empty", "", ""),
+        ("duplicate", "same-alias", "same-alias"),
+        ("long", "character-" + "x" * 1000, "chapter-" + "x" * 1000),
+        ("changed", "renamed-character", "renamed-chapter"),
+    ]
+
+    for mode, character_slug, chapter_slug in variants:
+        if mode == "missing":
+            payload.pop("characterSlug", None)
+            for chapter in payload["chapters"]:
+                chapter.pop("chapterSlug", None)
+        else:
+            payload["characterSlug"] = character_slug
+            for chapter in payload["chapters"]:
+                chapter["chapterSlug"] = chapter_slug
+
+        synced = await sync_character_chapters(db, character, payload)
+        await db.commit()
+        for row in synced:
+            await db.refresh(row)
+
+        assert [(row.id, row.chapter_uid) for row in synced] == before
+        assert [row.chapter_slug for row in synced] == [
+            chapter_slug,
+            chapter_slug,
+            chapter_slug,
+        ]
+        assert is_chat_ready(synced) is True
 
 
 @pytest.mark.parametrize("mismatch", ["character", "chapter"])

@@ -19,7 +19,6 @@ class CharacterChapter(Base):
     __tablename__ = "character_chapter"
     __table_args__ = (
         UniqueConstraint("character_id", "number", name="uq_character_chapter_number"),
-        UniqueConstraint("character_id", "chat_chapter_id", name="uq_character_chapter_chat_id"),
         CheckConstraint("number >= 1", name="ck_character_chapter_number"),
         CheckConstraint("turn_limit IS NULL OR turn_limit >= 1", name="ck_character_chapter_turn_limit"),
     )
@@ -28,7 +27,7 @@ class CharacterChapter(Base):
     chapter_uid: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, unique=True, default=uuid.uuid4)
     character_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True)
     number: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    chat_chapter_id: Mapped[Optional[str]] = mapped_column(String(200))
+    chapter_slug: Mapped[Optional[str]] = mapped_column(Text)
     title: Mapped[Optional[str]] = mapped_column(String(200))
     goal: Mapped[Optional[str]] = mapped_column(Text)
     turn_limit: Mapped[Optional[int]] = mapped_column(SmallInteger)

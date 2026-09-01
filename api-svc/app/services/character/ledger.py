@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from uuid import UUID
 
 import httpx
 from sqlalchemy import select
@@ -19,9 +20,16 @@ UNSET: object = object()
 
 _MUTABLE_FIELDS = (
     "name", "handle", "gender", "age", "description", "job",
-    "height", "hobby", "likes", "tmi", "chat_character_id", "voice_id",
-    "is_active",
+    "height", "hobby", "likes", "tmi", "voice_id", "is_active",
 )
+
+
+class CatalogNotFoundError(Exception):
+    """The requested ledger UID is not published by chat-svc."""
+
+
+class CatalogUnavailableError(Exception):
+    """The chat-svc catalog cannot be checked reliably."""
 
 
 async def list_characters(db: AsyncSession) -> list[Character]:
@@ -71,42 +79,50 @@ async def update_character(db: AsyncSession, character_id: int, **fields) -> Cha
     return row
 
 
-async def fetch_catalog(slug: str) -> tuple[bool | None, dict | None]:
-    """Return the publication verdict and catalog body in one request."""
+async def fetch_catalog(character_uid: UUID) -> dict:
+    """Fetch one catalog by canonical UID without aliases or fallback requests."""
     settings = get_settings()
     base = (settings.chat_svc_base_url or "").strip()
-    if not base:
-        logger.warning("admin slug verify skipped (chat-svc 미설정) | slug=%s", slug)
-        return None, None
+    token = (settings.chat_svc_internal_token or "").strip()
+    if not base or not token:
+        logger.warning(
+            "admin catalog fetch unavailable (chat-svc configuration missing) | "
+            "character_uid=%s",
+            character_uid,
+        )
+        raise CatalogUnavailableError("chat-svc catalog configuration is incomplete")
     headers = {
-        "X-User-Id": "admin-slug-check",
-        "X-RQC-Internal-Token": settings.chat_svc_internal_token,
+        "X-User-Id": "admin-catalog-check",
+        "X-RQC-Internal-Token": token,
     }
     try:
         async with httpx.AsyncClient(timeout=settings.chat_svc_timeout_seconds) as client:
-            res = await client.get(f"{base.rstrip('/')}/v1/characters/{slug}", headers=headers)
-        if res.status_code == 200:
-            try:
-                body = res.json()
-            except ValueError:
-                logger.warning("admin slug verify unparsable body | slug=%s", slug)
-                return None, None
-            if not isinstance(body, dict):
-                return None, None
-            return True, body
-        if res.status_code == 404:
-            return False, None
+            response = await client.get(
+                f"{base.rstrip('/')}/v1/characters/{character_uid}",
+                headers=headers,
+            )
+    except httpx.HTTPError as error:
         logger.warning(
-            "admin slug verify inconclusive | slug=%s status=%s",
-            slug,
-            res.status_code,
+            "admin catalog fetch failed | character_uid=%s",
+            character_uid,
+            exc_info=True,
         )
-        return None, None
-    except Exception:  # noqa: BLE001 — 검증 실패는 저장 차단이 아니라 경고
-        logger.warning("admin slug verify failed | slug=%s", slug, exc_info=True)
-        return None, None
-
-
-async def verify_chat_slug(slug: str) -> bool | None:
-    verdict, _ = await fetch_catalog(slug)
-    return verdict
+        raise CatalogUnavailableError("chat-svc catalog request failed") from error
+    if response.status_code == 404:
+        raise CatalogNotFoundError(str(character_uid))
+    if response.status_code != 200:
+        logger.warning(
+            "admin catalog fetch failed | character_uid=%s status=%s",
+            character_uid,
+            response.status_code,
+        )
+        raise CatalogUnavailableError(
+            f"chat-svc catalog returned {response.status_code}"
+        )
+    try:
+        body = response.json()
+    except ValueError as error:
+        raise CatalogUnavailableError("chat-svc catalog body is not JSON") from error
+    if not isinstance(body, dict):
+        raise CatalogUnavailableError("chat-svc catalog body is not an object")
+    return body

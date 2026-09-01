@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import require_admin
 from app.api.schemas.admin import (
     AdminCharacterCreate,
-    AdminCharacterListResponse,
     AdminCharacterResponse,
     AdminChapterSlotResponse,
     AdminCharacterUpdate,
@@ -45,6 +45,7 @@ from app.models.character.character_video import CallVideoType
 from app.services import storage
 from app.services.auth import create_admin_token, verify_admin_password
 from app.services.character import action as action_service
+from app.services.character import availability as availability_service
 from app.services.character import clip as clip_service
 from app.services.character import chapter_sync as chapter_sync_service
 from app.services.character import ledger as ledger_service
@@ -60,6 +61,16 @@ from app.api.schemas.action import CharacterActionItem, CharacterActionListRespo
 logger = logging.getLogger("dokilabs.admin")
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
+
+
+class _AdminCharacterResponse(AdminCharacterResponse):
+    chat_ready: bool = PydanticField(
+        default=False, serialization_alias="chatReady"
+    )
+
+
+class _AdminCharacterListResponse(BaseModel):
+    items: list[_AdminCharacterResponse]
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50MB
 ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
@@ -156,25 +167,26 @@ def admin_login(body: AdminLoginRequest):
 
 @router.get(
     "/characters",
-    response_model=AdminCharacterListResponse,
+    response_model=_AdminCharacterListResponse,
     dependencies=[Depends(require_admin)],
 )
 async def admin_list_characters(db: AsyncSession = Depends(get_db)):
-    """원장 목록. 공개 API와 달리 chat_character_id(매핑 상태)를 노출한다."""
+    """원장 목록과 각 행의 파생 chat-ready 상태."""
     rows = await ledger_service.list_characters(db)
-    return AdminCharacterListResponse(
+    return _AdminCharacterListResponse(
         items=[await _admin_character_response(db, row) for row in rows]
     )
 
 
-async def _admin_character_response(db: AsyncSession, row) -> AdminCharacterResponse:
+async def _admin_character_response(db: AsyncSession, row) -> _AdminCharacterResponse:
     slots = await chapter_sync_service.list_chapters(db, row.id)
-    response = AdminCharacterResponse.model_validate(row)
+    response = _AdminCharacterResponse.model_validate(row)
     return response.model_copy(
         update={
             "chapter_slots": [
                 AdminChapterSlotResponse.model_validate(slot) for slot in slots
-            ]
+            ],
+            "chat_ready": availability_service.is_chat_ready(slots),
         }
     )
 
@@ -188,44 +200,61 @@ _CHAPTER_SYNC_STATUS = {
 
 async def _sync_chapters_or_raise(db: AsyncSession, row, payload: dict | None):
     if payload is None:
+        await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="chat-svc 카탈로그 본문을 읽을 수 없습니다.",
+            detail={
+                "code": "catalog_unavailable",
+                "message": "chat-svc 카탈로그 본문을 읽을 수 없습니다.",
+            },
         )
-    label = row.chat_character_id or row.handle or row.id
     try:
-        parsed = chapter_sync_service.parse_chapters(payload)
-        return await chapter_sync_service.apply_chapters(
-            db, row.id, str(row.character_uid), parsed
+        return await chapter_sync_service.sync_character_chapters(
+            db, row, payload
         )
     except chapter_sync_service.ChapterSyncError as error:
         await db.rollback()
         raise HTTPException(
             status_code=_CHAPTER_SYNC_STATUS[error.code],
-            detail=f"{label}: {error.message}",
+            detail={"code": error.code, "message": error.message},
         )
 
 
-async def _require_activation_allowed(
-    db: AsyncSession, row, slug: str | None
-) -> None:
-    if not slug:
+async def _fetch_catalog_or_raise(db: AsyncSession, row) -> dict:
+    try:
+        return await ledger_service.fetch_catalog(row.character_uid)
+    except ledger_service.CatalogNotFoundError:
+        await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="활성화하려면 chatCharacterId가 필요합니다.",
+            detail={
+                "code": "uid_mismatch",
+                "message": "chat-svc에 원장 characterUid가 발행되지 않았습니다.",
+            },
         )
-    verdict, payload = await ledger_service.fetch_catalog(slug)
-    if verdict is False:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"chat-svc에 발행되지 않은 슬러그입니다: {slug}",
-        )
-    if verdict is None:
+    except ledger_service.CatalogUnavailableError:
+        await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="chat-svc 슬러그를 검증할 수 없습니다.",
+            detail={
+                "code": "catalog_unavailable",
+                "message": "chat-svc 카탈로그를 확인할 수 없습니다.",
+            },
         )
-    await _sync_chapters_or_raise(db, row, payload)
+
+
+async def _require_activation_allowed(db: AsyncSession, row) -> None:
+    payload = await _fetch_catalog_or_raise(db, row)
+    chapters = await _sync_chapters_or_raise(db, row, payload)
+    if not availability_service.is_chat_ready(chapters):
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "not_chat_ready",
+                "message": "세 챕터의 catalog 동기화가 완료되지 않았습니다.",
+            },
+        )
 
 
 @router.post(
@@ -241,37 +270,21 @@ async def sync_character_chapters(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="캐릭터를 찾을 수 없습니다."
         )
-    slug = row.chat_character_id
-    if not slug:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="챕터를 동기화하려면 chatCharacterId가 필요합니다.",
-        )
-    verdict, payload = await ledger_service.fetch_catalog(slug)
-    if verdict is False:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"chat-svc에 발행되지 않은 슬러그입니다: {slug}",
-        )
-    if verdict is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="chat-svc 슬러그를 검증할 수 없습니다.",
-        )
-    result = await _sync_chapters_or_raise(db, row, payload)
+    payload = await _fetch_catalog_or_raise(db, row)
+    chapters = await _sync_chapters_or_raise(db, row, payload)
     await db.commit()
     return ChapterSyncResponse(
-        character_id=character_id,
-        chat_character_id=slug,
-        synced_at=result.synced_at,
-        synced=result.synced,
-        chapters=[ChapterItem.model_validate(chapter) for chapter in result.chapters],
+        character_uid=row.character_uid,
+        synced_at=chapters[0].synced_at,
+        synced=len(chapters),
+        chat_ready=availability_service.is_chat_ready(chapters),
+        chapters=[ChapterItem.model_validate(chapter) for chapter in chapters],
     )
 
 
 @router.post(
     "/characters",
-    response_model=AdminCharacterResponse,
+    response_model=_AdminCharacterResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_admin)],
 )
@@ -284,20 +297,20 @@ async def admin_create_character(
             db, name=body.name, handle=body.handle, voice_id=body.voice_id, **data
         )
         if body.is_active:
-            await _require_activation_allowed(db, row, body.chat_character_id)
+            await _require_activation_allowed(db, row)
         await db.commit()
     except IntegrityError:
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="고유값 충돌 또는 참조 무결성 위반(handle/슬러그 중복 또는 잘못된 voiceId)",
+            detail="고유값 충돌 또는 참조 무결성 위반(handle 중복 또는 잘못된 voiceId)",
         )
     return await _admin_character_response(db, row)
 
 
 @router.patch(
     "/characters/{character_id}",
-    response_model=AdminCharacterResponse,
+    response_model=_AdminCharacterResponse,
     dependencies=[Depends(require_admin)],
 )
 async def admin_update_character(
@@ -313,26 +326,9 @@ async def admin_update_character(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="캐릭터를 찾을 수 없습니다."
         )
-    candidate_is_active = (
-        body.is_active if "is_active" in body.model_fields_set else current.is_active
-    )
-    candidate_slug = (
-        body.chat_character_id
-        if "chat_character_id" in body.model_fields_set
-        else current.chat_character_id
-    )
     activation_requested = "is_active" in body.model_fields_set and body.is_active is True
-    slug_changed = (
-        "chat_character_id" in body.model_fields_set
-        and candidate_slug != current.chat_character_id
-    )
-    if candidate_is_active and not candidate_slug:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="활성화하려면 chatCharacterId가 필요합니다.",
-        )
-    if candidate_is_active and (activation_requested or slug_changed):
-        await _require_activation_allowed(db, current, candidate_slug)
+    if activation_requested:
+        await _require_activation_allowed(db, current)
     fields = {k: getattr(body, k) for k in body.model_fields_set}
     try:
         row = await ledger_service.update_character(db, character_id, **fields)
@@ -342,7 +338,7 @@ async def admin_update_character(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="고유값 충돌 또는 참조 무결성 위반(handle/슬러그 중복 또는 잘못된 voiceId)",
+            detail="고유값 충돌 또는 참조 무결성 위반(handle 중복 또는 잘못된 voiceId)",
         )
     return await _admin_character_response(db, row)
 

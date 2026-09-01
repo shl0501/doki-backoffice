@@ -58,11 +58,6 @@ class Character(Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true"), default=False
     )
-    #: chat-svc 콘텐츠 슬러그. NULL 이면 대화 스트림을 위임하지 않는다.
-    #: chat-svc 에 이 슬러그로 저작·발행된 콘텐츠가 있어야만 값을 넣는다 —
-    #: 없는 슬러그를 넣으면 매 턴 404 를 부른다.
-    chat_character_id: Mapped[Optional[str]] = mapped_column(String(100), unique=True)
-
     voice: Mapped["Voice"] = relationship(back_populates="characters")
     media_links: Mapped[list["CharacterMedia"]] = relationship(
         back_populates="character",

@@ -1,3 +1,4 @@
+from copy import deepcopy
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -75,59 +76,62 @@ def _catalog_body(*, character_uid: str = CHARACTER_UID) -> dict:
     stages = {1: "STRANGER", 2: "ACQUAINTANCE", 3: "FLIRTING"}
     return {
         "characterUid": character_uid,
+        "characterSlug": "draft-character",
         "chapters": [
             {
-                "chapterId": f"CHAPTER_{number}",
                 "chapterUid": CHAPTER_UIDS[number - 1],
+                "chapterSlug": f"draft-character-chapter-{number}",
                 "number": number,
                 "title": f"{number}장",
                 "goal": f"{number}장의 목표",
                 "turnLimit": 15,
                 "entryStage": stages[number],
+                "chapterRevision": f"draft-character-chapter-{number}-v1",
             }
             for number in (1, 2, 3)
         ],
     }
 
 
-def _catalog(monkeypatch, body: dict | None = None) -> None:
+def _catalog(
+    monkeypatch,
+    body: dict | None = None,
+    *,
+    status_code: int = 200,
+    error: Exception | None = None,
+    configured: bool = True,
+) -> list[httpx.Request]:
+    requests: list[httpx.Request] = []
     monkeypatch.setattr(
         ledger,
         "get_settings",
         lambda: SimpleNamespace(
-            chat_svc_base_url="http://chat-svc.test",
+            chat_svc_base_url=(
+                "http://chat-svc.test" if configured else ""
+            ),
             chat_svc_internal_token="test-token",
             chat_svc_timeout_seconds=3.0,
         ),
     )
 
+    def handler(request):
+        requests.append(request)
+        if error is not None:
+            raise error
+        return httpx.Response(
+            status_code,
+            json=(body if body is not None else _catalog_body())
+            if status_code == 200
+            else None,
+        )
+
     def factory(*args, **kwargs):
         if "transport" not in kwargs:
-            kwargs["transport"] = httpx.MockTransport(
-                lambda request: httpx.Response(
-                    200, json=body if body is not None else _catalog_body()
-                )
-            )
+            kwargs["transport"] = httpx.MockTransport(handler)
         return _REAL_ASYNC_CLIENT(*args, **kwargs)
 
     monkeypatch.setattr(ledger.httpx, "AsyncClient", factory)
-
-
-def _invalid_catalog(case: str) -> dict:
-    body = _catalog_body()
-    if case == "duplicate_chapter_id":
-        body["chapters"][1]["chapterId"] = body["chapters"][0]["chapterId"]
-    elif case == "long_chapter_id":
-        body["chapters"][0]["chapterId"] = "c" * 201
-    elif case == "long_title":
-        body["chapters"][0]["title"] = "t" * 201
-    elif case == "long_revision":
-        body["chapters"][0]["chapterRevision"] = "r" * 201
-    elif case == "large_turn_limit":
-        body["chapters"][0]["turnLimit"] = 32768
-    else:
-        raise AssertionError(f"unknown invalid catalog case: {case}")
-    return body
+    return requests
 
 
 async def _seed(session_factory, **fields) -> int:
@@ -154,7 +158,7 @@ async def _catalog_state(session_factory, character_id: int):
         (
             row.id,
             row.chapter_uid,
-            row.chat_chapter_id,
+            row.chapter_slug,
             row.title,
             row.goal,
             row.turn_limit,
@@ -165,7 +169,13 @@ async def _catalog_state(session_factory, character_id: int):
     ]
 
 
-async def test_admin_create_exposes_character_uid_and_three_chapter_slots(
+async def _admin_item(app, character_id: int) -> dict:
+    response = await _request(app, "GET", "/api/v1/admin/characters")
+    assert response.status_code == 200
+    return next(item for item in response.json()["items"] if item["id"] == character_id)
+
+
+async def test_admin_create_exposes_uid_slots_and_derived_chat_ready(
     catalog_app, monkeypatch
 ):
     _catalog(monkeypatch)
@@ -180,23 +190,19 @@ async def test_admin_create_exposes_character_uid_and_three_chapter_slots(
     assert response.status_code == 201
     assert response.json()["characterUid"] == CHARACTER_UID
     assert response.json()["chapterSlots"] == [
-        {"number": number, "chapterUid": chapter_uid}
+        {"number": number, "chapterUid": chapter_uid, "chapterSlug": None}
         for number, chapter_uid in enumerate(CHAPTER_UIDS, start=1)
     ]
+    assert response.json()["chatReady"] is False
+    assert "chatCharacterId" not in response.json()
 
 
-async def test_character_uid_mismatch_rolls_back_explicit_sync(
+async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
     catalog_app, session_factory, monkeypatch
 ):
-    _catalog(
-        monkeypatch,
-        _catalog_body(character_uid="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),
-    )
+    requests = _catalog(monkeypatch)
     character_id = await _seed(
-        session_factory,
-        name="초안",
-        handle="draft-char",
-        chat_character_id="draft-char",
+        session_factory, name="초안", handle="draft-char"
     )
 
     response = await _request(
@@ -205,70 +211,79 @@ async def test_character_uid_mismatch_rolls_back_explicit_sync(
         f"/api/v1/admin/characters/{character_id}/chapters/sync",
     )
 
-    assert response.status_code == 422
-    assert all(row.title is None for row in await _chapters(session_factory, character_id))
-
-
-async def test_activation_uses_catalog_validation_and_commits_chapters_atomically(
-    catalog_app, session_factory, monkeypatch
-):
-    character_id = await _seed(
-        session_factory,
-        name="초안",
-        handle="draft-char",
-        chat_character_id="draft-char",
-    )
-    _catalog(
-        monkeypatch,
-        _catalog_body(character_uid="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),
-    )
-    rejected = await _request(
-        catalog_app,
-        "PATCH",
-        f"/api/v1/admin/characters/{character_id}",
-        json={"isActive": True},
-    )
-    async with session_factory() as session:
-        row = await session.get(Character, character_id)
-        assert row.is_active is False
-    assert rejected.status_code == 422
-    assert all(row.title is None for row in await _chapters(session_factory, character_id))
-
-    _catalog(monkeypatch)
-    accepted = await _request(
-        catalog_app,
-        "PATCH",
-        f"/api/v1/admin/characters/{character_id}",
-        json={"isActive": True},
-    )
-
-    assert accepted.status_code == 200
-    assert accepted.json()["isActive"] is True
-    assert [row.title for row in await _chapters(session_factory, character_id)] == [
-        "1장",
-        "2장",
-        "3장",
+    assert response.status_code == 200
+    assert response.json()["characterUid"] == CHARACTER_UID
+    assert response.json()["synced"] == 3
+    assert response.json()["chatReady"] is True
+    assert response.json()["chapters"][0] == {
+        "number": 1,
+        "chapterUid": CHAPTER_UIDS[0],
+        "chapterSlug": "draft-character-chapter-1",
+        "title": "1장",
+        "goal": "1장의 목표",
+        "turnLimit": 15,
+    }
+    rows = await _chapters(session_factory, character_id)
+    assert [row.chapter_slug for row in rows] == [
+        "draft-character-chapter-1",
+        "draft-character-chapter-2",
+        "draft-character-chapter-3",
     ]
+    assert all(row.chat_chapter_revision for row in rows)
+    assert None not in {row.synced_at for row in rows}
+    assert len({row.synced_at for row in rows}) == 1
+    admin_item = await _admin_item(catalog_app, character_id)
+    assert admin_item["chatReady"] is True
+    assert [slot["chapterSlug"] for slot in admin_item["chapterSlots"]] == [
+        "draft-character-chapter-1",
+        "draft-character-chapter-2",
+        "draft-character-chapter-3",
+    ]
+    assert len(requests) == 1
+
+
+def test_admin_chapter_contract_is_explicit_in_openapi(catalog_app):
+    openapi = catalog_app.openapi()
+    schemas = openapi["components"]["schemas"]
+
+    create_schema_ref = openapi["paths"]["/api/v1/admin/characters"]["post"][
+        "responses"
+    ]["201"]["content"]["application/json"]["schema"]["$ref"]
+    create_schema = schemas[create_schema_ref.rsplit("/", 1)[-1]]
+    slot_schema_ref = create_schema["properties"]["chapterSlots"]["items"]["$ref"]
+    slot_properties = schemas[slot_schema_ref.rsplit("/", 1)[-1]]["properties"]
+    assert {"number", "chapterUid", "chapterSlug"} <= slot_properties.keys()
+    slug_types = {
+        variant.get("type")
+        for variant in slot_properties["chapterSlug"]["anyOf"]
+    }
+    assert slug_types == {"string", "null"}
+
+    sync_schema_ref = openapi["paths"][
+        "/api/v1/admin/characters/{character_id}/chapters/sync"
+    ]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+    sync_properties = schemas[sync_schema_ref.rsplit("/", 1)[-1]]["properties"]
+    assert {"characterUid", "syncedAt", "synced", "chatReady", "chapters"} <= (
+        sync_properties.keys()
+    )
+    assert sync_properties["chatReady"]["type"] == "boolean"
 
 
 @pytest.mark.parametrize(
     "invalid_case",
     [
-        "duplicate_chapter_id",
-        "long_chapter_id",
-        "long_title",
-        "long_revision",
-        "large_turn_limit",
+        "character_uid",
+        "chapter_uid",
+        "duplicate_uid",
+        "missing_slot",
+        "number_mismatch",
     ],
 )
-async def test_activation_rejects_database_invalid_catalog_without_mutation(
+async def test_uid_or_slot_mismatch_returns_422_without_mutating_existing_rows(
     catalog_app, session_factory, monkeypatch, invalid_case
 ):
     character_id = await _seed(
-        session_factory,
-        name="초안",
-        handle="activation-validation",
-        chat_character_id="activation-validation",
+        session_factory, name="초안", handle=f"invalid-{invalid_case}"
     )
     _catalog(monkeypatch)
     seeded = await _request(
@@ -279,7 +294,54 @@ async def test_activation_rejects_database_invalid_catalog_without_mutation(
     assert seeded.status_code == 200
     before = await _catalog_state(session_factory, character_id)
 
-    _catalog(monkeypatch, _invalid_catalog(invalid_case))
+    body = deepcopy(_catalog_body())
+    body["chapters"][0]["title"] = "바뀌면 안 됨"
+    if invalid_case == "character_uid":
+        body["characterUid"] = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    elif invalid_case == "chapter_uid":
+        body["chapters"][1]["chapterUid"] = (
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        )
+    elif invalid_case == "duplicate_uid":
+        body["chapters"][1]["chapterUid"] = body["chapters"][0]["chapterUid"]
+    elif invalid_case == "missing_slot":
+        body["chapters"].pop()
+    elif invalid_case == "number_mismatch":
+        body["chapters"][0]["number"], body["chapters"][1]["number"] = 2, 1
+        body["chapters"][0]["entryStage"] = "ACQUAINTANCE"
+        body["chapters"][1]["entryStage"] = "STRANGER"
+
+    _catalog(monkeypatch, body)
+    response = await _request(
+        catalog_app,
+        "POST",
+        f"/api/v1/admin/characters/{character_id}/chapters/sync",
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "uid_mismatch"
+    assert await _catalog_state(session_factory, character_id) == before
+
+
+async def test_activation_rolls_back_synced_metadata_when_catalog_is_not_chat_ready(
+    catalog_app, session_factory, monkeypatch
+):
+    character_id = await _seed(
+        session_factory, name="초안", handle="not-ready"
+    )
+    _catalog(monkeypatch)
+    seeded = await _request(
+        catalog_app,
+        "POST",
+        f"/api/v1/admin/characters/{character_id}/chapters/sync",
+    )
+    assert seeded.status_code == 200
+    before = await _catalog_state(session_factory, character_id)
+
+    body = deepcopy(_catalog_body())
+    body["chapters"][0]["title"] = "롤백 대상"
+    body["chapters"][2]["chapterRevision"] = None
+    _catalog(monkeypatch, body)
     response = await _request(
         catalog_app,
         "PATCH",
@@ -288,6 +350,7 @@ async def test_activation_rejects_database_invalid_catalog_without_mutation(
     )
 
     assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "not_chat_ready"
     async with session_factory() as session:
         character = await session.get(Character, character_id)
         assert character.is_active is False
@@ -295,23 +358,61 @@ async def test_activation_rejects_database_invalid_catalog_without_mutation(
 
 
 @pytest.mark.parametrize(
-    "invalid_case",
-    [
-        "duplicate_chapter_id",
-        "long_chapter_id",
-        "long_title",
-        "long_revision",
-        "large_turn_limit",
-    ],
+    "slug_mode", ["missing", "empty", "duplicate", "long"]
 )
-async def test_explicit_sync_rejects_database_invalid_catalog_without_mutation(
-    catalog_app, session_factory, monkeypatch, invalid_case
+async def test_slug_aliases_never_block_sync_or_activation(
+    catalog_app, session_factory, monkeypatch, slug_mode
+):
+    body = _catalog_body()
+    if slug_mode == "missing":
+        body.pop("characterSlug")
+        for chapter in body["chapters"]:
+            chapter.pop("chapterSlug")
+    elif slug_mode == "empty":
+        body["characterSlug"] = ""
+        for chapter in body["chapters"]:
+            chapter["chapterSlug"] = ""
+    elif slug_mode == "long":
+        body["characterSlug"] = "character-" + "x" * 1000
+        for chapter in body["chapters"]:
+            chapter["chapterSlug"] = "chapter-" + "x" * 1000
+    else:
+        body["characterSlug"] = "same-alias"
+        for chapter in body["chapters"]:
+            chapter["chapterSlug"] = "same-alias"
+    _catalog(monkeypatch, body)
+    character_id = await _seed(
+        session_factory, name="초안", handle=f"slug-{slug_mode}"
+    )
+
+    response = await _request(
+        catalog_app,
+        "PATCH",
+        f"/api/v1/admin/characters/{character_id}",
+        json={"isActive": True},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["isActive"] is True
+    assert response.json()["chatReady"] is True
+    expected = {
+        "missing": None,
+        "empty": "",
+        "duplicate": "same-alias",
+        "long": "chapter-" + "x" * 1000,
+    }[slug_mode]
+    assert [row.chapter_slug for row in await _chapters(session_factory, character_id)] == [
+        expected,
+        expected,
+        expected,
+    ]
+
+
+async def test_alias_change_resyncs_same_uid_rows_without_changing_readiness(
+    catalog_app, session_factory, monkeypatch
 ):
     character_id = await _seed(
-        session_factory,
-        name="공개",
-        handle="sync-validation",
-        chat_character_id="sync-validation",
+        session_factory, name="초안", handle="alias-change"
     )
     _catalog(monkeypatch)
     activated = await _request(
@@ -323,17 +424,179 @@ async def test_explicit_sync_rejects_database_invalid_catalog_without_mutation(
     assert activated.status_code == 200
     before = await _catalog_state(session_factory, character_id)
 
-    _catalog(monkeypatch, _invalid_catalog(invalid_case))
+    body = _catalog_body()
+    body["characterSlug"] = "renamed-character-alias"
+    for number, chapter in enumerate(body["chapters"], start=1):
+        chapter["chapterSlug"] = f"renamed-{number}"
+        chapter["title"] = f"새 {number}장"
+        chapter["chapterRevision"] = f"chapter-{number}-v2"
+    _catalog(monkeypatch, body)
+    synced = await _request(
+        catalog_app,
+        "POST",
+        f"/api/v1/admin/characters/{character_id}/chapters/sync",
+    )
+
+    assert synced.status_code == 200
+    after = await _catalog_state(session_factory, character_id)
+    assert [(row[0], row[1]) for row in after] == [
+        (row[0], row[1]) for row in before
+    ]
+    assert [row[2] for row in after] == ["renamed-1", "renamed-2", "renamed-3"]
+    assert [row[3] for row in after] == ["새 1장", "새 2장", "새 3장"]
+    item = await _admin_item(catalog_app, character_id)
+    assert item["isActive"] is True
+    assert item["chatReady"] is True
+
+
+async def test_activation_fetches_uid_catalog_exactly_once_with_internal_headers(
+    catalog_app, session_factory, monkeypatch
+):
+    requests = _catalog(monkeypatch)
+    character_id = await _seed(
+        session_factory, name="초안", handle="activation-fetch"
+    )
+
+    response = await _request(
+        catalog_app,
+        "PATCH",
+        f"/api/v1/admin/characters/{character_id}",
+        json={"isActive": True},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["chatReady"] is True
+    assert len(requests) == 1
+    request = requests[0]
+    assert request.method == "GET"
+    assert request.url.path == f"/v1/characters/{CHARACTER_UID}"
+    assert request.headers["X-User-Id"] == "admin-catalog-check"
+    assert request.headers["X-RQC-Internal-Token"] == "test-token"
+
+
+@pytest.mark.parametrize(
+    ("status_code", "expected_status", "expected_detail"),
+    [
+        (
+            404,
+            422,
+            {
+                "code": "uid_mismatch",
+                "message": "chat-svc에 원장 characterUid가 발행되지 않았습니다.",
+            },
+        ),
+        (
+            500,
+            503,
+            {
+                "code": "catalog_unavailable",
+                "message": "chat-svc 카탈로그를 확인할 수 없습니다.",
+            },
+        ),
+    ],
+)
+async def test_admin_maps_catalog_http_failures_without_slug_fallback(
+    catalog_app,
+    session_factory,
+    monkeypatch,
+    status_code,
+    expected_status,
+    expected_detail,
+):
+    requests = _catalog(monkeypatch, status_code=status_code)
+    character_id = await _seed(
+        session_factory, name="초안", handle=f"status-{status_code}"
+    )
+
     response = await _request(
         catalog_app,
         "POST",
         f"/api/v1/admin/characters/{character_id}/chapters/sync",
     )
 
-    assert response.status_code == 422
+    assert response.status_code == expected_status
+    assert response.json() == {"detail": expected_detail}
+    assert len(requests) == 1
+    assert requests[0].url.path == f"/v1/characters/{CHARACTER_UID}"
+
+
+async def test_admin_maps_timeout_and_missing_configuration_to_503(
+    catalog_app, session_factory, monkeypatch
+):
+    character_id = await _seed(
+        session_factory, name="초안", handle="unavailable"
+    )
+    timeout_request = httpx.Request(
+        "GET", f"http://chat-svc.test/v1/characters/{CHARACTER_UID}"
+    )
+    requests = _catalog(
+        monkeypatch,
+        error=httpx.ReadTimeout("timeout", request=timeout_request),
+    )
+    timeout = await _request(
+        catalog_app,
+        "POST",
+        f"/api/v1/admin/characters/{character_id}/chapters/sync",
+    )
+    assert timeout.status_code == 503
+    assert timeout.json() == {
+        "detail": {
+            "code": "catalog_unavailable",
+            "message": "chat-svc 카탈로그를 확인할 수 없습니다.",
+        }
+    }
+    assert len(requests) == 1
+
+    _catalog(monkeypatch, configured=False)
+    unconfigured = await _request(
+        catalog_app,
+        "POST",
+        f"/api/v1/admin/characters/{character_id}/chapters/sync",
+    )
+    assert unconfigured.status_code == 503
+    assert unconfigured.json() == {
+        "detail": {
+            "code": "catalog_unavailable",
+            "message": "chat-svc 카탈로그를 확인할 수 없습니다.",
+        }
+    }
+
+
+async def test_admin_maps_missing_catalog_payload_to_nested_503_and_rolls_back(
+    catalog_app, session_factory, monkeypatch
+):
+    character_id = await _seed(
+        session_factory, name="원래 이름", handle="missing-payload"
+    )
+    real_get_character_for_update = ledger.get_character_for_update
+
+    async def dirty_character_before_sync(db, requested_character_id):
+        row = await real_get_character_for_update(db, requested_character_id)
+        row.name = "롤백되어야 함"
+        await db.flush()
+        return row
+
+    async def missing_payload(character_uid):
+        return None
+
+    monkeypatch.setattr(
+        ledger, "get_character_for_update", dirty_character_before_sync
+    )
+    monkeypatch.setattr(ledger, "fetch_catalog", missing_payload)
+
+    response = await _request(
+        catalog_app,
+        "POST",
+        f"/api/v1/admin/characters/{character_id}/chapters/sync",
+    )
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": {
+            "code": "catalog_unavailable",
+            "message": "chat-svc 카탈로그 본문을 읽을 수 없습니다.",
+        }
+    }
     async with session_factory() as session:
         character = await session.get(Character, character_id)
-        assert character.is_active is True
-    assert await _catalog_state(session_factory, character_id) == before
-
-
+        assert character.name == "원래 이름"
