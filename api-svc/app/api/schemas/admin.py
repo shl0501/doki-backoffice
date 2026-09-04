@@ -121,6 +121,7 @@ class AdminChapterSlotResponse(BaseModel):
     chapter_slug: str | None = Field(serialization_alias="chapterSlug")
     mode: str
     entry_stage: str = Field(serialization_alias="entryStage")
+    turn_limit: int | None = Field(serialization_alias="turnLimit")
     model_config = ConfigDict(from_attributes=True)
 
 

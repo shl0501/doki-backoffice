@@ -19,9 +19,8 @@ api-server 세부 계약은 [api-server `docs/character-onboarding.md`](../../..
 | platform (`character`·`character_chapter`) | 원장: 캐릭터·챕터 정체성, 프로필·voice·미디어 | UUID·숫자 `id` |
 | chat admin | 페르소나·챕터·퀘스트 v4·관계 프로필 | UUID 사본·슬러그 |
 
-`characterUid`와 `chapterUid`는 원장과 발행 콘텐츠의 대응을 검증한다.
-`chatCharacterId`는 라우팅 별칭이며 `null`이면 위임하지 않고 로컬 LLM으로 폴백한다.
-chat은 backend2 숫자 id를 모르고, platform은 프롬프트 본문을 모른다.
+`characterUid`와 `chapterUid`는 원장과 발행 콘텐츠의 대응을 검증한다. chat은 platform 숫자
+id를 모르고, platform은 프롬프트 본문을 모른다.
 
 제안서 [D1](../../frontend/BACKOFFICE-PLATFORM-PROPOSAL.md): 프론트가 두 백엔드를 **직접** 부른다. BFF 없음.
 
@@ -32,7 +31,8 @@ chat은 backend2 숫자 id를 모르고, platform은 프롬프트 본문을 모�
 | platform admin | `http://localhost:8000/api/v1/admin` | `Authorization: Bearer` — `POST /login`으로 획득 |
 | chat admin-api | `http://localhost:8081` | `X-RQC-Admin-Token` + `X-Actor-Id` (로컬: `local-admin-token` / `local-owner`) |
 
-슬러그 실존 검증은 **chat admin-api(8081)가 아니라** 런타임 chat-svc 카탈로그 `GET /v1/characters/{slug}`(보통 :8010)다. 원장에 슬러그를 넣기 전에 콘텐츠가 발행돼 있어야 한다.
+catalog 동기화는 **chat admin-api(8081)가 아니라** 런타임 chat-svc의 canonical UID 경로
+`GET /v1/characters/{characterUid}`(보통 :8010)를 사용한다. 별칭 fallback은 없다.
 
 ---
 
@@ -92,13 +92,12 @@ Content-Type: application/json
 |---|---|---|---|---|
 | `id` | — | path | int | DB PK |
 | `characterUid` | — | — | UUID string | 원장이 발급하는 읽기 전용 정체성 |
-| `chapterSlots` | — | — | `{number, chapterUid, chapterSlug, mode, entryStage}` 4개 | 원장이 발급하는 읽기 전용 슬롯. 1~3은 `CHAPTER`, 4는 `FREE_CHAT` |
+| `chapterSlots` | — | — | `{number, chapterUid, chapterSlug, mode, entryStage, turnLimit}` 4개 | 원장이 발급하는 읽기 전용 슬롯. 1~3은 `CHAPTER`/10, 4는 `FREE_CHAT`/null |
 | `name` | 필수 | 생략 가능 | string 또는 null | |
 | `handle` | 필수 | 생략 가능 | string 또는 null | unique |
 | `gender` `age` `job` `description` `hobby` `likes` `tmi` | 생략 가능 | 생략 가능 | string 또는 null | |
-| `chatCharacterId` | 생략 → `null` | 생략=유지, `null`=해제 | string 또는 null | 슬러그. 채우면 발행 검증 |
 | `voiceId` | 생략 시 placeholder Voice 생성 | 생략=유지 | int (NOT NULL) | 잘못된 FK는 409 |
-| `isActive` | 생략 → `false` | 생략=유지, `null`=422 | bool (NOT NULL) | 공개 노출 여부. 활성으로 끝나는 요청만 슬러그를 검증한다 |
+| `isActive` | 생략 → `false` | 생략=유지, `null`=422 | bool (NOT NULL) | 공개 노출 여부. 최종 상태가 활성이면 전체 catalog를 재검증·동기화한다 |
 
 `height`는 Character 모델·ledger에 있으나 **이 API 스키마에 없다**. 읽고 쓸 수 없다. [^1]
 
@@ -117,14 +116,13 @@ Content-Type: application/json
   "hobby": "사진",
   "likes": "커피",
   "tmi": null,
-  "chatCharacterId": null,
   "voiceId": 4,
   "isActive": false,
   "chapterSlots": [
-    {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "STRANGER"},
-    {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "ACQUAINTANCE"},
-    {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "FLIRTING"},
-    {"number": 4, "chapterUid": "51111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "FREE_CHAT", "entryStage": "DATING"}
+    {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "STRANGER", "turnLimit": 10},
+    {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "ACQUAINTANCE", "turnLimit": 10},
+    {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "FLIRTING", "turnLimit": 10},
+    {"number": 4, "chapterUid": "51111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "FREE_CHAT", "entryStage": "DATING", "turnLimit": null}
   ]
 }
 ```
@@ -133,7 +131,7 @@ Content-Type: application/json
 
 ### `GET /characters`
 
-원장 목록. 공개 API와 달리 매핑 상태(`chatCharacterId`)를 노출한다. 페이지네이션 없음.
+원장 목록. 비활성 초안도 포함하며 페이지네이션은 없다.
 
 ```http
 GET /api/v1/admin/characters HTTP/1.1
@@ -158,14 +156,13 @@ Authorization: Bearer <access_token>
       "hobby": "사진",
       "likes": "커피",
       "tmi": null,
-      "chatCharacterId": "han-seoyun",
       "voiceId": 4,
       "isActive": true,
       "chapterSlots": [
-        {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-first-meeting", "mode": "CHAPTER", "entryStage": "STRANGER"},
-        {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-getting-closer", "mode": "CHAPTER", "entryStage": "ACQUAINTANCE"},
-        {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-flirting", "mode": "CHAPTER", "entryStage": "FLIRTING"},
-        {"number": 4, "chapterUid": "51111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-video-call", "mode": "FREE_CHAT", "entryStage": "DATING"}
+        {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-first-meeting", "mode": "CHAPTER", "entryStage": "STRANGER", "turnLimit": 15},
+        {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-getting-closer", "mode": "CHAPTER", "entryStage": "ACQUAINTANCE", "turnLimit": 15},
+        {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-flirting", "mode": "CHAPTER", "entryStage": "FLIRTING", "turnLimit": 15},
+        {"number": 4, "chapterUid": "51111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-video-call", "mode": "FREE_CHAT", "entryStage": "DATING", "turnLimit": null}
       ]
     }
   ]
@@ -197,13 +194,13 @@ Content-Type: application/json
 }
 ```
 
-201 본문은 단건 응답과 같고 `isActive`를 포함한다. 위 예는 매핑 없이 비활성 원장만 만든다(온보딩 권장 순서). `isActive`를 생략해도 기본값이 `false`이므로 결과는 같다.
+201 본문은 단건 응답과 같고 `isActive`를 포함한다. 위 예는 비활성 원장만 만든다(온보딩 권장 순서). `isActive`를 생략해도 기본값이 `false`이므로 결과는 같다.
 
 구현상 `POST`에 `isActive: true`를 실을 수도 있으며, 그 경우에도 `PATCH`와 동일한 chat-svc 검증을 통과해야 201이 된다. 다만 운영 절차로는 콘텐츠 발행 전에 활성 행을 만들지 않도록 생성 요청에 `isActive: true`를 넣지 않는다.
 
 ### `PATCH /characters/{character_id}`
 
-보낸 필드만 바꾼다(`model_fields_set`). 생략은 유지, `chatCharacterId: null` 은 매핑 해제.
+보낸 필드만 바꾼다(`model_fields_set`). 생략한 필드는 유지한다.
 
 `voiceId`는 스키마상 `null`이 허용되지만 DB가 NOT NULL이라 409로 끝난다. voiceId는 null로 지울 수 없다. 유지하려면 필드를 생략하라.
 
@@ -216,34 +213,32 @@ Authorization: Bearer <access_token>
 Content-Type: application/json
 
 {
-  "chatCharacterId": "park-sera",
   "isActive": true
 }
 ```
 
-200: 단건 응답(`chatCharacterId`가 `"park-sera"`, `isActive`가 `true`인 상태).
+200: 단건 응답(`isActive`가 `true`인 상태).
 
-PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-somin`, `park-sera`, `seo-jian`이며 각 캐릭터의 `handle`과 같은 값이다. 활성화 본문은 위 예에서 슬러그만 바꾸면 된다. 숫자 ID는 환경마다 다르므로 `GET /characters`에서 handle로 찾아 사용한다.
+### canonical UID 검증과 활성화 (POST/PATCH)
 
-### 슬러그 검증과 활성화 (POST/PATCH)
-
-검증이 걸리는 기준은 슬러그를 채우는지가 아니라 **요청이 끝난 뒤에 행이 활성인지**다. 비활성 행에 슬러그만 넣어 두는 요청은 검증하지 않고, 활성화 경로만 검증한다.
+검증 기준은 **요청이 끝난 뒤의 최종 활성 상태**다. `PATCH`가 `isActive`를 보내면 그 값을,
+생략하면 현재 행의 값을 사용한다. 따라서 이미 활성인 행의 이름·프로필만 수정해도 커밋 전에
+canonical UID catalog를 다시 읽고 전체 원장을 동기화한다.
 
 | 요청 | 검증 여부 |
 |---|---|
-| `POST`, `isActive` 생략 또는 `false` | 슬러그를 함께 보내도 검증하지 않는다 |
+| `POST`, `isActive` 생략 또는 `false` | 검증하지 않는다 |
 | `POST`, `isActive: true` | 검증한다 |
 | `PATCH`, 최종 상태가 비활성 | 검증하지 않는다 |
-| `PATCH`, 활성 행의 일반 프로필 필드만 수정 | 검증하지 않는다 |
+| `PATCH`, 활성 행의 일반 프로필 필드만 수정 | 검증하고 전체 catalog를 재동기화한다 |
 | `PATCH`, `isActive: true`를 명시 | 검증한다 |
-| `PATCH`, 활성 행의 슬러그를 다른 값으로 변경 | 검증한다 |
 
 검증 절차는 다음과 같다.
 
-1. 최종 상태가 활성인데 슬러그가 비어 있으면 chat-svc를 호출하기 전에 422로 거부한다. 활성 행의 슬러그를 `null`로 지우려는 요청도 여기에 걸리므로, 활성 상태와 슬러그 부재가 동시에 성립하는 조합은 만들어지지 않는다.
-2. backend2가 런타임 chat-svc `GET {chat_svc_base_url}/v1/characters/{slug}` 를 호출한다. 헤더는 `X-User-Id: admin-slug-check`와 `X-RQC-Internal-Token`이다.
-3. **200만 통과**한다. 404는 미발행이므로 422다.
-4. 검증이 불가능한 경우에는 저장을 막는다(fail-closed). `chat_svc_base_url` 미설정, 네트워크·타임아웃 예외, 200과 404가 아닌 응답(5xx 포함)은 모두 503으로 거부한다. 이전 계약 문서는 이 상황에서 검증을 생략하고 저장한다고 기술했으나, 현재 구현은 활성화 경로에서 검증을 생략하지 않는다.
+1. platform이 런타임 chat-svc `GET {chat_svc_base_url}/v1/characters/{characterUid}`를 호출한다. 헤더는 `X-User-Id: admin-catalog-check`와 `X-RQC-Internal-Token`이다.
+2. 응답의 `characterUid`와 모든 `(number, chapterUid, mode, entryStage)`를 원장 전체와 대조한다. title, goal, `chapterRevision`은 공백이 아닌 문자열이어야 한다.
+3. 정확한 1~3번 `CHAPTER`, 하나 이상의 연속된 `FREE_CHAT`, mode별 turn limit 계약과 모든 행의 동기화가 완료되어야 `chatReady=true`다.
+4. **200과 완전한 검증만 통과**한다. 404와 UID/shape 불일치는 422, 설정 누락·네트워크·타임아웃·5xx·잘못된 JSON은 503이다.
 
 422와 503 모두 예외가 커밋 이전에 발생하므로 변경이 저장되지 않고 행은 기존 상태 그대로 남는다. 따라서 절반만 완성된 캐릭터가 공개되지 않는다.
 
@@ -253,19 +248,11 @@ PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-som
 
 재시도할 때는 `POST`를 다시 보내지 않는다. `GET /characters`로 같은 handle의 기존 행을 찾은 뒤 그 행에 `PATCH`를 보낸다. `POST`를 반복하면 handle 유일 제약에 걸려 409가 나거나 고아 행이 남는다.
 
-422 (미발행):
+422 (UID 불일치):
 
 ```json
 {
-  "detail": "chat-svc에 발행되지 않은 슬러그입니다: han-seoyun"
-}
-```
-
-422 (슬러그 없이 활성화):
-
-```json
-{
-  "detail": "활성화하려면 chatCharacterId가 필요합니다."
+  "detail": {"code": "uid_mismatch", "message": "chat-svc에 원장 characterUid가 발행되지 않았습니다."}
 }
 ```
 
@@ -273,7 +260,7 @@ PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-som
 
 ```json
 {
-  "detail": "chat-svc 슬러그를 검증할 수 없습니다."
+  "detail": {"code": "catalog_unavailable", "message": "chat-svc 카탈로그를 확인할 수 없습니다."}
 }
 ```
 
@@ -301,7 +288,7 @@ PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-som
 
 활성화는 정확히 세 개의 `CHAPTER`와 하나 이상의 연속된 `FREE_CHAT`이 모두 동기화되어
 `chatReady: true`일 때만 커밋된다. UID 오류와 챕터 수 불일치는 422,
-미발행 슬러그는 422, 카탈로그 조회 불가는 503이다.
+미발행 canonical UID는 422, 카탈로그 조회 불가는 503이다.
 
 ### 비활성 행의 가시성
 
@@ -315,10 +302,10 @@ PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-som
 |---|---|---|
 | 401 | 인증 실패 | 위 인증 절 |
 | 404 | PATCH 대상 id 없음 | `{"detail": "캐릭터를 찾을 수 없습니다."}` |
-| 409 | `IntegrityError` (handle/슬러그 unique **또는** voiceId FK) | `{"detail": "고유값 충돌 또는 참조 무결성 위반(handle/슬러그 중복 또는 잘못된 voiceId)"}` |
-| 422 | 미발행 슬러그 | 위 문자열 `detail` |
-| 422 | 슬러그 없이 활성화, 또는 `isActive: null` | 위 문자열 `detail` |
-| 503 | 카탈로그 검증 불가 | 위 문자열 `detail` |
+| 409 | `IntegrityError` (handle unique 또는 voiceId FK) | `{"detail": "고유값 충돌 또는 참조 무결성 위반(handle 중복 또는 잘못된 voiceId)"}` |
+| 422 | 미발행 UID, 원장 불일치, catalog shape 오류 | `{detail: {code, message}}` |
+| 422 | `isActive: null` | `{"detail": "isActive는 null일 수 없습니다. true 또는 false를 보내세요."}` |
+| 503 | 카탈로그 검증 불가 | `{detail: {code: "catalog_unavailable", message}}` |
 | 422 | Pydantic 필수값 누락 등 | FastAPI 기본 배열 `detail` [^2] |
 
 GET은 없는 id를 받지 않는다(목록만). 삭제 API 없음.
@@ -747,7 +734,7 @@ X-Actor-Id: local-owner
 ## 4. 온보딩 시나리오
 
 순서의 정본은 [AI 에이전트 캐릭터 온보딩](../runbooks/character-onboarding.md)이다.
-정체성 발급, UID를 넣은 v3 팩 저작, chat admin Draft 발행, 슬러그 연결·동기화·활성화의
+정체성 발급, UID를 넣은 v4 팩 저작, chat admin Draft 발행, canonical UID 동기화·활성화의
 네 단계를 따른다. 신규 캐릭터에는 git `data/`와 CLI 발행 경로를 사용하지 않는다.
 
 ---
@@ -764,7 +751,7 @@ X-Actor-Id: local-owner
 ---
 
 [^1]: `ledger._MUTABLE_FIELDS`에는 `height`가 있으나 `AdminCharacterCreate/Update/Response`에는 없다. 이 API로 height를 주고받을 수 없다.
-[^2]: 원장 라우트의 Pydantic 422 배열 형태는 FastAPI 기본값이다. 슬러그 422만 라우트가 문자열 `detail`로 고정한다. 라우트 레이어 통합테스트는 없다.
+[^2]: 원장 라우트의 Pydantic 422 배열 형태는 FastAPI 기본값이다. catalog 계약 오류는 `{detail: {code, message}}` 형태다.
 [^3]: `createdAt` 등 시각·일부 id는 스키마/생성기(`{prefix}_{uuid4.hex}`)에서 도출. 라이브 create 스모크가 남긴 실측 id는 `draft_71d26b8539c54293b00b2ff9bd4c512d` 하나다.
 [^4]: `closureReport` 키는 `admin_control_plane._CLOSURE_FIELDS` + 유닛 테스트 wire. 라이브 validate 스모크는 전체 JSON을 남기지 않았다.
 [^5]: 현재 content head를 읽는 admin 엔드포인트는 없다. 빈 DB의 genesis `expectedReleaseId` 값도 이 계약에서 확인하지 못했다. 로컬 promotion 자체는 content GRANT 한계로 스모크하지 못했다.

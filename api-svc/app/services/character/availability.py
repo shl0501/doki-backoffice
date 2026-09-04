@@ -39,13 +39,21 @@ def is_chat_ready(chapters: Sequence[CharacterChapter]) -> bool:
         return False
 
     common_complete = all(
-        row.title is not None
-        and row.goal is not None
-        and row.chat_chapter_revision is not None
+        isinstance(row.title, str)
+        and bool(row.title.strip())
+        and isinstance(row.goal, str)
+        and bool(row.goal.strip())
+        and isinstance(row.chat_chapter_revision, str)
+        and bool(row.chat_chapter_revision.strip())
         and row.synced_at is not None
         for row in ordered
     )
-    return common_complete and all(row.turn_limit is not None for row in main)
+    return common_complete and all(
+        isinstance(row.turn_limit, int)
+        and not isinstance(row.turn_limit, bool)
+        and row.turn_limit > 0
+        for row in main
+    )
 
 
 async def call_allowed(db: AsyncSession, character_id: int) -> bool:

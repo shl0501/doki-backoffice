@@ -326,8 +326,10 @@ async def admin_update_character(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="캐릭터를 찾을 수 없습니다."
         )
-    activation_requested = "is_active" in body.model_fields_set and body.is_active is True
-    if activation_requested:
+    final_is_active = (
+        body.is_active if "is_active" in body.model_fields_set else current.is_active
+    )
+    if final_is_active:
         await _require_activation_allowed(db, current)
     fields = {k: getattr(body, k) for k in body.model_fields_set}
     try:

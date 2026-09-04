@@ -35,7 +35,7 @@ class ParsedChapter:
     title: str
     goal: str
     turn_limit: int | None
-    chat_chapter_revision: str | None
+    chat_chapter_revision: str
     mode: str
     entry_stage: str
 
@@ -120,9 +120,9 @@ def _one(raw: object) -> ParsedChapter:
             f"{turn_limit!r}"
         )
     revision = raw.get("chapterRevision")
-    if revision is not None and not isinstance(revision, str):
-        raise _invalid(f"{number}번 챕터의 chapterRevision이 문자열이 아닙니다.")
-    if revision is not None and len(revision) > 200:
+    if not isinstance(revision, str) or not revision.strip():
+        raise _invalid(f"{number}번 챕터의 chapterRevision이 비어 있습니다.")
+    if len(revision) > 200:
         raise _invalid(
             f"{number}번 챕터의 chapterRevision이 200자를 초과합니다."
         )

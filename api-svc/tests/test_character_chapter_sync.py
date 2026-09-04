@@ -98,16 +98,35 @@ def test_parse_rejects_turn_limit_above_smallint_range():
     assert error.value.code == "stage_mismatch"
 
 
-def test_parse_accepts_turn_limit_boundaries_and_nullable_revision():
+def test_parse_accepts_turn_limit_boundaries():
     payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
     payload["chapters"][0]["turnLimit"] = 1
     payload["chapters"][1]["turnLimit"] = 32767
-    payload["chapters"][2]["chapterRevision"] = None
 
     parsed = parse_chapters(payload)
 
     assert [chapter.turn_limit for chapter in parsed.chapters] == [1, 32767, 15, None]
-    assert parsed.chapters[2].chat_chapter_revision is None
+
+
+@pytest.mark.parametrize("revision", [None, "", "   "])
+def test_parse_rejects_null_or_blank_chapter_revision(revision):
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
+    payload["chapters"][3]["chapterRevision"] = revision
+
+    with pytest.raises(ChapterSyncError) as error:
+        parse_chapters(payload)
+
+    assert error.value.code == "stage_mismatch"
+
+
+def test_parse_rejects_missing_chapter_revision():
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
+    payload["chapters"][3].pop("chapterRevision")
+
+    with pytest.raises(ChapterSyncError) as error:
+        parse_chapters(payload)
+
+    assert error.value.code == "stage_mismatch"
 
 
 @pytest.mark.parametrize("count", [4, 5])

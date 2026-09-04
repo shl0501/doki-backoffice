@@ -62,6 +62,35 @@ def test_chat_ready_requires_every_synced_content_field(field):
     assert availability.is_chat_ready(chapters) is False
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("title", ""),
+        ("title", "   "),
+        ("goal", ""),
+        ("goal", "   "),
+        ("chat_chapter_revision", ""),
+        ("chat_chapter_revision", "   "),
+    ],
+)
+def test_chat_ready_rejects_blank_synced_text(field, value):
+    chapters = [_chapter(1), _chapter(2), _chapter(3), _chapter(4, **{field: value})]
+
+    assert availability.is_chat_ready(chapters) is False
+
+
+@pytest.mark.parametrize("turn_limit", [0, -1, True])
+def test_chat_ready_requires_positive_integer_chapter_turn_limit(turn_limit):
+    chapters = [
+        _chapter(1),
+        _chapter(2, turn_limit=turn_limit),
+        _chapter(3),
+        _chapter(4),
+    ]
+
+    assert availability.is_chat_ready(chapters) is False
+
+
 def test_chat_ready_ignores_missing_duplicate_and_changed_slug_aliases():
     missing = [_chapter(1), _chapter(2), _chapter(3), _chapter(4)]
     duplicate = [

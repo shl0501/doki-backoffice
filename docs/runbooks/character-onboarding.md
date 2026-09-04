@@ -21,8 +21,8 @@ admin 두 제어 평면만 사용하며, 프론트엔드를 전제하지 않는�
 ## 1. 정체성을 먼저 발급한다
 
 platform admin의 `POST /api/v1/admin/characters`로 비활성 초안 행을 만든다.
-`chatCharacterId`는 보내지 않고 `isActive`는 `false`로 둔다. `handle`은 platform의 공개
-별칭이므로 생성에 필요하지만, chat-svc 라우팅 슬러그 연결은 4단계까지 미룬다.
+`isActive`는 `false`로 둔다. `handle`은 platform의 공개 별칭이고 catalog 검증 주소에는
+원장이 발급한 canonical `characterUid`를 사용한다.
 
 응답에서 다음 값을 그대로 기록한다.
 
@@ -114,19 +114,19 @@ UID는 원장이 발급하는 읽기 전용 값이다. 생성이나 수정 요�
 
 promotion의 `state=PUBLISHED`와 `verifyStatus=PASSED`를 확인한 뒤에만 다음 단계로 간다.
 
-## 4. 슬러그를 연결하고 UID를 검증한 뒤 활성화한다
+## 4. canonical UID를 동기화한 뒤 활성화한다
 
 platform admin에서 다음 순서를 지킨다.
 
-1. `PATCH /api/v1/admin/characters/{id}`에 `chatCharacterId`만 보내 슬러그를 연결한다.
-   행은 계속 비활성으로 둔다.
-2. `POST /api/v1/admin/characters/{id}/chapters/sync`를 호출한다. 응답의 `synced`가
+1. `POST /api/v1/admin/characters/{id}/chapters/sync`를 호출한다. backoffice는 원장의
+   `characterUid`로 `GET /v1/characters/{characterUid}`를 요청하며 별칭 fallback을 하지 않는다.
+   응답의 `synced`가
    4이고 각 `chapterUid`, `mode`, `entryStage`가 1단계 기록과 일치하는지 확인한다. 4번
    `FREE_CHAT`의 `turnLimit`은 `null`이어야 한다.
-3. 필요한 voice·미디어가 모두 연결됐는지 확인한다.
-4. `PATCH /api/v1/admin/characters/{id}`에 `isActive: true`를 보내 활성화한다.
+2. 필요한 voice·미디어가 모두 연결됐는지 확인한다.
+3. `PATCH /api/v1/admin/characters/{id}`에 `isActive: true`를 보내 활성화한다.
 
-동기화나 활성화가 422 `uid_mismatch`로 실패하면 슬러그 문자열을 바꾸거나 원장 UID를
+동기화나 활성화가 422 `uid_mismatch`로 실패하면 원장 UID를
 수정하지 않는다. 퀘스트 v4의 `characterUid`, 각 `chapterUid`, mode/stage와 챕터 순서를 1단계 기록과
 대조하고, 고친 팩을 새 revision의 Draft로 다시 검증·승인·발행한 뒤 동기화부터 재시도한다.
 UID 누락·형식 오류·챕터 수 불일치도 같은 콘텐츠 오류 계열이며 부분 반영되지 않는다.
@@ -134,6 +134,11 @@ UID 누락·형식 오류·챕터 수 불일치도 같은 콘텐츠 오류 계�
 503은 UID 불일치가 아니라 chat-svc 카탈로그를 검증할 수 없는 상태다. 설정과 서비스
 가용성을 복구한 뒤 같은 원장 행에서 재시도한다. 실패했다고 1단계의 `POST`를 반복하지
 않는다.
+
+활성 행을 `PATCH`할 때 `isActive`를 생략해도 최종 상태는 활성이다. 이름·프로필 수정도
+catalog 재동기화와 readiness gate를 통과해야 함께 커밋된다. catalog가 422 또는 503이면
+프로필 변경과 동기화 변경 모두 롤백된다. 먼저 필요하면 `isActive: false`로 비활성화한 뒤
+수정한다.
 
 ## 5. 공개 상태를 확인한다
 

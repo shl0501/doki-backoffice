@@ -205,6 +205,7 @@ async def test_admin_create_exposes_uid_slots_and_derived_chat_ready(
             "chapterSlug": None,
             "mode": "CHAPTER",
             "entryStage": "STRANGER",
+            "turnLimit": 10,
         },
         {
             "number": 2,
@@ -212,6 +213,7 @@ async def test_admin_create_exposes_uid_slots_and_derived_chat_ready(
             "chapterSlug": None,
             "mode": "CHAPTER",
             "entryStage": "ACQUAINTANCE",
+            "turnLimit": 10,
         },
         {
             "number": 3,
@@ -219,6 +221,7 @@ async def test_admin_create_exposes_uid_slots_and_derived_chat_ready(
             "chapterSlug": None,
             "mode": "CHAPTER",
             "entryStage": "FLIRTING",
+            "turnLimit": 10,
         },
         {
             "number": 4,
@@ -226,10 +229,18 @@ async def test_admin_create_exposes_uid_slots_and_derived_chat_ready(
             "chapterSlug": None,
             "mode": "FREE_CHAT",
             "entryStage": "DATING",
+            "turnLimit": None,
         },
     ]
     assert response.json()["chatReady"] is False
     assert "chatCharacterId" not in response.json()
+    listed = await _admin_item(catalog_app, response.json()["id"])
+    assert [slot["turnLimit"] for slot in listed["chapterSlots"]] == [
+        10,
+        10,
+        10,
+        None,
+    ]
 
 
 async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
@@ -288,6 +299,12 @@ async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
         "draft-character-chapter-3",
         "draft-character-video-call",
     ]
+    assert [slot["turnLimit"] for slot in admin_item["chapterSlots"]] == [
+        15,
+        15,
+        15,
+        None,
+    ]
     assert len(requests) == 1
 
 
@@ -307,12 +324,18 @@ def test_admin_chapter_contract_is_explicit_in_openapi(catalog_app):
         "chapterSlug",
         "mode",
         "entryStage",
+        "turnLimit",
     } <= slot_properties.keys()
     slug_types = {
         variant.get("type")
         for variant in slot_properties["chapterSlug"]["anyOf"]
     }
     assert slug_types == {"string", "null"}
+    slot_turn_limit_types = {
+        variant.get("type")
+        for variant in slot_properties["turnLimit"]["anyOf"]
+    }
+    assert slot_turn_limit_types == {"integer", "null"}
 
     sync_schema_ref = openapi["paths"][
         "/api/v1/admin/characters/{character_id}/chapters/sync"
@@ -390,7 +413,10 @@ async def test_uid_or_slot_mismatch_returns_422_without_mutating_existing_rows(
     ("case", "expected_code"),
     [
         ("missing_free_chat", "uid_mismatch"),
-        ("unsynced_free_chat_revision", "not_chat_ready"),
+        ("missing_free_chat_revision", "stage_mismatch"),
+        ("null_free_chat_revision", "stage_mismatch"),
+        ("blank_free_chat_revision", "stage_mismatch"),
+        ("whitespace_free_chat_revision", "stage_mismatch"),
         ("free_chat_with_turn_limit", "stage_mismatch"),
         ("free_chat_wrong_stage", "stage_mismatch"),
     ],
@@ -414,8 +440,14 @@ async def test_activation_rolls_back_when_free_chat_is_not_ready(
     body["chapters"][0]["title"] = "롤백 대상"
     if case == "missing_free_chat":
         body["chapters"].pop()
-    elif case == "unsynced_free_chat_revision":
+    elif case == "missing_free_chat_revision":
+        body["chapters"][3].pop("chapterRevision")
+    elif case == "null_free_chat_revision":
         body["chapters"][3]["chapterRevision"] = None
+    elif case == "blank_free_chat_revision":
+        body["chapters"][3]["chapterRevision"] = ""
+    elif case == "whitespace_free_chat_revision":
+        body["chapters"][3]["chapterRevision"] = "   "
     elif case == "free_chat_with_turn_limit":
         body["chapters"][3]["turnLimit"] = 10
     else:
@@ -433,6 +465,71 @@ async def test_activation_rolls_back_when_free_chat_is_not_ready(
     async with session_factory() as session:
         character = await session.get(Character, character_id)
         assert character.is_active is False
+    assert await _catalog_state(session_factory, character_id) == before
+
+
+async def test_ordinary_patch_on_active_character_resyncs_catalog(
+    catalog_app, session_factory, monkeypatch
+):
+    character_id = await _seed(
+        session_factory, name="기존 이름", handle="active-resync", is_active=True
+    )
+    body = _catalog_body()
+    body["chapters"][0]["title"] = "재동기화됨"
+    requests = _catalog(monkeypatch, body)
+
+    response = await _request(
+        catalog_app,
+        "PATCH",
+        f"/api/v1/admin/characters/{character_id}",
+        json={"name": "새 이름"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "새 이름"
+    assert response.json()["chatReady"] is True
+    assert len(requests) == 1
+    assert (await _chapters(session_factory, character_id))[0].title == "재동기화됨"
+
+
+@pytest.mark.parametrize(
+    ("failure", "expected_status", "expected_code"),
+    [
+        ("uid_mismatch", 422, "uid_mismatch"),
+        ("catalog_unavailable", 503, "catalog_unavailable"),
+    ],
+)
+async def test_ordinary_patch_on_active_character_rolls_back_on_catalog_failure(
+    catalog_app,
+    session_factory,
+    monkeypatch,
+    failure,
+    expected_status,
+    expected_code,
+):
+    character_id = await _seed(
+        session_factory, name="기존 이름", handle=f"active-{failure}", is_active=True
+    )
+    before = await _catalog_state(session_factory, character_id)
+    if failure == "uid_mismatch":
+        body = _catalog_body(character_uid="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        _catalog(monkeypatch, body)
+    else:
+        _catalog(monkeypatch, status_code=503)
+
+    response = await _request(
+        catalog_app,
+        "PATCH",
+        f"/api/v1/admin/characters/{character_id}",
+        json={"name": "저장되면 안 됨"},
+    )
+
+    assert response.status_code == expected_status
+    assert response.json()["detail"]["code"] == expected_code
+    async with session_factory() as session:
+        character = await session.get(Character, character_id)
+        assert character.name == "기존 이름"
+        assert character.is_active is True
     assert await _catalog_state(session_factory, character_id) == before
 
 
