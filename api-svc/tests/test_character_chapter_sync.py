@@ -3,7 +3,6 @@ from uuid import uuid4
 import pytest
 
 from app.services.character import ledger
-from app.services.character.availability import is_chat_ready
 from app.services.character.chapter_sync import (
     ChapterSyncError,
     apply_chapters,
@@ -17,21 +16,25 @@ ENTRY_STAGES = {1: "STRANGER", 2: "ACQUAINTANCE", 3: "FLIRTING"}
 
 
 def _payload(character_uid: str, chapter_uids: list[str]) -> dict:
-    return {
-        "characterUid": character_uid,
-        "chapters": [
+    chapters = []
+    for number, chapter_uid in enumerate(chapter_uids, start=1):
+        free_chat = number >= 4
+        chapters.append(
             {
-                "chapterUid": chapter_uids[number - 1],
+                "chapterUid": chapter_uid,
                 "chapterSlug": f"chapter-{number}",
                 "number": number,
-                "title": f"{number}장",
-                "goal": f"{number}장의 목표",
-                "turnLimit": 15,
-                "entryStage": ENTRY_STAGES[number],
+                "title": "영상통화" if free_chat else f"{number}장",
+                "goal": "자유롭게 통화한다" if free_chat else f"{number}장의 목표",
+                "turnLimit": None if free_chat else 15,
+                "entryStage": "DATING" if free_chat else ENTRY_STAGES[number],
                 "chapterRevision": f"chapter-{number}-v1",
+                "mode": "FREE_CHAT" if free_chat else "CHAPTER",
             }
-            for number in (1, 2, 3)
-        ],
+        )
+    return {
+        "characterUid": character_uid,
+        "chapters": chapters,
     }
 
 
@@ -44,9 +47,9 @@ async def _character_and_payload(db):
     return character, slots, payload
 
 
-def test_parse_requires_exact_three_chapter_stage_chain():
+def test_parse_requires_exact_chapter_stage_chain():
     character_uid = str(uuid4())
-    chapter_uids = [str(uuid4()) for _ in range(3)]
+    chapter_uids = [str(uuid4()) for _ in range(4)]
     payload = _payload(character_uid, chapter_uids)
     payload["chapters"][1]["entryStage"] = "STRANGER"
 
@@ -59,7 +62,7 @@ def test_parse_requires_exact_three_chapter_stage_chain():
 def test_parse_rejects_duplicate_chapter_uids():
     duplicate_uid = str(uuid4())
     payload = _payload(
-        str(uuid4()), [duplicate_uid, duplicate_uid, str(uuid4())]
+        str(uuid4()), [duplicate_uid, duplicate_uid, str(uuid4()), str(uuid4())]
     )
 
     with pytest.raises(ChapterSyncError) as error:
@@ -76,7 +79,7 @@ def test_parse_rejects_duplicate_chapter_uids():
     ],
 )
 def test_parse_rejects_content_larger_than_database_columns(field, value):
-    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(3)])
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
     payload["chapters"][0][field] = value
 
     with pytest.raises(ChapterSyncError) as error:
@@ -86,7 +89,7 @@ def test_parse_rejects_content_larger_than_database_columns(field, value):
 
 
 def test_parse_rejects_turn_limit_above_smallint_range():
-    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(3)])
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
     payload["chapters"][0]["turnLimit"] = 32768
 
     with pytest.raises(ChapterSyncError) as error:
@@ -96,15 +99,77 @@ def test_parse_rejects_turn_limit_above_smallint_range():
 
 
 def test_parse_accepts_turn_limit_boundaries_and_nullable_revision():
-    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(3)])
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
     payload["chapters"][0]["turnLimit"] = 1
     payload["chapters"][1]["turnLimit"] = 32767
     payload["chapters"][2]["chapterRevision"] = None
 
     parsed = parse_chapters(payload)
 
-    assert [chapter.turn_limit for chapter in parsed.chapters] == [1, 32767, 15]
+    assert [chapter.turn_limit for chapter in parsed.chapters] == [1, 32767, 15, None]
     assert parsed.chapters[2].chat_chapter_revision is None
+
+
+@pytest.mark.parametrize("count", [4, 5])
+def test_parse_accepts_three_chapters_and_one_or_more_free_chats(count):
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(count)])
+
+    parsed = parse_chapters(payload)
+
+    assert [chapter.number for chapter in parsed.chapters] == list(range(1, count + 1))
+    assert [chapter.mode for chapter in parsed.chapters] == [
+        "CHAPTER",
+        "CHAPTER",
+        "CHAPTER",
+        *(["FREE_CHAT"] * (count - 3)),
+    ]
+
+
+def test_parse_rejects_missing_free_chat():
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(3)])
+
+    with pytest.raises(ChapterSyncError) as error:
+        parse_chapters(payload)
+
+    assert error.value.code == "uid_mismatch"
+
+
+@pytest.mark.parametrize(
+    ("case", "field", "value", "code"),
+    [
+        ("free_chat_wrong_mode", "mode", "CHAPTER", "stage_mismatch"),
+        ("free_chat_wrong_stage", "entryStage", "FLIRTING", "stage_mismatch"),
+        ("free_chat_turn_limit_present", "turnLimit", 10, "stage_mismatch"),
+    ],
+)
+def test_parse_rejects_invalid_free_chat_contract(case, field, value, code):
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
+    payload["chapters"][3][field] = value
+
+    with pytest.raises(ChapterSyncError) as error:
+        parse_chapters(payload)
+
+    assert error.value.code == code, case
+
+
+def test_parse_rejects_free_chat_number_gap():
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(5)])
+    payload["chapters"][4]["number"] = 6
+
+    with pytest.raises(ChapterSyncError) as error:
+        parse_chapters(payload)
+
+    assert error.value.code == "uid_mismatch"
+
+
+def test_parse_rejects_duplicate_uid_across_modes():
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
+    payload["chapters"][3]["chapterUid"] = payload["chapters"][0]["chapterUid"]
+
+    with pytest.raises(ChapterSyncError) as error:
+        parse_chapters(payload)
+
+    assert error.value.code == "uid_mismatch"
 
 
 async def test_apply_preserves_slot_identity_and_updates_only_content(db):
@@ -117,8 +182,8 @@ async def test_apply_preserves_slot_identity_and_updates_only_content(db):
 
     after = await list_chapters(db, character.id)
     assert [(slot.id, slot.chapter_uid) for slot in after] == before
-    assert [slot.title for slot in after] == ["1장", "2장", "3장"]
-    assert result.synced == 3
+    assert [slot.title for slot in after] == ["1장", "2장", "3장", "영상통화"]
+    assert result.synced == 4
 
 
 async def test_sync_persists_non_authoritative_slug_variants_without_identity_changes(
@@ -154,8 +219,9 @@ async def test_sync_persists_non_authoritative_slug_variants_without_identity_ch
             chapter_slug,
             chapter_slug,
             chapter_slug,
+            chapter_slug,
         ]
-        assert is_chat_ready(synced) is True
+        assert all(row.synced_at is not None for row in synced)
 
 
 @pytest.mark.parametrize("mismatch", ["character", "chapter"])

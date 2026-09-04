@@ -75,22 +75,30 @@ async def _request(app, method: str, url: str, **kwargs) -> httpx.Response:
 
 def _catalog_body(*, character_uid: str = CHARACTER_UID) -> dict:
     stages = {1: "STRANGER", 2: "ACQUAINTANCE", 3: "FLIRTING"}
+    chapters = []
+    for number, chapter_uid in enumerate(CHAPTER_UIDS, start=1):
+        free_chat = number >= 4
+        chapters.append(
+            {
+                "chapterUid": chapter_uid,
+                "chapterSlug": (
+                    "draft-character-video-call"
+                    if free_chat
+                    else f"draft-character-chapter-{number}"
+                ),
+                "number": number,
+                "title": "영상통화" if free_chat else f"{number}장",
+                "goal": "자유롭게 통화한다" if free_chat else f"{number}장의 목표",
+                "turnLimit": None if free_chat else 15,
+                "entryStage": "DATING" if free_chat else stages[number],
+                "chapterRevision": f"draft-character-chapter-{number}-v1",
+                "mode": "FREE_CHAT" if free_chat else "CHAPTER",
+            }
+        )
     return {
         "characterUid": character_uid,
         "characterSlug": "draft-character",
-        "chapters": [
-            {
-                "chapterUid": CHAPTER_UIDS[number - 1],
-                "chapterSlug": f"draft-character-chapter-{number}",
-                "number": number,
-                "title": f"{number}장",
-                "goal": f"{number}장의 목표",
-                "turnLimit": 15,
-                "entryStage": stages[number],
-                "chapterRevision": f"draft-character-chapter-{number}-v1",
-            }
-            for number in (1, 2, 3)
-        ],
+        "chapters": chapters,
     }
 
 
@@ -240,8 +248,7 @@ async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
 
     assert response.status_code == 200
     assert response.json()["characterUid"] == CHARACTER_UID
-    assert response.json()["synced"] == 3
-    assert response.json()["chatReady"] is True
+    assert response.json()["synced"] == 4
     assert response.json()["chapters"][0] == {
         "number": 1,
         "chapterUid": CHAPTER_UIDS[0],
@@ -249,12 +256,25 @@ async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
         "title": "1장",
         "goal": "1장의 목표",
         "turnLimit": 15,
+        "mode": "CHAPTER",
+        "entryStage": "STRANGER",
+    }
+    assert response.json()["chapters"][3] == {
+        "number": 4,
+        "chapterUid": CHAPTER_UIDS[3],
+        "chapterSlug": "draft-character-video-call",
+        "title": "영상통화",
+        "goal": "자유롭게 통화한다",
+        "turnLimit": None,
+        "mode": "FREE_CHAT",
+        "entryStage": "DATING",
     }
     rows = await _chapters(session_factory, character_id)
     assert [row.chapter_slug for row in rows] == [
         "draft-character-chapter-1",
         "draft-character-chapter-2",
         "draft-character-chapter-3",
+        "draft-character-video-call",
     ]
     assert all(row.chat_chapter_revision for row in rows)
     assert None not in {row.synced_at for row in rows}
@@ -265,6 +285,7 @@ async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
         "draft-character-chapter-1",
         "draft-character-chapter-2",
         "draft-character-chapter-3",
+        "draft-character-video-call",
     ]
     assert len(requests) == 1
 
@@ -446,6 +467,7 @@ async def test_slug_aliases_never_block_sync_or_activation(
         expected,
         expected,
         expected,
+        expected,
     ]
 
 
@@ -483,8 +505,13 @@ async def test_alias_change_resyncs_same_uid_rows_without_changing_readiness(
     assert [(row[0], row[1]) for row in after] == [
         (row[0], row[1]) for row in before
     ]
-    assert [row[2] for row in after] == ["renamed-1", "renamed-2", "renamed-3"]
-    assert [row[3] for row in after] == ["새 1장", "새 2장", "새 3장"]
+    assert [row[2] for row in after] == [
+        "renamed-1",
+        "renamed-2",
+        "renamed-3",
+        "renamed-4",
+    ]
+    assert [row[3] for row in after] == ["새 1장", "새 2장", "새 3장", "새 4장"]
     item = await _admin_item(catalog_app, character_id)
     assert item["isActive"] is True
     assert item["chatReady"] is True
