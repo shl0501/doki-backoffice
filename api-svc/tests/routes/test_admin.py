@@ -16,8 +16,6 @@ def s3_on(monkeypatch):
     store = {}  # asset_id -> asset dict
 
     monkeypatch.setattr("app.services.storage.s3_enabled", lambda: True)
-    # 키 규약을 결정적으로: prefix 없음(mock key와 asset_prefix가 일치하도록)
-    monkeypatch.setattr(get_settings(), "aws_s3_prefix", "", raising=False)
 
     def _upload(*, character_id, category, content, filename, content_type=None):
         asset_id = f"asset{len(store)}"

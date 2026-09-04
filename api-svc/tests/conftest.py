@@ -37,7 +37,6 @@ def s3_on(monkeypatch):
     store = {}  # asset_id -> asset dict
 
     monkeypatch.setattr("app.services.storage.s3_enabled", lambda: True)
-    monkeypatch.setattr(get_settings(), "aws_s3_prefix", "", raising=False)
 
     def _upload(*, character_id, category, content, filename, content_type=None, asset_id=None):
         asset_id = asset_id or f"asset{len(store)}"
