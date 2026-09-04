@@ -28,6 +28,12 @@ def test_character_chapter_copies_product_constraint_contract():
         "ck_character_chapter_entry_stage",
         "ck_character_chapter_mode_contract",
     }
+    mode_contract = next(
+        constraint
+        for constraint in CharacterChapter.__table__.constraints
+        if constraint.name == "ck_character_chapter_mode_contract"
+    )
+    assert "turn_limit IS NOT NULL" in str(mode_contract.sqltext)
 
 
 @compiles(BigInteger, "sqlite")
@@ -67,6 +73,7 @@ async def test_create_character_makes_placeholder_voice_and_uid_slots(db):
         (4, "FREE_CHAT", "DATING"),
     ]
     assert len({slot.chapter_uid for slot in slots}) == 4
+    assert [slot.turn_limit for slot in slots] == [10, 10, 10, None]
 
 
 async def test_create_character_reuses_given_voice(db):

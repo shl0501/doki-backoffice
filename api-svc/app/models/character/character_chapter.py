@@ -46,6 +46,7 @@ class CharacterChapter(Base):
             (
               mode = 'CHAPTER'
               AND number BETWEEN 1 AND 3
+              AND turn_limit IS NOT NULL
               AND (
                 (number = 1 AND entry_stage = 'STRANGER') OR
                 (number = 2 AND entry_stage = 'ACQUAINTANCE') OR

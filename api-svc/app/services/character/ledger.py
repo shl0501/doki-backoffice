@@ -77,6 +77,7 @@ async def create_character(
                 number=number,
                 mode=mode,
                 entry_stage=entry_stage,
+                turn_limit=10 if mode == ChapterMode.CHAPTER else None,
             )
         )
     await db.flush()
