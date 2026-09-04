@@ -252,7 +252,7 @@ async def _require_activation_allowed(db: AsyncSession, row) -> None:
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
                 "code": "not_chat_ready",
-                "message": "세 챕터의 catalog 동기화가 완료되지 않았습니다.",
+                "message": "필수 CHAPTER와 FREE_CHAT catalog 동기화가 완료되지 않았습니다.",
             },
         )
 

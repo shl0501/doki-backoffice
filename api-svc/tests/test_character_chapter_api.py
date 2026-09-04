@@ -249,6 +249,7 @@ async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
     assert response.status_code == 200
     assert response.json()["characterUid"] == CHARACTER_UID
     assert response.json()["synced"] == 4
+    assert response.json()["chatReady"] is True
     assert response.json()["chapters"][0] == {
         "number": 1,
         "chapterUid": CHAPTER_UIDS[0],
@@ -385,8 +386,17 @@ async def test_uid_or_slot_mismatch_returns_422_without_mutating_existing_rows(
     assert await _catalog_state(session_factory, character_id) == before
 
 
-async def test_activation_rolls_back_synced_metadata_when_catalog_is_not_chat_ready(
-    catalog_app, session_factory, monkeypatch
+@pytest.mark.parametrize(
+    ("case", "expected_code"),
+    [
+        ("missing_free_chat", "uid_mismatch"),
+        ("unsynced_free_chat_revision", "not_chat_ready"),
+        ("free_chat_with_turn_limit", "stage_mismatch"),
+        ("free_chat_wrong_stage", "stage_mismatch"),
+    ],
+)
+async def test_activation_rolls_back_when_free_chat_is_not_ready(
+    catalog_app, session_factory, monkeypatch, case, expected_code
 ):
     character_id = await _seed(
         session_factory, name="초안", handle="not-ready"
@@ -402,7 +412,14 @@ async def test_activation_rolls_back_synced_metadata_when_catalog_is_not_chat_re
 
     body = deepcopy(_catalog_body())
     body["chapters"][0]["title"] = "롤백 대상"
-    body["chapters"][2]["chapterRevision"] = None
+    if case == "missing_free_chat":
+        body["chapters"].pop()
+    elif case == "unsynced_free_chat_revision":
+        body["chapters"][3]["chapterRevision"] = None
+    elif case == "free_chat_with_turn_limit":
+        body["chapters"][3]["turnLimit"] = 10
+    else:
+        body["chapters"][3]["entryStage"] = "FLIRTING"
     _catalog(monkeypatch, body)
     response = await _request(
         catalog_app,
@@ -412,7 +429,7 @@ async def test_activation_rolls_back_synced_metadata_when_catalog_is_not_chat_re
     )
 
     assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "not_chat_ready"
+    assert response.json()["detail"]["code"] == expected_code
     async with session_factory() as session:
         character = await session.get(Character, character_id)
         assert character.is_active is False
