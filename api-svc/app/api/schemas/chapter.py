@@ -10,7 +10,9 @@ class ChapterItem(BaseModel):
     chapter_slug: str | None = Field(serialization_alias="chapterSlug")
     title: str
     goal: str
-    turn_limit: int = Field(serialization_alias="turnLimit")
+    turn_limit: int | None = Field(serialization_alias="turnLimit")
+    mode: str
+    entry_stage: str = Field(serialization_alias="entryStage")
     model_config = ConfigDict(from_attributes=True)
 
 

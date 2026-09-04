@@ -252,7 +252,13 @@ def test_admin_chapter_contract_is_explicit_in_openapi(catalog_app):
     create_schema = schemas[create_schema_ref.rsplit("/", 1)[-1]]
     slot_schema_ref = create_schema["properties"]["chapterSlots"]["items"]["$ref"]
     slot_properties = schemas[slot_schema_ref.rsplit("/", 1)[-1]]["properties"]
-    assert {"number", "chapterUid", "chapterSlug"} <= slot_properties.keys()
+    assert {
+        "number",
+        "chapterUid",
+        "chapterSlug",
+        "mode",
+        "entryStage",
+    } <= slot_properties.keys()
     slug_types = {
         variant.get("type")
         for variant in slot_properties["chapterSlug"]["anyOf"]
@@ -267,6 +273,14 @@ def test_admin_chapter_contract_is_explicit_in_openapi(catalog_app):
         sync_properties.keys()
     )
     assert sync_properties["chatReady"]["type"] == "boolean"
+    chapter_schema_ref = sync_properties["chapters"]["items"]["$ref"]
+    chapter_properties = schemas[chapter_schema_ref.rsplit("/", 1)[-1]]["properties"]
+    assert {"mode", "entryStage"} <= chapter_properties.keys()
+    turn_limit_types = {
+        variant.get("type")
+        for variant in chapter_properties["turnLimit"]["anyOf"]
+    }
+    assert turn_limit_types == {"integer", "null"}
 
 
 @pytest.mark.parametrize(
