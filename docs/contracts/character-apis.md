@@ -17,7 +17,7 @@ api-server 세부 계약은 [api-server `docs/character-onboarding.md`](../../..
 | 소유자 | 소유물 | 키 |
 |---|---|---|
 | platform (`character`·`character_chapter`) | 원장: 캐릭터·챕터 정체성, 프로필·voice·미디어 | UUID·숫자 `id` |
-| chat admin | 페르소나·챕터·퀘스트 v3·관계 프로필 | UUID 사본·슬러그 |
+| chat admin | 페르소나·챕터·퀘스트 v4·관계 프로필 | UUID 사본·슬러그 |
 
 `characterUid`와 `chapterUid`는 원장과 발행 콘텐츠의 대응을 검증한다.
 `chatCharacterId`는 라우팅 별칭이며 `null`이면 위임하지 않고 로컬 LLM으로 폴백한다.
@@ -92,7 +92,7 @@ Content-Type: application/json
 |---|---|---|---|---|
 | `id` | — | path | int | DB PK |
 | `characterUid` | — | — | UUID string | 원장이 발급하는 읽기 전용 정체성 |
-| `chapterSlots` | — | — | `{number, chapterUid}` 3개 | 원장이 발급하는 읽기 전용 슬롯 |
+| `chapterSlots` | — | — | `{number, chapterUid, chapterSlug, mode, entryStage}` 4개 | 원장이 발급하는 읽기 전용 슬롯. 1~3은 `CHAPTER`, 4는 `FREE_CHAT` |
 | `name` | 필수 | 생략 가능 | string 또는 null | |
 | `handle` | 필수 | 생략 가능 | string 또는 null | unique |
 | `gender` `age` `job` `description` `hobby` `likes` `tmi` | 생략 가능 | 생략 가능 | string 또는 null | |
@@ -121,9 +121,10 @@ Content-Type: application/json
   "voiceId": 4,
   "isActive": false,
   "chapterSlots": [
-    {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111"},
-    {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111"},
-    {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111"}
+    {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "STRANGER"},
+    {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "ACQUAINTANCE"},
+    {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "FLIRTING"},
+    {"number": 4, "chapterUid": "51111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "FREE_CHAT", "entryStage": "DATING"}
   ]
 }
 ```
@@ -161,9 +162,10 @@ Authorization: Bearer <access_token>
       "voiceId": 4,
       "isActive": true,
       "chapterSlots": [
-        {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111"},
-        {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111"},
-        {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111"}
+        {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-first-meeting", "mode": "CHAPTER", "entryStage": "STRANGER"},
+        {"number": 2, "chapterUid": "31111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-getting-closer", "mode": "CHAPTER", "entryStage": "ACQUAINTANCE"},
+        {"number": 3, "chapterUid": "41111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-flirting", "mode": "CHAPTER", "entryStage": "FLIRTING"},
+        {"number": 4, "chapterUid": "51111111-1111-4111-8111-111111111111", "chapterSlug": "han-seoyun-video-call", "mode": "FREE_CHAT", "entryStage": "DATING"}
       ]
     }
   ]
@@ -246,7 +248,7 @@ PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-som
 422와 503 모두 예외가 커밋 이전에 발생하므로 변경이 저장되지 않고 행은 기존 상태 그대로 남는다. 따라서 절반만 완성된 캐릭터가 공개되지 않는다.
 
 카탈로그의 `characterUid`나 `chapterUid`가 누락됐거나 형식이 잘못됐거나 원장과
-다르면 422 `uid_mismatch`로 거부한다. 챕터 수가 원장 슬롯 3개와 달라도 같은 오류
+다르면 422 `uid_mismatch`로 거부한다. 챕터 수가 원장의 전체 슬롯 수와 달라도 같은 오류
 계열이며, 동기화는 슬롯을 만들거나 지우지 않는다.
 
 재시도할 때는 `POST`를 다시 보내지 않는다. `GET /characters`로 같은 handle의 기존 행을 찾은 뒤 그 행에 `PATCH`를 보낸다. `POST`를 반복하면 handle 유일 제약에 걸려 409가 나거나 고아 행이 남는다.
@@ -277,9 +279,28 @@ PDF 정본 다섯 캐릭터의 슬러그는 `lee-seoyeon`, `lee-haeun`, `han-som
 
 ### `POST /characters/{character_id}/chapters/sync`
 
-비활성 행에도 호출할 수 있다. 원장의 `chatCharacterId`로 런타임 카탈로그를 읽고 UID를
-대조한 뒤, 슬롯 3개의 콘텐츠 열만 갱신한다. 성공 응답에는 `synced: 3`과 각 슬롯의
-`number`·`chapterUid`·동기화된 콘텐츠가 포함된다. UID 오류와 챕터 수 불일치는 422,
+비활성 행에도 호출할 수 있다. 원장의 `characterUid`로 런타임 카탈로그를 읽고 UID를
+대조한 뒤, 전체 슬롯의 콘텐츠 열을 한 트랜잭션에서 갱신한다. 1~3번은 고정 stage의
+`CHAPTER`와 양의 `turnLimit`, 4번 이후는 연속된 `FREE_CHAT`·`DATING`·`turnLimit: null`이어야
+한다. 성공 응답에는 `synced: 4`(추가 FREE_CHAT이 있으면 전체 행 수)와 각 슬롯의
+`number`·`chapterUid`·`chapterSlug`·`mode`·`entryStage`·동기화된 콘텐츠가 포함된다.
+예를 들어 4번 행은 다음과 같다.
+
+```json
+{
+  "number": 4,
+  "chapterUid": "51111111-1111-4111-8111-111111111111",
+  "chapterSlug": "han-seoyun-video-call",
+  "title": "영상통화",
+  "goal": "자유롭게 통화한다",
+  "turnLimit": null,
+  "mode": "FREE_CHAT",
+  "entryStage": "DATING"
+}
+```
+
+활성화는 정확히 세 개의 `CHAPTER`와 하나 이상의 연속된 `FREE_CHAT`이 모두 동기화되어
+`chatReady: true`일 때만 커밋된다. UID 오류와 챕터 수 불일치는 422,
 미발행 슬러그는 422, 카탈로그 조회 불가는 503이다.
 
 ### 비활성 행의 가시성
