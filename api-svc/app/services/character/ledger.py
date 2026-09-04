@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.character.character import Character
-from app.models.character.character_chapter import CharacterChapter
+from app.models.character.character_chapter import (
+    ChapterEntryStage,
+    ChapterMode,
+    CharacterChapter,
+)
 from app.models.media.voice import Voice
 
 logger = logging.getLogger("dokilabs.admin")
@@ -21,6 +25,13 @@ UNSET: object = object()
 _MUTABLE_FIELDS = (
     "name", "handle", "gender", "age", "description", "job",
     "height", "hobby", "likes", "tmi", "voice_id", "is_active",
+)
+
+DEFAULT_CHAPTER_SLOTS = (
+    (1, ChapterMode.CHAPTER, ChapterEntryStage.STRANGER),
+    (2, ChapterMode.CHAPTER, ChapterEntryStage.ACQUAINTANCE),
+    (3, ChapterMode.CHAPTER, ChapterEntryStage.FLIRTING),
+    (4, ChapterMode.FREE_CHAT, ChapterEntryStage.DATING),
 )
 
 
@@ -59,8 +70,15 @@ async def create_character(
     row = Character(name=name, handle=handle, voice_id=voice_id, **fields)
     db.add(row)
     await db.flush()
-    for number in (1, 2, 3):
-        db.add(CharacterChapter(character_id=row.id, number=number))
+    for number, mode, entry_stage in DEFAULT_CHAPTER_SLOTS:
+        db.add(
+            CharacterChapter(
+                character_id=row.id,
+                number=number,
+                mode=mode,
+                entry_stage=entry_stage,
+            )
+        )
     await db.flush()
     logger.info("admin character created | id=%s handle=%s", row.id, handle)
     return row

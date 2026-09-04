@@ -22,6 +22,7 @@ CHAPTER_UIDS = (
     "21111111-1111-4111-8111-111111111111",
     "31111111-1111-4111-8111-111111111111",
     "41111111-1111-4111-8111-111111111111",
+    "51111111-1111-4111-8111-111111111111",
 )
 _REAL_ASYNC_CLIENT = httpx.AsyncClient
 
@@ -190,8 +191,34 @@ async def test_admin_create_exposes_uid_slots_and_derived_chat_ready(
     assert response.status_code == 201
     assert response.json()["characterUid"] == CHARACTER_UID
     assert response.json()["chapterSlots"] == [
-        {"number": number, "chapterUid": chapter_uid, "chapterSlug": None}
-        for number, chapter_uid in enumerate(CHAPTER_UIDS, start=1)
+        {
+            "number": 1,
+            "chapterUid": CHAPTER_UIDS[0],
+            "chapterSlug": None,
+            "mode": "CHAPTER",
+            "entryStage": "STRANGER",
+        },
+        {
+            "number": 2,
+            "chapterUid": CHAPTER_UIDS[1],
+            "chapterSlug": None,
+            "mode": "CHAPTER",
+            "entryStage": "ACQUAINTANCE",
+        },
+        {
+            "number": 3,
+            "chapterUid": CHAPTER_UIDS[2],
+            "chapterSlug": None,
+            "mode": "CHAPTER",
+            "entryStage": "FLIRTING",
+        },
+        {
+            "number": 4,
+            "chapterUid": CHAPTER_UIDS[3],
+            "chapterSlug": None,
+            "mode": "FREE_CHAT",
+            "entryStage": "DATING",
+        },
     ]
     assert response.json()["chatReady"] is False
     assert "chatCharacterId" not in response.json()

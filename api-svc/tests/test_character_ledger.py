@@ -48,8 +48,13 @@ async def test_create_character_makes_placeholder_voice_and_uid_slots(db):
     assert voice is not None
     assert voice.description == "test-char default voice"
     assert row.character_uid is not None
-    assert [slot.number for slot in slots] == [1, 2, 3]
-    assert len({slot.chapter_uid for slot in slots}) == 3
+    assert [(slot.number, slot.mode, slot.entry_stage) for slot in slots] == [
+        (1, "CHAPTER", "STRANGER"),
+        (2, "CHAPTER", "ACQUAINTANCE"),
+        (3, "CHAPTER", "FLIRTING"),
+        (4, "FREE_CHAT", "DATING"),
+    ]
+    assert len({slot.chapter_uid for slot in slots}) == 4
 
 
 async def test_create_character_reuses_given_voice(db):
