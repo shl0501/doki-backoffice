@@ -48,7 +48,6 @@ class Settings(BaseSettings):
     aws_secret_access_key: str = ""
     aws_s3_bucket: str = ""
     aws_s3_region: str = "ap-northeast-2"
-    aws_s3_prefix: str = "media"
     aws_s3_endpoint_url: str = ""
     cdn_base_url: str = ""
 

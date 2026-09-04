@@ -48,12 +48,6 @@ def _client():
     return boto3.client("s3", **kwargs)
 
 
-def _prefixed(path: str) -> str:
-    """선택적 전역 prefix(AWS_S3_PREFIX)를 앞에 붙인다. 없으면 그대로."""
-    p = get_settings().aws_s3_prefix.strip().strip("/")
-    return f"{p}/{path}" if p else path
-
-
 def public_url(key: str) -> str:
     """읽기용 공개 URL. `CDN_BASE_URL + key` 조립이 정상 경로다.
 
@@ -99,8 +93,12 @@ def asset_id_from_key(key: str) -> str | None:
 
 
 def asset_prefix(character_id: int, category: str, asset_id: str) -> str:
-    """asset 폴더의 S3 key prefix (DB file_store.key 매칭·S3 삭제 공용)."""
-    return _prefixed(f"characters/{character_id}/{category}/{asset_id}/")
+    """asset 폴더의 S3 key prefix (DB file_store.key 매칭·S3 삭제 공용).
+
+    전역 접두어는 없다 — 버킷 루트가 곧 `characters/`다. DB `file_store.key`와 시드가 전부
+    그 형태라, 여기 붙이는 접두어는 LIKE 매칭과 S3 삭제를 동시에 어긋나게 만든다.
+    """
+    return f"characters/{character_id}/{category}/{asset_id}/"
 
 
 def upload(
@@ -127,7 +125,7 @@ def upload(
 
     asset_id = asset_id or uuid4().hex
     ext = os.path.splitext(filename)[1].lower()
-    key = _prefixed(f"characters/{character_id}/{category}/{asset_id}/{variant}{ext}")
+    key = f"characters/{character_id}/{category}/{asset_id}/{variant}{ext}"
 
     try:
         _client().put_object(
@@ -194,8 +192,7 @@ def list_assets(character_id: int, category: str | None = None) -> list[dict]:
 
     from botocore.exceptions import BotoCoreError, ClientError
 
-    base = f"characters/{character_id}/" + (f"{category}/" if category else "")
-    prefix = _prefixed(base)
+    prefix = f"characters/{character_id}/" + (f"{category}/" if category else "")
 
     try:
         resp = _client().list_objects_v2(Bucket=get_settings().aws_s3_bucket, Prefix=prefix)
@@ -239,7 +236,7 @@ def delete_asset(character_id: int, category: str, asset_id: str) -> int:
 
     from botocore.exceptions import BotoCoreError, ClientError
 
-    prefix = _prefixed(f"characters/{character_id}/{category}/{asset_id}/")
+    prefix = f"characters/{character_id}/{category}/{asset_id}/"
     bucket = get_settings().aws_s3_bucket
 
     try:
