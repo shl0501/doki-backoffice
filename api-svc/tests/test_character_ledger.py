@@ -18,6 +18,18 @@ from app.services.character import ledger
 CHARACTER_UID = UUID("11111111-1111-4111-8111-111111111111")
 
 
+def test_character_chapter_copies_product_constraint_contract():
+    assert {constraint.name for constraint in CharacterChapter.__table__.constraints} == {
+        None,
+        "uq_character_chapter_number",
+        "ck_character_chapter_number",
+        "ck_character_chapter_turn_limit",
+        "ck_character_chapter_mode",
+        "ck_character_chapter_entry_stage",
+        "ck_character_chapter_mode_contract",
+    }
+
+
 @compiles(BigInteger, "sqlite")
 def _sqlite_bigint(type_, compiler, **kw):  # noqa: ARG001
     return "INTEGER"

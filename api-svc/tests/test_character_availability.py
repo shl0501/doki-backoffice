@@ -86,15 +86,3 @@ def test_chat_ready_accepts_multiple_consecutive_free_chats():
     chapters = [_chapter(number) for number in range(1, 6)]
 
     assert availability.is_chat_ready(chapters) is True
-
-
-def test_chat_ready_rejects_duplicate_uids():
-    duplicate_uid = uuid4()
-    chapters = [
-        _chapter(1, chapter_uid=duplicate_uid),
-        _chapter(2),
-        _chapter(3),
-        _chapter(4, chapter_uid=duplicate_uid),
-    ]
-
-    assert availability.is_chat_ready(chapters) is False

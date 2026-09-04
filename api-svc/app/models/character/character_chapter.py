@@ -17,16 +17,12 @@ class ChapterMode:
     CHAPTER = "CHAPTER"
     FREE_CHAT = "FREE_CHAT"
 
-    ALL = frozenset({CHAPTER, FREE_CHAT})
-
 
 class ChapterEntryStage:
     STRANGER = "STRANGER"
     ACQUAINTANCE = "ACQUAINTANCE"
     FLIRTING = "FLIRTING"
     DATING = "DATING"
-
-    ALL = frozenset({STRANGER, ACQUAINTANCE, FLIRTING, DATING})
 
 
 class CharacterChapter(Base):
@@ -46,16 +42,23 @@ class CharacterChapter(Base):
             name="ck_character_chapter_entry_stage",
         ),
         CheckConstraint(
-            "(mode = 'CHAPTER' AND number BETWEEN 1 AND 3) OR "
-            "(mode = 'FREE_CHAT' AND number >= 4 AND entry_stage = 'DATING' "
-            "AND turn_limit IS NULL)",
-            name="ck_character_chapter_mode_shape",
-        ),
-        CheckConstraint(
-            "(number <> 1 OR entry_stage = 'STRANGER') AND "
-            "(number <> 2 OR entry_stage = 'ACQUAINTANCE') AND "
-            "(number <> 3 OR entry_stage = 'FLIRTING')",
-            name="ck_character_chapter_number_entry_stage",
+            """
+            (
+              mode = 'CHAPTER'
+              AND number BETWEEN 1 AND 3
+              AND (
+                (number = 1 AND entry_stage = 'STRANGER') OR
+                (number = 2 AND entry_stage = 'ACQUAINTANCE') OR
+                (number = 3 AND entry_stage = 'FLIRTING')
+              )
+            ) OR (
+              mode = 'FREE_CHAT'
+              AND number >= 4
+              AND entry_stage = 'DATING'
+              AND turn_limit IS NULL
+            )
+            """,
+            name="ck_character_chapter_mode_contract",
         ),
     )
 
