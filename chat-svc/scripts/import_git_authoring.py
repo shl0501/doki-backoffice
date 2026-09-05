@@ -8,6 +8,8 @@ import hashlib
 import json
 import re
 import sys
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -21,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.api.errors import AdminApiError
 from app.clients.api_svc import ApiSvcClient
 from app.config import Settings
-from app.db.publisher import _compile_revision
+from app.db.publisher import LOCK_KEY, _compile_revision
 from app.db.schema import (
     authoring_documents,
     authoring_projects,
@@ -40,6 +42,7 @@ from app.db.schema import (
 )
 from app.db.session import create_database_engines
 from app.domain.authoring import AuthoringLedger, ChapterSlot, DocumentKey
+from app.services.git_source_validation import validate_git_definition_tree
 from app.services.revisions import (
     AuthoringRevision,
     ChangeScope,
@@ -146,6 +149,10 @@ class GitCompiler(Protocol):
 class ContentReader(Protocol):
     async def verified_head(self) -> ContentHeadSnapshot: ...
 
+    def locked_verified_head(
+        self,
+    ) -> AbstractAsyncContextManager[ContentHeadSnapshot]: ...
+
 
 class AdminImporter(Protocol):
     async def import_initial(
@@ -232,6 +239,11 @@ class _GitSource:
             raise ImportSourceInvalid(f"missing {kind} revision: {revision}") from exc
         return self._read_json(path)
 
+    def validate_tree(self) -> None:
+        validate_git_definition_tree(
+            {identity: self._read_json(path) for identity, path in self._inventory_paths().items()}
+        )
+
     def _inventory_paths(self) -> dict[tuple[str, str], Path]:
         if self._inventory is not None:
             return self._inventory
@@ -289,6 +301,7 @@ class CanonicalGitCompiler:
     def compile(self, data_dir: Path, ledger: AuthoringLedger) -> CompiledGitAuthoring:
         source = _GitSource(data_dir)
         try:
+            source.validate_tree()
             quests = source.active_quests()
             target_documents: tuple[RevisionDocument, ...] | None = None
             aggregate_rows: list[list[object]] = []
@@ -610,6 +623,27 @@ class ReadOnlyContentHeadReader:
             raise
         except Exception:
             raise ImportContentVerificationFailed("Content HEAD verification failed") from None
+
+    @asynccontextmanager
+    async def locked_verified_head(self) -> AsyncIterator[ContentHeadSnapshot]:
+        """Verify HEAD while excluding the publisher until the caller finishes."""
+
+        async with self.engine.connect() as connection:
+            async with connection.begin():
+                try:
+                    await connection.execute(sa.text("SET TRANSACTION READ ONLY"))
+                    await connection.execute(
+                        sa.text("SELECT pg_advisory_xact_lock(:key)"),
+                        {"key": LOCK_KEY},
+                    )
+                    head = await self._read_verified_head(connection)
+                except ImportContentVerificationFailed:
+                    raise
+                except Exception:
+                    raise ImportContentVerificationFailed(
+                        "Content HEAD verification failed"
+                    ) from None
+                yield head
 
     async def _read_verified_head(self, connection: AsyncConnection) -> ContentHeadSnapshot:
         head = (
@@ -1207,20 +1241,31 @@ class GitAuthoringImporter:
     ) -> ImportResult:
         ledger = await self.ledger_client.get_authoring_ledger(platform_character_id)
         compiled = self.compiler.compile(data_dir, ledger)
-        head = await self.content_reader.verified_head()
-        if compiled.manifest_hash != head.manifest_hash:
-            raise ImportDigestMismatch(compiled.manifest_hash, head.manifest_hash)
         if apply:
-            outcome = await self.admin_importer.import_initial(compiled, ledger, actor)
-            return ImportResult(
-                mode="APPLIED",
-                release_id=head.release_id,
-                manifest_hash=head.manifest_hash,
-                project_id=outcome.project_id,
-                revision_id=outcome.revision_id,
-                document_count=len(compiled.documents),
-                replayed=outcome.replayed,
-            )
+            async with self.content_reader.locked_verified_head() as head:
+                self._require_matching_manifest(compiled, head)
+                refreshed_ledger = await self.ledger_client.get_authoring_ledger(
+                    platform_character_id
+                )
+                if (
+                    refreshed_ledger.platform_character_id != ledger.platform_character_id
+                    or refreshed_ledger.character_uid != ledger.character_uid
+                    or canonical_digest(refreshed_ledger.to_json())
+                    != canonical_digest(ledger.to_json())
+                ):
+                    raise ImportAdminConflict("authoritative platform ledger changed during import")
+                outcome = await self.admin_importer.import_initial(compiled, ledger, actor)
+                return ImportResult(
+                    mode="APPLIED",
+                    release_id=head.release_id,
+                    manifest_hash=head.manifest_hash,
+                    project_id=outcome.project_id,
+                    revision_id=outcome.revision_id,
+                    document_count=len(compiled.documents),
+                    replayed=outcome.replayed,
+                )
+        head = await self.content_reader.verified_head()
+        self._require_matching_manifest(compiled, head)
         return ImportResult(
             mode="DRY_RUN",
             release_id=head.release_id,
@@ -1230,6 +1275,14 @@ class GitAuthoringImporter:
             document_count=len(compiled.documents),
             replayed=False,
         )
+
+    @staticmethod
+    def _require_matching_manifest(
+        compiled: CompiledGitAuthoring,
+        head: ContentHeadSnapshot,
+    ) -> None:
+        if compiled.manifest_hash != head.manifest_hash:
+            raise ImportDigestMismatch(compiled.manifest_hash, head.manifest_hash)
 
 
 __all__ = [

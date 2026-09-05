@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 
@@ -44,7 +46,12 @@ from scripts.import_git_authoring import (
     SqlAdminImporter,
     build_parser,
 )
+from tests.pg_safety import require_destructive_test_database
 from tests.test_pack_validation import ledger, revision, revision_documents
+from tests.test_release_rehearsal_pg import (
+    _initial_revision as _rehearsal_initial_revision,
+)
+from tests.test_release_rehearsal_pg import _persona_only_revision
 
 CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
 CHAPTER_UIDS = tuple(
@@ -78,9 +85,15 @@ def _ledger() -> AuthoringLedger:
 
 
 class _LedgerClient:
+    def __init__(self, ledgers: tuple[AuthoringLedger, ...] | None = None) -> None:
+        self.ledgers = ledgers or (_ledger(),)
+        self.calls = 0
+
     async def get_authoring_ledger(self, platform_character_id: int) -> AuthoringLedger:
         assert platform_character_id == 42
-        return _ledger()
+        ledger_index = min(self.calls, len(self.ledgers) - 1)
+        self.calls += 1
+        return self.ledgers[ledger_index]
 
 
 class _Compiler:
@@ -101,10 +114,20 @@ class _ContentReader:
     def __init__(self) -> None:
         self.head = ContentHeadSnapshot(HEAD, MATCHING_MANIFEST)
         self.reads = 0
+        self.locked = False
 
     async def verified_head(self) -> ContentHeadSnapshot:
         self.reads += 1
         return self.head
+
+    @asynccontextmanager
+    async def locked_verified_head(self) -> AsyncIterator[ContentHeadSnapshot]:
+        self.reads += 1
+        self.locked = True
+        try:
+            yield self.head
+        finally:
+            self.locked = False
 
 
 class _AdminImporter:
@@ -270,7 +293,36 @@ def test_canonical_git_compiler_rejects_activity_references(tmp_path: Path) -> N
     definition["scene"]["activityRevision"] = "activity-r1"
     _write_json(definition_path, definition)
 
-    with pytest.raises(ImportSourceInvalid, match="activity references are not importable"):
+    with pytest.raises(ImportSourceInvalid, match="unknown activityRevision"):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+def test_canonical_git_compiler_rejects_unreferenced_invalid_model_config(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    _write_json(
+        data_dir / "models" / "unused-invalid.json",
+        {"configVersion": "unused-invalid"},
+    )
+
+    with pytest.raises(ImportSourceInvalid, match="MODEL_CONFIG"):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+def test_canonical_git_compiler_rejects_historical_chapter_uid_owner_change(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    active_quest_path = data_dir / "quests" / "quest-r1.json"
+    historical = json.loads(active_quest_path.read_text(encoding="utf-8"))
+    historical["questRevision"] = "historical-quest-r1"
+    historical["characterUid"] = "11111111-1111-4111-8111-111111111111"
+    _write_json(data_dir / "quests" / "historical-quest-r1.json", historical)
+
+    with pytest.raises(ImportSourceInvalid, match="chapter owner changed"):
         CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
 
 
@@ -324,14 +376,71 @@ async def test_import_never_changes_content_head() -> None:
 
 
 @pytest.mark.asyncio
-async def test_default_dry_run_performs_no_admin_write() -> None:
+async def test_apply_holds_verified_content_guard_through_admin_commit() -> None:
     content = _ContentReader()
-    admin = _AdminImporter()
+
+    class GuardCheckingAdmin(_AdminImporter):
+        async def import_initial(
+            self,
+            compiled: CompiledGitAuthoring,
+            ledger: AuthoringLedger,
+            actor: str,
+        ) -> AdminImportOutcome:
+            assert content.locked is True
+            return await super().import_initial(compiled, ledger, actor)
+
+    admin = GuardCheckingAdmin()
     importer = GitAuthoringImporter(
         compiler=_Compiler(MATCHING_MANIFEST),
         content_reader=content,
         admin_importer=admin,
         ledger_client=_LedgerClient(),
+    )
+
+    await importer.import_pack(
+        Path("/explicit/git/data"),
+        platform_character_id=42,
+        actor="migration-agent",
+        apply=True,
+    )
+
+    assert content.locked is False
+
+
+@pytest.mark.asyncio
+async def test_changed_second_platform_ledger_prevents_first_admin_write() -> None:
+    content = _ContentReader()
+    admin = _AdminImporter()
+    ledger_client = _LedgerClient((_ledger(), replace(_ledger(), chat_ready=False)))
+    importer = GitAuthoringImporter(
+        compiler=_Compiler(MATCHING_MANIFEST),
+        content_reader=content,
+        admin_importer=admin,
+        ledger_client=ledger_client,
+    )
+
+    with pytest.raises(ImportAdminConflict, match="platform ledger changed"):
+        await importer.import_pack(
+            Path("/explicit/git/data"),
+            platform_character_id=42,
+            actor="migration-agent",
+            apply=True,
+        )
+
+    assert ledger_client.calls == 2
+    assert admin.calls == []
+
+
+@pytest.mark.asyncio
+async def test_default_dry_run_performs_no_admin_write() -> None:
+    content = _ContentReader()
+    admin = _AdminImporter()
+    ledger_client = _LedgerClient()
+    importer = GitAuthoringImporter(
+        compiler=_Compiler(MATCHING_MANIFEST),
+        content_reader=content,
+        admin_importer=admin,
+        ledger_client=ledger_client,
     )
 
     result = await importer.import_pack(
@@ -349,6 +458,7 @@ async def test_default_dry_run_performs_no_admin_write() -> None:
         document_count=0,
         replayed=False,
     )
+    assert ledger_client.calls == 1
     assert admin.calls == []
 
 
@@ -441,6 +551,7 @@ async def pg_engines() -> AsyncIterator[tuple[AsyncEngine, AsyncEngine]]:
         pytest.skip("RQC_TEST_DATABASE_URL is not configured")
     admin_engine = create_async_engine(database_url)
     content_engine = create_async_engine(database_url)
+    await require_destructive_test_database(database_url, admin_engine)
     async with admin_engine.begin() as connection:
         await connection.execute(sa.text("DROP SCHEMA IF EXISTS admin CASCADE"))
         await connection.execute(sa.text("DROP SCHEMA IF EXISTS content CASCADE"))
@@ -501,6 +612,104 @@ async def test_content_head_is_verified_inside_a_database_read_only_transaction(
 
     assert actual == expected
     assert reader.transaction_read_only == "on"
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_apply_guard_sets_read_only_before_taking_publisher_lock(
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    _admin_engine, content_engine = pg_engines
+    expected = await _seed_matching_content(content_engine)
+    statements: list[str] = []
+
+    def record_statement(_conn, _cursor, statement, _parameters, _context, _many) -> None:
+        statements.append(statement)
+
+    sa.event.listen(content_engine.sync_engine, "before_cursor_execute", record_statement)
+    try:
+        async with ReadOnlyContentHeadReader(content_engine).locked_verified_head() as actual:
+            assert actual == expected
+    finally:
+        sa.event.remove(content_engine.sync_engine, "before_cursor_execute", record_statement)
+
+    assert statements[0] == "SET TRANSACTION READ ONLY"
+    assert statements[1].startswith("SELECT pg_advisory_xact_lock")
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_apply_blocks_publisher_head_change_until_admin_import_commits(
+    tmp_path: Path,
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    admin_engine, content_engine = pg_engines
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    expected_head = await _seed_matching_content(content_engine)
+    publisher = OverlayPublisher(content_engine)
+    candidate, _ = _persona_only_revision(_rehearsal_initial_revision())
+    plan = await publisher.plan(candidate, expected_head.release_id)
+    entered_admin = asyncio.Event()
+    continue_admin = asyncio.Event()
+
+    class BlockingAdminImporter:
+        async def import_initial(
+            self,
+            compiled: CompiledGitAuthoring,
+            current_ledger: AuthoringLedger,
+            actor: str,
+        ) -> AdminImportOutcome:
+            entered_admin.set()
+            await continue_admin.wait()
+            return await SqlAdminImporter(admin_engine).import_initial(
+                compiled,
+                current_ledger,
+                actor,
+            )
+
+    importer = GitAuthoringImporter(
+        compiler=CanonicalGitCompiler(FIXTURE_MODELS),
+        content_reader=ReadOnlyContentHeadReader(content_engine),
+        admin_importer=BlockingAdminImporter(),
+        ledger_client=_LedgerClient(),
+    )
+    import_task = asyncio.create_task(
+        importer.import_pack(
+            data_dir,
+            platform_character_id=42,
+            actor="migration-agent",
+            apply=True,
+        )
+    )
+    publish_task: asyncio.Task | None = None
+    try:
+        await asyncio.wait_for(entered_admin.wait(), timeout=2)
+        publish_task = asyncio.create_task(
+            publisher.publish(
+                candidate,
+                expected_head.release_id,
+                "concurrent-publisher",
+                planned_manifest_hash=plan.manifest_hash,
+            )
+        )
+        await asyncio.sleep(0.1)
+        assert publish_task.done() is False
+        assert await publisher.current_head() == expected_head.release_id
+
+        continue_admin.set()
+        imported = await asyncio.wait_for(import_task, timeout=2)
+        published = await asyncio.wait_for(publish_task, timeout=2)
+    finally:
+        continue_admin.set()
+        if not import_task.done():
+            import_task.cancel()
+        if publish_task is not None and not publish_task.done():
+            publish_task.cancel()
+
+    assert imported.mode == "APPLIED"
+    assert published.release_id != expected_head.release_id
+    assert await publisher.current_head() == published.release_id
 
 
 @pytest.mark.pg

@@ -49,10 +49,15 @@ Safety invariants:
 
 - The platform ID must resolve an authoritative character UID and ordered chapter ledger;
   the importer does not invent or activate platform identities.
-- The full active git snapshot is parsed and compiled with the service's canonical validators
-  and compiler before any Admin transaction starts.
-- Content is independently verified in a PostgreSQL `READ ONLY` transaction. Its HEAD and all
-  Content rows remain unchanged; the importer never invokes the publisher.
+- The complete git definition tree is validated before active pointers are selected, including
+  unused revisions and historical Quest ownership/references. The active snapshot is then
+  compiled with the service's canonical compiler before any Admin transaction starts.
+- Content is independently verified in a PostgreSQL `READ ONLY` transaction. During apply, that
+  transaction holds the publisher's advisory lock through the Admin commit so HEAD cannot advance
+  after comparison. Its HEAD and all Content rows remain unchanged; the importer never invokes
+  the publisher.
+- Apply re-fetches the authoritative platform ledger immediately before the Admin transaction and
+  rejects any canonical identity, digest, or ordered-slot change.
 - A git/Content manifest mismatch, missing or invalid ledger, invalid pack, incomplete Content
   projection, inactive actor, or existing-row conflict fails closed.
 - `--apply` creates the project, canonical workspace documents, reserved immutable
@@ -64,13 +69,18 @@ Safety invariants:
 
 ## Disposable PostgreSQL rehearsal
 
-Set `RQC_TEST_DATABASE_URL` to a disposable PostgreSQL database, then run the initial-character,
-persona-only, chapter-only, and FREE_CHAT-addition release rehearsal:
+Create a disposable PostgreSQL database whose name starts with `rqc_test_`, set its URL, and opt
+in explicitly to destructive test setup. Then run the initial-character, persona-only,
+chapter-only, and FREE_CHAT-addition release rehearsal:
 
 ```bash
 RQC_TEST_DATABASE_URL="$RQC_TEST_DATABASE_URL" \
+  RQC_ALLOW_DESTRUCTIVE_TEST_DB=1 \
   uv run pytest -m pg tests/test_release_rehearsal_pg.py -q
 ```
 
-The rehearsal drops and recreates the `content` schema in that database. Never point it at a
-shared or persistent environment.
+The rehearsal drops and recreates the `content` schema in that database. Before any destructive
+DDL, the shared guard requires the explicit opt-in, verifies the configured `rqc_test_*` name,
+queries `current_database()`, and requires the live identity to match. A missing opt-in, a common
+or production-like database name, or a URL/live-name mismatch refuses setup. Never point these
+tests at a shared or persistent environment.

@@ -33,6 +33,7 @@ from app.services.revisions import (
     snapshot_digest,
 )
 from app.services.validation import canonical_digest, validate_snapshot
+from tests.pg_safety import require_destructive_test_database
 from tests.test_pack_validation import (
     CHAPTER_UIDS,
     CHARACTER_UID,
@@ -555,6 +556,7 @@ async def rehearsal() -> AsyncIterator[ReleaseRehearsal]:
     if not database_url:
         pytest.skip("RQC_TEST_DATABASE_URL is not configured")
     engine = create_async_engine(database_url)
+    await require_destructive_test_database(database_url, engine)
     async with engine.begin() as connection:
         await connection.execute(sa.text("DROP SCHEMA IF EXISTS content CASCADE"))
         await connection.execute(sa.text("CREATE SCHEMA content"))
