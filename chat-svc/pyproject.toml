@@ -24,6 +24,7 @@ dev = [
 asyncio_mode = "auto"
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["pg: requires a disposable PostgreSQL database"]
 
 [tool.ruff]
 line-length = 100
