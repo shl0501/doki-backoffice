@@ -6,7 +6,7 @@ activation은 별도 승인 없이 건드리지 않는다.
 ## Backoffice 실행 계약
 
 backoffice `chat-svc`는 asyncpg URL 두 개로 같은 database에 접속하되 application role은 분리한다.
-아래 여섯 setting은 모두 필요하다. `JWT_SECRET`은 trusted internal bearer이고
+아래 여섯 setting은 모든 기동에 필요하다. `JWT_SECRET`은 trusted internal bearer이고
 `API_SVC_ADMIN_TOKEN`은 platform Admin service credential이다. 서로 대체하지 않는다.
 
 ```bash
@@ -16,8 +16,30 @@ export CONTENT_ENVIRONMENT=staging
 export API_SVC_BASE_URL='http://127.0.0.1:8000'
 export API_SVC_ADMIN_TOKEN='<platform-admin-service-token>'
 export JWT_SECRET='<backoffice-trusted-bearer-at-least-32-characters>'
-uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8081
 ```
+
+### 최초 OWNER 기동 순서
+
+1. migration owner로 `alembic upgrade head`와 application-role grant를 먼저 적용하고 schema
+   fence가 `0004_authoring_workspace`인지 확인한다. application role에는 schema CREATE/ownership을
+   주지 않는다.
+2. migration owner의 read-only query로 `admin.principals`가 정확히 비었는지 확인한다. 비었을 때만
+   첫 기동 process에 `export RQC_ADMIN_BOOTSTRAP_OWNER_ID='bootstrap-owner'`를 추가한다.
+3. 같은 process에서 다음을 시작한다.
+
+   ```bash
+   uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8081
+   ```
+
+4. 정확히 한 ACTIVE `OWNER` principal, OWNER binding, `ROLE_GRANTED` audit를 확인한다. OWNER는
+   AUTHOR 등 다른 role을 자동 포함하지 않으므로 필요한 비계층 role을 명시적으로 부여한다.
+5. 두 번째 OWNER를 확보한 뒤 `unset RQC_ADMIN_BOOTSTRAP_OWNER_ID`하고 재배포한다. 기존
+   `principal history`가 하나라도 있으면 bootstrap 값은 새 OWNER를 만들거나 사라진 ACTIVE
+   OWNER role을 자동 복구하지 않는다. principal은 있으나 ACTIVE OWNER가 없으면 기동을 복구
+   수단으로 쓰지 말고 중단하여 승인된 DB/PITR 또는 governance recovery를 수행한다.
+
+설정 없이 빈 principal table로 기동하면 fail closed한다. 반대로 기존 principal이 있는 환경에
+다른 bootstrap ID를 넣어 OWNER 교체 수단으로 사용하지 않는다.
 
 ## Cutover 순서
 

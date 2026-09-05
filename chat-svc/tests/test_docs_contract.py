@@ -120,6 +120,9 @@ def test_release_runbook_uses_executable_settings_driver_and_factory() -> None:
     assert import_from_string("app.main:create_app") is module.create_app
     assert "postgresql+asyncpg://" in text
     assert "uv run uvicorn app.main:create_app --factory" in text
+    assert "export RQC_ADMIN_BOOTSTRAP_OWNER_ID" in text
+    assert "principal history" in text
+    assert "OWNER role을 자동 복구하지 않는다" in text
     assert "postgresql+psycopg://" not in text
     assert "app.main:app" not in text
 

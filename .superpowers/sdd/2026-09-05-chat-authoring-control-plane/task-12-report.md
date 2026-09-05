@@ -433,3 +433,126 @@ project, activation, push, or merge was used.
   CAS body assertion, reducing the chance that prose silently drifts again.
 - Managed deployment/auth-gateway and live credential behavior remain intentionally outside this
   repository-only fix. No new concern was found within the review scope.
+
+## Review fix round 2 (2026-09-06)
+
+This round addressed the remaining startup and chat-mirror findings without changing production
+behavior.
+
+### Changes
+
+- The backoffice release runbook and chat local-admin guide now give the executable first-launch order:
+  migrate and grant as the separate owner, verify the `0004_authoring_workspace` fence, verify an empty
+  `admin.principals`, conditionally set `RQC_ADMIN_BOOTSTRAP_OWNER_ID`, start the ASGI factory, verify the
+  single ACTIVE OWNER/binding/audit, then remove the bootstrap setting and restart. They explicitly say
+  OWNER does not inherit AUTHOR or any other role.
+- Both guides preserve fail-closed history behavior: an existing principal row prevents bootstrap from
+  creating/replacing an OWNER, even if the historical principal is inactive or has lost OWNER. That
+  state requires approved database/PITR or governance recovery, not a different bootstrap ID.
+- A gated test now enters the real application lifespan against a migrated disposable database through
+  the documented environment-backed `Settings`. It proves the empty/no-bootstrap failure leaves zero
+  principals, then proves configured first startup creates one ACTIVE OWNER, OWNER binding, and
+  `ROLE_GRANTED` audit, serves health, and restarts after the bootstrap setting is removed.
+- The current chat deployment mirror now lists the OpenAPI boundary exactly: project/revision creation
+  have neither idempotency nor CAS; document PUT/DELETE and bundle PUT have workspace CAS but no
+  idempotency header; Draft create/validate/evidence create-delete/submit/approve/reject,
+  promotion/platform-sync, and principal role/status mutations require the header; reconcile does not.
+- The onboarding minimum bundle JSON now uses the canonical `PERSONA` document key `character`.
+
+### RED evidence
+
+```bash
+cd backoffice/chat-svc
+uv run pytest tests/test_docs_contract.py -q
+```
+
+```text
+1 failed, 5 passed in 0.35s
+```
+
+The failure identified the missing conditional bootstrap launch/fail-closed lifecycle.
+
+```bash
+cd relationship-quest-chat
+uv run pytest tests/test_chat_svc_contract_docs.py -q
+```
+
+```text
+3 failed, 71 passed in 2.58s
+```
+
+The failures identified the noncanonical Persona key, blanket mutation-header/CAS mirror, and missing
+first-owner launch order.
+
+### Real lifespan PostgreSQL proof
+
+```bash
+docker run --name rqc-task12-r2-c84e \
+  -e POSTGRES_PASSWORD=task12-local-only \
+  -e POSTGRES_DB=rqc_test_task12r2c84e \
+  -p 127.0.0.1:55481:5432 -d postgres:16
+docker exec rqc-task12-r2-c84e psql -U postgres -d rqc_test_task12r2c84e \
+  -v ON_ERROR_STOP=1 \
+  -c "CREATE ROLE rqc_admin LOGIN PASSWORD 'admin-local-only'; CREATE ROLE rqc_content LOGIN PASSWORD 'content-local-only';"
+cd relationship-quest-chat
+RQC_MIGRATION_DATABASE_URL='postgresql+psycopg://postgres:task12-local-only@127.0.0.1:55481/rqc_test_task12r2c84e' \
+  uv run alembic upgrade head
+cd backoffice/chat-svc
+RQC_TEST_DATABASE_URL='postgresql+asyncpg://postgres:task12-local-only@127.0.0.1:55481/rqc_test_task12r2c84e' \
+RQC_ADMIN_DATABASE_URL='postgresql+asyncpg://rqc_admin:admin-local-only@127.0.0.1:55481/rqc_test_task12r2c84e' \
+RQC_CONTENT_DATABASE_URL='postgresql+asyncpg://rqc_content:content-local-only@127.0.0.1:55481/rqc_test_task12r2c84e' \
+RQC_ALLOW_DESTRUCTIVE_TEST_DB=1 \
+  uv run pytest -q -m pg tests/test_startup_fence_pg.py
+docker rm -f rqc-task12-r2-c84e
+docker ps -a --filter name=rqc-task12-r2-c84e --format '{{.Names}}'
+```
+
+```text
+alembic upgrade head: exit 0
+2 passed in 0.45s
+rqc-task12-r2-c84e
+<no filtered containers remain>
+```
+
+This lane had zero skips and used only the uniquely named local container/database. Existing
+`dokilabs-*` projects were not changed.
+
+### Focused GREEN verification
+
+```bash
+cd backoffice/chat-svc
+uv run pytest -q -m 'not pg' tests/test_docs_contract.py tests/test_health.py
+uv run ruff check tests/test_docs_contract.py tests/test_startup_fence_pg.py
+```
+
+```text
+40 passed in 0.32s
+All checks passed!
+```
+
+```bash
+cd relationship-quest-chat
+uv run pytest tests/test_chat_svc_contract_docs.py -q
+uv run ruff check tests/test_chat_svc_contract_docs.py
+```
+
+```text
+74 passed in 1.91s
+All checks passed!
+```
+
+The full suites were not rerun per the focused docs-review instruction. No live service, managed
+database, external credential, provider generation, activation, push, or merge was used.
+
+### Self-review, gaps, and concerns
+
+- The startup proof uses the real `create_app` lifespan, schema fence, bootstrap transaction, asyncpg
+  engines, least-privilege application roles, and durable tables; it does not stub bootstrap or merely
+  import the factory.
+- Each startup fixture truncates the Admin principal graph on the disposable database before testing,
+  so the missing/configured cases independently begin empty.
+- The restart assertion confirms the documented bootstrap setting can be removed after first OWNER
+  creation. Existing governance PG coverage continues to prove historical/inactive principals are not
+  reinitialized.
+- No production behavior changed. Managed recovery remains an operator procedure outside this local
+  proof, and no new concern was found in the review scope.
