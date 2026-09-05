@@ -164,3 +164,77 @@ The Task 8 suite covers:
   Upstream chapter sync itself is idempotent, but stale-claim recovery should be explicitly
   defined in the operations runbook or a future leased-claim design.
 - No remaining Task 8 implementation or verification blocker was found.
+
+## Fix Round 1 — Environment fencing and durable target-validation failure
+
+### Status and implementation commit
+
+Complete.
+
+- `487940d4e47cd4274efd6b764bd123eb7e11de78` —
+  `fix: harden reconcile and platform sync recovery`
+
+### Corrections
+
+- Reconciliation now compares the persisted promotion environment with the service's trusted
+  `CONTENT_ENVIRONMENT` immediately after the Admin repository prepares the record and before a
+  terminal record can replay, a Content recovery snapshot/head can be read, a publication can be
+  retried, or Admin can fail/finalize the promotion. A wrong-pool request returns the stable
+  `409 PROMOTION_INTENT_CONFLICT` after authoritative RBAC; an actor without the persisted
+  environment's role still receives the existing safe `403 ADMIN_FORBIDDEN` from Admin preflight.
+- Matching-environment terminal reconciliation remains an idempotent stored-record return without
+  Content access.
+- Platform sync now commits the winning idempotency row, `PENDING` state, and correlated
+  `PLATFORM_SYNC_PENDING` audit before it derives the fallible immutable target. The claim audit
+  uses already-persisted revision/release pins and does not depend on target validation.
+- Target preparation runs after that durable claim. A malformed revision, validation report,
+  closure, project identity, or immutable platform ledger raises the same safe
+  `PLATFORM_SYNC_FAILED` and is finalized through one Admin transaction that persists `FAILED`,
+  completes the idempotency response, and writes the correlated failure audit. The service never
+  reaches api-svc for this branch.
+- The same idempotency key replays the completed failure before target validation; after the
+  immutable target is repaired, a new key can claim and retry normally. Existing row locking still
+  permits exactly one concurrent claim winner.
+- No schema, api-svc activation, or chat runtime change was introduced.
+
+### RED evidence
+
+The focused reviewer probes ran before production changes and failed four assertions:
+
+- a production `PENDING` promotion on a staging service reached the Content publisher and became
+  `ADMIN_DEPENDENCY_UNAVAILABLE`;
+- a production terminal promotion on a staging service returned the stored record;
+- the route plus real repository returned 503 after touching the Content sentinel instead of the
+  stable 409 environment conflict; and
+- malformed pinned ledger validation rolled back the transaction, leaving no sync idempotency row,
+  `FAILED` state, or claim/failure audits.
+
+After the environment guard alone was added, all three cross-environment service/route cases
+passed. After the durable claim/prepare/fail split, the malformed-target lifecycle test passed,
+including same-key replay with no revalidation/external call and successful new-key retry.
+
+### Final verification
+
+A fresh disposable PostgreSQL 16 container on `127.0.0.1:55438` exercised the real Admin and
+Content schemas, transactions, locks, and concurrency.
+
+- Focused Task 8 PostgreSQL suite:
+
+  `RQC_TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest tests/test_promotion_reconcile.py tests/test_platform_sync.py -q`
+
+  Result: `43 passed in 4.31s`.
+
+- Combined promotion service/API, Content publisher, reconciliation, and platform-sync regression
+  suite: `78 passed in 6.23s`.
+- Full chat-svc suite with real PostgreSQL: `249 passed in 6.57s`.
+- `uv run ruff check .` — `All checks passed!`
+- `uv run ruff format --check .` — `49 files already formatted`
+- `uv run python -m compileall -q app tests` — exit 0
+- `git diff --check` — exit 0
+
+### Concern
+
+The original bounded stale-claim concern remains: an actual process death after an external
+api-svc commit but before Admin success finalization leaves `PENDING` because the current schema
+has no lease proof for takeover. This fix specifically makes deterministic pre-call target
+validation failures durable and replayable; it does not broaden duplicate-call authority.
