@@ -34,27 +34,38 @@ async def verify_bearer_token(
     actor_id: str,
     connection: AsyncConnection,
 ) -> AdminPrincipal:
-    if not supplied_token or not hmac.compare_digest(supplied_token, expected_token):
+    supplied_bytes = supplied_token.encode("utf-8") if supplied_token else b""
+    expected_bytes = expected_token.encode("utf-8")
+    if not supplied_bytes or not hmac.compare_digest(supplied_bytes, expected_bytes):
         raise _authentication_failed()
     bounded_actor_id = actor_id.strip()
     if not 1 <= len(bounded_actor_id) <= 128:
         raise _authentication_failed()
 
-    result = await connection.execute(
-        sa.text(
-            """
-            SELECT p.actor_id, p.status,
-                   array_remove(array_agg(rb.role), NULL) AS roles
-            FROM admin.principals AS p
-            LEFT JOIN admin.role_bindings AS rb
-              ON rb.actor_id = p.actor_id AND rb.revoked_at IS NULL
-            WHERE p.actor_id = :actor_id
-            GROUP BY p.actor_id, p.status
-            """
-        ),
-        {"actor_id": bounded_actor_id},
-    )
-    row = result.mappings().first()
+    try:
+        result = await connection.execute(
+            sa.text(
+                """
+                SELECT p.actor_id, p.status,
+                       array_remove(array_agg(rb.role), NULL) AS roles
+                FROM admin.principals AS p
+                LEFT JOIN admin.role_bindings AS rb
+                  ON rb.actor_id = p.actor_id AND rb.revoked_at IS NULL
+                WHERE p.actor_id = :actor_id
+                GROUP BY p.actor_id, p.status
+                """
+            ),
+            {"actor_id": bounded_actor_id},
+        )
+        row = result.mappings().first()
+    except Exception:
+        raise AdminApiError(
+            "ADMIN_DEPENDENCY_UNAVAILABLE",
+            "관리자 서비스를 일시적으로 사용할 수 없습니다.",
+            True,
+            {},
+            503,
+        ) from None
     if row is None or row["status"] != "ACTIVE":
         raise _authentication_failed()
     return AdminPrincipal(actor_id=row["actor_id"], roles=frozenset(row["roles"] or ()))

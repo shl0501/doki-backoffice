@@ -30,6 +30,30 @@ async def test_health_reports_service_name(settings: Settings):
         }
 
 
+@pytest.mark.asyncio
+async def test_lifespan_checks_admin_schema_and_disposes_both_pools(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+):
+    connection = Mock()
+    connection.run_sync = AsyncMock()
+    connect_context = AsyncMock()
+    connect_context.__aenter__.return_value = connection
+    engines = Mock()
+    engines.admin.connect.return_value = connect_context
+    engines.dispose = AsyncMock()
+    monkeypatch.setattr("app.main.create_database_engines", Mock(return_value=engines))
+    app = create_app(settings=settings)
+
+    async with app.router.lifespan_context(app):
+        assert app.state.database_engines is engines
+
+    connection.run_sync.assert_awaited_once()
+    assert connection.run_sync.await_args.kwargs == {
+        "expected_revision": "0004_authoring_workspace"
+    }
+    engines.dispose.assert_awaited_once_with()
+
+
 def test_admin_error_envelope_contains_only_safe_stable_fields():
     error = AdminApiError("AUTHORING_PROJECT_NOT_FOUND", "프로젝트 없음", False, {}, 404)
 

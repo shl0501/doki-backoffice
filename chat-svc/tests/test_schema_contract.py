@@ -190,15 +190,32 @@ EXPECTED_CONTENT_SIGNATURE = (
 
 def test_schema_fence_rejects_wrong_head():
     connection = Mock()
-    connection.scalar.return_value = "0003_ordered_terminal_delivery"
+    result = Mock()
+    result.scalars.return_value.all.return_value = ["0003_ordered_terminal_delivery"]
+    connection.execute.return_value = result
 
     with pytest.raises(ContentContractVersionMismatch):
         assert_schema_contract(connection, expected_revision="0004_authoring_workspace")
 
 
+def test_schema_fence_rejects_multiple_heads_even_when_one_matches():
+    connection = Mock()
+    result = Mock()
+    result.scalars.return_value.all.return_value = [
+        CHAT_SCHEMA_CONTRACT_REVISION,
+        "0003_ordered_terminal_delivery",
+    ]
+    connection.execute.return_value = result
+
+    with pytest.raises(ContentContractVersionMismatch):
+        assert_schema_contract(connection)
+
+
 def test_schema_fence_accepts_exact_head():
     connection = Mock()
-    connection.scalar.return_value = CHAT_SCHEMA_CONTRACT_REVISION
+    result = Mock()
+    result.scalars.return_value.all.return_value = [CHAT_SCHEMA_CONTRACT_REVISION]
+    connection.execute.return_value = result
 
     assert_schema_contract(connection)
 

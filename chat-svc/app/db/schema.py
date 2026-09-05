@@ -956,8 +956,9 @@ def assert_schema_contract(
     expected_revision: str = CHAT_SCHEMA_CONTRACT_REVISION,
 ) -> None:
     """Reject startup unless the Admin database has exactly the pinned Alembic head."""
-    actual_revision = connection.scalar(sa.text("SELECT version_num FROM alembic_version"))
-    if actual_revision != expected_revision:
+    result = connection.execute(sa.text("SELECT version_num FROM alembic_version"))
+    actual_revisions = set(result.scalars().all())
+    if actual_revisions != {expected_revision}:
         raise ContentContractVersionMismatch(
             f"database schema revision does not match expected contract {expected_revision}"
         )
