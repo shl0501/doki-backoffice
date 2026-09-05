@@ -1,0 +1,721 @@
+from __future__ import annotations
+
+import json
+import os
+import uuid
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+import pytest_asyncio
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
+
+import scripts.import_git_authoring as import_cli
+from app.db.publisher import OverlayPublisher
+from app.db.schema import (
+    admin_metadata,
+    authoring_documents,
+    authoring_projects,
+    authoring_revision_documents,
+    authoring_revisions,
+    character_versions,
+    content_drafts,
+    content_metadata,
+    content_release_head,
+    content_releases,
+    principals,
+)
+from app.domain.authoring import AuthoringLedger, ChapterSlot, PlatformLedgerMismatch
+from scripts.import_git_authoring import (
+    AdminImportOutcome,
+    CanonicalGitCompiler,
+    CompiledGitAuthoring,
+    ContentHeadSnapshot,
+    GitAuthoringImporter,
+    ImportAdminConflict,
+    ImportCharacterNotFound,
+    ImportContentVerificationFailed,
+    ImportDigestMismatch,
+    ImportResult,
+    ImportSourceInvalid,
+    ReadOnlyContentHeadReader,
+    SqlAdminImporter,
+    build_parser,
+)
+from tests.test_pack_validation import ledger, revision, revision_documents
+
+CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
+CHAPTER_UIDS = tuple(
+    uuid.UUID(f"{number}0bb5d14-7ed0-4e84-bc87-a80c39442a61") for number in range(1, 5)
+)
+MATCHING_MANIFEST = "a" * 64
+HEAD = "release-11111111111111111111111111111111"
+FIXTURE_MANIFEST = "6a47a2bd07526e56eb3a3371076627a86b2d20bb3c590ef0cdb590bf8a577c99"
+FIXTURE_MODELS = {
+    "dialogue": "model-dialogue-r1",
+    "assessor": "model-assessor-r1",
+    "final": "model-final-r1",
+    "user_final": "model-user-final-r1",
+}
+EMPTY_HEAD = "release-00000000000000000000000000000000"
+
+
+def _ledger() -> AuthoringLedger:
+    return AuthoringLedger(
+        platform_character_id=42,
+        character_uid=CHARACTER_UID,
+        is_active=True,
+        chat_ready=True,
+        chapter_slots=(
+            ChapterSlot(1, CHAPTER_UIDS[0], "CHAPTER", "STRANGER", 30, "one"),
+            ChapterSlot(2, CHAPTER_UIDS[1], "CHAPTER", "ACQUAINTANCE", 30, "two"),
+            ChapterSlot(3, CHAPTER_UIDS[2], "CHAPTER", "FLIRTING", 30, "three"),
+            ChapterSlot(4, CHAPTER_UIDS[3], "FREE_CHAT", "DATING", None, "free"),
+        ),
+    )
+
+
+class _LedgerClient:
+    async def get_authoring_ledger(self, platform_character_id: int) -> AuthoringLedger:
+        assert platform_character_id == 42
+        return _ledger()
+
+
+class _Compiler:
+    def __init__(self, manifest_hash: str) -> None:
+        self.manifest_hash = manifest_hash
+
+    def compile(self, data_dir: Path, ledger: AuthoringLedger) -> CompiledGitAuthoring:
+        assert data_dir == Path("/explicit/git/data")
+        assert ledger == _ledger()
+        return CompiledGitAuthoring(
+            manifest_hash=self.manifest_hash,
+            character_uid=CHARACTER_UID,
+            documents=(),
+        )
+
+
+class _ContentReader:
+    def __init__(self) -> None:
+        self.head = ContentHeadSnapshot(HEAD, MATCHING_MANIFEST)
+        self.reads = 0
+
+    async def verified_head(self) -> ContentHeadSnapshot:
+        self.reads += 1
+        return self.head
+
+
+class _AdminImporter:
+    def __init__(self) -> None:
+        self.calls: list[tuple[CompiledGitAuthoring, AuthoringLedger, str]] = []
+
+    async def import_initial(
+        self,
+        compiled: CompiledGitAuthoring,
+        ledger: AuthoringLedger,
+        actor: str,
+    ) -> AdminImportOutcome:
+        self.calls.append((compiled, ledger, actor))
+        return AdminImportOutcome(
+            project_id="project-imported",
+            revision_id="revision-imported",
+            replayed=False,
+        )
+
+
+def _write_json(path: Path, body: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(body, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _write_git_tree(root: Path) -> None:
+    documents = revision_documents()
+    by_key = {document.key: document.body for document in documents}
+    quest = by_key[next(key for key in by_key if key.document_type == "QUEST")]
+    persona = by_key[next(key for key in by_key if key.document_type == "PERSONA")]
+    _write_json(root / "quests" / f"{quest['questRevision']}.json", quest)
+    _write_json(root / "personas" / f"{persona['revision']}.json", persona)
+    _write_json(
+        root / "pointers" / "content-pointers-v1.json",
+        {
+            "schemaVersion": "content-pointer-manifest-v1",
+            "pointers": [
+                {
+                    "kind": "quest",
+                    "key": quest["characterUid"],
+                    "state": "ACTIVE",
+                    "revision": quest["questRevision"],
+                }
+            ],
+        },
+    )
+    written_frames: set[str] = set()
+    written_models: set[str] = set()
+    for document in documents:
+        body = document.body
+        if document.key.document_type == "CHAPTER_DEFINITION":
+            _write_json(root / "chapter_definitions" / f"{body['chapterRevision']}.json", body)
+        elif document.key.document_type == "RELATIONSHIP_PROFILE":
+            _write_json(root / "relationship_profiles" / f"{body['revision']}.json", body)
+        elif document.key.document_type == "CHAPTER_ASSET":
+            _write_json(root / "chapters" / f"{body['chapterAssetId']}.json", body)
+        elif document.key.document_type == "SPLIT_PROMPT_BUNDLE":
+            _write_json(
+                root / "split_prompt_bundles" / f"{body['splitPromptBundleRevision']}.json",
+                body,
+            )
+        elif document.key.document_type == "GENERATION_PROFILE":
+            frame = body["promptFrame"]
+            frame_revision = frame["promptFrameRevision"]
+            if frame_revision not in written_frames:
+                _write_json(root / "prompt_frames" / f"{frame_revision}.json", frame)
+                written_frames.add(frame_revision)
+            for config in body["modelConfigs"].values():
+                revision = config["configVersion"]
+                if revision not in written_models:
+                    _write_json(root / "models" / f"{revision}.json", config)
+                    written_models.add(revision)
+
+
+def test_canonical_git_compiler_maps_exact_source_files_to_authoring_documents(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+
+    compiled = CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+    expected = {
+        document.key: (document.body, document.body_sha256) for document in revision_documents()
+    }
+    actual = {
+        document.key: (document.body, document.body_sha256) for document in compiled.documents
+    }
+    assert actual == expected
+    assert compiled.character_uid == CHARACTER_UID
+    assert compiled.manifest_hash == FIXTURE_MANIFEST
+
+
+def test_canonical_git_compiler_requires_an_active_quest_for_authoritative_uid(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    missing_ledger = replace(ledger(), character_uid=uuid.uuid4())
+
+    with pytest.raises(ImportCharacterNotFound):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, missing_ledger)
+
+
+def test_canonical_git_compiler_rejects_unknown_pointer_kind(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    pointer_path = data_dir / "pointers" / "content-pointers-v1.json"
+    manifest = json.loads(pointer_path.read_text(encoding="utf-8"))
+    manifest["pointers"].append(
+        {
+            "kind": "model_config",
+            "key": "dialogue",
+            "state": "ACTIVE",
+            "revision": "model-dialogue-r1",
+        }
+    )
+    _write_json(pointer_path, manifest)
+
+    with pytest.raises(ImportSourceInvalid, match="invalid pointer manifest entry"):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+def test_canonical_git_compiler_rejects_active_asset_pointer_identity_mismatch(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    pointer_path = data_dir / "pointers" / "content-pointers-v1.json"
+    manifest = json.loads(pointer_path.read_text(encoding="utf-8"))
+    manifest["pointers"].append(
+        {
+            "kind": "chapter_asset",
+            "key": "wrong-chapter-id",
+            "state": "ACTIVE",
+            "revision": "asset-1-default",
+        }
+    )
+    _write_json(pointer_path, manifest)
+
+    with pytest.raises(ImportSourceInvalid, match="pointer and canonical identity differ"):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+def test_canonical_git_compiler_rejects_duplicate_source_revision(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    asset = json.loads((data_dir / "chapters" / "asset-1-default.json").read_text(encoding="utf-8"))
+    _write_json(data_dir / "chapters" / "duplicate.json", asset)
+
+    with pytest.raises(ImportSourceInvalid, match="revision is declared by two files"):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+def test_canonical_git_compiler_rejects_activity_references(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    definition_path = data_dir / "chapter_definitions" / "chapter-1-r1.json"
+    definition = json.loads(definition_path.read_text(encoding="utf-8"))
+    definition["scene"]["activityRevision"] = "activity-r1"
+    _write_json(definition_path, definition)
+
+    with pytest.raises(ImportSourceInvalid, match="activity references are not importable"):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+@pytest.mark.asyncio
+async def test_import_refuses_digest_mismatch_before_admin_mutation() -> None:
+    content = _ContentReader()
+    admin = _AdminImporter()
+    importer = GitAuthoringImporter(
+        compiler=_Compiler("b" * 64),
+        content_reader=content,
+        admin_importer=admin,
+        ledger_client=_LedgerClient(),
+    )
+
+    with pytest.raises(ImportDigestMismatch) as exc_info:
+        await importer.import_pack(
+            Path("/explicit/git/data"),
+            platform_character_id=42,
+            actor="migration-agent",
+            apply=True,
+        )
+
+    assert exc_info.value.source_manifest_hash == "b" * 64
+    assert exc_info.value.content_manifest_hash == MATCHING_MANIFEST
+    assert content.reads == 1
+    assert admin.calls == []
+
+
+@pytest.mark.asyncio
+async def test_import_never_changes_content_head() -> None:
+    content = _ContentReader()
+    admin = _AdminImporter()
+    importer = GitAuthoringImporter(
+        compiler=_Compiler(MATCHING_MANIFEST),
+        content_reader=content,
+        admin_importer=admin,
+        ledger_client=_LedgerClient(),
+    )
+    before = content.head
+
+    result = await importer.import_pack(
+        Path("/explicit/git/data"),
+        platform_character_id=42,
+        actor="migration-agent",
+        apply=True,
+    )
+
+    assert result.mode == "APPLIED"
+    assert content.head == before
+    assert len(admin.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_default_dry_run_performs_no_admin_write() -> None:
+    content = _ContentReader()
+    admin = _AdminImporter()
+    importer = GitAuthoringImporter(
+        compiler=_Compiler(MATCHING_MANIFEST),
+        content_reader=content,
+        admin_importer=admin,
+        ledger_client=_LedgerClient(),
+    )
+
+    result = await importer.import_pack(
+        Path("/explicit/git/data"),
+        platform_character_id=42,
+        actor="migration-agent",
+    )
+
+    assert result == ImportResult(
+        mode="DRY_RUN",
+        release_id=HEAD,
+        manifest_hash=MATCHING_MANIFEST,
+        project_id=None,
+        revision_id=None,
+        document_count=0,
+        replayed=False,
+    )
+    assert admin.calls == []
+
+
+def _required_cli_args() -> list[str]:
+    return [
+        "--data-dir",
+        "/explicit/git/data",
+        "--platform-character-id",
+        "42",
+        "--actor",
+        "migration-agent",
+    ]
+
+
+def test_cli_defaults_to_dry_run_and_apply_is_explicit() -> None:
+    parser = build_parser()
+
+    assert parser.parse_args(_required_cli_args()).apply is False
+    assert parser.parse_args([*_required_cli_args(), "--dry-run"]).apply is False
+    assert parser.parse_args([*_required_cli_args(), "--apply"]).apply is True
+
+
+def test_cli_rejects_dry_run_and_apply_together_with_exact_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    parser = build_parser()
+
+    with pytest.raises(SystemExit) as exc_info:
+        parser.parse_args([*_required_cli_args(), "--dry-run", "--apply"])
+
+    assert exc_info.value.code == 2
+    assert capsys.readouterr().err.splitlines()[-1] == (
+        "import-git-authoring: error: argument --apply: not allowed with argument --dry-run"
+    )
+
+
+def test_cli_rejects_non_positive_platform_id_with_exact_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    parser = build_parser()
+    args = _required_cli_args()
+    args[args.index("42")] = "0"
+
+    with pytest.raises(SystemExit) as exc_info:
+        parser.parse_args(args)
+
+    assert exc_info.value.code == 2
+    assert capsys.readouterr().err.splitlines()[-1] == (
+        "import-git-authoring: error: argument --platform-character-id: "
+        "platform character ID must be a positive integer"
+    )
+
+
+def test_cli_rejects_blank_actor_with_exact_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    parser = build_parser()
+    args = _required_cli_args()
+    args[args.index("migration-agent")] = "   "
+
+    with pytest.raises(SystemExit) as exc_info:
+        parser.parse_args(args)
+
+    assert exc_info.value.code == 2
+    assert capsys.readouterr().err.splitlines()[-1] == (
+        "import-git-authoring: error: argument --actor: actor must be non-empty"
+    )
+
+
+def test_cli_reports_authoritative_ledger_failure_without_traceback(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def missing_ledger(_args) -> ImportResult:
+        raise PlatformLedgerMismatch()
+
+    monkeypatch.setattr(import_cli, "_run_cli", missing_ledger)
+
+    assert import_cli.main(_required_cli_args()) == 1
+    assert capsys.readouterr().err == (
+        "import-git-authoring: error: PLATFORM_LEDGER_MISMATCH: "
+        "플랫폼 원장과 작성 프로젝트가 일치하지 않습니다.\n"
+    )
+
+
+@pytest_asyncio.fixture
+async def pg_engines() -> AsyncIterator[tuple[AsyncEngine, AsyncEngine]]:
+    database_url = os.environ.get("RQC_TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("RQC_TEST_DATABASE_URL is not configured")
+    admin_engine = create_async_engine(database_url)
+    content_engine = create_async_engine(database_url)
+    async with admin_engine.begin() as connection:
+        await connection.execute(sa.text("DROP SCHEMA IF EXISTS admin CASCADE"))
+        await connection.execute(sa.text("DROP SCHEMA IF EXISTS content CASCADE"))
+        await connection.execute(sa.text("CREATE SCHEMA admin"))
+        await connection.execute(sa.text("CREATE SCHEMA content"))
+        await connection.run_sync(admin_metadata.create_all)
+        await connection.run_sync(content_metadata.create_all)
+        await connection.execute(
+            sa.insert(principals).values(actor_id="migration-agent", status="ACTIVE")
+        )
+    try:
+        yield admin_engine, content_engine
+    finally:
+        await content_engine.dispose()
+        await admin_engine.dispose()
+
+
+async def _seed_matching_content(content_engine: AsyncEngine) -> ContentHeadSnapshot:
+    empty_manifest = "0831b9d1bb639c78b5ff0cd566da55ac701b6bc8c96a279f2e84265477fcf2a3"
+    async with content_engine.begin() as connection:
+        await connection.execute(
+            sa.insert(content_releases).values(id=EMPTY_HEAD, manifest_hash=empty_manifest)
+        )
+        await connection.execute(
+            sa.insert(content_release_head).values(singleton=1, release_id=EMPTY_HEAD)
+        )
+    candidate = replace(revision(), validation_state="VALIDATED")
+    publisher = OverlayPublisher(content_engine)
+    plan = await publisher.plan(candidate, EMPTY_HEAD)
+    publication = await publisher.publish(
+        candidate,
+        EMPTY_HEAD,
+        "seed",
+        planned_manifest_hash=plan.manifest_hash,
+    )
+    assert publication.manifest_hash == FIXTURE_MANIFEST
+    return ContentHeadSnapshot(publication.release_id, publication.manifest_hash)
+
+
+class _InspectingContentReader(ReadOnlyContentHeadReader):
+    transaction_read_only: str | None = None
+
+    async def _read_verified_head(self, connection: AsyncConnection) -> ContentHeadSnapshot:
+        self.transaction_read_only = await connection.scalar(sa.text("SHOW transaction_read_only"))
+        return await super()._read_verified_head(connection)
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_content_head_is_verified_inside_a_database_read_only_transaction(
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    _admin_engine, content_engine = pg_engines
+    expected = await _seed_matching_content(content_engine)
+    reader = _InspectingContentReader(content_engine)
+
+    actual = await reader.verified_head()
+
+    assert actual == expected
+    assert reader.transaction_read_only == "on"
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_apply_atomically_imports_only_authoring_rows_and_replays(
+    tmp_path: Path,
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    admin_engine, content_engine = pg_engines
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    expected_head = await _seed_matching_content(content_engine)
+    importer = GitAuthoringImporter(
+        compiler=CanonicalGitCompiler(FIXTURE_MODELS),
+        content_reader=ReadOnlyContentHeadReader(content_engine),
+        admin_importer=SqlAdminImporter(admin_engine),
+        ledger_client=_LedgerClient(),
+    )
+    async with content_engine.connect() as connection:
+        before_head = await connection.scalar(
+            sa.select(content_release_head.c.release_id).where(
+                content_release_head.c.singleton == 1
+            )
+        )
+
+    dry_run = await importer.import_pack(
+        data_dir,
+        platform_character_id=42,
+        actor="migration-agent",
+    )
+    async with admin_engine.connect() as connection:
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_projects)) == 0
+        )
+    applied = await importer.import_pack(
+        data_dir,
+        platform_character_id=42,
+        actor="migration-agent",
+        apply=True,
+    )
+    replayed = await importer.import_pack(
+        data_dir,
+        platform_character_id=42,
+        actor="migration-agent",
+        apply=True,
+    )
+
+    assert dry_run.mode == "DRY_RUN"
+    assert dry_run.project_id is None
+    assert dry_run.revision_id is None
+    assert applied.mode == "APPLIED"
+    assert applied.release_id == expected_head.release_id
+    assert applied.manifest_hash == FIXTURE_MANIFEST
+    assert applied.replayed is False
+    assert replayed == replace(applied, replayed=True)
+    async with admin_engine.connect() as connection:
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_projects)) == 1
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_documents))
+            == len(revision_documents()) + 1
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_revisions))
+            == 1
+        )
+        assert await connection.scalar(
+            sa.select(sa.func.count()).select_from(authoring_revision_documents)
+        ) == len(revision_documents())
+        assert await connection.scalar(sa.select(sa.func.count()).select_from(content_drafts)) == 0
+        stored_revision = (
+            (await connection.execute(sa.select(authoring_revisions))).mappings().one()
+        )
+        assert stored_revision["validation_state"] == "VALIDATED"
+        assert stored_revision["validation_report"]["characterUid"] == str(CHARACTER_UID)
+    async with content_engine.connect() as connection:
+        after_head = await connection.scalar(
+            sa.select(content_release_head.c.release_id).where(
+                content_release_head.c.singleton == 1
+            )
+        )
+    assert after_head == before_head
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_digest_mismatch_rolls_back_before_any_admin_row(
+    tmp_path: Path,
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    admin_engine, content_engine = pg_engines
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    expected_head = await _seed_matching_content(content_engine)
+    persona_path = data_dir / "personas" / "persona-r1.json"
+    persona = json.loads(persona_path.read_text(encoding="utf-8"))
+    persona["canon"]["facts"].append("RDS에는 없는 변경")
+    _write_json(persona_path, persona)
+    importer = GitAuthoringImporter(
+        compiler=CanonicalGitCompiler(FIXTURE_MODELS),
+        content_reader=ReadOnlyContentHeadReader(content_engine),
+        admin_importer=SqlAdminImporter(admin_engine),
+        ledger_client=_LedgerClient(),
+    )
+
+    with pytest.raises(ImportDigestMismatch):
+        await importer.import_pack(
+            data_dir,
+            platform_character_id=42,
+            actor="migration-agent",
+            apply=True,
+        )
+
+    async with admin_engine.connect() as connection:
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_projects)) == 0
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_documents))
+            == 0
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_revisions))
+            == 0
+        )
+    assert await OverlayPublisher(content_engine).current_head() == expected_head.release_id
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_content_verification_failure_prevents_all_admin_rows(
+    tmp_path: Path,
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    admin_engine, content_engine = pg_engines
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    await _seed_matching_content(content_engine)
+    async with content_engine.begin() as connection:
+        await connection.execute(sa.update(character_versions).values(persona={"tampered": True}))
+    importer = GitAuthoringImporter(
+        compiler=CanonicalGitCompiler(FIXTURE_MODELS),
+        content_reader=ReadOnlyContentHeadReader(content_engine),
+        admin_importer=SqlAdminImporter(admin_engine),
+        ledger_client=_LedgerClient(),
+    )
+
+    with pytest.raises(ImportContentVerificationFailed):
+        await importer.import_pack(
+            data_dir,
+            platform_character_id=42,
+            actor="migration-agent",
+            apply=True,
+        )
+
+    async with admin_engine.connect() as connection:
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_projects)) == 0
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_documents))
+            == 0
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_revisions))
+            == 0
+        )
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_conflicting_existing_project_fails_without_partial_import(
+    tmp_path: Path,
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    admin_engine, content_engine = pg_engines
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    await _seed_matching_content(content_engine)
+    async with admin_engine.begin() as connection:
+        await connection.execute(
+            sa.insert(authoring_projects).values(
+                id="project-preexisting",
+                platform_character_id=42,
+                character_uid=CHARACTER_UID,
+                state="ACTIVE",
+                workspace_version=1,
+                created_by="migration-agent",
+            )
+        )
+    importer = GitAuthoringImporter(
+        compiler=CanonicalGitCompiler(FIXTURE_MODELS),
+        content_reader=ReadOnlyContentHeadReader(content_engine),
+        admin_importer=SqlAdminImporter(admin_engine),
+        ledger_client=_LedgerClient(),
+    )
+
+    with pytest.raises(ImportAdminConflict):
+        await importer.import_pack(
+            data_dir,
+            platform_character_id=42,
+            actor="migration-agent",
+            apply=True,
+        )
+
+    async with admin_engine.connect() as connection:
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_projects)) == 1
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_documents))
+            == 0
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_revisions))
+            == 0
+        )
