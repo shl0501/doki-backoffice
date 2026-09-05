@@ -216,6 +216,8 @@ def build_revision(
         scope = _calculate_scope(
             provisional,
             ledger,
+            current=snapshot,
+            previous=previous_documents,
             all_chapter_uids=_all_chapter_uids(snapshot),
         )
         _ensure_requested_scope(intent, target_key, scope)
@@ -277,7 +279,13 @@ def calculate_scope(
     changes = _diff_documents(current, previous)
     if not changes:
         raise AuthoringNoChanges()
-    return _calculate_scope(changes, None, all_chapter_uids=_all_chapter_uids(current))
+    return _calculate_scope(
+        changes,
+        None,
+        current=current,
+        previous=previous,
+        all_chapter_uids=_all_chapter_uids(current),
+    )
 
 
 def snapshot_digest(documents: tuple[RevisionDocument, ...]) -> str:
@@ -394,15 +402,30 @@ def _calculate_scope(
     changes: tuple[DocumentDigestDiff, ...],
     ledger: AuthoringLedger | None,
     *,
+    current: tuple[RevisionDocument, ...],
+    previous: tuple[RevisionDocument, ...] | None,
     all_chapter_uids: tuple[uuid.UUID, ...],
 ) -> ChangeScope:
     keys = tuple(change.key for change in changes)
     character_changed = PERSONA_KEY in keys
-    quest_changed = QUEST_KEY in keys
     chapter_uids = tuple(
         sorted(
             {_chapter_uid(key) for key in keys if key.document_type in CHAPTER_DOCUMENT_TYPES},
             key=str,
+        )
+    )
+    quest_changed = QUEST_KEY in keys and not (
+        _is_persona_reference_sync(
+            current,
+            previous,
+            character_changed=character_changed,
+            chapter_uids=chapter_uids,
+        )
+        or _is_chapter_reference_sync(
+            current,
+            previous,
+            character_changed=character_changed,
+            chapter_uids=chapter_uids,
         )
     )
     if character_changed and (quest_changed or chapter_uids):
@@ -411,7 +434,7 @@ def _calculate_scope(
         kind = ChangeType.CHARACTER_REVISION
     elif quest_changed or len(chapter_uids) > 1:
         kind = ChangeType.QUEST_REVISION
-        if quest_changed and not chapter_uids:
+        if quest_changed:
             chapter_uids = (
                 _sorted_uids(slot.chapter_uid for slot in ledger.chapter_slots)
                 if ledger is not None
@@ -422,6 +445,149 @@ def _calculate_scope(
     else:
         raise AuthoringDocumentInvalid("revision", "changeType")
     return ChangeScope(kind, character_changed, chapter_uids, quest_changed)
+
+
+def _is_persona_reference_sync(
+    current: tuple[RevisionDocument, ...],
+    previous: tuple[RevisionDocument, ...] | None,
+    *,
+    character_changed: bool,
+    chapter_uids: tuple[uuid.UUID, ...],
+) -> bool:
+    if not character_changed or chapter_uids or previous is None:
+        return False
+    current_by_key = {document.key: document.body for document in current}
+    previous_by_key = {document.key: document.body for document in previous}
+    try:
+        current_quest = current_by_key[QUEST_KEY]
+        previous_quest = previous_by_key[QUEST_KEY]
+        current_persona = current_by_key[PERSONA_KEY]
+        previous_persona = previous_by_key[PERSONA_KEY]
+    except KeyError:
+        return False
+    current_reference = current_quest.get("personaRevision")
+    previous_reference = previous_quest.get("personaRevision")
+    if (
+        not isinstance(current_reference, str)
+        or not isinstance(previous_reference, str)
+        or current_reference == previous_reference
+        or _revision_reference(current_persona, "revision", "personaRevision")
+        != current_reference
+        or _revision_reference(previous_persona, "revision", "personaRevision")
+        != previous_reference
+    ):
+        return False
+    reference_only_quest = deepcopy(previous_quest)
+    reference_only_quest["personaRevision"] = current_reference
+    return _same_json_value(reference_only_quest, current_quest)
+
+
+def _is_chapter_reference_sync(
+    current: tuple[RevisionDocument, ...],
+    previous: tuple[RevisionDocument, ...] | None,
+    *,
+    character_changed: bool,
+    chapter_uids: tuple[uuid.UUID, ...],
+) -> bool:
+    if character_changed or len(chapter_uids) != 1 or previous is None:
+        return False
+    current_by_key = {document.key: document.body for document in current}
+    previous_by_key = {document.key: document.body for document in previous}
+    try:
+        current_quest = current_by_key[QUEST_KEY]
+        previous_quest = previous_by_key[QUEST_KEY]
+    except KeyError:
+        return False
+    if not _same_json_value(
+        {key: value for key, value in current_quest.items() if key != "chapters"},
+        {key: value for key, value in previous_quest.items() if key != "chapters"},
+    ):
+        return False
+    current_bindings = current_quest.get("chapters")
+    previous_bindings = previous_quest.get("chapters")
+    if (
+        not isinstance(current_bindings, list)
+        or not isinstance(previous_bindings, list)
+        or len(current_bindings) != len(previous_bindings)
+    ):
+        return False
+
+    target_uid = chapter_uids[0]
+    changed_reference = False
+    reference_documents = {
+        "chapterRevision": ("CHAPTER_DEFINITION", ("chapterRevision", "revision")),
+        "profileRevision": ("RELATIONSHIP_PROFILE", ("revision", "profileRevision")),
+    }
+    for current_binding, previous_binding in zip(
+        current_bindings, previous_bindings, strict=True
+    ):
+        if not isinstance(current_binding, dict) or not isinstance(previous_binding, dict):
+            return False
+        if not _same_json_value(
+            {
+                key: value
+                for key, value in current_binding.items()
+                if key not in reference_documents
+            },
+            {
+                key: value
+                for key, value in previous_binding.items()
+                if key not in reference_documents
+            },
+        ):
+            return False
+        binding_uid = current_binding.get("chapterUid")
+        for field, (document_type, revision_fields) in reference_documents.items():
+            current_reference = current_binding.get(field)
+            previous_reference = previous_binding.get(field)
+            if current_reference == previous_reference:
+                continue
+            if (
+                binding_uid != str(target_uid)
+                or not isinstance(current_reference, str)
+                or not isinstance(previous_reference, str)
+            ):
+                return False
+            document_key = DocumentKey(document_type, str(target_uid))
+            current_document = current_by_key.get(document_key)
+            previous_document = previous_by_key.get(document_key)
+            if (
+                current_document is None
+                or previous_document is None
+                or _revision_reference(current_document, *revision_fields) != current_reference
+                or _revision_reference(previous_document, *revision_fields)
+                != previous_reference
+            ):
+                return False
+            changed_reference = True
+    return changed_reference
+
+
+def _revision_reference(body: dict[str, Any], *fields: str) -> str | None:
+    for field in fields:
+        value = body.get(field)
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
+def _same_json_value(left: object, right: object) -> bool:
+    try:
+        return json.dumps(
+            left,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ) == json.dumps(
+            right,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+    except (TypeError, ValueError):
+        return False
 
 
 def _ensure_requested_scope(intent: ChangeType, target_key: str | None, scope: ChangeScope) -> None:

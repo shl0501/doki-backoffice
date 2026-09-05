@@ -53,6 +53,39 @@ implicitly activate or synchronize platform state.
 | Immutable revisions and releases | Authoring revisions are full snapshots with canonical digests. Content publication plans and writes a complete overlay release and never edits an existing version. Existing revision, validation, publisher, promotion, and release-rehearsal suites remain authoritative. |
 | Crash recovery | A promotion claim durably pins its authoring revision and planned manifest before content writes. Reconcile inspects the expected head and successor set, resumes or finalizes the one valid outcome, and rejects ambiguity. Existing `tests/test_promotion_reconcile.py` PostgreSQL cases cover the crash windows. |
 
+## Reference-only partial revision contract
+
+The revision service classifies the canonical before/after snapshots; the caller's
+requested `changeType` never overrides the observed change. A partial update may
+change the `QUEST/main` document without becoming a semantic Quest edit only in
+these two cases:
+
+- A `PERSONA/character` revision changes and the only Quest delta is
+  `personaRevision`, with both the old and new references matching their Persona
+  documents. Request `CHARACTER_REVISION` with a null `targetKey`.
+- Documents owned by exactly one chapter UID change and the only Quest deltas are
+  that chapter binding's `chapterRevision` and/or `profileRevision`, with both old
+  and new references matching the corresponding chapter definition or relationship
+  profile. Request `CHAPTER_REVISION` with that UID as `targetKey`.
+
+Reference synchronization is excluded only from semantic scope calculation. The
+immutable revision and diff still retain the changed Quest document and its full
+before/after SHA-256 values, and canonical validation still checks the complete
+Persona v5 / Quest v4 / chapter closure. Asset, prompt-bundle, and generation-profile
+updates stay chapter-owned; their referenced revision IDs must be advanced through
+the chapter definition and generation profile exactly as canonical validation
+requires. Reusing an aggregate source revision with a different compiled payload
+continues to fail with an immutable-version conflict.
+
+Any other Quest delta—including `questRevision`, display fields, chapter binding
+membership/order, an unrelated binding field, or synchronized changes spanning
+multiple chapters—is `QUEST_REVISION` impact and requires Quest-level evidence. A
+substantive Quest change scopes every current chapter because `questRevision`
+participates in compiled aggregate identity. A Persona change mixed with any
+chapter change or any non-reference Quest delta is rejected explicitly instead of
+being widened or hidden. These rules are the executable partial-update contract for
+the Task 12 onboarding and API examples.
+
 ## Non-HTTP repository operations
 
 The chat repository still owns Alembic migrations and the canonical content

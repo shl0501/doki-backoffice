@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import uuid
@@ -24,10 +25,20 @@ from app.domain.authoring import (
 from app.services.revisions import (
     AuthoringNoChanges,
     AuthoringRevision,
+    ChangeScope,
     ChangeType,
     CharacterPackInvalid,
+    RevisionDocument,
     RevisionService,
+    build_revision,
+    calculate_diff,
+    calculate_scope,
 )
+from app.services.validation import validate_snapshot
+from tests.test_pack_validation import CHAPTER_UIDS as VALID_CHAPTER_UIDS
+from tests.test_pack_validation import CHARACTER_UID as VALID_CHARACTER_UID
+from tests.test_pack_validation import ledger as valid_ledger
+from tests.test_pack_validation import revision_documents as valid_revision_documents
 
 AUTHOR = AdminPrincipal("author-1", frozenset({"AUTHOR"}))
 CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
@@ -110,6 +121,55 @@ def expected_body_digest(value: str) -> str:
         {"value": value}, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def revision_document(item: RevisionDocument, body: dict) -> RevisionDocument:
+    canonical = json.dumps(
+        body, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+    return RevisionDocument(
+        item.key,
+        body,
+        hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+    )
+
+
+def workspace_documents(
+    documents: tuple[RevisionDocument, ...] | list[RevisionDocument],
+) -> tuple[AuthoringDocument, ...]:
+    return tuple(
+        AuthoringDocument("project-1", item.key, item.body, item.body_sha256)
+        for item in documents
+    )
+
+
+def valid_project() -> AuthoringProject:
+    authoritative = valid_ledger()
+    return AuthoringProject(
+        "project-1",
+        authoritative.platform_character_id,
+        VALID_CHARACTER_UID,
+        "ACTIVE",
+        1,
+        None,
+        AUTHOR.actor_id,
+        authoritative,
+    )
+
+
+def valid_initial_revision(*, revision_id: str = "revision-valid-base") -> AuthoringRevision:
+    authoritative = valid_ledger()
+    return build_revision(
+        project=valid_project(),
+        documents=workspace_documents(valid_revision_documents()),
+        previous_revision=None,
+        intent=ChangeType.INITIAL_CHARACTER,
+        target_key=None,
+        ledger=authoritative,
+        created_by=AUTHOR.actor_id,
+        revision_number=1,
+        revision_id=revision_id,
+    )
 
 
 def complete_documents() -> tuple[AuthoringDocument, ...]:
@@ -286,6 +346,265 @@ async def test_character_revision_matches_persona_only_change():
     assert revision.scope.character_changed is True
     assert revision.scope.chapter_uids == ()
     assert revision.scope.quest_changed is False
+
+
+def test_matching_persona_reference_sync_is_a_character_revision():
+    previous = valid_revision_documents()
+    current = []
+    for item in previous:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("PERSONA", "character"):
+            body["revision"] = "persona-r2"
+            body["canon"]["facts"].append("새 장편을 준비한다")
+        elif item.key == DocumentKey("QUEST", "main"):
+            body["personaRevision"] = "persona-r2"
+        current.append(revision_document(item, body))
+
+    scope = calculate_scope(
+        tuple(current),
+        previous,
+        change_type=ChangeType.QUEST_REVISION,
+    )
+    diff = calculate_diff(tuple(current), previous, scope)
+
+    assert scope == ChangeScope(ChangeType.CHARACTER_REVISION, True, (), False)
+    assert diff.changed == (
+        DocumentKey("PERSONA", "character"),
+        DocumentKey("QUEST", "main"),
+    )
+    assert all(
+        item.before_sha256 is not None
+        and item.after_sha256 is not None
+        and item.before_sha256 != item.after_sha256
+        for item in diff.digest_changes
+    )
+
+
+def test_matching_chapter_reference_sync_is_a_single_chapter_revision():
+    previous = valid_revision_documents()
+    target_uid = VALID_CHAPTER_UIDS[0]
+    current = []
+    for item in previous:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("QUEST", "main"):
+            body["chapters"][0]["chapterRevision"] = "chapter-1-r2"
+        elif item.key == DocumentKey("CHAPTER_DEFINITION", str(target_uid)):
+            body["chapterRevision"] = "chapter-1-r2"
+            body["display"]["title"] = "챕터 1 개정"
+        current.append(revision_document(item, body))
+
+    scope = calculate_scope(
+        tuple(current),
+        previous,
+        change_type=ChangeType.QUEST_REVISION,
+    )
+
+    assert scope == ChangeScope(
+        ChangeType.CHAPTER_REVISION,
+        False,
+        (target_uid,),
+        False,
+    )
+
+
+def test_matching_profile_reference_sync_creates_a_valid_chapter_revision():
+    authoritative = valid_ledger()
+    project = valid_project()
+    initial = valid_initial_revision(revision_id="revision-profile-base")
+    target_uid = VALID_CHAPTER_UIDS[0]
+    current = []
+    for item in initial.documents:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("QUEST", "main"):
+            body["chapters"][0]["profileRevision"] = "profile-1-r2"
+        elif item.key == DocumentKey("RELATIONSHIP_PROFILE", str(target_uid)):
+            body["revision"] = "profile-1-r2"
+            body["entryPosture"].append("조금 더 편안하게 인사한다")
+        current.append(revision_document(item, body))
+
+    candidate = build_revision(
+        project=project,
+        documents=workspace_documents(current),
+        previous_revision=initial,
+        intent=ChangeType.CHAPTER_REVISION,
+        target_key=str(target_uid),
+        ledger=authoritative,
+        created_by=AUTHOR.actor_id,
+        revision_number=2,
+        revision_id="revision-profile-r2",
+    )
+    report = validate_snapshot(candidate, authoritative)
+
+    assert report.character_uid == VALID_CHARACTER_UID
+    assert candidate.scope == ChangeScope(
+        ChangeType.CHAPTER_REVISION,
+        False,
+        (target_uid,),
+        False,
+    )
+
+
+@pytest.mark.asyncio
+async def test_loaded_persona_reference_sync_reconstructs_character_scope():
+    authoritative = valid_ledger()
+    project = valid_project()
+    initial = valid_initial_revision(revision_id="revision-persona-base")
+    current = []
+    for item in initial.documents:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("PERSONA", "character"):
+            body["revision"] = "persona-r2"
+            body["canon"]["facts"].append("새 장편을 준비한다")
+        elif item.key == DocumentKey("QUEST", "main"):
+            body["personaRevision"] = "persona-r2"
+        current.append(revision_document(item, body))
+    candidate = build_revision(
+        project=project,
+        documents=workspace_documents(current),
+        previous_revision=initial,
+        intent=ChangeType.CHARACTER_REVISION,
+        target_key=None,
+        ledger=authoritative,
+        created_by=AUTHOR.actor_id,
+        revision_number=2,
+        revision_id="revision-persona-r2",
+    )
+    report = validate_snapshot(candidate, authoritative)
+    candidate = replace(
+        candidate,
+        validation_state="VALIDATED",
+        validation_report=report.to_dict(),
+    )
+
+    loaded = await load_persisted_revision(candidate, initial)
+
+    assert loaded.scope == ChangeScope(ChangeType.CHARACTER_REVISION, True, (), False)
+
+
+def test_changed_quest_revision_requires_full_dependency_publication():
+    previous = valid_revision_documents()
+    target_uid = VALID_CHAPTER_UIDS[0]
+    current = []
+    for item in previous:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("QUEST", "main"):
+            body["questRevision"] = "quest-r2"
+            body["chapters"][0]["chapterRevision"] = "chapter-1-r2"
+        elif item.key == DocumentKey("CHAPTER_DEFINITION", str(target_uid)):
+            body["chapterRevision"] = "chapter-1-r2"
+            body["display"]["title"] = "퀘스트와 함께 개정"
+        current.append(revision_document(item, body))
+
+    scope = calculate_scope(
+        tuple(current),
+        previous,
+        change_type=ChangeType.CHAPTER_REVISION,
+    )
+
+    assert scope == ChangeScope(
+        ChangeType.QUEST_REVISION,
+        False,
+        VALID_CHAPTER_UIDS,
+        True,
+    )
+
+
+def test_persona_reference_sync_does_not_hide_other_quest_changes():
+    previous = valid_revision_documents()
+    current = []
+    for item in previous:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("PERSONA", "character"):
+            body["revision"] = "persona-r2"
+        elif item.key == DocumentKey("QUEST", "main"):
+            body["personaRevision"] = "persona-r2"
+            body["display"]["tagline"] = "퀘스트 본문도 바뀌었다"
+        current.append(revision_document(item, body))
+
+    with pytest.raises(AuthoringDocumentInvalid) as exc_info:
+        calculate_scope(
+            tuple(current),
+            previous,
+            change_type=ChangeType.CHARACTER_REVISION,
+        )
+
+    assert exc_info.value.details == {"document": "revision", "field": "changeType"}
+
+
+def test_persona_reference_sync_does_not_hide_json_type_changes():
+    previous = valid_revision_documents()
+    current = []
+    for item in previous:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("PERSONA", "character"):
+            body["revision"] = "persona-r2"
+        elif item.key == DocumentKey("QUEST", "main"):
+            body["personaRevision"] = "persona-r2"
+            body["display"]["order"] = True
+        current.append(revision_document(item, body))
+
+    with pytest.raises(AuthoringDocumentInvalid):
+        calculate_scope(
+            tuple(current),
+            previous,
+            change_type=ChangeType.CHARACTER_REVISION,
+        )
+
+
+def test_chapter_membership_order_change_remains_a_quest_revision():
+    previous = valid_revision_documents()
+    current = []
+    for item in previous:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("QUEST", "main"):
+            body["chapters"][0], body["chapters"][1] = (
+                body["chapters"][1],
+                body["chapters"][0],
+            )
+        current.append(revision_document(item, body))
+
+    scope = calculate_scope(
+        tuple(current),
+        previous,
+        change_type=ChangeType.CHAPTER_REVISION,
+    )
+
+    assert scope == ChangeScope(
+        ChangeType.QUEST_REVISION,
+        False,
+        VALID_CHAPTER_UIDS,
+        True,
+    )
+
+
+def test_two_chapter_reference_updates_require_quest_level_impact():
+    previous = valid_revision_documents()
+    changed_uids = VALID_CHAPTER_UIDS[:2]
+    current = []
+    for item in previous:
+        body = copy.deepcopy(item.body)
+        if item.key == DocumentKey("QUEST", "main"):
+            for index in range(2):
+                body["chapters"][index]["chapterRevision"] = f"chapter-{index + 1}-r2"
+        elif item.key.document_type == "CHAPTER_DEFINITION" and uuid.UUID(
+            item.key.document_key
+        ) in changed_uids:
+            index = changed_uids.index(uuid.UUID(item.key.document_key)) + 1
+            body["chapterRevision"] = f"chapter-{index}-r2"
+        current.append(revision_document(item, body))
+
+    scope = calculate_scope(
+        tuple(current),
+        previous,
+        change_type=ChangeType.CHAPTER_REVISION,
+    )
+
+    assert scope == ChangeScope(
+        ChangeType.QUEST_REVISION,
+        False,
+        VALID_CHAPTER_UIDS,
+        True,
+    )
 
 
 @pytest.mark.asyncio

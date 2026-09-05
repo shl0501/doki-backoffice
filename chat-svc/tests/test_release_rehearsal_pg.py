@@ -24,13 +24,18 @@ from app.db.schema import (
     release_chapters,
     release_characters,
 )
-from app.domain.authoring import AuthoringLedger, ChapterSlot, DocumentKey
+from app.domain.authoring import (
+    AuthoringDocument,
+    AuthoringLedger,
+    AuthoringProject,
+    ChapterSlot,
+    DocumentKey,
+)
 from app.services.revisions import (
     AuthoringRevision,
-    ChangeScope,
     ChangeType,
     RevisionDocument,
-    snapshot_digest,
+    build_revision,
 )
 from app.services.validation import canonical_digest, validate_snapshot
 from tests.pg_safety import require_destructive_test_database
@@ -40,7 +45,7 @@ from tests.test_pack_validation import (
     document,
     generation_profile_body,
     ledger,
-    revision,
+    revision_documents,
     split_bundle_body,
 )
 
@@ -82,9 +87,61 @@ def _validated(candidate: AuthoringRevision, current_ledger: AuthoringLedger) ->
     )
 
 
+def _project(current_ledger: AuthoringLedger) -> AuthoringProject:
+    return AuthoringProject(
+        "project-1",
+        current_ledger.platform_character_id,
+        current_ledger.character_uid,
+        "ACTIVE",
+        1,
+        None,
+        "rehearsal-author",
+        current_ledger,
+    )
+
+
+def _workspace_documents(
+    documents: tuple[RevisionDocument, ...],
+) -> tuple[AuthoringDocument, ...]:
+    return tuple(
+        AuthoringDocument("project-1", item.key, item.body, item.body_sha256)
+        for item in documents
+    )
+
+
+def _created_revision(
+    *,
+    revision_id: str,
+    documents: tuple[RevisionDocument, ...],
+    current_ledger: AuthoringLedger,
+    intent: ChangeType,
+    target_key: str | None,
+    previous: AuthoringRevision | None,
+) -> AuthoringRevision:
+    return build_revision(
+        project=_project(current_ledger),
+        documents=_workspace_documents(documents),
+        previous_revision=previous,
+        intent=intent,
+        target_key=target_key,
+        ledger=current_ledger,
+        created_by="rehearsal-author",
+        revision_number=1 if previous is None else previous.revision_number + 1,
+        revision_id=revision_id,
+    )
+
+
 def _initial_revision() -> AuthoringRevision:
-    candidate = revision()
-    return _validated(candidate, ledger())
+    current_ledger = ledger()
+    candidate = _created_revision(
+        revision_id="revision-1",
+        documents=revision_documents(),
+        current_ledger=current_ledger,
+        intent=ChangeType.INITIAL_CHARACTER,
+        target_key=None,
+        previous=None,
+    )
+    return _validated(candidate, current_ledger)
 
 
 def _persona_only_revision(initial: AuthoringRevision) -> tuple[AuthoringRevision, AuthoringLedger]:
@@ -98,21 +155,15 @@ def _persona_only_revision(initial: AuthoringRevision) -> tuple[AuthoringRevisio
             body["personaRevision"] = "persona-r2"
         documents.append(_rehash(item, body))
     snapshot = tuple(documents)
-    candidate = AuthoringRevision(
-        id="revision-persona-r2",
-        project_id=initial.project_id,
-        revision_number=2,
-        previous_revision_id=initial.id,
-        change_type=ChangeType.CHARACTER_REVISION,
-        target_key=None,
-        snapshot_digest=snapshot_digest(snapshot),
-        validation_state="PENDING",
-        validation_report=None,
-        created_by="rehearsal-author",
-        documents=snapshot,
-        scope=ChangeScope(ChangeType.CHARACTER_REVISION, True, (), False),
-    )
     current_ledger = ledger()
+    candidate = _created_revision(
+        revision_id="revision-persona-r2",
+        documents=snapshot,
+        current_ledger=current_ledger,
+        intent=ChangeType.CHARACTER_REVISION,
+        target_key=None,
+        previous=initial,
+    )
     return _validated(candidate, current_ledger), current_ledger
 
 
@@ -128,21 +179,15 @@ def _chapter_only_revision(initial: AuthoringRevision) -> tuple[AuthoringRevisio
             body["display"]["title"] = "챕터 1 리허설 개정"
         documents.append(_rehash(item, body))
     snapshot = tuple(documents)
-    candidate = AuthoringRevision(
-        id="revision-chapter-1-r2",
-        project_id=initial.project_id,
-        revision_number=2,
-        previous_revision_id=initial.id,
-        change_type=ChangeType.CHAPTER_REVISION,
-        target_key=str(target_uid),
-        snapshot_digest=snapshot_digest(snapshot),
-        validation_state="PENDING",
-        validation_report=None,
-        created_by="rehearsal-author",
-        documents=snapshot,
-        scope=ChangeScope(ChangeType.CHAPTER_REVISION, False, (target_uid,), False),
-    )
     current_ledger = ledger()
+    candidate = _created_revision(
+        revision_id="revision-chapter-1-r2",
+        documents=snapshot,
+        current_ledger=current_ledger,
+        intent=ChangeType.CHAPTER_REVISION,
+        target_key=str(target_uid),
+        previous=initial,
+    )
     return _validated(candidate, current_ledger), current_ledger
 
 
@@ -245,24 +290,13 @@ def _free_chat_addition_revision(
             ChapterSlot(5, SECOND_FREE_CHAT_UID, "FREE_CHAT", "DATING", None, "free-two"),
         ),
     )
-    candidate = AuthoringRevision(
-        id="revision-free-chat-r2",
-        project_id=initial.project_id,
-        revision_number=2,
-        previous_revision_id=initial.id,
-        change_type=ChangeType.QUEST_REVISION,
-        target_key="main",
-        snapshot_digest=snapshot_digest(snapshot),
-        validation_state="PENDING",
-        validation_report=None,
-        created_by="rehearsal-author",
+    candidate = _created_revision(
+        revision_id="revision-free-chat-r2",
         documents=snapshot,
-        scope=ChangeScope(
-            ChangeType.QUEST_REVISION,
-            False,
-            (*CHAPTER_UIDS, SECOND_FREE_CHAT_UID),
-            True,
-        ),
+        current_ledger=current_ledger,
+        intent=ChangeType.QUEST_REVISION,
+        target_key="main",
+        previous=initial,
     )
     return _validated(candidate, current_ledger), current_ledger
 
