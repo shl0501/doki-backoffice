@@ -13,8 +13,8 @@ from app.main import create_app
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
-        admin_database_url="postgresql+asyncpg://admin:password@localhost/admin",
-        content_database_url="postgresql+asyncpg://content:password@localhost/content",
+        admin_database_url="postgresql+asyncpg://rqc_admin:password@localhost/rqc",
+        content_database_url="postgresql+asyncpg://rqc_content:password@localhost/rqc",
         content_environment="staging",
         api_svc_base_url="http://api-svc:8000",
         api_svc_admin_token="internal-token",
@@ -89,11 +89,86 @@ def test_production_rejects_unsafe_settings(settings: Settings, override: dict, 
 def test_content_environment_is_required_and_cannot_silently_default():
     with pytest.raises(ValidationError, match="content_environment"):
         Settings(
-            admin_database_url="postgresql+asyncpg://admin:password@localhost/admin",
-            content_database_url="postgresql+asyncpg://content:password@localhost/content",
+            admin_database_url="postgresql+asyncpg://rqc_admin:password@localhost/rqc",
+            content_database_url="postgresql+asyncpg://rqc_content:password@localhost/rqc",
             api_svc_base_url="http://api-svc:8000",
             api_svc_admin_token="internal-token",
         )
+
+
+@pytest.mark.parametrize(
+    "content_database_url",
+    [
+        # Identical URL.
+        "postgresql+asyncpg://rqc_admin:admin-super-secret-review@chat-db:5432/rqc",
+        # Same role hidden behind a different password.
+        "postgresql+asyncpg://rqc_admin:content-super-secret-review@chat-db:5432/rqc",
+        # Correct role pointed at a different database.
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/other",
+        # Correct role pointed at a different host or port.
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@other-db:5432/rqc",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5433/rqc",
+        # The right username on a different database family is still unsafe.
+        "mysql+pymysql://rqc_content:content-super-secret-review@chat-db:5432/rqc",
+    ],
+)
+def test_database_urls_reject_role_aliases_and_different_targets_without_secret_leaks(
+    content_database_url: str,
+) -> None:
+    with pytest.raises(ValidationError) as raised:
+        Settings(
+            debug=False,
+            admin_database_url=(
+                "postgresql+asyncpg://rqc_admin:admin-super-secret-review@chat-db:5432/rqc"
+            ),
+            content_database_url=content_database_url,
+            content_environment="production",
+            api_svc_base_url="http://api-svc:8000",
+            api_svc_admin_token="internal-token",
+            jwt_secret="x" * 32,
+            allowed_hosts="chat-admin.example.com",
+        )
+
+    rendered = str(raised.value)
+    assert "DATABASE_URL" in rendered
+    assert "admin-super-secret-review" not in rendered
+    assert "content-super-secret-review" not in rendered
+
+
+def test_database_urls_normalize_postgres_host_and_default_port() -> None:
+    settings = Settings(
+        debug=False,
+        admin_database_url=("postgresql+asyncpg://rqc_admin:admin-secret@CHAT-DB./rqc"),
+        content_database_url=("postgresql+asyncpg://rqc_content:content-secret@chat-db:5432/rqc"),
+        content_environment="production",
+        api_svc_base_url="http://api-svc:8000",
+        api_svc_admin_token="internal-token",
+        jwt_secret="x" * 32,
+        allowed_hosts="chat-admin.example.com",
+    )
+
+    assert settings.admin_database_url.endswith("@CHAT-DB./rqc")
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"admin_database_url": "postgresql+asyncpg://author:secret@chat-db:5432/rqc"},
+        {"content_database_url": "postgresql+asyncpg://publisher:secret@chat-db:5432/rqc"},
+    ],
+)
+def test_database_urls_require_the_binding_role_identities(override: dict[str, str]) -> None:
+    values = {
+        "admin_database_url": "postgresql+asyncpg://rqc_admin:secret@chat-db:5432/rqc",
+        "content_database_url": "postgresql+asyncpg://rqc_content:secret@chat-db:5432/rqc",
+        "content_environment": "production",
+        "api_svc_base_url": "http://api-svc:8000",
+        "api_svc_admin_token": "internal-token",
+    }
+    values.update(override)
+
+    with pytest.raises(ValidationError, match="distinct rqc_admin and rqc_content roles"):
+        Settings(**values)
 
 
 @pytest.mark.asyncio

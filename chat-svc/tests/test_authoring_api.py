@@ -117,8 +117,8 @@ class FakeService:
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
-        admin_database_url="postgresql+asyncpg://admin:password@localhost/admin",
-        content_database_url="postgresql+asyncpg://content:password@localhost/content",
+        admin_database_url="postgresql+asyncpg://rqc_admin:password@localhost/rqc",
+        content_database_url="postgresql+asyncpg://rqc_content:password@localhost/rqc",
         content_environment="staging",
         api_svc_base_url="http://api-svc:8000",
         api_svc_admin_token="internal-token",

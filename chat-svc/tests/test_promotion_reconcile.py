@@ -457,8 +457,8 @@ async def test_reconcile_route_rejects_wrong_pool_before_content_with_real_repos
         clock=lambda: NOW,
     )
     settings = Settings(
-        admin_database_url="postgresql+asyncpg://admin",
-        content_database_url="postgresql+asyncpg://content",
+        admin_database_url="postgresql+asyncpg://rqc_admin:password@localhost/rqc",
+        content_database_url="postgresql+asyncpg://rqc_content:password@localhost/rqc",
         content_environment="staging",
         api_svc_base_url="https://api.internal",
         api_svc_admin_token="secret",

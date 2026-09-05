@@ -80,12 +80,16 @@ def test_deployment_requires_separate_writer_urls_and_trusted_runtime_settings()
 
 def test_rendered_deployment_preserves_credentials_and_has_a_healthcheck() -> None:
     service = _render_compose()["services"]["chat-authoring-api"]
+    admin = make_url(service["environment"]["ADMIN_DATABASE_URL"])
+    content = make_url(service["environment"]["CONTENT_DATABASE_URL"])
 
-    assert service["environment"]["ADMIN_DATABASE_URL"].startswith(
-        "postgresql+asyncpg://rqc_admin:"
-    )
-    assert service["environment"]["CONTENT_DATABASE_URL"].startswith(
-        "postgresql+asyncpg://rqc_content:"
+    assert admin.username == "rqc_admin"
+    assert content.username == "rqc_content"
+    assert (admin.get_backend_name(), admin.host, admin.port, admin.database) == (
+        content.get_backend_name(),
+        content.host,
+        content.port,
+        content.database,
     )
     assert service["environment"]["EXPECTED_ALEMBIC_REVISION"] == ("0004_authoring_workspace")
     assert service["healthcheck"]["test"] == [
