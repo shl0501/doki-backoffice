@@ -13,6 +13,14 @@ from app.domain.authoring import (
     AuthoringProject,
     WorkspaceMutation,
 )
+from app.services.revisions import (
+    AuthoringRevision,
+    ChangeScope,
+    ChangeType,
+    DocumentDigestDiff,
+    RevisionDiff,
+    RevisionDocument,
+)
 
 
 class AuthoringWireModel(BaseModel):
@@ -123,14 +131,125 @@ class WorkspaceMutationResponse(AuthoringWireModel):
         return cls.model_validate(mutation)
 
 
+class CreateRevisionBody(AuthoringWireModel):
+    change_type: ChangeType = Field(alias="changeType")
+    target_key: str | None = Field(alias="targetKey", default=None, min_length=1, max_length=200)
+
+
+class ChangeScopeResponse(AuthoringWireModel):
+    kind: ChangeType
+    character_changed: bool = Field(serialization_alias="characterChanged")
+    chapter_uids: list[uuid.UUID] = Field(serialization_alias="chapterUids")
+    quest_changed: bool = Field(serialization_alias="questChanged")
+
+    @classmethod
+    def from_domain(cls, scope: ChangeScope) -> ChangeScopeResponse:
+        return cls.model_validate(scope)
+
+
+class RevisionDocumentDigestResponse(AuthoringWireModel):
+    document_type: str = Field(serialization_alias="documentType")
+    document_key: str = Field(serialization_alias="documentKey")
+    body_sha256: str = Field(serialization_alias="bodySha256")
+
+    @classmethod
+    def from_domain(cls, document: RevisionDocument) -> RevisionDocumentDigestResponse:
+        return cls(
+            document_type=document.key.document_type,
+            document_key=document.key.document_key,
+            body_sha256=document.body_sha256,
+        )
+
+
+class AuthoringRevisionResponse(AuthoringWireModel):
+    id: str
+    project_id: str = Field(serialization_alias="projectId")
+    revision_number: int = Field(serialization_alias="revisionNumber")
+    previous_revision_id: str | None = Field(serialization_alias="previousRevisionId")
+    change_type: ChangeType = Field(serialization_alias="changeType")
+    target_key: str | None = Field(serialization_alias="targetKey")
+    snapshot_digest: str = Field(serialization_alias="snapshotDigest")
+    validation_state: str = Field(serialization_alias="validationState")
+    validation_report: dict[str, Any] | None = Field(serialization_alias="validationReport")
+    created_by: str = Field(serialization_alias="createdBy")
+    documents: list[RevisionDocumentDigestResponse]
+    scope: ChangeScopeResponse
+
+    @classmethod
+    def from_domain(cls, revision: AuthoringRevision) -> AuthoringRevisionResponse:
+        return cls(
+            id=revision.id,
+            project_id=revision.project_id,
+            revision_number=revision.revision_number,
+            previous_revision_id=revision.previous_revision_id,
+            change_type=revision.change_type,
+            target_key=revision.target_key,
+            snapshot_digest=revision.snapshot_digest,
+            validation_state=revision.validation_state,
+            validation_report=revision.validation_report,
+            created_by=revision.created_by,
+            documents=[
+                RevisionDocumentDigestResponse.from_domain(document)
+                for document in revision.documents
+            ],
+            scope=ChangeScopeResponse.from_domain(revision.scope),
+        )
+
+
+class DocumentKeyResponse(AuthoringWireModel):
+    document_type: str = Field(serialization_alias="documentType")
+    document_key: str = Field(serialization_alias="documentKey")
+
+    @classmethod
+    def from_domain(cls, key) -> DocumentKeyResponse:
+        return cls(document_type=key.document_type, document_key=key.document_key)
+
+
+class DocumentDigestDiffResponse(DocumentKeyResponse):
+    before_sha256: str | None = Field(serialization_alias="beforeSha256")
+    after_sha256: str | None = Field(serialization_alias="afterSha256")
+
+    @classmethod
+    def from_domain(cls, change: DocumentDigestDiff) -> DocumentDigestDiffResponse:
+        return cls(
+            document_type=change.key.document_type,
+            document_key=change.key.document_key,
+            before_sha256=change.before_sha256,
+            after_sha256=change.after_sha256,
+        )
+
+
+class RevisionDiffResponse(AuthoringWireModel):
+    previous_revision_id: str | None = Field(serialization_alias="previousRevisionId")
+    added: list[DocumentKeyResponse]
+    changed: list[DocumentKeyResponse]
+    removed: list[DocumentKeyResponse]
+    scope: ChangeScopeResponse
+    changes: list[DocumentDigestDiffResponse]
+
+    @classmethod
+    def from_domain(cls, diff: RevisionDiff) -> RevisionDiffResponse:
+        return cls(
+            previous_revision_id=diff.previous_revision_id,
+            added=[DocumentKeyResponse.from_domain(key) for key in diff.added],
+            changed=[DocumentKeyResponse.from_domain(key) for key in diff.changed],
+            removed=[DocumentKeyResponse.from_domain(key) for key in diff.removed],
+            scope=ChangeScopeResponse.from_domain(diff.scope),
+            changes=[DocumentDigestDiffResponse.from_domain(item) for item in diff.digest_changes],
+        )
+
+
 __all__ = [
     "AuthoringBundleResponse",
     "AuthoringDocumentResponse",
     "AuthoringProjectResponse",
+    "AuthoringRevisionResponse",
     "BundleDocumentBody",
     "CreateProjectBody",
+    "CreateRevisionBody",
     "DeleteDocumentBody",
     "PutBundleBody",
     "PutDocumentBody",
+    "RevisionDiffResponse",
     "WorkspaceMutationResponse",
 ]

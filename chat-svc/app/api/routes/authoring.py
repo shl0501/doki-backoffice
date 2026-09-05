@@ -16,16 +16,20 @@ from app.api.schemas.authoring import (
     AuthoringBundleResponse,
     AuthoringDocumentResponse,
     AuthoringProjectResponse,
+    AuthoringRevisionResponse,
     CreateProjectBody,
+    CreateRevisionBody,
     DeleteDocumentBody,
     PutBundleBody,
     PutDocumentBody,
+    RevisionDiffResponse,
     WorkspaceMutationResponse,
 )
 from app.clients.api_svc import ApiSvcClient
 from app.db.repository import SqlAuthoringRepository
 from app.domain.authoring import DocumentKey
 from app.services.authoring import AuthoringService
+from app.services.revisions import RevisionService
 
 router = APIRouter(prefix="/admin/v1/authoring", tags=["authoring"])
 
@@ -53,6 +57,17 @@ def get_authoring_service(request: Request) -> AuthoringService:
         return service
     settings = request.app.state.settings
     return AuthoringService(
+        repository=SqlAuthoringRepository(request.app.state.database_engines.admin),
+        api_svc=ApiSvcClient(settings.api_svc_base_url, settings.api_svc_admin_token),
+    )
+
+
+def get_revision_service(request: Request) -> RevisionService:
+    service = getattr(request.app.state, "revision_service", None)
+    if service is not None:
+        return service
+    settings = request.app.state.settings
+    return RevisionService(
         repository=SqlAuthoringRepository(request.app.state.database_engines.admin),
         api_svc=ApiSvcClient(settings.api_svc_base_url, settings.api_svc_admin_token),
     )
@@ -172,4 +187,37 @@ async def put_bundle(
     return WorkspaceMutationResponse.from_domain(mutation)
 
 
-__all__ = ["get_authoring_service", "require_author", "router"]
+@router.post(
+    "/projects/{project_id}/revisions",
+    response_model=AuthoringRevisionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_revision(
+    project_id: str,
+    body: CreateRevisionBody,
+    actor: Annotated[AdminPrincipal, Depends(require_author)],
+    service: Annotated[RevisionService, Depends(get_revision_service)],
+) -> AuthoringRevisionResponse:
+    revision = await service.create_revision(project_id, body.change_type, body.target_key, actor)
+    return AuthoringRevisionResponse.from_domain(revision)
+
+
+@router.get("/revisions/{revision_id}", response_model=AuthoringRevisionResponse)
+async def get_revision(
+    revision_id: str,
+    _actor: Annotated[AdminPrincipal, Depends(require_author)],
+    service: Annotated[RevisionService, Depends(get_revision_service)],
+) -> AuthoringRevisionResponse:
+    return AuthoringRevisionResponse.from_domain(await service.get_revision(revision_id))
+
+
+@router.get("/revisions/{revision_id}/diff", response_model=RevisionDiffResponse)
+async def diff_revision(
+    revision_id: str,
+    _actor: Annotated[AdminPrincipal, Depends(require_author)],
+    service: Annotated[RevisionService, Depends(get_revision_service)],
+) -> RevisionDiffResponse:
+    return RevisionDiffResponse.from_domain(await service.diff_revision(revision_id))
+
+
+__all__ = ["get_authoring_service", "get_revision_service", "require_author", "router"]

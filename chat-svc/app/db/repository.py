@@ -14,7 +14,13 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.api.errors import AdminApiError
-from app.db.schema import authoring_documents, authoring_projects
+from app.db.schema import (
+    authoring_documents,
+    authoring_projects,
+    authoring_revision_documents,
+    authoring_revisions,
+    content_drafts,
+)
 from app.domain.authoring import (
     AdminDependencyUnavailable,
     AuthoringBundle,
@@ -25,6 +31,13 @@ from app.domain.authoring import (
     AuthoringVersionConflict,
     DocumentKey,
     PlatformLedgerMismatch,
+)
+from app.services.revisions import (
+    AuthoringRevision,
+    ChangeType,
+    RevisionDocument,
+    build_revision,
+    calculate_scope,
 )
 
 LEDGER_DOCUMENT_TYPE = "PLATFORM_LEDGER"
@@ -261,6 +274,166 @@ class SqlAuthoringRepository:
                     ],
                 )
             return version
+
+    @_translate_persistence_errors
+    async def create_revision(
+        self,
+        project_id: str,
+        intent: ChangeType,
+        target_key: str | None,
+        ledger: AuthoringLedger,
+        created_by: str,
+    ) -> AuthoringRevision:
+        async with self.engine.begin() as connection:
+            project_result = await connection.execute(
+                sa.select(authoring_projects)
+                .where(authoring_projects.c.id == project_id)
+                .with_for_update()
+            )
+            project_row = project_result.mappings().first()
+            if project_row is None:
+                raise AuthoringProjectNotFound()
+
+            documents_result = await connection.execute(
+                sa.select(authoring_documents)
+                .where(authoring_documents.c.project_id == project_id)
+                .order_by(authoring_documents.c.document_type, authoring_documents.c.document_key)
+            )
+            documents = tuple(_document_from_row(row) for row in documents_result.mappings())
+
+            previous_result = await connection.execute(
+                sa.select(authoring_revisions)
+                .join(
+                    content_drafts,
+                    content_drafts.c.authoring_revision_id == authoring_revisions.c.id,
+                )
+                .where(
+                    authoring_revisions.c.project_id == project_id,
+                    content_drafts.c.state == "APPROVED",
+                )
+                .order_by(authoring_revisions.c.revision_number.desc())
+                .limit(1)
+            )
+            previous_row = previous_result.mappings().first()
+            previous_revision = None
+            if previous_row is not None:
+                previous_revision = await self._revision_from_row(connection, previous_row)
+
+            number_result = await connection.execute(
+                sa.select(
+                    sa.func.coalesce(sa.func.max(authoring_revisions.c.revision_number), 0)
+                ).where(authoring_revisions.c.project_id == project_id)
+            )
+            revision_number = number_result.scalar_one() + 1
+            revision_id = f"revision_{uuid.uuid4().hex}"
+            revision = build_revision(
+                project=_project_from_row(project_row, ledger),
+                documents=documents,
+                previous_revision=previous_revision,
+                intent=intent,
+                target_key=target_key,
+                ledger=ledger,
+                created_by=created_by,
+                revision_number=revision_number,
+                revision_id=revision_id,
+            )
+            await connection.execute(
+                pg_insert(authoring_revisions).values(
+                    id=revision.id,
+                    project_id=revision.project_id,
+                    revision_number=revision.revision_number,
+                    previous_revision_id=revision.previous_revision_id,
+                    change_type=revision.change_type.value,
+                    target_key=revision.target_key,
+                    snapshot_digest=revision.snapshot_digest,
+                    validation_state=revision.validation_state,
+                    validation_report=revision.validation_report,
+                    created_by=revision.created_by,
+                )
+            )
+            if revision.documents:
+                await connection.execute(
+                    pg_insert(authoring_revision_documents),
+                    [
+                        {
+                            "id": f"revision_document_{uuid.uuid4().hex}",
+                            "revision_id": revision.id,
+                            "document_type": document.key.document_type,
+                            "document_key": document.key.document_key,
+                            "body": document.body,
+                            "body_sha256": document.body_sha256,
+                        }
+                        for document in revision.documents
+                    ],
+                )
+            await connection.execute(
+                sa.update(authoring_projects)
+                .where(authoring_projects.c.id == project_id)
+                .values(latest_revision_id=revision.id, updated_at=sa.func.now())
+            )
+            return revision
+
+    @_translate_persistence_errors
+    async def get_revision(self, revision_id: str) -> AuthoringRevision | None:
+        async with self.engine.connect() as connection:
+            result = await connection.execute(
+                sa.select(authoring_revisions).where(authoring_revisions.c.id == revision_id)
+            )
+            row = result.mappings().first()
+            if row is None:
+                return None
+            return await self._revision_from_row(connection, row)
+
+    async def _revision_from_row(
+        self, connection: AsyncConnection, row: Mapping[str, Any]
+    ) -> AuthoringRevision:
+        documents = await self._revision_documents(connection, row["id"])
+        previous_documents = None
+        if row["previous_revision_id"] is not None:
+            previous_documents = await self._revision_documents(
+                connection, row["previous_revision_id"]
+            )
+        change_type = ChangeType(row["change_type"])
+        scope = calculate_scope(
+            documents,
+            previous_documents,
+            change_type=change_type,
+        )
+        return AuthoringRevision(
+            id=row["id"],
+            project_id=row["project_id"],
+            revision_number=row["revision_number"],
+            previous_revision_id=row["previous_revision_id"],
+            change_type=change_type,
+            target_key=row["target_key"],
+            snapshot_digest=row["snapshot_digest"],
+            validation_state=row["validation_state"],
+            validation_report=row["validation_report"],
+            created_by=row["created_by"],
+            documents=documents,
+            scope=scope,
+        )
+
+    async def _revision_documents(
+        self, connection: AsyncConnection, revision_id: str
+    ) -> tuple[RevisionDocument, ...]:
+        documents_result = await connection.execute(
+            sa.select(authoring_revision_documents)
+            .where(authoring_revision_documents.c.revision_id == revision_id)
+            .order_by(
+                authoring_revision_documents.c.document_type,
+                authoring_revision_documents.c.document_key,
+            )
+        )
+        documents = tuple(
+            RevisionDocument(
+                DocumentKey(item["document_type"], item["document_key"]),
+                item["body"],
+                item["body_sha256"],
+            )
+            for item in documents_result.mappings()
+        )
+        return documents
 
     async def _increment_workspace_version(
         self, connection: AsyncConnection, project_id: str, expected_version: int

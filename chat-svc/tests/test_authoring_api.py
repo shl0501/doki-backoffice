@@ -9,7 +9,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.auth import AdminPrincipal
 from app.api.errors import AdminApiError
-from app.api.routes.authoring import get_authoring_service, require_author
+from app.api.routes.authoring import get_authoring_service, get_revision_service, require_author
 from app.config import Settings
 from app.domain.authoring import (
     AuthoringBundle,
@@ -21,6 +21,14 @@ from app.domain.authoring import (
     WorkspaceMutation,
 )
 from app.main import create_app
+from app.services.revisions import (
+    AuthoringRevision,
+    ChangeScope,
+    ChangeType,
+    DocumentDigestDiff,
+    RevisionDiff,
+    RevisionDocument,
+)
 
 CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
 CHAPTER_UID = uuid.UUID("ecbb5d14-7ed0-4e84-bc87-a80c39442a61")
@@ -34,6 +42,23 @@ LEDGER = AuthoringLedger(
 PROJECT = AuthoringProject("project-1", 42, CHARACTER_UID, "ACTIVE", 1, None, "author-1", LEDGER)
 DOCUMENT = AuthoringDocument(
     "project-1", DocumentKey("character", "profile"), {"name": "나리"}, "a" * 64
+)
+REVISION_DOCUMENT = RevisionDocument(
+    DocumentKey("PERSONA", "character"), {"name": "나리"}, "b" * 64
+)
+REVISION = AuthoringRevision(
+    id="revision-1",
+    project_id="project-1",
+    revision_number=1,
+    previous_revision_id=None,
+    change_type=ChangeType.INITIAL_CHARACTER,
+    target_key=None,
+    snapshot_digest="c" * 64,
+    validation_state="PENDING",
+    validation_report=None,
+    created_by="author-1",
+    documents=(REVISION_DOCUMENT,),
+    scope=ChangeScope(ChangeType.INITIAL_CHARACTER, True, (CHAPTER_UID,), True),
 )
 
 
@@ -64,6 +89,30 @@ class FakeService:
     async def put_bundle(self, project_id, documents, expected_workspace_version, actor):
         return WorkspaceMutation(project_id, 2, None)
 
+    async def create_revision(self, project_id, intent, target_key, actor):
+        assert project_id == "project-1"
+        assert intent is ChangeType.INITIAL_CHARACTER
+        assert target_key is None
+        assert actor.actor_id == "author-1"
+        return REVISION
+
+    async def get_revision(self, revision_id):
+        assert revision_id == "revision-1"
+        return REVISION
+
+    async def diff_revision(self, revision_id):
+        assert revision_id == "revision-1"
+        return RevisionDiff(
+            previous_revision_id=None,
+            added=(REVISION_DOCUMENT.key,),
+            changed=(),
+            removed=(),
+            scope=REVISION.scope,
+            digest_changes=(
+                DocumentDigestDiff(REVISION_DOCUMENT.key, None, REVISION_DOCUMENT.body_sha256),
+            ),
+        )
+
 
 @pytest.fixture
 def settings() -> Settings:
@@ -79,6 +128,7 @@ def settings() -> Settings:
 def app(settings: Settings):
     app = create_app(settings=settings, check_schema_on_startup=False)
     app.dependency_overrides[get_authoring_service] = lambda: FakeService()
+    app.dependency_overrides[get_revision_service] = lambda: FakeService()
     app.dependency_overrides[require_author] = lambda: AdminPrincipal(
         "author-1", frozenset({"AUTHOR"})
     )
@@ -86,7 +136,7 @@ def app(settings: Settings):
 
 
 @pytest.mark.asyncio
-async def test_authoring_contract_registers_all_eight_routes(app):
+async def test_authoring_contract_registers_project_and_immutable_revision_routes(app):
     routes = {
         (method.upper(), path)
         for path, operation in app.openapi()["paths"].items()
@@ -111,6 +161,9 @@ async def test_authoring_contract_registers_all_eight_routes(app):
         ),
         ("GET", "/admin/v1/authoring/projects/{project_id}/bundle"),
         ("PUT", "/admin/v1/authoring/projects/{project_id}/bundle"),
+        ("POST", "/admin/v1/authoring/projects/{project_id}/revisions"),
+        ("GET", "/admin/v1/authoring/revisions/{revision_id}"),
+        ("GET", "/admin/v1/authoring/revisions/{revision_id}/diff"),
     }
 
 
@@ -283,3 +336,61 @@ async def test_authoring_routes_preserve_stable_404_409_and_422_codes(
 
     assert response.status_code == expected_status
     assert response.json()["error"]["code"] == expected_code
+
+
+@pytest.mark.asyncio
+async def test_revision_create_and_get_return_digest_scope_without_document_bodies(app):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        created = await client.post(
+            "/admin/v1/authoring/projects/project-1/revisions",
+            json={"changeType": "INITIAL_CHARACTER", "targetKey": None},
+        )
+        fetched = await client.get("/admin/v1/authoring/revisions/revision-1")
+
+    assert created.status_code == 201
+    assert fetched.status_code == 200
+    assert created.json() == fetched.json()
+    payload = created.json()
+    assert payload["snapshotDigest"] == "c" * 64
+    assert payload["scope"] == {
+        "kind": "INITIAL_CHARACTER",
+        "characterChanged": True,
+        "chapterUids": [str(CHAPTER_UID)],
+        "questChanged": True,
+    }
+    assert payload["documents"] == [
+        {
+            "documentType": "PERSONA",
+            "documentKey": "character",
+            "bodySha256": "b" * 64,
+        }
+    ]
+    assert "body" not in payload["documents"][0]
+
+
+@pytest.mark.asyncio
+async def test_revision_diff_returns_keys_and_hashes_without_document_bodies(app):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/admin/v1/authoring/revisions/revision-1/diff")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "previousRevisionId": None,
+        "added": [{"documentType": "PERSONA", "documentKey": "character"}],
+        "changed": [],
+        "removed": [],
+        "scope": {
+            "kind": "INITIAL_CHARACTER",
+            "characterChanged": True,
+            "chapterUids": [str(CHAPTER_UID)],
+            "questChanged": True,
+        },
+        "changes": [
+            {
+                "documentType": "PERSONA",
+                "documentKey": "character",
+                "beforeSha256": None,
+                "afterSha256": "b" * 64,
+            }
+        ],
+    }
