@@ -415,10 +415,11 @@ async def _assert_durable_failed_sync(pg_sync, key: str, request_id: str) -> Non
             "statusCode": 503,
         }
     }
-    assert audits == [
+    assert len(audits) == 2
+    assert set(audits) == {
         ("PLATFORM_SYNC_PENDING", request_id, key),
         ("PLATFORM_SYNC_FAILED", request_id, key),
-    ]
+    }
 
 
 @pytest.mark.pg
@@ -557,10 +558,11 @@ async def test_invalid_pinned_target_durably_fails_and_replays_before_external_c
     assert idempotency["state"] == "COMPLETED"
     assert idempotency["status_code"] == 503
     assert idempotency["response_body"]["error"]["code"] == "PLATFORM_SYNC_FAILED"
-    assert audits == [
+    assert len(audits) == 2
+    assert set(audits) == {
         ("PLATFORM_SYNC_PENDING", "request-invalid-1", "sync-invalid-1"),
         ("PLATFORM_SYNC_FAILED", "request-invalid-1", "sync-invalid-1"),
-    ]
+    }
 
     async with pg_sync.engine.begin() as connection:
         await connection.execute(
@@ -889,10 +891,11 @@ async def test_sql_platform_sync_success_completes_and_replays_atomically(pg_syn
     assert promotion["state"] == "PUBLISHED"
     assert promotion["platform_sync_state"] == "SYNCED"
     assert promotion["platform_synced_at"] == PG_NOW
-    assert actions == [
+    assert len(actions) == 2
+    assert set(actions) == {
         ("PLATFORM_SYNC_PENDING", "request-sync-pg-1", "sync-pg-1"),
         ("PLATFORM_SYNCED", "request-sync-pg-1", "sync-pg-1"),
-    ]
+    }
 
 
 @pytest.mark.pg

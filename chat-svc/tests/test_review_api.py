@@ -329,6 +329,21 @@ async def test_completed_approval_replay_short_circuits_mutable_state_preflight(
 
 
 class FakeApiService:
+    async def create_draft(self, *args, **kwargs):
+        return SimpleNamespace(
+            draft=replace(
+                draft(),
+                state=DraftState.DRAFT,
+                closure_digest=None,
+                closure_report=None,
+                submitted_by=None,
+                submitted_at=None,
+            ),
+            review=None,
+            evidence=None,
+            audit_id="audit-create-1",
+        )
+
     async def validate_draft(self, *args, **kwargs):
         return SimpleNamespace(
             draft=draft(),
@@ -397,6 +412,12 @@ def app(settings: Settings):
 
 
 def test_review_routes_register_evidence_and_terminal_lifecycle(app):
+    all_admin_routes = {
+        (method.upper(), path)
+        for path, operation in app.openapi()["paths"].items()
+        for method in operation
+        if path.startswith("/admin/v1/")
+    }
     routes = {
         (method.upper(), path)
         for path, operation in app.openapi()["paths"].items()
@@ -404,6 +425,7 @@ def test_review_routes_register_evidence_and_terminal_lifecycle(app):
         if path.startswith("/admin/v1/drafts")
     }
     assert {
+        ("POST", "/admin/v1/drafts"),
         ("POST", "/admin/v1/drafts/{draft_id}/validate"),
         ("POST", "/admin/v1/drafts/{draft_id}/submit"),
         ("POST", "/admin/v1/drafts/{draft_id}/approve"),
@@ -412,6 +434,43 @@ def test_review_routes_register_evidence_and_terminal_lifecycle(app):
         ("GET", "/admin/v1/drafts/{draft_id}/evidence"),
         ("DELETE", "/admin/v1/drafts/{draft_id}/evidence/{evidence_id}"),
     } <= routes
+    assert len(all_admin_routes) == 33
+
+
+@pytest.mark.asyncio
+async def test_create_draft_accepts_only_an_immutable_revision_reference(app):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/admin/v1/drafts",
+            headers={"Idempotency-Key": "draft-create-1", "X-Request-Id": "request-1"},
+            json={"authoringRevisionId": "revision-1", "releaseNotes": "first review"},
+        )
+        untrusted = await client.post(
+            "/admin/v1/drafts",
+            headers={"Idempotency-Key": "draft-create-2"},
+            json={
+                "authoringRevisionId": "revision-1",
+                "artifactUri": "s3://caller-controlled/archive.tar",
+                "artifactSha256": "a" * 64,
+            },
+        )
+
+    assert response.status_code == 201
+    assert response.json() == {
+        "draftId": "draft-1",
+        "draftVersion": 1,
+        "state": "DRAFT",
+        "authoringRevisionId": "revision-1",
+        "artifactSha256": "a" * 64,
+        "closureDigest": None,
+        "closureReport": None,
+        "evidenceDigest": None,
+        "auditId": "audit-create-1",
+        "review": None,
+        "evidence": None,
+    }
+    assert untrusted.status_code == 422
+    assert untrusted.json()["error"]["code"] == "ADMIN_INPUT_INVALID"
 
 
 @pytest.mark.asyncio

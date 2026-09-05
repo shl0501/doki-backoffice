@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.api.errors import AdminApiError
 from app.db.schema import (
     audit_events,
+    authoring_revision_documents,
     authoring_revisions,
     content_drafts,
     draft_evidence,
@@ -35,10 +36,11 @@ from app.domain.admin import (
     ReviewDecision,
     ReviewMutationResult,
     ReviewRecord,
+    admin_forbidden,
     admin_input_invalid,
 )
-from app.domain.authoring import AdminDependencyUnavailable
-from app.services.revisions import CharacterPackInvalid
+from app.domain.authoring import AdminDependencyUnavailable, DocumentKey
+from app.services.revisions import CharacterPackInvalid, RevisionDocument, snapshot_digest
 from app.services.validation import (
     EvidenceArtifactError,
     ValidationReport,
@@ -65,6 +67,153 @@ class SqlDraftReviewRepositoryMixin:
     """Atomic review lifecycle mixed into the authoring repository."""
 
     engine: AsyncEngine
+
+    @_translate_persistence_errors
+    async def create_draft_from_revision(
+        self,
+        *,
+        authoring_revision_id: str,
+        release_notes: str | None,
+        actor_id: str,
+        request_id: str,
+        idempotency_key: str,
+        request_hash: str,
+        now: datetime,
+        id_factory: Callable[[str], str],
+    ) -> ReviewMutationResult:
+        async with self.engine.begin() as connection:
+            claim_id, replay = await self._claim_idempotency(
+                connection,
+                operation="CREATE_DRAFT",
+                actor_id=actor_id,
+                idempotency_key=idempotency_key,
+                request_hash=request_hash,
+                now=now,
+                id_factory=id_factory,
+            )
+            if replay is not None:
+                return _mutation_or_error(replay)
+
+            revision_row = (
+                (
+                    await connection.execute(
+                        sa.select(authoring_revisions)
+                        .where(authoring_revisions.c.id == authoring_revision_id)
+                        .with_for_update()
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if revision_row is None:
+                raise AdminApiError(
+                    "AUTHORING_REVISION_NOT_FOUND",
+                    "작성 리비전을 찾을 수 없습니다.",
+                    False,
+                    {},
+                    404,
+                )
+            if revision_row["created_by"] != actor_id:
+                raise admin_forbidden()
+
+            existing = await connection.scalar(
+                sa.select(content_drafts.c.id).where(
+                    content_drafts.c.authoring_revision_id == authoring_revision_id
+                )
+            )
+            if existing is not None:
+                raise DraftStateConflict()
+
+            rows = (
+                (
+                    await connection.execute(
+                        sa.select(authoring_revision_documents)
+                        .where(authoring_revision_documents.c.revision_id == authoring_revision_id)
+                        .order_by(
+                            authoring_revision_documents.c.document_type,
+                            authoring_revision_documents.c.document_key,
+                        )
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            documents = tuple(
+                RevisionDocument(
+                    DocumentKey(row["document_type"], row["document_key"]),
+                    row["body"],
+                    row["body_sha256"],
+                )
+                for row in rows
+            )
+            if (
+                not documents
+                or any(
+                    _canonical_json_digest(document.body) != document.body_sha256
+                    for document in documents
+                )
+                or snapshot_digest(documents) != revision_row["snapshot_digest"]
+            ):
+                raise CharacterPackInvalid("revision")
+            quest = next(
+                (
+                    document.body
+                    for document in documents
+                    if document.key == DocumentKey("QUEST", "main")
+                ),
+                None,
+            )
+            quest_revision = None if quest is None else quest.get("questRevision")
+            if not isinstance(quest_revision, str) or not 1 <= len(quest_revision) <= 128:
+                raise CharacterPackInvalid("QUEST")
+
+            draft = DraftRecord(
+                id=id_factory("draft"),
+                state=DraftState.DRAFT,
+                draft_version=1,
+                artifact_uri=f"authoring-revision://{authoring_revision_id}",
+                artifact_sha256=revision_row["snapshot_digest"],
+                quest_revision=quest_revision,
+                authoring_revision_id=authoring_revision_id,
+                evidence_digest=None,
+                closure_digest=None,
+                closure_report=None,
+                release_notes=release_notes,
+                created_by=revision_row["created_by"],
+                submitted_by=None,
+                created_at=now,
+                updated_at=now,
+                validated_at=None,
+                submitted_at=None,
+            )
+            await connection.execute(pg_insert(content_drafts).values(draft.to_record()))
+            audit_id = id_factory("audit")
+            await self._append_audit(
+                connection,
+                audit_id=audit_id,
+                actor_id=actor_id,
+                action="DRAFT_CREATED",
+                target_id=draft.id,
+                request_id=request_id,
+                idempotency_key=idempotency_key,
+                metadata=_draft_metadata(draft),
+                now=now,
+            )
+            response = _mutation_response(draft, audit_id=audit_id)
+            await self._complete_idempotency(
+                connection,
+                claim_id=claim_id,
+                actor_id=actor_id,
+                operation="CREATE_DRAFT",
+                idempotency_key=idempotency_key,
+                request_hash=request_hash,
+                response=response,
+                status_code=201,
+                resource_type="DRAFT",
+                resource_id=draft.id,
+                now=now,
+            )
+            return ReviewMutationResult(draft=draft, audit_id=audit_id)
 
     @_translate_persistence_errors
     async def get_draft(self, draft_id: str) -> DraftRecord | None:
@@ -973,6 +1122,20 @@ def _active_evidence_digest(evidence: tuple[DraftEvidence, ...]) -> str:
         allow_nan=False,
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _canonical_json_digest(value: object) -> str:
+    try:
+        encoded = json.dumps(
+            value,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError):
+        raise CharacterPackInvalid("revision") from None
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _admin_error(code: str) -> AdminApiError:

@@ -35,6 +35,28 @@ class ValidateDraftBody(ReviewWireModel):
     )
 
 
+class CreateDraftBody(ReviewWireModel):
+    authoring_revision_id: str = Field(
+        alias="authoringRevisionId",
+        pattern=_IDENTIFIER,
+    )
+    release_notes: str | None = Field(
+        default=None,
+        alias="releaseNotes",
+        max_length=2000,
+    )
+
+    @field_validator("release_notes")
+    @classmethod
+    def trim_release_notes(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        trimmed = value.strip()
+        if not trimmed or "\x00" in trimmed:
+            raise ValueError("invalid release notes")
+        return trimmed
+
+
 class DraftVersionBody(ReviewWireModel):
     draft_version: int = Field(
         alias="draftVersion",
@@ -153,6 +175,7 @@ class EvidenceListResponse(ReviewWireModel):
 
 
 __all__ = [
+    "CreateDraftBody",
     "DraftMutationResponse",
     "DraftVersionBody",
     "EvidenceBody",

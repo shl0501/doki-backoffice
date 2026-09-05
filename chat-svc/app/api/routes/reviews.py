@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, status
 from app.api.auth import AdminPrincipal, require_roles
 from app.api.routes.authoring import authenticated_principal
 from app.api.schemas.reviews import (
+    CreateDraftBody,
     DraftMutationResponse,
     DraftVersionBody,
     EvidenceBody,
@@ -82,6 +83,23 @@ def get_review_service(request: Request) -> ReviewService:
         ValidationService(repository, api_svc),
         production=not settings.debug,
     )
+
+
+@router.post("", response_model=DraftMutationResponse, status_code=status.HTTP_201_CREATED)
+async def create_draft(
+    body: CreateDraftBody,
+    actor: Annotated[AdminPrincipal, Depends(require_draft_author)],
+    headers: Annotated[MutationHeaders, Depends(mutation_headers)],
+    service: Annotated[ReviewService, Depends(get_review_service)],
+) -> DraftMutationResponse:
+    result = await service.create_draft(
+        body.authoring_revision_id,
+        body.release_notes,
+        actor,
+        request_id=headers.request_id,
+        idempotency_key=headers.idempotency_key,
+    )
+    return DraftMutationResponse.from_domain(result)
 
 
 @router.post("/{draft_id}/validate", response_model=DraftMutationResponse)

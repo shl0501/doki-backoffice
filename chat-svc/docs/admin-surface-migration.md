@@ -8,11 +8,13 @@ router, role-grant executable, or content publisher executable.
 ## HTTP coverage
 
 All paths in the first column were formerly served by the chat runtime.
+The current backoffice chat-authoring OpenAPI registers 33 `/admin/v1/*` operations; the
+revision-only Draft bridge below is the operation added after the prior 32-operation inventory.
 
 | Retired chat method and path | Backoffice equivalent or superseding workflow |
 | --- | --- |
 | `GET /admin/v1/drafts` | `GET /admin/v1/drafts`, with the same bounded opaque cursor contract. |
-| `POST /admin/v1/drafts` | Superseded by `POST /admin/v1/authoring/projects`, document or bundle writes under that project, then `POST /admin/v1/authoring/projects/{project_id}/revisions`. A revision is an immutable full snapshot rather than an uploaded mutable artifact. |
+| `POST /admin/v1/drafts` | `POST /admin/v1/authoring/projects`, document or bundle writes, and `POST /admin/v1/authoring/projects/{project_id}/revisions` first create an immutable full snapshot. Then `POST /admin/v1/drafts` accepts only that stored `authoringRevisionId` (plus optional release notes) and derives the legacy draft identity/digest; arbitrary artifact URI/hash/body input remains retired. |
 | `GET /admin/v1/drafts/{draft_id}` | `GET /admin/v1/drafts/{draft_id}`. |
 | `PATCH /admin/v1/drafts/{draft_id}` | Superseded by `PUT`/`DELETE /admin/v1/authoring/projects/{project_id}/documents/{document_type}/{document_key}` or atomic `PUT /admin/v1/authoring/projects/{project_id}/bundle`, followed by a new immutable revision. |
 | `POST /admin/v1/drafts/{draft_id}/validate` | `POST /admin/v1/drafts/{draft_id}/validate`; validation reads the pinned authoring revision and records a bounded validation report. |

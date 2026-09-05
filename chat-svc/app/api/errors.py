@@ -35,6 +35,9 @@ KNOWN_ADMIN_ERRORS = MappingProxyType(
         "AUTHORING_DOCUMENT_INVALID": _ErrorContract("작성 문서가 올바르지 않습니다.", False, 422),
         "AUTHORING_NO_CHANGES": _ErrorContract("변경된 작성 내용이 없습니다.", False, 409),
         "AUTHORING_PROJECT_NOT_FOUND": _ErrorContract("프로젝트 없음", False, 404),
+        "AUTHORING_REVISION_NOT_FOUND": _ErrorContract(
+            "작성 리비전을 찾을 수 없습니다.", False, 404
+        ),
         "AUTHORING_REVISION_IMMUTABLE": _ErrorContract(
             "작성 리비전은 변경할 수 없습니다.", False, 409
         ),

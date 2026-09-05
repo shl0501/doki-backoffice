@@ -49,6 +49,8 @@ class ReviewRepository(Protocol):
 
     async def get_revision(self, revision_id: str) -> AuthoringRevision | None: ...
 
+    async def create_draft_from_revision(self, **values) -> ReviewMutationResult: ...
+
     async def list_evidence(
         self, draft_id: str, *, include_deleted: bool = False
     ) -> tuple[DraftEvidence, ...]: ...
@@ -119,6 +121,40 @@ class ReviewService:
         self.production = production
         self.clock = clock
         self.id_factory = id_factory
+
+    async def create_draft(
+        self,
+        authoring_revision_id: str,
+        release_notes: str | None,
+        actor: AdminPrincipal,
+        *,
+        request_id: str,
+        idempotency_key: str,
+    ) -> ReviewMutationResult:
+        _require_role(actor, "AUTHOR")
+        revision_id = _validate_identifier(authoring_revision_id)
+        _validate_correlation(request_id, idempotency_key)
+        if release_notes is not None and (
+            not release_notes.strip() or len(release_notes) > 2000 or "\x00" in release_notes
+        ):
+            raise admin_input_invalid()
+        return await _dependency(
+            self.repository.create_draft_from_revision(
+                authoring_revision_id=revision_id,
+                release_notes=release_notes,
+                actor_id=actor.actor_id,
+                request_id=request_id,
+                idempotency_key=idempotency_key,
+                request_hash=request_fingerprint(
+                    "CREATE_DRAFT",
+                    actor.actor_id,
+                    revision_id,
+                    {"releaseNotes": release_notes},
+                ),
+                now=self.clock(),
+                id_factory=self.id_factory,
+            )
+        )
 
     async def validate_draft(
         self,
