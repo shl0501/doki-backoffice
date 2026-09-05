@@ -37,17 +37,17 @@ router = APIRouter(prefix="/admin/v1/authoring", tags=["authoring"])
 async def authenticated_principal(
     request: Request,
     token: Annotated[str, Depends(bearer_token)],
-    actor_id: Annotated[str, Header(alias="X-Admin-Actor-Id")],
+    header_actor_id: Annotated[str, Header(alias="X-Admin-Actor-Id")],
 ) -> AdminPrincipal:
     settings = request.app.state.settings
     async with request.app.state.database_engines.admin.connect() as connection:
-        return await verify_bearer_token(token, settings.jwt_secret, actor_id, connection)
+        return await verify_bearer_token(token, settings.jwt_secret, header_actor_id, connection)
 
 
 async def require_author(
     principal: Annotated[AdminPrincipal, Depends(authenticated_principal)],
 ) -> AdminPrincipal:
-    require_roles(principal, "AUTHOR", "OWNER")
+    require_roles(principal, "AUTHOR")
     return principal
 
 

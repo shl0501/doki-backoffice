@@ -9,11 +9,13 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.errors import AdminApiError, admin_api_error_handler
 from app.api.routes.authoring import router as authoring_router
+from app.api.routes.governance import router as governance_router
 from app.api.routes.promotions import router as promotions_router
 from app.api.routes.reviews import router as reviews_router
 from app.config import Settings, get_settings
 from app.db.schema import assert_schema_contract
 from app.db.session import create_database_engines
+from app.services.bootstrap import bootstrap_initial_owner
 
 
 def create_app(
@@ -34,6 +36,10 @@ def create_app(
                         assert_schema_contract,
                         expected_revision=resolved_settings.expected_alembic_revision,
                     )
+            await bootstrap_initial_owner(
+                engines.admin,
+                resolved_settings.admin_bootstrap_owner_id,
+            )
             yield
         finally:
             await engines.dispose()
@@ -62,5 +68,6 @@ def create_app(
     app.include_router(authoring_router)
     app.include_router(reviews_router)
     app.include_router(promotions_router)
+    app.include_router(governance_router)
 
     return app

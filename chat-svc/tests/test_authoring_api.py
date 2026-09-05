@@ -9,7 +9,12 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api.auth import AdminPrincipal
 from app.api.errors import AdminApiError
-from app.api.routes.authoring import get_authoring_service, get_revision_service, require_author
+from app.api.routes.authoring import (
+    authenticated_principal,
+    get_authoring_service,
+    get_revision_service,
+    require_author,
+)
 from app.config import Settings
 from app.domain.authoring import (
     AuthoringBundle,
@@ -258,6 +263,21 @@ async def test_author_role_is_required_by_the_real_dependency(settings: Settings
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "ADMIN_AUTHENTICATION_FAILED"
+
+
+@pytest.mark.asyncio
+async def test_owner_role_does_not_implicitly_grant_authoring_access(settings: Settings):
+    app = create_app(settings=settings, check_schema_on_startup=False)
+    app.dependency_overrides[get_authoring_service] = lambda: FakeService()
+    app.dependency_overrides[authenticated_principal] = lambda: AdminPrincipal(
+        "owner-1", frozenset({"OWNER"})
+    )
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/admin/v1/authoring/projects")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ADMIN_FORBIDDEN"
 
 
 @pytest.mark.asyncio

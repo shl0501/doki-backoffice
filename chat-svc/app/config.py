@@ -3,7 +3,7 @@
 import re
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -63,6 +63,13 @@ class Settings(BaseSettings):
     api_svc_admin_token: str
     jwt_secret: str = DEV_JWT_SECRET
     allowed_hosts: str = ""
+    admin_bootstrap_owner_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "RQC_ADMIN_BOOTSTRAP_OWNER_ID",
+            "admin_bootstrap_owner_id",
+        ),
+    )
 
     @property
     def allowed_host_list(self) -> list[str]:

@@ -43,6 +43,8 @@ async def test_lifespan_checks_admin_schema_and_disposes_both_pools(
     engines.admin.connect.return_value = connect_context
     engines.dispose = AsyncMock()
     monkeypatch.setattr("app.main.create_database_engines", Mock(return_value=engines))
+    bootstrap = AsyncMock()
+    monkeypatch.setattr("app.main.bootstrap_initial_owner", bootstrap)
     app = create_app(settings=settings)
 
     async with app.router.lifespan_context(app):
@@ -52,7 +54,24 @@ async def test_lifespan_checks_admin_schema_and_disposes_both_pools(
     assert connection.run_sync.await_args.kwargs == {
         "expected_revision": "0004_authoring_workspace"
     }
+    bootstrap.assert_awaited_once_with(engines.admin, None)
     engines.dispose.assert_awaited_once_with()
+
+
+def test_bootstrap_owner_uses_the_legacy_cutover_environment_name(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("RQC_ADMIN_BOOTSTRAP_OWNER_ID", "owner-1")
+
+    settings = Settings(
+        admin_database_url="postgresql+asyncpg://rqc_admin:password@localhost/rqc",
+        content_database_url="postgresql+asyncpg://rqc_content:password@localhost/rqc",
+        content_environment="staging",
+        api_svc_base_url="http://api-svc:8000",
+        api_svc_admin_token="internal-token",
+    )
+
+    assert settings.admin_bootstrap_owner_id == "owner-1"
 
 
 def test_admin_error_envelope_contains_only_safe_stable_fields():

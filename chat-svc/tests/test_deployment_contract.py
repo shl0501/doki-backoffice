@@ -67,6 +67,7 @@ def test_deployment_requires_separate_writer_urls_and_trusted_runtime_settings()
     assert environment == {
         "DEBUG": "false",
         "ADMIN_DATABASE_URL": "${ADMIN_DATABASE_URL:?ADMIN_DATABASE_URL is required}",
+        "RQC_ADMIN_BOOTSTRAP_OWNER_ID": "${RQC_ADMIN_BOOTSTRAP_OWNER_ID:-}",
         "CONTENT_DATABASE_URL": "${CONTENT_DATABASE_URL:?CONTENT_DATABASE_URL is required}",
         "CONTENT_ENVIRONMENT": "${CONTENT_ENVIRONMENT:?CONTENT_ENVIRONMENT is required}",
         "EXPECTED_ALEMBIC_REVISION": "0004_authoring_workspace",
@@ -122,6 +123,7 @@ def test_local_example_uses_distinct_roles_on_the_same_chat_database() -> None:
         content.database,
     )
     assert admin.database == "rqc"
+    assert values["RQC_ADMIN_BOOTSTRAP_OWNER_ID"] == "local-owner"
 
 
 def test_local_example_satisfies_the_production_startup_guards() -> None:
@@ -135,6 +137,7 @@ def test_local_example_satisfies_the_production_startup_guards() -> None:
     settings = Settings(
         debug=False,
         admin_database_url=values["ADMIN_DATABASE_URL"],
+        admin_bootstrap_owner_id=values["RQC_ADMIN_BOOTSTRAP_OWNER_ID"],
         content_database_url=values["CONTENT_DATABASE_URL"],
         content_environment=values["CONTENT_ENVIRONMENT"],
         expected_alembic_revision=values["EXPECTED_ALEMBIC_REVISION"],
@@ -146,3 +149,4 @@ def test_local_example_satisfies_the_production_startup_guards() -> None:
 
     assert settings.debug is False
     assert settings.expected_alembic_revision == "0004_authoring_workspace"
+    assert settings.admin_bootstrap_owner_id == "local-owner"
