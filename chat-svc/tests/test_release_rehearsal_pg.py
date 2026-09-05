@@ -191,6 +191,42 @@ def _chapter_only_revision(initial: AuthoringRevision) -> tuple[AuthoringRevisio
     return _validated(candidate, current_ledger), current_ledger
 
 
+def _multi_chapter_generation_revision(
+    initial: AuthoringRevision,
+) -> tuple[AuthoringRevision, AuthoringLedger]:
+    target_uids = frozenset(CHAPTER_UIDS[:2])
+    target_keys = {str(value) for value in target_uids}
+    documents: list[RevisionDocument] = []
+    for item in initial.documents:
+        body = copy.deepcopy(item.body)
+        raw_uid = item.key.document_key.partition(":")[0]
+        if raw_uid not in target_keys:
+            documents.append(_rehash(item, body))
+            continue
+        index = CHAPTER_UIDS.index(uuid.UUID(raw_uid)) + 1
+        bundle_revision = f"bundle-{index}-r2"
+        model_revision = f"model-dialogue-{index}-r2"
+        if item.key.document_type == "CHAPTER_DEFINITION":
+            body["splitPromptBundleRevision"] = bundle_revision
+        elif item.key.document_type == "SPLIT_PROMPT_BUNDLE":
+            body["splitPromptBundleRevision"] = bundle_revision
+            body["dialogue"]["modelConfigRevision"] = model_revision
+        elif item.key.document_type == "GENERATION_PROFILE":
+            body["promptRoles"]["dialogue"]["modelConfigRevision"] = model_revision
+            body["modelConfigs"]["dialogue"]["configVersion"] = model_revision
+        documents.append(_rehash(item, body))
+    current_ledger = ledger()
+    candidate = _created_revision(
+        revision_id="revision-multi-generation-r2",
+        documents=tuple(documents),
+        current_ledger=current_ledger,
+        intent=ChangeType.QUEST_REVISION,
+        target_key="main",
+        previous=initial,
+    )
+    return _validated(candidate, current_ledger), current_ledger
+
+
 def _free_chat_addition_revision(
     initial: AuthoringRevision,
 ) -> tuple[AuthoringRevision, AuthoringLedger]:
@@ -554,6 +590,26 @@ class ReleaseRehearsal:
                     for chapter_uid in CHAPTER_UIDS[1:]
                 )
             )
+        elif fixture_name == "multi_chapter_generation":
+            candidate, _current_ledger = _multi_chapter_generation_revision(initial)
+            plan, published, verified = await self._advance(candidate, first.release_id)
+            after_change = await _memberships(self.engine, published.release_id)
+            target_uids = frozenset(CHAPTER_UIDS[:2])
+            unaffected_scope_preserved = (
+                after_change.characters == before_change.characters
+                and all(
+                    after_change.chapters[chapter_uid][1]
+                    != before_change.chapters[chapter_uid][1]
+                    and after_change.chapters[chapter_uid][2]
+                    != before_change.chapters[chapter_uid][2]
+                    for chapter_uid in target_uids
+                )
+                and all(
+                    after_change.chapters[chapter_uid] == before_change.chapters[chapter_uid]
+                    for chapter_uid in CHAPTER_UIDS
+                    if chapter_uid not in target_uids
+                )
+            )
         elif fixture_name == "free_chat_addition":
             candidate, _current_ledger = _free_chat_addition_revision(initial)
             plan, published, verified = await self._advance(candidate, first.release_id)
@@ -606,7 +662,13 @@ async def rehearsal() -> AsyncIterator[ReleaseRehearsal]:
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "fixture_name",
-    ("initial_character", "persona_only", "chapter_only", "free_chat_addition"),
+    (
+        "initial_character",
+        "persona_only",
+        "chapter_only",
+        "multi_chapter_generation",
+        "free_chat_addition",
+    ),
 )
 async def test_release_rehearsal(fixture_name: str, rehearsal: ReleaseRehearsal) -> None:
     result = await rehearsal.run(fixture_name)

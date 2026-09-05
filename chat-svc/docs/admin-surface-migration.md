@@ -86,6 +86,15 @@ chapter change or any non-reference Quest delta is rejected explicitly instead o
 being widened or hidden. These rules are the executable partial-update contract for
 the Task 12 onboarding and API examples.
 
+Changes to chapter-owned documents under more than one UID are also
+`QUEST_REVISION` impact even when `QUEST/main` itself is byte-identical. That scope
+has `questChanged=false`, requires Quest-path evidence plus evidence for every
+listed chapter, and publishes only those chapter and generation memberships while
+preserving the character and unrelated chapters. Publisher preflight accepts this
+shape only with at least two scoped UIDs. Conversely, `questChanged=true` is valid
+only when the scope contains every compiled chapter, so a semantic Quest revision
+cannot claim partial evidence or skip aggregate dependencies.
+
 ## Non-HTTP repository operations
 
 The chat repository still owns Alembic migrations and the canonical content

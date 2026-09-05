@@ -34,7 +34,7 @@ from app.services.revisions import (
     calculate_diff,
     calculate_scope,
 )
-from app.services.validation import validate_snapshot
+from app.services.validation import EvidenceRequirement, required_evidence, validate_snapshot
 from tests.test_pack_validation import CHAPTER_UIDS as VALID_CHAPTER_UIDS
 from tests.test_pack_validation import CHARACTER_UID as VALID_CHARACTER_UID
 from tests.test_pack_validation import ledger as valid_ledger
@@ -170,6 +170,33 @@ def valid_initial_revision(*, revision_id: str = "revision-valid-base") -> Autho
         revision_number=1,
         revision_id=revision_id,
     )
+
+
+def multi_chapter_generation_documents(
+    initial: AuthoringRevision,
+    chapter_uids: tuple[uuid.UUID, ...],
+) -> tuple[RevisionDocument, ...]:
+    documents = []
+    target_keys = {str(value) for value in chapter_uids}
+    for item in initial.documents:
+        body = copy.deepcopy(item.body)
+        raw_uid = item.key.document_key.partition(":")[0]
+        if raw_uid not in target_keys:
+            documents.append(revision_document(item, body))
+            continue
+        index = VALID_CHAPTER_UIDS.index(uuid.UUID(raw_uid)) + 1
+        bundle_revision = f"bundle-{index}-r2"
+        model_revision = f"model-dialogue-{index}-r2"
+        if item.key.document_type == "CHAPTER_DEFINITION":
+            body["splitPromptBundleRevision"] = bundle_revision
+        elif item.key.document_type == "SPLIT_PROMPT_BUNDLE":
+            body["splitPromptBundleRevision"] = bundle_revision
+            body["dialogue"]["modelConfigRevision"] = model_revision
+        elif item.key.document_type == "GENERATION_PROFILE":
+            body["promptRoles"]["dialogue"]["modelConfigRevision"] = model_revision
+            body["modelConfigs"]["dialogue"]["configVersion"] = model_revision
+        documents.append(revision_document(item, body))
+    return tuple(documents)
 
 
 def complete_documents() -> tuple[AuthoringDocument, ...]:
@@ -604,6 +631,54 @@ def test_two_chapter_reference_updates_require_quest_level_impact():
         False,
         VALID_CHAPTER_UIDS,
         True,
+    )
+
+
+def test_multi_chapter_generation_revision_keeps_scoped_quest_impact_and_evidence():
+    authoritative = valid_ledger()
+    initial = valid_initial_revision(revision_id="revision-multi-generation-base")
+    target_uids = VALID_CHAPTER_UIDS[:2]
+    candidate = build_revision(
+        project=valid_project(),
+        documents=workspace_documents(
+            multi_chapter_generation_documents(initial, target_uids)
+        ),
+        previous_revision=initial,
+        intent=ChangeType.QUEST_REVISION,
+        target_key="main",
+        ledger=authoritative,
+        created_by=AUTHOR.actor_id,
+        revision_number=2,
+        revision_id="revision-multi-generation-r2",
+    )
+
+    report = validate_snapshot(candidate, authoritative)
+    diff = calculate_diff(candidate.documents, initial.documents, candidate.scope)
+    requirements = required_evidence(candidate.scope, report)
+
+    assert candidate.scope == ChangeScope(
+        ChangeType.QUEST_REVISION,
+        False,
+        target_uids,
+        False,
+    )
+    assert diff.changed == tuple(
+        DocumentKey(document_type, str(chapter_uid))
+        for document_type in (
+            "CHAPTER_DEFINITION",
+            "GENERATION_PROFILE",
+            "SPLIT_PROMPT_BUNDLE",
+        )
+        for chapter_uid in target_uids
+    )
+    assert requirements == frozenset(
+        {
+            EvidenceRequirement("QUEST_PATH", identity="changed-path"),
+            *(
+                EvidenceRequirement("CHAPTER_FLOW", uid, "entry-progress-exit")
+                for uid in target_uids
+            ),
+        }
     )
 
 

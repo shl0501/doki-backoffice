@@ -36,6 +36,7 @@ from app.services.revisions import (
     AuthoringRevision,
     ChangeScope,
     ChangeType,
+    CharacterPackInvalid,
     RevisionDocument,
     snapshot_digest,
 )
@@ -356,7 +357,7 @@ def _two_chapter_quest_revision() -> AuthoringRevision:
         scope=ChangeScope(
             ChangeType.QUEST_REVISION,
             False,
-            (EXISTING_CHAPTER_UID,),
+            (EXISTING_CHAPTER_UID, SECOND_CHAPTER_UID),
             True,
         ),
     )
@@ -886,6 +887,44 @@ async def test_quest_overlay_recompiles_all_character_chapters_and_matches_plann
         pg_engine, result.release_id
     )
     assert verification.passed
+
+
+async def test_quest_preflight_requires_all_chapters_for_semantic_quest_change(
+    pg_engine: AsyncEngine,
+) -> None:
+    revision = _two_chapter_quest_revision()
+    incomplete_scope = replace(
+        revision,
+        scope=ChangeScope(
+            ChangeType.QUEST_REVISION,
+            False,
+            (EXISTING_CHAPTER_UID,),
+            True,
+        ),
+    )
+
+    with pytest.raises(CharacterPackInvalid):
+        await OverlayPublisher(pg_engine).plan(incomplete_scope, HEAD)
+
+
+async def test_quest_preflight_rejects_single_chapter_nonsemantic_scope(
+    pg_engine: AsyncEngine,
+) -> None:
+    chapter = _existing_revision(ChangeType.CHAPTER_REVISION)
+    forged_quest = replace(
+        chapter,
+        change_type=ChangeType.QUEST_REVISION,
+        target_key="main",
+        scope=ChangeScope(
+            ChangeType.QUEST_REVISION,
+            False,
+            (EXISTING_CHAPTER_UID,),
+            False,
+        ),
+    )
+
+    with pytest.raises(CharacterPackInvalid):
+        await OverlayPublisher(pg_engine).plan(forged_quest, HEAD)
 
 
 @pytest.mark.parametrize("change_type", list(ChangeType))

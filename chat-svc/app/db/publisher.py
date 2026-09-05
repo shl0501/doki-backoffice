@@ -1136,9 +1136,13 @@ def _validate_compiled_scope(revision: AuthoringRevision, compiled: _CompiledRev
         valid = (
             valid
             and not scope.character_changed
-            and scope.quest_changed
             and bool(scoped_uids)
             and revision.target_key == "main"
+            and (
+                scoped_uids == chapter_uids
+                if scope.quest_changed
+                else len(scoped_uids) > 1
+            )
         )
     if not valid:
         raise CharacterPackInvalid("revision")
