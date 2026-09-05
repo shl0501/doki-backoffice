@@ -42,7 +42,10 @@ from app.db.schema import (
 )
 from app.db.session import create_database_engines
 from app.domain.authoring import AuthoringLedger, ChapterSlot, DocumentKey
-from app.services.git_source_validation import validate_git_definition_tree
+from app.services.git_source_validation import (
+    validate_active_git_packs,
+    validate_git_definition_tree,
+)
 from app.services.revisions import (
     AuthoringRevision,
     ChangeScope,
@@ -212,12 +215,8 @@ class _GitSource:
                 or (kind, revision) not in inventory
             ):
                 raise ImportSourceInvalid(f"invalid pointer target/state at entry {index}")
+            _validate_active_pointer_key(kind, key)
             if kind == "chapter_asset":
-                asset = self.definition(kind, revision)
-                if asset.get("chapterId") != key:
-                    raise ImportSourceInvalid(
-                        "active chapter asset pointer and canonical identity differ"
-                    )
                 continue
             quest = self.definition("quest", revision)
             if (
@@ -240,9 +239,12 @@ class _GitSource:
         return self._read_json(path)
 
     def validate_tree(self) -> None:
-        validate_git_definition_tree(
-            {identity: self._read_json(path) for identity, path in self._inventory_paths().items()}
-        )
+        validate_git_definition_tree(self.definitions())
+
+    def definitions(self) -> dict[tuple[str, str], dict[str, Any]]:
+        return {
+            identity: self._read_json(path) for identity, path in self._inventory_paths().items()
+        }
 
     def _inventory_paths(self) -> dict[tuple[str, str], Path]:
         if self._inventory is not None:
@@ -303,6 +305,7 @@ class CanonicalGitCompiler:
         try:
             source.validate_tree()
             quests = source.active_quests()
+            validate_active_git_packs(quests, source.definitions())
             target_documents: tuple[RevisionDocument, ...] | None = None
             aggregate_rows: list[list[object]] = []
             membership_rows: list[list[object]] = []
@@ -531,6 +534,17 @@ def _canonical_uuid(value: object, field: str) -> UUID:
     if str(parsed) != value:
         raise ImportSourceInvalid(f"{field} must be a canonical UUID")
     return parsed
+
+
+def _validate_active_pointer_key(kind: str, key: str) -> None:
+    try:
+        parsed = UUID(key)
+    except ValueError as exc:
+        raise ImportSourceInvalid(
+            f"active {kind} pointer key must be a canonical UUID: {key}"
+        ) from exc
+    if str(parsed) != key:
+        raise ImportSourceInvalid(f"active {kind} pointer key must be a canonical UUID: {key}")
 
 
 def _required_text(value: object, field: str) -> str:

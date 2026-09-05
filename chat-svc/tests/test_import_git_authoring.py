@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import os
 import uuid
@@ -56,6 +57,10 @@ from tests.test_release_rehearsal_pg import _persona_only_revision
 CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
 CHAPTER_UIDS = tuple(
     uuid.UUID(f"{number}0bb5d14-7ed0-4e84-bc87-a80c39442a61") for number in range(1, 5)
+)
+SECOND_CHARACTER_UID = uuid.UUID("7db654b7-7f2f-4658-98a6-ff52af2dca57")
+SECOND_CHAPTER_UIDS = tuple(
+    uuid.UUID(f"{number}1bb5d14-7ed0-4e84-bc87-a80c39442a61") for number in range(1, 5)
 )
 MATCHING_MANIFEST = "a" * 64
 HEAD = "release-11111111111111111111111111111111"
@@ -205,6 +210,81 @@ def _write_git_tree(root: Path) -> None:
                     written_models.add(revision)
 
 
+def _add_second_active_pack(root: Path, *, frame_revision: str) -> None:
+    primary_frame_revision = "split-frame-r5-v12"
+    old_frame_path = root / "prompt_frames" / "frame-r1.json"
+    primary_frame = json.loads(old_frame_path.read_text(encoding="utf-8"))
+    primary_frame["promptFrameRevision"] = primary_frame_revision
+    _write_json(root / "prompt_frames" / f"{primary_frame_revision}.json", primary_frame)
+    old_frame_path.unlink()
+    if frame_revision != primary_frame_revision:
+        second_frame = copy.deepcopy(primary_frame)
+        second_frame["promptFrameRevision"] = frame_revision
+        _write_json(root / "prompt_frames" / f"{frame_revision}.json", second_frame)
+
+    for bundle_path in sorted((root / "split_prompt_bundles").glob("*.json")):
+        bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+        bundle["frameRevision"] = primary_frame_revision
+        _write_json(bundle_path, bundle)
+
+    quest_path = root / "quests" / "quest-r1.json"
+    quest = json.loads(quest_path.read_text(encoding="utf-8"))
+    second_quest = copy.deepcopy(quest)
+    second_quest["questRevision"] = "quest-second-r1"
+    second_quest["characterUid"] = str(SECOND_CHARACTER_UID)
+    second_quest["display"]["order"] = 2
+    for index, binding in enumerate(second_quest["chapters"]):
+        source_definition_path = root / "chapter_definitions" / f"{binding['chapterRevision']}.json"
+        definition = json.loads(source_definition_path.read_text(encoding="utf-8"))
+        source_bundle_revision = definition["splitPromptBundleRevision"]
+        bundle = json.loads(
+            (root / "split_prompt_bundles" / f"{source_bundle_revision}.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        bundle_revision = f"{source_bundle_revision}-second"
+        bundle["splitPromptBundleRevision"] = bundle_revision
+        bundle["frameRevision"] = frame_revision
+        _write_json(root / "split_prompt_bundles" / f"{bundle_revision}.json", bundle)
+        chapter_revision = f"{binding['chapterRevision']}-second"
+        definition["chapterRevision"] = chapter_revision
+        definition["splitPromptBundleRevision"] = bundle_revision
+        _write_json(root / "chapter_definitions" / f"{chapter_revision}.json", definition)
+        binding["chapterUid"] = str(SECOND_CHAPTER_UIDS[index])
+        binding["chapterRevision"] = chapter_revision
+    _write_json(root / "quests" / "quest-second-r1.json", second_quest)
+
+    pointer_path = root / "pointers" / "content-pointers-v1.json"
+    manifest = json.loads(pointer_path.read_text(encoding="utf-8"))
+    manifest["pointers"].append(
+        {
+            "kind": "quest",
+            "key": str(SECOND_CHARACTER_UID),
+            "state": "ACTIVE",
+            "revision": "quest-second-r1",
+        }
+    )
+    _write_json(pointer_path, manifest)
+
+
+def _add_unused_asset_pointer(root: Path, *, key: str, chapter_id: str) -> None:
+    asset = json.loads((root / "chapters" / "asset-1-default.json").read_text(encoding="utf-8"))
+    asset["chapterAssetId"] = "unused-asset-r1"
+    asset["chapterId"] = chapter_id
+    _write_json(root / "chapters" / "unused-asset-r1.json", asset)
+    pointer_path = root / "pointers" / "content-pointers-v1.json"
+    manifest = json.loads(pointer_path.read_text(encoding="utf-8"))
+    manifest["pointers"].append(
+        {
+            "kind": "chapter_asset",
+            "key": key,
+            "state": "ACTIVE",
+            "revision": "unused-asset-r1",
+        }
+    )
+    _write_json(pointer_path, manifest)
+
+
 def test_canonical_git_compiler_maps_exact_source_files_to_authoring_documents(
     tmp_path: Path,
 ) -> None:
@@ -254,9 +334,54 @@ def test_canonical_git_compiler_rejects_unknown_pointer_kind(tmp_path: Path) -> 
         CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
 
 
-def test_canonical_git_compiler_rejects_active_asset_pointer_identity_mismatch(
+def test_canonical_git_compiler_rejects_non_uuid_active_asset_pointer(
     tmp_path: Path,
 ) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    _add_unused_asset_pointer(data_dir, key="not-a-uuid", chapter_id="not-a-uuid")
+
+    with pytest.raises(
+        ImportSourceInvalid,
+        match="active chapter_asset pointer key must be a canonical UUID: not-a-uuid",
+    ):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+def test_canonical_git_compiler_accepts_canonical_active_asset_pointer_key(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    _add_unused_asset_pointer(
+        data_dir,
+        key="11111111-1111-4111-8111-111111111111",
+        chapter_id="UNUSED_CHAPTER",
+    )
+
+    compiled = CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+    assert compiled.manifest_hash == FIXTURE_MANIFEST
+
+
+def test_canonical_git_compiler_rejects_non_uuid_active_quest_pointer(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    pointer_path = data_dir / "pointers" / "content-pointers-v1.json"
+    manifest = json.loads(pointer_path.read_text(encoding="utf-8"))
+    manifest["pointers"][0]["key"] = "not-a-uuid"
+    _write_json(pointer_path, manifest)
+
+    with pytest.raises(
+        ImportSourceInvalid,
+        match="active quest pointer key must be a canonical UUID: not-a-uuid",
+    ):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+def test_canonical_git_compiler_allows_retired_legacy_pointer_key(tmp_path: Path) -> None:
     data_dir = tmp_path / "data"
     _write_git_tree(data_dir)
     pointer_path = data_dir / "pointers" / "content-pointers-v1.json"
@@ -264,14 +389,58 @@ def test_canonical_git_compiler_rejects_active_asset_pointer_identity_mismatch(
     manifest["pointers"].append(
         {
             "kind": "chapter_asset",
-            "key": "wrong-chapter-id",
-            "state": "ACTIVE",
-            "revision": "asset-1-default",
+            "key": "LEGACY_CHAPTER_ID",
+            "state": "RETIRED",
+            "revision": None,
         }
     )
     _write_json(pointer_path, manifest)
 
-    with pytest.raises(ImportSourceInvalid, match="pointer and canonical identity differ"):
+    compiled = CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+    assert compiled.manifest_hash == FIXTURE_MANIFEST
+
+
+def test_canonical_git_compiler_rejects_different_frames_across_active_packs(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    _add_second_active_pack(data_dir, frame_revision="split-frame-r5-v11")
+
+    with pytest.raises(
+        ImportSourceInvalid,
+        match="active quest packs must use one prompt frame",
+    ):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+def test_canonical_git_compiler_accepts_one_shared_frame_across_active_packs(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    _add_second_active_pack(data_dir, frame_revision="split-frame-r5-v12")
+
+    compiled = CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+    assert compiled.character_uid == CHARACTER_UID
+
+
+def test_canonical_git_compiler_rejects_active_quest_without_display_order(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    quest_path = data_dir / "quests" / "quest-r1.json"
+    quest = json.loads(quest_path.read_text(encoding="utf-8"))
+    quest["display"]["order"] = None
+    _write_json(quest_path, quest)
+
+    with pytest.raises(
+        ImportSourceInvalid,
+        match="active quest quest-r1 is missing display.order",
+    ):
         CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
 
 

@@ -196,6 +196,72 @@ def validate_git_definition_tree(
     )
 
 
+def validate_active_git_packs(
+    active_quest_bodies: tuple[Mapping[str, Any], ...],
+    definitions: Mapping[tuple[str, str], Mapping[str, Any]],
+) -> None:
+    """Enforce source-wide invariants across already validated ACTIVE Quest packs."""
+
+    chapter_metadata = {
+        revision: _validate_chapter(body, revision)
+        for (kind, revision), body in definitions.items()
+        if kind == "chapter_definition"
+    }
+    bundle_bodies = {
+        revision: body
+        for (kind, revision), body in definitions.items()
+        if kind == "split_prompt_bundle"
+    }
+    seen_characters: dict[UUID, str] = {}
+    seen_chapters: dict[UUID, str] = {}
+    active_frames: set[str] = set()
+    for body in active_quest_bodies:
+        revision = _text(body.get("questRevision"), "questRevision")
+        quest = _parse_quest(body, revision)
+        if body.get("schemaVersion") != "character-quest-v4" or quest.character_uid is None:
+            raise ValueError("active quest must use character-quest-v4")
+        display = _mapping(body.get("display"), "display")
+        if type(display.get("order")) is not int:
+            raise ValueError(f"active quest {revision} is missing display.order")
+        previous_character = seen_characters.get(quest.character_uid)
+        if previous_character is not None:
+            raise ValueError(
+                f"duplicate characterUid {quest.character_uid} in "
+                f"{previous_character} and {revision}"
+            )
+        seen_characters[quest.character_uid] = revision
+
+        chapters: list[_Chapter] = []
+        for binding in quest.bindings:
+            if binding.chapter_uid is None or binding.chapter_revision is None:
+                raise ValueError(f"active quest {revision} has an incomplete chapter")
+            previous_quest = seen_chapters.get(binding.chapter_uid)
+            if previous_quest is not None:
+                raise ValueError(
+                    f"duplicate chapterUid {binding.chapter_uid} in {previous_quest} and {revision}"
+                )
+            seen_chapters[binding.chapter_uid] = revision
+            chapter = chapter_metadata[binding.chapter_revision]
+            chapters.append(chapter)
+            bundle = bundle_bodies[chapter.bundle_revision]
+            active_frames.add(bundle.get("frameRevision", "split-frame-r5-v1"))
+
+        if (
+            len(chapters) < 3
+            or any(chapter.free_chat for chapter in chapters[:3])
+            or any(not chapter.free_chat for chapter in chapters[3:])
+        ):
+            raise ValueError(
+                f"active quest {revision} must bind exactly 3 gated chapters, "
+                "optionally followed by FREE_CHAT chapters"
+            )
+
+    if len(active_frames) > 1:
+        raise ValueError(
+            f"active quest packs must use one prompt frame; found={sorted(active_frames)}"
+        )
+
+
 def _validate_chapter(body: Mapping[str, Any], revision: str) -> _Chapter:
     runtime = _mapping(body.get("runtime"), "runtime")
     normalized_body = dict(body)
@@ -571,4 +637,4 @@ def _uuid(value: object, field: str) -> UUID:
     return parsed
 
 
-__all__ = ["validate_git_definition_tree"]
+__all__ = ["validate_active_git_packs", "validate_git_definition_tree"]

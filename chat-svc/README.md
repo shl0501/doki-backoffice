@@ -52,6 +52,9 @@ Safety invariants:
 - The complete git definition tree is validated before active pointers are selected, including
   unused revisions and historical Quest ownership/references. The active snapshot is then
   compiled with the service's canonical compiler before any Admin transaction starts.
+- Every ACTIVE quest and chapter-asset pointer key must be a canonical UUID; Quest keys must match
+  their authoritative `characterUid`. Across active Quest packs, character/chapter identities are
+  unique, pack shape is canonical, and every chapter uses one shared prompt-frame revision.
 - Content is independently verified in a PostgreSQL `READ ONLY` transaction. During apply, that
   transaction holds the publisher's advisory lock through the Admin commit so HEAD cannot advance
   after comparison. Its HEAD and all Content rows remain unchanged; the importer never invokes
