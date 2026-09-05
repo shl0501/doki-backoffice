@@ -138,3 +138,82 @@ No Task 7 blocker. Task 8 must implement recovery of ambiguous `PENDING` promoti
 sync state transitions. Until then, the registered reconcile endpoint intentionally returns the
 safe dependency-unavailable response for `PENDING` instead of guessing whether the independent
 Content transaction committed.
+
+## Fix Round 1
+
+### Status and commits
+
+Complete.
+
+- backoffice implementation: `d175580 fix: harden immutable content promotion`
+- relationship-quest-chat schema source: `8d4e0e5 fix: pin promotion recovery identity`
+
+### Corrections
+
+- Added required trusted `CONTENT_ENVIRONMENT` configuration and injected it into the promotion
+  service. The service rejects a path environment that differs from the configured Content pool
+  with the stable safe `PROMOTION_INTENT_CONFLICT` response before role selection, Admin access,
+  planning, or Content publication. There is no staging/local default, including when production
+  safety validation is enabled.
+- Corrected QUEST overlays to follow the full immutable revision snapshot whenever the QUEST
+  document changed. The publisher now refreshes the quest-dependent character aggregate, deletes
+  the character's prior chapter memberships, and installs every compiled chapter membership,
+  including unchanged chapter documents and generation profiles. Other characters remain on the
+  exact prior immutable membership IDs. Multi-chapter QUEST types whose QUEST document did not
+  change retain normal scoped-overlay behavior.
+- Added a read-only deterministic planning phase before the Admin `PENDING` claim. The claim still
+  re-locks and rechecks every authoritative approval/RBAC/evidence gate and now also compares the
+  candidate revision ID with the current draft before persisting it.
+- Every new `PENDING` promotion persists `authoring_revision_id` and
+  `planned_manifest_hash`. Publication recalculates the same character/chapter/generation
+  projection while holding the advisory lock and rejects a mismatch before any version or release
+  write. Finalization additionally requires the committed manifest to equal the pinned plan.
+- Extended the unreleased relationship-quest-chat `0004_authoring_workspace` migration and both
+  SQLAlchemy schema mirrors with the restricted immutable-revision FK, lowercase SHA-256 check,
+  and a paired recovery-identity constraint. The columns remain nullable solely so upgrades with
+  legacy pre-0004 promotion rows are possible; the new claim path always writes both values.
+- Promotion response and idempotency replay serialization now carry the durable recovery identity,
+  so Task 8 can recover from the immutable revision rather than a later mutable draft.
+- No api-svc synchronization, activation, or relationship-quest-chat runtime behavior was added.
+
+### RED evidence
+
+- Missing trusted environment: the new settings test failed because `Settings` silently
+  constructed without `content_environment`.
+- Missing recovery schema: backoffice metadata signature and relationship-quest-chat metadata
+  tests failed because both correlation columns, their FK, and checks were absent.
+- Missing recovery orchestration: promotion tests initially failed to import `PublicationPlan`.
+- Canonical QUEST parity: the live two-chapter PostgreSQL regression showed the changed character
+  still referenced `existing-character-r1`; both the expected canonical aggregate key and the
+  changed membership assertion failed before the dependency overlay was corrected.
+
+### GREEN evidence
+
+All PostgreSQL evidence used gate-owned disposable `rqc_test_*` databases on the local PostgreSQL
+container; no shared application database was used.
+
+- Backoffice Content publisher live PostgreSQL suite: `11 passed in 1.12s`.
+- Backoffice promotion service/API suite with live PostgreSQL: `23 passed in 1.23s`.
+- Backoffice full chat-svc suite with live PostgreSQL and no skips: `205 passed in 2.50s`.
+- relationship-quest-chat Admin schema migration plus fresh migration path: `41 passed in 3.31s`.
+- relationship-quest-chat affected Admin promotion/API/canary suite: `80 passed in 2.34s` (one
+  existing Starlette deprecation warning).
+- Backoffice `ruff check .`, `ruff format --check .`, `compileall`, and `git diff --check`: pass.
+- relationship-quest-chat changed-file Ruff, format, compile, and `git diff --check`: pass.
+
+The QUEST regression covers a full two-chapter immutable snapshot where the QUEST and one chapter
+definition changed. It verifies canonical quest-dependent character and chapter keys, refresh of
+both chapter memberships, exact preservation of a second character and its chapter, and manifest
+equality across pre-write planning, committed storage, post-write verification, and an independent
+projection of chat-svc's canonical `CompiledRelease` manifest material.
+
+The crash-boundary PostgreSQL regression stops after the Admin claim, proves the `PENDING` row alone
+pins the immutable revision and planned manifest, commits the direct Content successor, and proves
+that successor's `previous_release_id` and manifest match the pinned values while Admin remains
+`PENDING` before finalization.
+
+### Deferred concern
+
+The reviewer's role-revocation replay observation remains intentionally deferred to Task 8, as
+ledgered. Legacy promotion rows created before the new 0004 extension can have null recovery fields;
+all promotions created by this backoffice publisher after the fix are paired and non-null.
