@@ -47,11 +47,29 @@ async def _character_and_payload(db):
     return character, slots, payload
 
 
-def test_parse_requires_exact_chapter_stage_chain():
+def test_parse_accepts_any_authored_stage_chain():
+    """번호와 진입 단계의 짝은 편집 내용이다 — 우리가 표로 강제하지 않는다.
+
+    강제하면 편성을 바꿀 때마다 백오피스를 배포해야 하고, 그 표의 정본은 chat-svc 가
+    발행한 콘텐츠지 이 검증기가 아니다.
+    """
+
     character_uid = str(uuid4())
     chapter_uids = [str(uuid4()) for _ in range(4)]
     payload = _payload(character_uid, chapter_uids)
     payload["chapters"][1]["entryStage"] = "STRANGER"
+
+    parsed = parse_chapters(payload)
+
+    assert [chapter.entry_stage for chapter in parsed.chapters][:2] == [
+        "STRANGER",
+        "STRANGER",
+    ]
+
+
+def test_parse_rejects_an_unknown_entry_stage():
+    payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(4)])
+    payload["chapters"][0]["entryStage"] = "NOT_A_STAGE"
 
     with pytest.raises(ChapterSyncError) as error:
         parse_chapters(payload)
@@ -144,8 +162,19 @@ def test_parse_accepts_three_chapters_and_one_or_more_free_chats(count):
     ]
 
 
-def test_parse_rejects_missing_free_chat():
+def test_parse_accepts_a_catalog_without_free_chat():
+    """자유 통화가 있는지, 게이트 챕터가 몇 개인지는 캐릭터마다 다르다."""
+
     payload = _payload(str(uuid4()), [str(uuid4()) for _ in range(3)])
+
+    parsed = parse_chapters(payload)
+
+    assert [chapter.number for chapter in parsed.chapters] == [1, 2, 3]
+    assert all(chapter.turn_limit is not None for chapter in parsed.chapters)
+
+
+def test_parse_rejects_an_empty_catalog():
+    payload = _payload(str(uuid4()), [])
 
     with pytest.raises(ChapterSyncError) as error:
         parse_chapters(payload)
@@ -157,7 +186,6 @@ def test_parse_rejects_missing_free_chat():
     ("case", "field", "value", "code"),
     [
         ("free_chat_wrong_mode", "mode", "CHAPTER", "stage_mismatch"),
-        ("free_chat_wrong_stage", "entryStage", "FLIRTING", "stage_mismatch"),
         ("free_chat_turn_limit_present", "turnLimit", 10, "stage_mismatch"),
     ],
 )
