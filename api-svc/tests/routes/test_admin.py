@@ -73,6 +73,89 @@ async def test_media_requires_admin_token(client, s3_on):
     assert r.status_code == 401
 
 
+async def test_authoring_ledger_requires_admin_token(client):
+    r = await client.get("/api/v1/admin/characters/1/authoring-ledger")
+    assert r.status_code == 401
+
+
+async def test_authoring_ledger_returns_authoritative_detail(client, db, admin_pw):
+    from sqlalchemy import select
+
+    from app.models.character.character_chapter import CharacterChapter
+    from app.services.character import ledger
+
+    character = await ledger.create_character(
+        db, name="원장 캐릭터", handle="authoring-ledger-route"
+    )
+    await db.commit()
+    slots = list(
+        await db.scalars(
+            select(CharacterChapter)
+            .where(CharacterChapter.character_id == character.id)
+            .order_by(CharacterChapter.number)
+        )
+    )
+    token = await _token(client)
+
+    response = await client.get(
+        f"/api/v1/admin/characters/{character.id}/authoring-ledger",
+        headers=_auth(token),
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "platformCharacterId": character.id,
+        "characterUid": str(character.character_uid),
+        "isActive": False,
+        "chatReady": False,
+        "chapterSlots": [
+            {
+                "number": 1,
+                "chapterUid": str(slots[0].chapter_uid),
+                "chapterSlug": None,
+                "mode": "CHAPTER",
+                "entryStage": "STRANGER",
+                "turnLimit": 10,
+            },
+            {
+                "number": 2,
+                "chapterUid": str(slots[1].chapter_uid),
+                "chapterSlug": None,
+                "mode": "CHAPTER",
+                "entryStage": "ACQUAINTANCE",
+                "turnLimit": 10,
+            },
+            {
+                "number": 3,
+                "chapterUid": str(slots[2].chapter_uid),
+                "chapterSlug": None,
+                "mode": "CHAPTER",
+                "entryStage": "FLIRTING",
+                "turnLimit": 10,
+            },
+            {
+                "number": 4,
+                "chapterUid": str(slots[3].chapter_uid),
+                "chapterSlug": None,
+                "mode": "FREE_CHAT",
+                "entryStage": "DATING",
+                "turnLimit": None,
+            },
+        ],
+    }
+
+
+async def test_authoring_ledger_returns_not_found_for_unknown_character(
+    client, admin_pw
+):
+    token = await _token(client)
+    response = await client.get(
+        "/api/v1/admin/characters/9999/authoring-ledger",
+        headers=_auth(token),
+    )
+    assert response.status_code == 404
+
+
 async def test_user_access_token_is_not_admin(client, s3_on):
     # 서명·iss·exp 는 유효하지만 type 이 admin 이 아닌 토큰 — 게이트가 type 을 본다.
     from datetime import datetime, timedelta, timezone

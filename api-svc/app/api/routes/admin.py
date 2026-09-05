@@ -18,6 +18,7 @@ from app.api.schemas.admin import (
     AdminCharacterCreate,
     AdminCharacterResponse,
     AdminChapterSlotResponse,
+    AuthoringLedgerResponse,
     AdminCharacterUpdate,
     AdminLoginRequest,
     AdminTokenResponse,
@@ -176,6 +177,20 @@ async def admin_list_characters(db: AsyncSession = Depends(get_db)):
     return _AdminCharacterListResponse(
         items=[await _admin_character_response(db, row) for row in rows]
     )
+
+
+@router.get(
+    "/characters/{character_id}/authoring-ledger",
+    response_model=AuthoringLedgerResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def get_authoring_ledger(character_id: int, db: AsyncSession = Depends(get_db)):
+    ledger = await ledger_service.get_authoring_ledger(db, character_id)
+    if ledger is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="캐릭터를 찾을 수 없습니다."
+        )
+    return AuthoringLedgerResponse.model_validate(ledger)
 
 
 async def _admin_character_response(db: AsyncSession, row) -> _AdminCharacterResponse:

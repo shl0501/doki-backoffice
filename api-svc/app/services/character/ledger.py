@@ -1,6 +1,7 @@
 """캐릭터 원장 CRUD — 백오피스 전용. 페르소나 본문은 chat-svc 소유라 여기 없다."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 import logging
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from app.models.character.character_chapter import (
     CharacterChapter,
 )
 from app.models.media.voice import Voice
+from app.services.character import availability as availability_service
 
 logger = logging.getLogger("dokilabs.admin")
 
@@ -35,6 +37,17 @@ DEFAULT_CHAPTER_SLOTS = (
 )
 
 
+@dataclass(frozen=True)
+class CharacterAuthoringLedger:
+    """The platform-owned character identity and its ordered authoring slots."""
+
+    platform_character_id: int
+    character_uid: UUID
+    is_active: bool
+    chat_ready: bool
+    chapter_slots: list[CharacterChapter]
+
+
 class CatalogNotFoundError(Exception):
     """The requested ledger UID is not published by chat-svc."""
 
@@ -46,6 +59,29 @@ class CatalogUnavailableError(Exception):
 async def list_characters(db: AsyncSession) -> list[Character]:
     rows = await db.scalars(select(Character).order_by(Character.id))
     return list(rows)
+
+
+async def get_authoring_ledger(
+    db: AsyncSession, character_id: int
+) -> CharacterAuthoringLedger | None:
+    """Return the authoritative identity and all ordered slots for a character."""
+    character = await db.get(Character, character_id)
+    if character is None:
+        return None
+    slots = list(
+        await db.scalars(
+            select(CharacterChapter)
+            .where(CharacterChapter.character_id == character_id)
+            .order_by(CharacterChapter.number)
+        )
+    )
+    return CharacterAuthoringLedger(
+        platform_character_id=character.id,
+        character_uid=character.character_uid,
+        is_active=character.is_active,
+        chat_ready=availability_service.is_chat_ready(slots),
+        chapter_slots=slots,
+    )
 
 
 def character_for_update_statement(character_id: int):

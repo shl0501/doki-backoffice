@@ -107,6 +107,32 @@ async def test_list_characters_orders_by_ledger_id(db):
     assert [row.id for row in rows] == [first.id, second.id]
 
 
+async def test_get_authoring_ledger_projects_authoritative_identity_and_slots(db):
+    character = await ledger.create_character(
+        db, name="테스트", handle="authoring-ledger", is_active=True
+    )
+
+    result = await ledger.get_authoring_ledger(db, character.id)
+
+    assert result is not None
+    assert result.platform_character_id == character.id
+    assert result.character_uid == character.character_uid
+    assert result.is_active is True
+    assert result.chat_ready is False
+    assert [slot.number for slot in result.chapter_slots] == [1, 2, 3, 4]
+    assert [slot.mode for slot in result.chapter_slots] == [
+        "CHAPTER", "CHAPTER", "CHAPTER", "FREE_CHAT"
+    ]
+    assert [slot.entry_stage for slot in result.chapter_slots] == [
+        "STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING"
+    ]
+    assert [slot.turn_limit for slot in result.chapter_slots] == [10, 10, 10, None]
+
+
+async def test_get_authoring_ledger_returns_none_for_missing_character(db):
+    assert await ledger.get_authoring_ledger(db, character_id=9999) is None
+
+
 def _chat_settings(base: str = "http://chat-svc.test", token: str = "test-token"):
     return SimpleNamespace(
         chat_svc_base_url=base,

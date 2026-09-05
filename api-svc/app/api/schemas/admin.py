@@ -125,6 +125,17 @@ class AdminChapterSlotResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AuthoringLedgerResponse(BaseModel):
+    platform_character_id: int = Field(serialization_alias="platformCharacterId")
+    character_uid: uuid.UUID = Field(serialization_alias="characterUid")
+    is_active: bool = Field(serialization_alias="isActive")
+    chat_ready: bool = Field(serialization_alias="chatReady")
+    chapter_slots: list[AdminChapterSlotResponse] = Field(
+        serialization_alias="chapterSlots"
+    )
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+
 class AdminCharacterResponse(BaseModel):
     id: int
     character_uid: uuid.UUID = Field(serialization_alias="characterUid")
