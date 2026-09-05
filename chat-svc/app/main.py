@@ -9,6 +9,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.errors import AdminApiError, admin_api_error_handler
 from app.api.routes.authoring import router as authoring_router
+from app.api.routes.reviews import router as reviews_router
 from app.config import Settings, get_settings
 from app.db.schema import assert_schema_contract
 from app.db.session import create_database_engines
@@ -58,5 +59,6 @@ def create_app(
         return {"status": "ok", "service": resolved_settings.app_name}
 
     app.include_router(authoring_router)
+    app.include_router(reviews_router)
 
     return app

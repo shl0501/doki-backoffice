@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.api.errors import AdminApiError
+from app.db.review_repository import SqlDraftReviewRepositoryMixin
 from app.db.schema import (
     authoring_documents,
     authoring_projects,
@@ -57,7 +58,7 @@ def _translate_persistence_errors(operation):
     return guarded
 
 
-class SqlAuthoringRepository:
+class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
 
@@ -384,6 +385,32 @@ class SqlAuthoringRepository:
                 return None
             return await self._revision_from_row(connection, row)
 
+    @_translate_persistence_errors
+    async def set_revision_validation(
+        self,
+        revision_id: str,
+        snapshot_digest: str,
+        state: str,
+        report: dict[str, Any],
+    ) -> None:
+        async with self.engine.begin() as connection:
+            result = await connection.execute(
+                sa.update(authoring_revisions)
+                .where(
+                    authoring_revisions.c.id == revision_id,
+                    authoring_revisions.c.snapshot_digest == snapshot_digest,
+                )
+                .values(validation_state=state, validation_report=report)
+            )
+            if result.rowcount != 1:
+                raise AdminApiError(
+                    "AUTHORING_REVISION_IMMUTABLE",
+                    "작성 리비전은 변경할 수 없습니다.",
+                    False,
+                    {},
+                    409,
+                )
+
     async def _revision_from_row(
         self, connection: AsyncConnection, row: Mapping[str, Any]
     ) -> AuthoringRevision:
@@ -506,8 +533,14 @@ def _is_ledger_key(key: DocumentKey) -> bool:
     return key.document_type == LEDGER_DOCUMENT_TYPE and key.document_key == LEDGER_DOCUMENT_KEY
 
 
-def _json_digest(body: dict[str, Any]) -> str:
-    canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+def _json_digest(body: object) -> str:
+    canonical = json.dumps(
+        body,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
