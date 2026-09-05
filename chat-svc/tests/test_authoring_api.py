@@ -164,6 +164,37 @@ async def test_document_and_bundle_mutations_return_one_new_workspace_version(ap
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    [
+        (
+            "PUT",
+            "/admin/v1/authoring/projects/project-1/documents/character/profile",
+            {"body": {}, "expectedWorkspaceVersion": 2_147_483_648},
+        ),
+        (
+            "DELETE",
+            "/admin/v1/authoring/projects/project-1/documents/character/profile",
+            {"expectedWorkspaceVersion": 2_147_483_648},
+        ),
+        (
+            "PUT",
+            "/admin/v1/authoring/projects/project-1/bundle",
+            {"documents": [], "expectedWorkspaceVersion": 2_147_483_648},
+        ),
+    ],
+)
+async def test_mutations_reject_workspace_versions_above_postgres_integer_limit(
+    app, method: str, path: str, payload: dict
+):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.request(method, path, json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "ADMIN_INPUT_INVALID"
+
+
+@pytest.mark.asyncio
 async def test_author_role_is_required_by_the_real_dependency(settings: Settings):
     app = create_app(settings=settings, check_schema_on_startup=False)
     app.dependency_overrides[get_authoring_service] = lambda: FakeService()

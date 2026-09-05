@@ -33,7 +33,7 @@ class ApiSvcClient:
             raise AdminDependencyUnavailable() from None
         if response.status_code == 404:
             raise PlatformLedgerMismatch()
-        if response.status_code >= 400:
+        if response.status_code != 200:
             raise AdminDependencyUnavailable()
         try:
             value: Any = response.json()

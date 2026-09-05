@@ -6,15 +6,18 @@ import hashlib
 import json
 import uuid
 from collections.abc import Mapping
+from functools import wraps
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app.api.errors import AdminApiError
 from app.db.schema import authoring_documents, authoring_projects
 from app.domain.authoring import (
     AdminDependencyUnavailable,
+    AuthoringBundle,
     AuthoringDocument,
     AuthoringLedger,
     AuthoringProject,
@@ -28,10 +31,24 @@ LEDGER_DOCUMENT_TYPE = "PLATFORM_LEDGER"
 LEDGER_DOCUMENT_KEY = "authoritative"
 
 
+def _translate_persistence_errors(operation):
+    @wraps(operation)
+    async def guarded(*args, **kwargs):
+        try:
+            return await operation(*args, **kwargs)
+        except AdminApiError:
+            raise
+        except Exception:
+            raise AdminDependencyUnavailable() from None
+
+    return guarded
+
+
 class SqlAuthoringRepository:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
 
+    @_translate_persistence_errors
     async def create_project(
         self, platform_character_id: int, ledger: AuthoringLedger, created_by: str
     ) -> AuthoringProject:
@@ -72,13 +89,22 @@ class SqlAuthoringRepository:
                 )
             )
             existing = existing_result.mappings().first()
-            if existing is None:
-                raise AdminDependencyUnavailable()
-            if existing["character_uid"] != ledger.character_uid:
-                raise PlatformLedgerMismatch()
-            snapshot = await self._ledger_snapshot(connection, existing["id"])
-            return _project_from_row(existing, snapshot)
+            if existing is not None:
+                if existing["character_uid"] != ledger.character_uid:
+                    raise PlatformLedgerMismatch()
+                snapshot = await self._ledger_snapshot(connection, existing["id"])
+                return _project_from_row(existing, snapshot)
 
+            uid_result = await connection.execute(
+                sa.select(authoring_projects.c.id).where(
+                    authoring_projects.c.character_uid == ledger.character_uid
+                )
+            )
+            if uid_result.first() is not None:
+                raise PlatformLedgerMismatch()
+            raise AdminDependencyUnavailable()
+
+    @_translate_persistence_errors
     async def list_projects(self) -> list[AuthoringProject]:
         async with self.engine.connect() as connection:
             result = await connection.execute(
@@ -91,6 +117,7 @@ class SqlAuthoringRepository:
                 for row in result.mappings()
             ]
 
+    @_translate_persistence_errors
     async def get_project(self, project_id: str) -> AuthoringProject | None:
         async with self.engine.connect() as connection:
             result = await connection.execute(
@@ -101,6 +128,7 @@ class SqlAuthoringRepository:
                 return None
             return _project_from_row(row, await self._ledger_snapshot(connection, project_id))
 
+    @_translate_persistence_errors
     async def get_document(self, project_id: str, key: DocumentKey) -> AuthoringDocument | None:
         if _is_ledger_key(key):
             return None
@@ -115,12 +143,19 @@ class SqlAuthoringRepository:
             row = result.mappings().first()
             return None if row is None else _document_from_row(row)
 
-    async def get_bundle(self, project_id: str) -> list[AuthoringDocument] | None:
-        async with self.engine.connect() as connection:
-            exists = await connection.scalar(
-                sa.select(authoring_projects.c.id).where(authoring_projects.c.id == project_id)
+    @_translate_persistence_errors
+    async def get_bundle_snapshot(self, project_id: str) -> AuthoringBundle | None:
+        async with self.engine.begin() as connection:
+            project_result = await connection.execute(
+                sa.select(
+                    authoring_projects.c.id,
+                    authoring_projects.c.workspace_version,
+                )
+                .where(authoring_projects.c.id == project_id)
+                .with_for_update(read=True)
             )
-            if exists is None:
+            project = project_result.mappings().first()
+            if project is None:
                 return None
             result = await connection.execute(
                 sa.select(authoring_documents)
@@ -135,8 +170,13 @@ class SqlAuthoringRepository:
                 )
                 .order_by(authoring_documents.c.document_type, authoring_documents.c.document_key)
             )
-            return [_document_from_row(row) for row in result.mappings()]
+            return AuthoringBundle(
+                project_id=project_id,
+                workspace_version=project["workspace_version"],
+                documents=tuple(_document_from_row(row) for row in result.mappings()),
+            )
 
+    @_translate_persistence_errors
     async def put_document(
         self,
         project_id: str,
@@ -167,6 +207,7 @@ class SqlAuthoringRepository:
             )
             return version
 
+    @_translate_persistence_errors
     async def delete_document(
         self, project_id: str, key: DocumentKey, expected_workspace_version: int
     ) -> int:
@@ -183,6 +224,7 @@ class SqlAuthoringRepository:
             )
             return version
 
+    @_translate_persistence_errors
     async def put_bundle(
         self,
         project_id: str,

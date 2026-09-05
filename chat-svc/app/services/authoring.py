@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Awaitable
 from typing import Any, Protocol
 
 from app.api.auth import AdminPrincipal
+from app.api.errors import AdminApiError
 from app.domain.authoring import (
+    AdminDependencyUnavailable,
     AuthoringBundle,
     AuthoringDocument,
     AuthoringDocumentInvalid,
@@ -18,6 +21,15 @@ from app.domain.authoring import (
     PlatformLedgerMismatch,
     WorkspaceMutation,
 )
+
+
+async def _call_dependency[T](operation: Awaitable[T]) -> T:
+    try:
+        return await operation
+    except AdminApiError:
+        raise
+    except Exception:
+        raise AdminDependencyUnavailable() from None
 
 
 class AuthoringRepository(Protocol):
@@ -31,7 +43,7 @@ class AuthoringRepository(Protocol):
 
     async def get_document(self, project_id: str, key: DocumentKey) -> AuthoringDocument | None: ...
 
-    async def get_bundle(self, project_id: str) -> list[AuthoringDocument] | None: ...
+    async def get_bundle_snapshot(self, project_id: str) -> AuthoringBundle | None: ...
 
     async def put_document(
         self,
@@ -66,23 +78,25 @@ class AuthoringService:
     async def create_project(
         self, platform_character_id: int, actor: AdminPrincipal | str
     ) -> AuthoringProject:
-        ledger = await self.api_svc.get_authoring_ledger(platform_character_id)
+        ledger = await _call_dependency(self.api_svc.get_authoring_ledger(platform_character_id))
         if ledger.platform_character_id != platform_character_id:
             raise PlatformLedgerMismatch()
         actor_id = actor.actor_id if isinstance(actor, AdminPrincipal) else actor
-        return await self.repository.create_project(platform_character_id, ledger, actor_id)
+        return await _call_dependency(
+            self.repository.create_project(platform_character_id, ledger, actor_id)
+        )
 
     async def list_projects(self) -> list[AuthoringProject]:
-        return await self.repository.list_projects()
+        return await _call_dependency(self.repository.list_projects())
 
     async def get_project(self, project_id: str) -> AuthoringProject:
-        project = await self.repository.get_project(project_id)
+        project = await _call_dependency(self.repository.get_project(project_id))
         if project is None:
             raise AuthoringProjectNotFound()
         return project
 
     async def get_document(self, project_id: str, key: DocumentKey) -> AuthoringDocument:
-        document = await self.repository.get_document(project_id, key)
+        document = await _call_dependency(self.repository.get_document(project_id, key))
         if document is None:
             raise AuthoringProjectNotFound()
         return document
@@ -98,8 +112,8 @@ class AuthoringService:
         del actor
         _ensure_public_key(key)
         digest = canonical_json_sha256(body, key)
-        version = await self.repository.put_document(
-            project_id, key, body, digest, expected_workspace_version
+        version = await _call_dependency(
+            self.repository.put_document(project_id, key, body, digest, expected_workspace_version)
         )
         return WorkspaceMutation(project_id, version, digest)
 
@@ -112,23 +126,22 @@ class AuthoringService:
     ) -> WorkspaceMutation:
         del actor
         _ensure_public_key(key)
-        version = await self.repository.delete_document(project_id, key, expected_workspace_version)
+        version = await _call_dependency(
+            self.repository.delete_document(project_id, key, expected_workspace_version)
+        )
         return WorkspaceMutation(project_id, version, None)
 
     async def get_bundle(self, project_id: str) -> AuthoringBundle:
-        project = await self.repository.get_project(project_id)
-        if project is None:
+        bundle = await _call_dependency(self.repository.get_bundle_snapshot(project_id))
+        if bundle is None:
             raise AuthoringProjectNotFound()
-        documents = await self.repository.get_bundle(project_id)
-        if documents is None:
-            raise AuthoringProjectNotFound()
-        ordered = tuple(
+        ordered_documents = tuple(
             sorted(
-                documents,
+                bundle.documents,
                 key=lambda item: (item.key.document_type, item.key.document_key),
             )
         )
-        return AuthoringBundle(project_id, project.workspace_version, ordered)
+        return AuthoringBundle(project_id, bundle.workspace_version, ordered_documents)
 
     async def put_bundle(
         self,
@@ -147,8 +160,8 @@ class AuthoringService:
             keys.add(key)
             digest = canonical_json_sha256(body, key)
             validated.append(AuthoringDocument(project_id, key, body, digest))
-        version = await self.repository.put_bundle(
-            project_id, validated, expected_workspace_version
+        version = await _call_dependency(
+            self.repository.put_bundle(project_id, validated, expected_workspace_version)
         )
         return WorkspaceMutation(project_id, version, None)
 

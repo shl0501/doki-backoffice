@@ -75,11 +75,15 @@ class AuthoringDocumentResponse(AuthoringWireModel):
 
 class PutDocumentBody(AuthoringWireModel):
     body: dict[str, Any]
-    expected_workspace_version: int = Field(alias="expectedWorkspaceVersion", ge=1)
+    expected_workspace_version: int = Field(
+        alias="expectedWorkspaceVersion", ge=1, le=2_147_483_647
+    )
 
 
 class DeleteDocumentBody(AuthoringWireModel):
-    expected_workspace_version: int = Field(alias="expectedWorkspaceVersion", ge=1)
+    expected_workspace_version: int = Field(
+        alias="expectedWorkspaceVersion", ge=1, le=2_147_483_647
+    )
 
 
 class BundleDocumentBody(AuthoringWireModel):
@@ -90,7 +94,9 @@ class BundleDocumentBody(AuthoringWireModel):
 
 class PutBundleBody(AuthoringWireModel):
     documents: list[BundleDocumentBody]
-    expected_workspace_version: int = Field(alias="expectedWorkspaceVersion", ge=1)
+    expected_workspace_version: int = Field(
+        alias="expectedWorkspaceVersion", ge=1, le=2_147_483_647
+    )
 
 
 class AuthoringBundleResponse(AuthoringWireModel):
