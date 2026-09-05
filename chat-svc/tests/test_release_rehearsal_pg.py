@@ -11,7 +11,7 @@ import pytest_asyncio
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from app.db.publisher import OverlayPublisher
+from app.db.publisher import ContentVerifyFailed, OverlayPublisher
 from app.db.schema import (
     chapter_versions,
     chapters,
@@ -376,6 +376,25 @@ async def _memberships(engine: AsyncEngine, release_id: str) -> _Memberships:
     )
 
 
+async def _publication_storage_counts(engine: AsyncEngine) -> tuple[int, ...]:
+    counts = []
+    async with engine.connect() as connection:
+        for table in (
+            content_releases,
+            character_versions,
+            chapter_versions,
+            generation_profile_versions,
+            release_characters,
+            release_chapters,
+        ):
+            counts.append(
+                (
+                    await connection.execute(sa.select(sa.func.count()).select_from(table))
+                ).scalar_one()
+            )
+    return tuple(counts)
+
+
 async def _seed_untouched_head(engine: AsyncEngine) -> None:
     character_projection = {
         "characterUid": str(UNTOUCHED_CHARACTER_UID),
@@ -681,3 +700,36 @@ async def test_release_rehearsal(fixture_name: str, rehearsal: ReleaseRehearsal)
     assert result.chapter_count == (6 if fixture_name == "free_chat_addition" else 5)
     assert result.untouched_preserved
     assert result.unaffected_scope_preserved
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_real_multi_chapter_revision_rejects_missing_memberships_without_writes(
+    rehearsal: ReleaseRehearsal,
+) -> None:
+    initial = _initial_revision()
+    _first_plan, first, _first_verify = await rehearsal._advance(initial, BASE_HEAD)
+    candidate, _current_ledger = _multi_chapter_generation_revision(initial)
+    accepted_plan = await rehearsal.publisher.plan(candidate, first.release_id)
+    target_uids = tuple(CHAPTER_UIDS[:2])
+    async with rehearsal.engine.begin() as connection:
+        await connection.execute(
+            sa.delete(release_chapters).where(
+                release_chapters.c.release_id == first.release_id,
+                release_chapters.c.chapter_uid.in_(target_uids),
+            )
+        )
+    before_memberships = await _memberships(rehearsal.engine, first.release_id)
+    before_counts = await _publication_storage_counts(rehearsal.engine)
+
+    with pytest.raises(ContentVerifyFailed):
+        await rehearsal.publisher.publish(
+            candidate,
+            first.release_id,
+            "rehearsal-publisher",
+            planned_manifest_hash=accepted_plan.manifest_hash,
+        )
+
+    assert await rehearsal.current_head() == first.release_id
+    assert await _memberships(rehearsal.engine, first.release_id) == before_memberships
+    assert await _publication_storage_counts(rehearsal.engine) == before_counts

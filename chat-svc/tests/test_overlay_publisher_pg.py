@@ -363,6 +363,20 @@ def _two_chapter_quest_revision() -> AuthoringRevision:
     )
 
 
+def _two_chapter_nonsemantic_revision() -> AuthoringRevision:
+    revision = _two_chapter_quest_revision()
+    return replace(
+        revision,
+        id="revision-quest-two-chapters-nonsemantic",
+        scope=ChangeScope(
+            ChangeType.QUEST_REVISION,
+            False,
+            (EXISTING_CHAPTER_UID, SECOND_CHAPTER_UID),
+            False,
+        ),
+    )
+
+
 @pytest_asyncio.fixture
 async def pg_engine() -> AsyncIterator[AsyncEngine]:
     database_url = os.environ.get("RQC_TEST_DATABASE_URL")
@@ -578,6 +592,25 @@ async def _memberships(engine: AsyncEngine, release_id: str):
         {row.character_uid: tuple(row[1:]) for row in character_rows},
         {row.chapter_uid: tuple(row[2:]) for row in chapter_rows},
     )
+
+
+async def _publication_storage_counts(engine: AsyncEngine) -> tuple[int, ...]:
+    counts = []
+    async with engine.connect() as connection:
+        for table in (
+            content_releases,
+            character_versions,
+            chapter_versions,
+            generation_profile_versions,
+            release_characters,
+            release_chapters,
+        ):
+            counts.append(
+                (
+                    await connection.execute(sa.select(sa.func.count()).select_from(table))
+                ).scalar_one()
+            )
+    return tuple(counts)
 
 
 async def _canonical_manifest_from_storage(engine: AsyncEngine, release_id: str) -> str:
@@ -925,6 +958,43 @@ async def test_quest_preflight_rejects_single_chapter_nonsemantic_scope(
 
     with pytest.raises(CharacterPackInvalid):
         await OverlayPublisher(pg_engine).plan(forged_quest, HEAD)
+
+
+@pytest.mark.parametrize("operation", ("plan", "publish"))
+async def test_nonsemantic_multi_chapter_overlay_rejects_missing_memberships_without_writes(
+    pg_engine: AsyncEngine,
+    operation: str,
+) -> None:
+    await _add_second_and_other_character_to_head(pg_engine)
+    publisher = OverlayPublisher(pg_engine)
+    revision = _two_chapter_nonsemantic_revision()
+    accepted_plan = await publisher.plan(revision, HEAD)
+    target_uids = (EXISTING_CHAPTER_UID, SECOND_CHAPTER_UID)
+    async with pg_engine.begin() as connection:
+        await connection.execute(
+            sa.delete(release_chapters).where(
+                release_chapters.c.release_id == HEAD,
+                release_chapters.c.chapter_uid.in_(target_uids),
+            )
+        )
+    before_memberships = await _memberships(pg_engine, HEAD)
+    before_counts = await _publication_storage_counts(pg_engine)
+
+    with pytest.raises(ContentVerifyFailed):
+        if operation == "plan":
+            await publisher.plan(revision, HEAD)
+        else:
+            await publisher.publish(
+                revision,
+                HEAD,
+                "publisher",
+                planned_manifest_hash=accepted_plan.manifest_hash,
+            )
+
+    assert await publisher.current_head() == HEAD
+    assert await _memberships(pg_engine, HEAD) == before_memberships
+    after_counts = await _publication_storage_counts(pg_engine)
+    assert after_counts == before_counts
 
 
 @pytest.mark.parametrize("change_type", list(ChangeType))

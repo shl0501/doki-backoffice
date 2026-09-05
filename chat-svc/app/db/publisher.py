@@ -626,6 +626,10 @@ class OverlayPublisher:
         base = await self._projection(connection, head)
         characters_by_uid = {item.character_uid: item for item in base.characters}
         chapters_by_uid = {item.chapter_uid: item for item in base.chapters}
+        requires_existing_chapters = revision.scope.kind in {
+            ChangeType.CHAPTER_REVISION,
+            ChangeType.QUEST_REVISION,
+        } and not revision.scope.quest_changed
         if revision.scope.kind is ChangeType.INITIAL_CHARACTER:
             if compiled.character.character_uid in characters_by_uid:
                 raise ContentImmutableVersionConflict()
@@ -651,10 +655,7 @@ class OverlayPublisher:
         for candidate in compiled.chapters:
             if candidate.chapter_uid not in chapter_ids:
                 continue
-            if (
-                revision.scope.kind is ChangeType.CHAPTER_REVISION
-                and candidate.chapter_uid not in chapters_by_uid
-            ):
+            if requires_existing_chapters and candidate.chapter_uid not in chapters_by_uid:
                 raise ContentVerifyFailed()
             chapter_id, generation_id = chapter_ids[candidate.chapter_uid]
             chapters_by_uid[candidate.chapter_uid] = _chapter_membership(

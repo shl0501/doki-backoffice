@@ -91,9 +91,11 @@ Changes to chapter-owned documents under more than one UID are also
 has `questChanged=false`, requires Quest-path evidence plus evidence for every
 listed chapter, and publishes only those chapter and generation memberships while
 preserving the character and unrelated chapters. Publisher preflight accepts this
-shape only with at least two scoped UIDs. Conversely, `questChanged=true` is valid
-only when the scope contains every compiled chapter, so a semantic Quest revision
-cannot claim partial evidence or skip aggregate dependencies.
+shape only with at least two scoped UIDs, all of which must already be memberships
+of the selected release head; this revision path cannot add a missing chapter.
+Conversely, `questChanged=true` is valid only when the scope contains every
+compiled chapter, so a semantic Quest revision cannot claim partial evidence or
+skip aggregate dependencies.
 
 ## Non-HTTP repository operations
 
