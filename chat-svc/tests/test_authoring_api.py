@@ -1,0 +1,254 @@
+from __future__ import annotations
+
+import uuid
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.api.auth import AdminPrincipal
+from app.api.errors import AdminApiError
+from app.api.routes.authoring import get_authoring_service, require_author
+from app.config import Settings
+from app.domain.authoring import (
+    AuthoringBundle,
+    AuthoringDocument,
+    AuthoringLedger,
+    AuthoringProject,
+    ChapterSlot,
+    DocumentKey,
+    WorkspaceMutation,
+)
+from app.main import create_app
+
+CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
+CHAPTER_UID = uuid.UUID("ecbb5d14-7ed0-4e84-bc87-a80c39442a61")
+LEDGER = AuthoringLedger(
+    42,
+    CHARACTER_UID,
+    False,
+    False,
+    (ChapterSlot(1, CHAPTER_UID, "CHAPTER", "INTRO", 30, "first-meeting"),),
+)
+PROJECT = AuthoringProject("project-1", 42, CHARACTER_UID, "ACTIVE", 1, None, "author-1", LEDGER)
+DOCUMENT = AuthoringDocument(
+    "project-1", DocumentKey("character", "profile"), {"name": "나리"}, "a" * 64
+)
+
+
+class FakeService:
+    async def create_project(self, platform_character_id, actor):
+        assert platform_character_id == 42
+        return PROJECT
+
+    async def list_projects(self):
+        return [PROJECT]
+
+    async def get_project(self, project_id):
+        assert project_id == "project-1"
+        return PROJECT
+
+    async def get_document(self, project_id, key):
+        return DOCUMENT
+
+    async def put_document(self, project_id, key, body, expected_workspace_version, actor):
+        return WorkspaceMutation(project_id, 2, "b" * 64)
+
+    async def delete_document(self, project_id, key, expected_workspace_version, actor):
+        return WorkspaceMutation(project_id, 2, None)
+
+    async def get_bundle(self, project_id):
+        return AuthoringBundle(project_id, 1, (DOCUMENT,))
+
+    async def put_bundle(self, project_id, documents, expected_workspace_version, actor):
+        return WorkspaceMutation(project_id, 2, None)
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return Settings(
+        admin_database_url="postgresql+asyncpg://admin:password@localhost/admin",
+        content_database_url="postgresql+asyncpg://content:password@localhost/content",
+        api_svc_base_url="http://api-svc:8000",
+        api_svc_admin_token="internal-token",
+    )
+
+
+@pytest.fixture
+def app(settings: Settings):
+    app = create_app(settings=settings, check_schema_on_startup=False)
+    app.dependency_overrides[get_authoring_service] = lambda: FakeService()
+    app.dependency_overrides[require_author] = lambda: AdminPrincipal(
+        "author-1", frozenset({"AUTHOR"})
+    )
+    return app
+
+
+@pytest.mark.asyncio
+async def test_authoring_contract_registers_all_eight_routes(app):
+    routes = {
+        (method.upper(), path)
+        for path, operation in app.openapi()["paths"].items()
+        for method in operation
+        if path.startswith("/admin/v1/authoring")
+    }
+    assert routes == {
+        ("POST", "/admin/v1/authoring/projects"),
+        ("GET", "/admin/v1/authoring/projects"),
+        ("GET", "/admin/v1/authoring/projects/{project_id}"),
+        (
+            "GET",
+            "/admin/v1/authoring/projects/{project_id}/documents/{document_type}/{document_key}",
+        ),
+        (
+            "PUT",
+            "/admin/v1/authoring/projects/{project_id}/documents/{document_type}/{document_key}",
+        ),
+        (
+            "DELETE",
+            "/admin/v1/authoring/projects/{project_id}/documents/{document_type}/{document_key}",
+        ),
+        ("GET", "/admin/v1/authoring/projects/{project_id}/bundle"),
+        ("PUT", "/admin/v1/authoring/projects/{project_id}/bundle"),
+    }
+
+
+@pytest.mark.asyncio
+async def test_create_project_response_exposes_server_issued_uids(app):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/admin/v1/authoring/projects", json={"platformCharacterId": 42}
+        )
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["characterUid"] == str(CHARACTER_UID)
+    assert payload["ledgerSnapshot"]["chapterSlots"][0]["chapterUid"] == str(CHAPTER_UID)
+
+
+@pytest.mark.asyncio
+async def test_create_project_rejects_caller_supplied_uid(app):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/admin/v1/authoring/projects",
+            json={"platformCharacterId": 42, "characterUid": str(uuid.uuid4())},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "ADMIN_INPUT_INVALID"
+
+
+@pytest.mark.asyncio
+async def test_document_and_bundle_mutations_return_one_new_workspace_version(app):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        document = await client.put(
+            "/admin/v1/authoring/projects/project-1/documents/character/profile",
+            json={"body": {"name": "나리"}, "expectedWorkspaceVersion": 1},
+        )
+        bundle = await client.put(
+            "/admin/v1/authoring/projects/project-1/bundle",
+            json={
+                "expectedWorkspaceVersion": 1,
+                "documents": [{"documentType": "character", "documentKey": "profile", "body": {}}],
+            },
+        )
+
+    assert document.json()["workspaceVersion"] == 2
+    assert document.json()["bodySha256"] == "b" * 64
+    assert bundle.json() == {
+        "projectId": "project-1",
+        "workspaceVersion": 2,
+        "bodySha256": None,
+    }
+
+
+@pytest.mark.asyncio
+async def test_author_role_is_required_by_the_real_dependency(settings: Settings):
+    app = create_app(settings=settings, check_schema_on_startup=False)
+    app.dependency_overrides[get_authoring_service] = lambda: FakeService()
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/admin/v1/authoring/projects")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "ADMIN_AUTHENTICATION_FAILED"
+
+
+@pytest.mark.asyncio
+async def test_real_dependency_uses_inbound_secret_and_active_author_role(settings: Settings):
+    app = create_app(settings=settings, check_schema_on_startup=False)
+    app.dependency_overrides[get_authoring_service] = lambda: FakeService()
+    connection = Mock()
+    connection.execute = AsyncMock()
+    result = Mock()
+    connection.execute.return_value = result
+    result.mappings.return_value.first.return_value = {
+        "actor_id": "author-1",
+        "status": "ACTIVE",
+        "roles": ["AUTHOR"],
+    }
+    context = AsyncMock()
+    context.__aenter__.return_value = connection
+    admin_engine = Mock()
+    admin_engine.connect.return_value = context
+    app.state.database_engines = SimpleNamespace(admin=admin_engine)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get(
+            "/admin/v1/authoring/projects",
+            headers={
+                "Authorization": f"Bearer {settings.jwt_secret}",
+                "X-Admin-Actor-Id": "author-1",
+            },
+        )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error", "expected_status", "expected_code"),
+    [
+        (
+            AdminApiError("AUTHORING_PROJECT_NOT_FOUND", "프로젝트 없음", False, {}, 404),
+            404,
+            "AUTHORING_PROJECT_NOT_FOUND",
+        ),
+        (
+            AdminApiError(
+                "AUTHORING_VERSION_CONFLICT",
+                "작성 버전이 일치하지 않습니다.",
+                False,
+                {"expectedVersion": 1, "currentVersion": 2},
+                409,
+            ),
+            409,
+            "AUTHORING_VERSION_CONFLICT",
+        ),
+        (
+            AdminApiError(
+                "AUTHORING_DOCUMENT_INVALID",
+                "작성 문서가 올바르지 않습니다.",
+                False,
+                {"document": "character", "field": "body"},
+                422,
+            ),
+            422,
+            "AUTHORING_DOCUMENT_INVALID",
+        ),
+    ],
+)
+async def test_authoring_routes_preserve_stable_404_409_and_422_codes(
+    app, error: AdminApiError, expected_status: int, expected_code: str
+):
+    class ErrorService(FakeService):
+        async def get_project(self, project_id):
+            raise error
+
+    app.dependency_overrides[get_authoring_service] = lambda: ErrorService()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/admin/v1/authoring/projects/project-1")
+
+    assert response.status_code == expected_status
+    assert response.json()["error"]["code"] == expected_code

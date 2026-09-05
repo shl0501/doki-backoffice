@@ -4,9 +4,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.errors import AdminApiError, admin_api_error_handler
+from app.api.routes.authoring import router as authoring_router
 from app.config import Settings, get_settings
 from app.db.schema import assert_schema_contract
 from app.db.session import create_database_engines
@@ -35,7 +37,16 @@ def create_app(
             await engines.dispose()
 
     app = FastAPI(title=resolved_settings.app_name, lifespan=lifespan)
+    app.state.settings = resolved_settings
     app.add_exception_handler(AdminApiError, admin_api_error_handler)
+
+    async def request_validation_error_handler(request, _error):
+        return await admin_api_error_handler(
+            request,
+            AdminApiError("ADMIN_INPUT_INVALID", "입력값이 올바르지 않습니다.", False, {}, 422),
+        )
+
+    app.add_exception_handler(RequestValidationError, request_validation_error_handler)
     if resolved_settings.allowed_host_list:
         app.add_middleware(
             TrustedHostMiddleware,
@@ -45,5 +56,7 @@ def create_app(
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok", "service": resolved_settings.app_name}
+
+    app.include_router(authoring_router)
 
     return app
