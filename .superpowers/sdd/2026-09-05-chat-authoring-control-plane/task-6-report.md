@@ -96,3 +96,77 @@ An additional compatibility diagnostic loaded the real `park-sera-quest-v15` Que
 ## Concerns
 
 No task-blocking concerns. The PostgreSQL writer tests execute the real SQL repository methods with an instrumented async engine rather than a live PostgreSQL instance; SQL shape, transaction ownership, soft-delete semantics, locking, audit append, digest persistence, and replay behavior are covered.
+
+## Fix Round 1
+
+Implementation commit: `985472b fix: enforce canonical authoring review gates`
+
+### Review findings resolved
+
+1. Replaced the backoffice-only revision/reference checks with a self-contained copy of the
+   canonical authoring contracts. Validation now enforces Quest v4 exact fields and ordered
+   progression/FREE_CHAT closure; Persona v5 structure, unique IDs, and behavior-loop references;
+   chapter terminal/gate/runtime rules; relationship-profile ownership and loop closure; chapter
+   asset ownership; split-role/mode/model/frame rules; and compiled generation-profile/model-config
+   rules. No runtime import, source checkout access, or filesystem fallback was added.
+2. Replaced client `passed`/`status` trust with `authoring-evidence-artifact-v1` and
+   `authoring-evidence-result-v1` parsing. Each passing check must cite stored assistant transcript
+   text. Ingestion and approval validate the pinned revision, character UID, chapter UID, and
+   FREE_CHAT background. Full journeys require ordered progression transcripts plus
+   `ENTRY`/`PROGRESS`/`EXIT`, dialogue-quality, and safety/style checks; each FREE_CHAT background
+   requires both basic-dialogue and character-initiative checks. Partial requirements are proven
+   by their scenario-specific check payloads.
+3. Approval now locks and rereads the authoritative authoring revision/report in the same
+   transaction as evidence locking and the review write, and derives evidence requirements from
+   that locked revision. A concurrent `INVALID` revision blocks approval. Draft validation now
+   persists the idempotency winner before calling the external ledger and atomically completes the
+   revision state, draft state, audit event, and idempotency response. Terminal validation failures
+   use the same atomic failure lifecycle and replay without a second external call.
+
+### RED evidence
+
+- Canonical positive fixture:
+
+  `uv run pytest tests/test_pack_validation.py -q`
+
+  Result before the fix: `1 failed, 20 passed`; the old validator rejected the canonical compiled
+  generation-profile payload because it expected a noncanonical local revision stub.
+- Evidence assertions and scope:
+
+  `uv run pytest tests/test_evidence_gate.py tests/test_review_api.py -q`
+
+  Result before the fix: `4 failed, 19 passed`; a bare fabricated PASS, incomplete full-journey
+  checks, a FREE_CHAT artifact without initiative coverage, and spoofed revision/character scope
+  were accepted.
+- Validation ordering:
+
+  `uv run pytest tests/test_review_api.py::test_validate_draft_claims_idempotency_before_external_validation_and_commits_once -q`
+
+  Result before the fix: `1 failed`; external validation ran before an idempotency claim and used
+  the independently mutating `validate_revision` path.
+
+### GREEN evidence
+
+- Focused Task 6 suite:
+
+  `uv run pytest tests/test_pack_validation.py tests/test_evidence_gate.py tests/test_review_api.py -q`
+
+  Result: `49 passed in 0.38s`.
+- Full suite: `uv run pytest -q` -> `139 passed in 0.55s`.
+- Static/format checks: `uv run ruff check app tests` -> `All checks passed!`;
+  `uv run ruff format --check app tests` -> `37 files already formatted`.
+- Bytecode/import check: `uv run python -m compileall -q app tests` -> exit 0.
+- Patch hygiene: `git diff --check` -> exit 0.
+- PostgreSQL was unavailable (`RQC_TEST_DATABASE_URL` unset), so the real SQL repository methods
+  were exercised with an instrumented async engine. Tests assert the authoring-revision
+  `FOR UPDATE` precedes evidence reads on approval and that revision, draft, audit, and idempotency
+  completion statements share one ordered transaction.
+
+### Concerns
+
+- Evidence saved under the former unstructured payload convention deliberately no longer satisfies
+  approval; it must be regenerated under `authoring-evidence-artifact-v1`.
+- A process crash after the durable validation claim but before atomic completion leaves a safe
+  `IDEMPOTENCY_IN_PROGRESS` record and no revision/draft mutation. Automatic lease recovery for
+  abandoned claims would require an idempotency schema/operations policy change and is outside
+  Task 6.
