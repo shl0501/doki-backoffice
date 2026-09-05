@@ -299,3 +299,105 @@ The review's P2 items—symlink containment, unrealizable hand-built persona/cha
 duplicate-key/unexpected-CLI hardening—remain explicitly deferred and were not folded into this
 P1 fix. The cross-service post-refetch ledger race described above is the only known safety limit;
 there is no remaining Fix Round 1 test, cleanup, or implementation blocker.
+
+# Fix Round 2
+
+## Status and commit
+
+The remaining active-pointer and cross-active-pack P1 is fixed in implementation commit
+`22408cb` (`fix: enforce active git content invariants`). The full inactive/historical definition
+pass from Fix Round 1 remains unchanged and still runs before active pointer selection.
+
+## Active pointer parity
+
+- Every ACTIVE `quest` and `chapter_asset` pointer key is now parsed as a canonical lowercase UUID
+  after its target revision and ACTIVE state are validated. Non-UUID, uppercase, braced, or
+  otherwise non-canonical spellings fail closed even when the target definition is unused by all
+  active Quest aggregates and therefore would not affect the manifest.
+- ACTIVE Quest keys must additionally equal the Quest v4 `characterUid` body identity.
+- A chapter asset has no canonical UUID identity field in its payload. Matching the authoritative
+  loader, the UUID is therefore validated on the ACTIVE pointer key while the target is resolved
+  by its immutable `chapterAssetId` revision. The old, incorrect comparison between pointer key and
+  legacy `chapterId` was removed. A canonical UUID pointer to a structurally valid unused asset is
+  accepted and remains absent from the compiled release manifest.
+- RETIRED pointer keys retain authoritative legacy compatibility: a non-UUID legacy key is allowed
+  only when `state=RETIRED` and `revision=null`.
+- Unknown kinds, malformed entries, duplicate kind/key identities, missing targets, invalid
+  state/revision combinations, and Quest key/body mismatches retain their existing fail-closed
+  behavior.
+
+## Cross-active-pack parity
+
+After all ACTIVE Quest definitions resolve, a self-contained active-pack pass now enforces the
+source-wide invariants before any aggregate compilation:
+
+- every active Quest is v4, has a canonical character UID, and has an integer display order;
+- active character UIDs and chapter UIDs are globally unique;
+- each pack begins with exactly three gated progression chapters and may only append FREE_CHAT
+  chapters afterward;
+- all bound chapters across all active packs resolve to exactly one shared effective prompt-frame
+  revision, including the legacy implicit frame rule.
+
+The selected four-role model configuration policy is still resolved through each active pack by
+the canonical compiler, conflicting generation revisions still fail, and full historical
+chapter-owner continuity still runs before this active-only pass. Validation creates normalization
+copies only for documented legacy compatibility fields; source bodies and their compilation
+digests are not mutated. Product code still has no runtime source-repository import, checkout
+fallback, or `sys.path` mutation.
+
+## RED/GREEN evidence
+
+The first focused run was `4 failed, 2 passed, 24 deselected`:
+
+1. ACTIVE `chapter_asset/not-a-uuid` pointing to a structurally valid unused asset was accepted.
+2. A canonical UUID ACTIVE asset pointer was incorrectly rejected by the `chapterId` comparison.
+3. ACTIVE `quest/not-a-uuid` reached only an incidental key/body mismatch instead of the canonical
+   pointer-key contract.
+4. Two individually valid active packs using frame v11 and frame v12 were accepted.
+
+The RETIRED legacy-key and shared-frame multi-pack sibling controls already passed. After the
+implementation, the expanded pointer/global selection passed `7 passed, 24 deselected`. A sibling
+active-aggregate regression for missing `display.order` was also proved RED independently (the
+old path emitted only the generic pack-invalid error) before the active-source invariant made it
+green. The complete non-PostgreSQL importer selection passed `24 passed, 7 deselected`.
+
+## Independent authoritative compiler probes
+
+Read-only diagnostics copied the representative source tree to temporary directories and invoked
+the real source `AggregateCompiler` and the self-contained importer separately:
+
+- Positive source tree: both retained
+  `221271310097496d00126c64045ecc54b31115ba1c40dd1fc686bb5317a0cd03`.
+- Mixed active frames: one active character's valid bundles were changed from existing
+  `split-frame-r5-v12` to existing `split-frame-r5-v11`; other active packs stayed on v12. Both
+  compilers rejected it with `active quest packs must use one prompt frame` and reported the v11/
+  v12 set.
+- Invalid unused-asset pointer: the valid unused revision
+  `first-date-musical-context-v1` received ACTIVE key `not-a-uuid`. Both compilers rejected it with
+  `active chapter_asset pointer key must be a canonical UUID: not-a-uuid`.
+
+The prior unreferenced-invalid-model and historical-owner-change regressions remain in the focused
+suite and green. The diagnostic alone imported source code; shipped backoffice code remains
+self-contained.
+
+## Fix Round 2 final verification
+
+A disposable `postgres:16-alpine` container named `rqc-task9-fix2-pg` used database
+`rqc_test_task9_fix2` on `127.0.0.1:55449`, with the destructive opt-in guard enabled.
+
+- Importer plus destructive-safety suite: `35 passed in 1.87s`.
+- Four-path real PostgreSQL release rehearsal: `4 passed in 0.72s`.
+- Full chat-svc suite: `295 passed in 10.64s`.
+- `ruff check .`: all checks passed.
+- `ruff format --check .`: 56 files already formatted.
+- `python -m compileall -q app scripts tests`: exit 0.
+- `git diff --check` and staged diff check: exit 0.
+- Generated `__pycache__` files were removed. The disposable container was stopped, automatically
+  removed, and an empty filtered `docker ps -a` result confirmed cleanup.
+
+## Deferred findings and remaining concerns
+
+Fix Round 2 does not include the deferred P2 symlink-containment, hand-built scope, or duplicate-
+key/unexpected-CLI items. The documented post-refetch external-ledger race from Fix Round 1 is
+unchanged. No new runtime, deployment, RBAC, activation, or Content-write concern was introduced,
+and no Fix Round 2 blocker remains.
