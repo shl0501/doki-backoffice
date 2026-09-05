@@ -328,7 +328,7 @@ def revision_documents() -> tuple[RevisionDocument, ...]:
             "sceneKey": f"scene-{index}",
             "chapterAssetRevision": f"asset-{index}-default",
             "activityRevision": None,
-            "meetingContexts": {"DEFAULT": "처음 만난 장면"},
+            "meetingContexts": {"CHANCE_ENCOUNTER": "처음 만난 장면"},
         }
         if free_chat:
             scene["backgrounds"] = {
@@ -576,6 +576,52 @@ async def test_validate_revision_rejects_invalid_canonical_authored_opening(
     assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"
     assert repository.saved is not None
     assert any(field in finding["field"] for finding in repository.saved[2]["findings"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "meeting_contexts",
+    (
+        {"DEFAULT": "runtime has no such context"},
+        {"ARRANGED_INTRODUCTION": "runtime defaults to the missing chance context"},
+    ),
+)
+async def test_validate_revision_rejects_meeting_context_runtime_cannot_resolve(
+    meeting_contexts: dict[str, str],
+):
+    docs = list(revision_documents())
+    target = DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+    index = next(i for i, item in enumerate(docs) if item.key == target)
+    body = json.loads(json.dumps(docs[index].body))
+    body["scene"]["meetingContexts"] = meeting_contexts
+    docs[index] = document(target.document_type, target.document_key, body)
+    repository = FakeRepository(revision(documents=tuple(docs)))
+
+    with pytest.raises(Exception) as exc_info:
+        await ValidationService(repository, FakeLedgerClient()).validate_revision("revision-1")
+
+    assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"
+    assert repository.saved is not None
+    assert any(
+        finding["field"] == "scene.meetingContexts" for finding in repository.saved[2]["findings"]
+    )
+
+
+@pytest.mark.asyncio
+async def test_validate_revision_accepts_empty_meeting_context_map():
+    docs = list(revision_documents())
+    target = DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+    index = next(i for i, item in enumerate(docs) if item.key == target)
+    body = json.loads(json.dumps(docs[index].body))
+    body["scene"]["meetingContexts"] = {}
+    docs[index] = document(target.document_type, target.document_key, body)
+    repository = FakeRepository(revision(documents=tuple(docs)))
+
+    result = await ValidationService(repository, FakeLedgerClient()).validate_revision("revision-1")
+
+    assert result.character_uid == CHARACTER_UID
+    assert repository.saved is not None
+    assert repository.saved[1] == "VALIDATED"
 
 
 def test_prompt_frame_accepts_canonical_split_frame_r5_v12_character_context():

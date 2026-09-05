@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 STAGES = frozenset({"STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING"})
+MEETING_CONTEXTS = frozenset({"ARRANGED_INTRODUCTION", "CHANCE_ENCOUNTER"})
 SPEECH_LEVELS = frozenset({"POLITE_KOREAN", "CASUAL_KOREAN", "FLEXIBLE"})
 TERMINAL_ACTIONS = (
     "USER_PROPOSE_ACTIVITY",
@@ -341,7 +342,11 @@ def validate_chapter_definition(
     _text(scene["sceneKey"], document, "scene.sceneKey")
     default_asset = _text(scene["chapterAssetRevision"], document, "scene.chapterAssetRevision")
     _optional_text(scene["activityRevision"], document, "scene.activityRevision")
-    _text_map(scene["meetingContexts"], document, "scene.meetingContexts")
+    meeting_contexts = _text_map(scene["meetingContexts"], document, "scene.meetingContexts")
+    if not set(meeting_contexts) <= MEETING_CONTEXTS or (
+        meeting_contexts and "CHANCE_ENCOUNTER" not in meeting_contexts
+    ):
+        _fail(document, "scene.meetingContexts")
     runtime = _object(body["runtime"], document, "runtime")
     runtime_fields = {
         "entryStage",
