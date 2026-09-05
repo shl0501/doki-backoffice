@@ -13,12 +13,13 @@ below.
 | --- | --- | --- |
 | backoffice | `b34b5de` | Independently approved Task 12 base |
 | backoffice | `4a49b1c` | Meeting-context producer guard plus repeatable integrated acceptance harness |
-| relationship-quest-chat | `d9b12a7` | Independently approved runtime and operations contract; no Task 13 source change |
+| backoffice | `787e7ad` | Final-review corrections, regression coverage, and amended acceptance harness |
+| relationship-quest-chat | `d0e3741` | Final modifier schema/migration mirror and corrected production/operations guidance |
 | api-svc original checkout | `6edaa27d58dab967b5cf9033c5c1e040aa3e9d07` | Read-only inventory revision; the original checkout was clean and had not advanced |
 | api-svc audit worktree | `3e052e2` | LLMWiki metadata maintenance on top of `6edaa27` |
 
-The Task 13 report commit is the commit containing this document. No original checkout, remote branch,
-deployment, credential, RDS database, or live platform character was changed.
+The final-fix report commit is the commit containing this document. No original checkout, remote
+branch, deployment, credential, RDS database, or live platform character was changed.
 
 ## Repeatable acceptance boundary
 
@@ -70,7 +71,7 @@ The provider and runtime seams also retain their focused contract coverage in
 | Stage | Executed proof | Result |
 | --- | --- | --- |
 | 1 | Logged in through api-svc, created an inactive character, fetched its authoritative character UID and three `CHAPTER` plus one `FREE_CHAT` slot UIDs | PASS |
-| 2 | Created an AUTHOR-owned project through authenticated backoffice routes and atomically stored a complete UID-remapped Character Pack bundle under workspace CAS | PASS |
+| 2 | Created an AUTHOR-owned project through authenticated backoffice routes, exercised document PUT/DELETE, and atomically stored a complete UID-remapped Character Pack bundle under workspace CAS; durable modifier and authoring audit records followed the real actor | PASS |
 | 3 | Created a real `INITIAL_CHARACTER` immutable revision, then called the revision-only `POST /admin/v1/drafts` bridge, validation, and all four required initial evidence writes | PASS |
 | 4 | Submitted as `acceptance-author` and approved as separately persisted `acceptance-reviewer`; self-review was not bypassed | PASS |
 | 5 | Promoted as `acceptance-promoter` against the exact baseline head; state was `PUBLISHED`, verification `PASSED`, and the planned manifest/revision pin were present | PASS |
@@ -85,18 +86,36 @@ The representative final run emitted:
 CREATE ROLE (x4)
 CREATE DATABASE
 {"event":"admin_privileges_granted","statementCount":109,...}
-ACCEPTANCE_RESULT={"apiSvc":"real routes/services + disposable SQLite","auditEvents":25,
+ACCEPTANCE_RESULT={"apiSvc":"real routes/services + disposable SQLite","auditEvents":32,
 "nineStages":"PASSED","platformActiveOnlyAfterReady":true,
 "releaseLineage":["release-00000000000000000000000000000009","<initial>","<chapter>"],
 "runtimePinAfterRestart":"<initial>","syntheticEvidenceCount":5}
-1 passed in 3.17s
+1 passed in 3.66s
 ```
 
 System-generated UUIDs and release IDs intentionally vary. Assertions bind their identities and
 lineage rather than hard-code a successful response. Draft creation, first evidence, promotion, and
-platform sync were replayed with the same idempotency keys; the audit query returned 25 records,
-contained every lifecycle action, contained request correlation for keyed mutations, and contained
-only one audit row for each replayed draft and promotion mutation.
+platform sync were replayed with the same idempotency keys. The audit query returned exactly 32
+records and asserted project create, document PUT, document DELETE, bundle PUT, revision create,
+Draft, evidence, review, promotion, and platform-sync actions. Keyed mutations retained request
+correlation and replay produced only one audit row for each replayed Draft and promotion mutation.
+
+## Final-review fix-wave dispositions
+
+The single approved final fix wave resolved all three Important and six adjacent Minor findings.
+It did not add leases, a distributed transaction, or a new authentication trust architecture.
+
+| Finding | Disposition and verified boundary |
+| --- | --- |
+| Important 1 — modifier identity and atomic authoring/import audit | **Resolved.** `admin.authoring_projects.updated_by` is required and references `admin.principals` in unreleased migration `0004` and both schema mirrors. Authenticated actors now reach every project/document/bundle/revision mutation. Project create, document PUT/DELETE, bundle PUT, revision create, and successful import append audit rows in the same database transaction as their mutation. Import locks and requires an ACTIVE principal plus an active AUTHOR binding in that transaction; exact replay returns without a second audit. Real PostgreSQL tests inject audit failure and stale CAS/conflict and prove rollback with no modifier, workspace, revision, document, or audit debris. |
+| Important 2 — transient validation dependency failure | **Resolved for ordinary failures.** A mapped platform timeout/503 deletes only the exact still-`IN_PROGRESS` validation claim for actor, operation, key, request hash, and claim ID, then returns the dependency error. Same-key retry can complete; the revision is not marked INVALID and no success audit is written. Real PostgreSQL coverage proves an unrelated/concurrent winner is not deleted. Cancellation or process death remains the separately documented operational limitation because no lease/takeover was added. |
+| Important 3 — unsafe production default/recipe | **Resolved.** Settings now default to `DEBUG=false`. The exact documented production environment includes `DEBUG=false` and nonempty `ALLOWED_HOSTS`, rejects a weak/default secret, installs `TrustedHostMiddleware`, and constructs production `ReviewService` behavior. Local `DEBUG=true` guidance is explicitly disposable development only. |
+| Minor 1 — reconciliation executor attribution | **Resolved.** A reconciled terminal audit uses the current executor and preserves the original promoter as `initiatorActorId`. |
+| Minor 2 — missing revision error | **Resolved.** Revision GET, diff, and validation now return `AUTHORING_REVISION_NOT_FOUND` (404), with focused route/service coverage. |
+| Minor 3 — stale Alembic grant comment | **Resolved.** The SQL comment now matches executable runtime-plus-Admin visibility. |
+| Minor 4 — removed bump entrypoint in active guidance | **Resolved.** Active guidance uses `uv run python -m scripts.db_ops.content_release bump` and keeps the repository-only/no-production-writer qualification. |
+| Minor 5 — post-restart pin diagnostic | **Resolved.** Acceptance re-queries `runtime.run_content_snapshots` after restart and emits that value as `runtimePinAfterRestart`. |
+| Minor 6 — acceptance maintainability | **Resolved.** Stable baseline seed/membership fixtures are shared through `release_fixture_support.py`; named platform/initial-release/chapter-release/audit stages shorten the same single real orchestrated journey. No substitute framework or split fake journey was introduced. |
 
 ## Acceptance defect found and corrected
 
@@ -210,9 +229,14 @@ silently repaired:
 
 ## Verification record
 
+### Task 13 historical record
+
+These results remain the historical evidence recorded before final review; they are not relabeled as
+the amended final-fix run.
+
 | Worktree / gate | Result |
 | --- | --- |
-| Integrated runner after final fixture assertions | `1 passed in 3.17s`; PostgreSQL 16, four roles, 109 grants, 25 audit rows |
+| Task 13 integrated runner | `1 passed in 3.17s`; PostgreSQL 16, four roles, 109 grants, 25 audit rows |
 | BO meeting-context regression | `4 passed, 49 deselected in 0.15s` |
 | BO canonical importer hash regression | `3 passed, 29 deselected in 0.30s` |
 | BO chat full default lane | `299 passed, 80 skipped in 2.59s` |
@@ -238,9 +262,37 @@ cases failed the exact `rqc_test_[a-z0-9]+` identity check. Renaming the fresh d
 require a product-code bypass. Both containers and the chat gate's child database were removed; a
 filtered Docker lookup returned no Task 13 resources.
 
-Existing warnings remain visible: BO api-svc has Starlette 422 deprecations and the known SQLAlchemy
-SQLite teardown cycle; relationship-quest-chat has the existing Starlette/httpx TestClient warning;
-the api-svc suite has those existing warning families. No new warning was suppressed.
+### Final-fix amended record
+
+| Worktree / gate | Result |
+| --- | --- |
+| BO focused unit/contract regressions | `157 passed, 13 deselected in 0.71s` |
+| BO focused migrated PostgreSQL transaction regressions | `9 passed, 0 skipped in 3.83s`; modifier/audit commit and injected-failure rollback, stale CAS no debris, import ACTIVE+AUTHOR/replay/audit rollback, transient same-key retry and concurrent-winner safety, reconciliation executor |
+| BO shared release-fixture rehearsal after extraction | `6 passed in 0.92s` against the guarded local PostgreSQL fixture |
+| BO chat full default lane | `307 passed, 85 skipped in 1.23s` |
+| BO chat full PostgreSQL lane with every acceptance opt-in | `85 passed, 307 deselected, 0 skipped in 15.98s` |
+| Amended real nine-stage runner | `1 passed in 3.66s`; PostgreSQL 16, four roles, 109 grants, exactly 32 audit rows, five explicitly synthetic evidence records, and a freshly re-queried post-restart runtime pin |
+| relationship-quest-chat full default lane | `2457 passed, 252 skipped, 1 warning in 54.89s` |
+| relationship-quest-chat supported `scripts/gate_postgres.sh` | migration/publish/verify passed; `254 passed, 2455 deselected, 0 skipped, 1 warning in 75.46s`; child database removed |
+| BO chat Ruff and diff whitespace check | `All checks passed!`; `git diff --check` clean |
+| relationship-quest-chat Ruff and diff whitespace check | `All checks passed!`; `git diff --check` clean |
+| api-svc audit worktree | Source remained unchanged at `3e052e2`; its standalone suite was intentionally not rerun because no code or policy metadata changed in this wave |
+
+The amended default-suite skips are only environment-gated PostgreSQL cases. They are accounted for
+by the separate 85-case BO lane and supported 254-case chat gate, both with zero skips. The BO lane
+set every acceptance opt-in and used the exact safe `rqc_test_[a-z0-9]+` database policy.
+
+Two setup/invocation failures are retained as evidence rather than hidden. The first amended runner
+invocation incorrectly pointed `--api-svc-dir` at the standalone api-svc audit worktree, which lacks
+the BO-owned acceptance fixture; it failed before platform startup, cleaned its container, and the
+supported default BO provider path then passed. The first full BO PG assembly reported `82 passed, 1
+failed, 2 skipped`: the new audit test fixture had replaced schema ACLs and required startup settings
+were omitted. The fixture was corrected to preserve schema ACLs and truncate only its own rows; a
+fresh valid disposable database with all opt-ins produced the 85/85 result without weakening a guard.
+
+Existing warnings remain visible: the relationship-quest-chat default and PostgreSQL lanes each
+report the pre-existing Starlette/httpx TestClient deprecation. Historical BO/api-svc warning families
+remain itemized above. No warning was suppressed.
 
 ## Commit boundaries
 
@@ -262,9 +314,10 @@ The approved task ranges remain independently reviewable:
 | 13-scope | BO `5e1c058..849527d` |
 | 12 | BO `849527d..b34b5de`; chat `c4ddc61..d9b12a7` |
 | 13 | BO `b34b5de..4a49b1c` plus this report; api-svc `6edaa27..3e052e2`; no chat change |
+| Final fix | BO `0f390a8..787e7ad` plus this durable-report commit; chat `d9b12a7..d0e3741`; api-svc unchanged at `3e052e2` |
 
-No empty commit was created. Final status/diff checks are part of the Task 13 handoff; ignored SDD
-scratch reports are not release artifacts.
+No empty commit was created. Final status/diff checks are part of this handoff; ignored SDD scratch
+reports are not release artifacts.
 
 ## Deferred-finding classification
 
@@ -273,9 +326,9 @@ Every ledger item previously labeled `minor (deferred)` is classified here.
 | Origin | Finding | Final classification |
 | --- | --- | --- |
 | Task 1 | Migration test names overstate database-level immutability/soft-delete | **Accepted residual naming debt, not a release blocker.** Actual soft-delete writes, atomic audit, validation mutation, approval digest pinning, and immutable-key rollback are covered by service/PG tests. The migration test titles themselves were not rewritten. |
-| Task 1 | Migration tests do not assert every evidence/platform-sync check and partial index | **Accepted residual coverage hardening.** The real migrated 80-case BO PG lane and integrated lifecycle exercised the behavior, but there is still no one exhaustive assertion for every DDL check/index. |
+| Task 1 | Migration tests do not assert every evidence/platform-sync check and partial index | **Accepted residual coverage hardening.** The real migrated 85-case BO PG lane and integrated lifecycle exercised the behavior, but there is still no one exhaustive assertion for every DDL check/index. |
 | Task 1 | Metadata parity was a one-off diagnostic because repository-wide Alembic autogenerate is noisy | **Resolved for the supported gate.** `test_schema_contract.py` has committed Admin/Content metadata signatures, startup requires exact `0004_authoring_workspace`, and the PG lanes migrate the real schema. Repository-wide `alembic check` remains unsuitable and is not claimed. |
-| Task 6 | Validation process death can leave `IDEMPOTENCY_IN_PROGRESS` without lease recovery | **Accepted operational limitation.** The runbook requires confirming the old attempt is dead and comparing durable audit/idempotency/revision/draft/head/ledger state before one bounded recovery. Automatic takeover remains future schema/policy work. |
+| Task 6 | Validation process death can leave `IDEMPOTENCY_IN_PROGRESS` without lease recovery | **Accepted operational limitation, distinct from the resolved ordinary-failure defect.** Timeout/503 dependency failures now release the exact pre-side-effect claim for safe same-key retry. Cancellation/process death can still strand a claim; the runbook requires confirming the old attempt is dead and comparing durable audit/idempotency/revision/draft/head/ledger state before one bounded recovery. Automatic takeover remains future schema/policy work. |
 | Task 7 | Terminal promotion replay rechecks mutable publisher roles | **Resolved.** Current `PromotionService.promote` performs exact stored replay before mutable role/draft preflight; unit and PostgreSQL tests cover replay after role and draft revocation. |
 | Task 7 | `OverlayPublisher.publish` permits a missing planned-manifest pin | **Resolved.** The publisher now requires keyword-only `planned_manifest_hash: str`, compares it under the advisory lock before writes, and rolls back mismatches. |
 | Task 8 | Process death/cancellation after platform-sync claim can leave `PENDING` | **Accepted operational limitation.** The same documented single-operator bounded recovery applies; automatic lease/attempt takeover is still absent. |
@@ -284,9 +337,11 @@ Every ledger item previously labeled `minor (deferred)` is classified here.
 | Task 9 | Duplicate JSON keys and unexpected Settings/Admin DB failures lack dedicated CLI normalization | **Accepted CLI error-normalization backlog.** Existing parsing/settings/database failures remain fail-closed; the gap is dedicated stable operator error mapping, not a mutation bypass. |
 | Task 9 | Platform ledger may change after final refetch and before Admin commit | **Accepted distributed-race limitation.** There is no cross-database transaction. Immutable imported ledger closure, validation refetch, pre-sync identity checks, and explicit readiness/activation separation provide detection and safe stopping points. |
 | Task 10 | DSN normalization treats explicit port 0 as 5432 and does not canonicalize equivalent IPv6 spellings | **Accepted uncommon endpoint-normalization backlog.** Production still requires exact database and role identities and an allowed TLS mode; release configuration must use an explicit conventional endpoint. |
-| Task 10 | Local role SQL comment says only runtime receives Alembic access | **Accepted documentation-only residue.** Executable grants and current runbook correctly give the Admin startup fence its required read; behavior and permissions passed. |
+| Task 10 | Local role SQL comment says only runtime receives Alembic access | **Resolved.** The adjacent SQL comment now states runtime and Admin visibility, matching the executable grants and startup fence. |
 | Task 12 | API error envelope and onboarding JSON were inaccurate | **Resolved** in the approved Task 12 fix rounds; current contract has the top-level `error` object and parseable bundle JSON. |
 | Task 12 | Onboarding used `PERSONA/persona-example-v1` instead of `PERSONA/character` | **Resolved** in the approved Task 12 second fix round and exercised by the canonical bundle path. |
+| Task 13 | Post-restart pin diagnostic emitted the pre-restart sample | **Resolved.** The acceptance reads the durable pin again after runtime restart and emits that value. |
+| Task 13 | Acceptance imported private rehearsal helpers and contained one long linear body | **Resolved.** Stable shared fixture helpers and named stages now structure the same single real journey. |
 
 The new Task 13 meeting-context producer/runtime mismatch is **resolved** by `4a49b1c` and the RED/GREEN
 plus real-service evidence above.
@@ -306,6 +361,7 @@ cost if a ruling is wrong:
 - Task 11: Ruling: `deploy/roles.yaml`의 admin-grant/content-publish/admin-api 배포 역할과 `relationship-quest-content` 발행 console entrypoint를 제거하고 canonical compiler·loader 및 회귀 fixture용 publication library는 보존한다. 일회용 PG gate/canary 초기화는 저장소 운영 도구로 명시적으로 연결한다 — 배포 publisher를 backoffice로 단일화하면서 schema/runtime 회귀 검증을 계속 실행하기 위함이다 — 잘못 판단하면 fixture용 저수준 publication 코드가 패키지에 남지만 배포 작업과 writer 자격 증명은 갖지 않는다.
 - Task 13: Ruling: 부분 revision 인수 경로 수정·리뷰를 Task 11 뒤, Task 12 문서 작성 전에 독립된 13-scope 작업으로 수행한다 — 실제 실행 가능한 참조 갱신 계약을 먼저 확정해야 운영 문서와 최종 인수가 이를 따를 수 있다 — 잘못 판단하면 구현 계획의 실행 순서와 리뷰 한 회가 늘어난다.
 - Task 12: Ruling: 문서의 실행 가능성 대조에서 발견한 revision→draft 연결 누락을 이번 태스크에서 보완한다. 기존 `POST /admin/v1/drafts`를 임의 artifact 생성이 아닌 불변 `authoringRevisionId` 전용 생성으로 제공하고 기존 검증·증거·검수 gate를 그대로 적용한다 — 현재 production 코드에는 content_drafts INSERT가 전혀 없어 승인된 전체 흐름을 시작할 수 없고, 명시적인 연결은 importer가 만든 revision에도 적용할 수 있다 — 잘못 판단하면 문서 태스크가 API 구현·리뷰까지 확대되고 draft 생성 계약 하나를 유지해야 한다.
+- Ruling: 최종 수정에서 프로젝트 수정자 식별자와 저작 mutation의 원자적 감사 기록을 추가하고, 아직 배포하지 않은 `0004_authoring_workspace` migration과 양쪽 schema mirror를 함께 보완한다 — 계획의 schema 예시는 수정자를 누락했지만 승인된 설계 7.1·8절은 수정자 메타데이터와 모든 mutation의 감사 규칙을 요구하며 importer도 같은 저장 경계를 사용해야 한다 — 잘못 판단하면 migration·repository 계약과 검증 범위가 넓어지고 프로젝트별 수정자 필드 하나를 유지해야 한다.
 
 ## Production release prerequisites and limits
 
@@ -317,16 +373,18 @@ the executable `release-runbook.md` and `character-apis.md` contract, including 
 2. As the separate migration owner, upgrade to and verify the single Alembic head
    `0004_authoring_workspace`. Apply the audited grant helper. Application roles must not own schemas,
    gain schema `CREATE`, inherit each other, or retain unsafe delegated membership.
-3. Configure BO with distinct exact `rqc_admin` and `rqc_content` asyncpg users pointing to the same
-   host/port/database, `CONTENT_ENVIRONMENT`, platform base URL/service token, and a separate
-   at-least-32-character BO bearer. Never give the migration owner to the API or the content-writer
-   credential to the chat runtime.
+3. Configure the exact production environment: distinct `ADMIN_DATABASE_URL` and
+   `CONTENT_DATABASE_URL` asyncpg DSNs for the exact `rqc_admin` and `rqc_content` users on the
+   same host/port/database; `CONTENT_ENVIRONMENT`; `API_SVC_BASE_URL`; `API_SVC_ADMIN_TOKEN`; a
+   separate at-least-32-character `JWT_SECRET`; `DEBUG=false`; and a nonempty `ALLOWED_HOSTS`.
+   Never give the migration owner to the API or the content-writer credential to the chat runtime.
 4. Bootstrap the first OWNER only after a migration-owner read proves `admin.principals` is exactly
    empty. Verify one ACTIVE OWNER/binding/audit, create a second OWNER, remove the bootstrap setting,
    and prove restart. Do not use bootstrap as OWNER recovery.
 5. For import, select an approved explicit checkout and an already ACTIVE+AUTHOR actor. Run dry-run,
-   then apply under the Content advisory/read-only validation boundary. Use that exact immutable
-   revision author for the explicit revision-only Draft bridge.
+   then apply under the Content advisory/read-only validation boundary. The apply transaction must
+   recheck and lock ACTIVE+AUTHOR, persist modifier/audit with the import, and leave exact replay at
+   one audit. Use that exact immutable revision author for the explicit revision-only Draft bridge.
 6. Run disposable initial, Persona, chapter, and FREE_CHAT rehearsal scenarios. Quiesce the old writer
    and verify there is no inflight attempt before installing BO-only writer secrets or removing old
    routes/jobs/mounts.
@@ -336,8 +394,9 @@ the executable `release-runbook.md` and `character-apis.md` contract, including 
    chat readiness all match. Activation remains a separate approved operator action.
 8. Stop immediately for a non-`0004` head, any disposable-safety rejection/scenario failure, an old
    writer still running, duplicated writer secrets, importer/ledger drift, or ambiguous promotion
-   successor. For stuck validation/sync, follow the bounded single-operator recovery procedure; do not
-   invent a new key or mutate a release head blindly.
+   successor. Retry an ordinary pre-side-effect validation dependency failure with the same key only
+   after its exact claim release. For cancellation/process-death validation or sync claims, follow the
+   bounded single-operator recovery procedure; do not invent a new key or mutate a release head blindly.
 
 This Task 13 run intentionally does not prove managed RDS networking or PITR, deployed private-network
 and user identity binding, secret rotation, real external-provider quality/latency, a real platform

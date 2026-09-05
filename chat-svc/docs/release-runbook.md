@@ -51,7 +51,8 @@ export ALLOWED_HOSTS='chat-authoring.internal.example'
 1. **migration** — 별도 migration owner로 Alembic upgrade.
 2. **schema fence** — chat/backoffice 모두 `0004_authoring_workspace` 확인.
 3. **git import dry-run** — 명시적 checkout, platform ID, ACTIVE+AUTHOR actor로 read-only Content 검증.
-4. **git import apply** — 동일 입력으로 Admin project/workspace/initial revision만 atomic 생성.
+4. **git import apply** — 동일 입력으로 Admin project/workspace/initial revision/modifier/audit를
+   atomic 생성; exact replay는 audit를 중복하지 않음.
 5. **disposable PostgreSQL** — `rqc_test_*` local DB에서 initial, Persona-only, chapter-only,
    FREE_CHAT addition 네 시나리오.
 6. **old mutation block** — old publisher를 quiesce하고 inflight attempt가 없음을 확인.
@@ -88,8 +89,9 @@ curl -fsS -X POST "$BACKOFFICE_ORIGIN/admin/v1/drafts" \
 
 Importer apply는 Content advisory lock 아래 `READ ONLY` 검증을 유지하며 Admin만 쓴다.
 Admin transaction 안에서 chosen actor의 ACTIVE principal과 active AUTHOR binding을 잠그고 확인하며
-Draft를 자동 생성/승인하지 않는다. immutable revision의 `created_by`는 `--actor` 그대로이므로
-bridge에서도 반드시 같은 actor를 사용한다.
+project/revision과 `AUTHORING_IMPORT_APPLIED` audit를 함께 commit하고 Draft를 자동 생성/승인하지
+않는다. exact replay는 두 번째 audit를 만들지 않는다. immutable revision의 `created_by`와 project
+modifier는 `--actor` 그대로이므로 bridge에서도 반드시 같은 actor를 사용한다.
 `CONTENT_ENVIRONMENT`는 promotion path와 같아야 한다. 두 DB URL은 같은 database의 exact
 `rqc_admin`/`rqc_content` role이며 TLS allowlist는 `ssl=require|verify-ca|verify-full`이다.
 
