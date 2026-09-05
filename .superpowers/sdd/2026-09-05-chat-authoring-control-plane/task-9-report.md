@@ -184,3 +184,118 @@ environment correction, not a product-code change.
 - The rehearsal intentionally mutates a disposable database schema and the README warns against
   using a shared or persistent database URL.
 - No remaining Task 9 implementation, verification, cleanup, or commit blocker was found.
+
+# Fix Round 1
+
+## Status and commit
+
+The three requested P1 findings are fixed in implementation commit
+`605d546` (`fix: harden git authoring import safety`). This round did not change deployment/RBAC,
+chat runtime behavior, platform activation, the source repository, or the importer write scope.
+
+## 1. Canonical full-tree parity
+
+- `_GitSource` now inventories and parses every discovered revision before it reads active
+  pointers. The self-contained `app/services/git_source_validation.py` validates Persona v1-v5,
+  Quest v1-v4, chapter definitions/assets, relationship profiles, activities, split prompt
+  bundles, prompt frames, and model configurations using the backoffice canonical validators plus
+  the source loader's required legacy compatibility rules.
+- Every non-chapter-asset definition keeps the authoritative loader's filename/body revision
+  identity rule. Chapter assets retain the source loader's documented filename exception, while
+  their `chapterAssetId` body identity and duplicate revision identity remain mandatory.
+- Validation covers unused definitions, bundle-to-frame/model references, chapter-to-asset/bundle/
+  activity references and ownership, mode/role agreement, historical Quest persona/profile/
+  chapter references, relationship-profile compatibility, stage chains, and chapter-UID ownership
+  across all historical Quest v3/v4 revisions. Only after this succeeds are active Quest v4
+  pointers selected for deterministic compilation.
+- Source-only migration fields that the authoritative parser intentionally ignores
+  (`runtime.beats`, `runtime.turnLimit`, and split-bundle `beatInstructions`) are removed only from
+  the validation copy. Their original JSON bodies remain unchanged for digesting and compilation.
+- There is still no runtime `relationship_quest_chat` import, checkout discovery, or implicit
+  fallback in product code.
+
+The executable RED was:
+
+- `2 failed, 19 deselected`: an unreferenced invalid model configuration and a historical Quest
+  that reassigned existing chapter UIDs to another character were both accepted before the fix.
+- The same focused selection passed after the full-tree validator was connected, and the complete
+  importer suite covers both negative contracts.
+
+An independent, read-only diagnostic loaded the representative real tree with the source
+repository's actual `AggregateCompiler` and separately with the self-contained importer:
+
+- Positive tree: both produced
+  `221271310097496d00126c64045ecc54b31115ba1c40dd1fc686bb5317a0cd03`.
+- Added unreferenced `models/unused-invalid.json`: the real compiler raised
+  `AggregateCompileError`; the importer raised `ImportSourceInvalid` at `MODEL_CONFIG`.
+- Added historical Quest v4 with a different character UID but reused chapter UIDs: both rejected
+  the tree with `chapter owner changed`.
+
+The diagnostic imported source code only in its one-off verification process. The shipped
+backoffice module remains self-contained.
+
+## 2. Content HEAD and platform-ledger TOCTOU closure
+
+- Dry-run still performs one authoritative ledger read, compiles, and verifies Content in a
+  transaction whose first statement is `SET TRANSACTION READ ONLY`; it never calls Admin.
+- Apply opens the Content transaction, makes `SET TRANSACTION READ ONLY` its first statement,
+  takes the exact publisher `LOCK_KEY` with `pg_advisory_xact_lock`, recomputes and compares HEAD,
+  and keeps both transaction and lock open until the Admin import commits or rolls back.
+- While that lock is held, apply re-fetches the authoritative api-svc ledger immediately before
+  entering the Admin import. Platform character ID, canonical character UID, flags, and exact
+  ordered slot closure are covered by the canonical ledger digest comparison. Any change raises
+  `ImportAdminConflict` before the Admin importer is called.
+- The importer still has no Content mutation or publisher invocation. The advisory lock is only a
+  read-side coordination mechanism shared with `OverlayPublisher.publish`.
+
+The executable TOCTOU RED was `2 failed, 21 deselected`: Admin was reached without the Content
+guard held, and a changed second ledger was not detected. Both unit contracts are now green. On
+real PostgreSQL, statement capture proved the read-only statement precedes the advisory-lock
+statement, and a concurrently started real `OverlayPublisher.publish` remained blocked while the
+Admin importer was deliberately paused. It advanced HEAD only after the Admin transaction
+completed and the read-only Content transaction released its lock.
+
+There is no distributed transaction with api-svc. The second fetch makes the ledger check as late
+as possible before the Admin transaction, but an external platform-ledger change after that fetch
+and before Admin commit remains an unavoidable upstream race. The imported immutable ledger
+snapshot records exactly which closure was checked, so later platform reconciliation can detect
+such drift; the importer does not claim stronger cross-service atomicity.
+
+## 3. Destructive PostgreSQL safety interlock
+
+- Both Task 9 schema-recreating fixtures call the shared `tests.pg_safety` guard before any
+  `DROP`, `CREATE`, metadata DDL, or seed write.
+- The guard requires `RQC_ALLOW_DESTRUCTIVE_TEST_DB=1`, parses the configured URL and requires a
+  strict `rqc_test_*` database name, executes only `SELECT current_database()`, and requires that
+  live name to match the URL and the same test-only pattern.
+- Tests prove refusal for a missing opt-in even with a test-like name, refusal for a common
+  production-like name even with opt-in, refusal for a spoofed URL/live-name mismatch, and
+  acceptance only when both gates and the live identity agree.
+- The first safety-test RED failed collection with
+  `ModuleNotFoundError: No module named 'tests.pg_safety'`. The completed guard suite passes all
+  four cases. The README now documents the opt-in, naming rule, live identity check, and guarded
+  command.
+
+## Fix Round 1 verification
+
+A disposable `postgres:16-alpine` container named `rqc-task9-fix1-pg` used database
+`rqc_test_task9_fix1` on `127.0.0.1:55449`. Every destructive command below included
+`RQC_ALLOW_DESTRUCTIVE_TEST_DB=1`.
+
+- Importer plus destructive-safety tests: `29 passed in 1.90s`.
+- Four-path release rehearsal: `4 passed in 0.65s`.
+- Full chat-svc suite: `289 passed in 9.77s`.
+- `ruff check .`: all checks passed.
+- `ruff format --check .`: 56 files already formatted.
+- `python -m compileall -q app scripts tests`: exit 0.
+- `git diff --check` and staged diff check: exit 0.
+- The real-source positive/negative compiler diagnostic passed as described above.
+- Generated `__pycache__` files were removed. The disposable container was stopped and its
+  automatic removal was verified with an empty `docker ps -a --filter name=rqc-task9-fix1-pg`.
+
+## Deferred findings and remaining concerns
+
+The review's P2 items—symlink containment, unrealizable hand-built persona/chapter scopes, and
+duplicate-key/unexpected-CLI hardening—remain explicitly deferred and were not folded into this
+P1 fix. The cross-service post-refetch ledger race described above is the only known safety limit;
+there is no remaining Fix Round 1 test, cleanup, or implementation blocker.
