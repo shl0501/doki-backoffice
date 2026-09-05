@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass
 from enum import StrEnum
@@ -198,12 +199,14 @@ def build_revision(
     snapshot = _canonical_snapshot(documents, ledger)
     previous_documents = None if previous_revision is None else previous_revision.documents
     if previous_revision is None:
-        if intent is not ChangeType.INITIAL_CHARACTER or target_key is not None:
+        if intent is not ChangeType.INITIAL_CHARACTER:
             raise AuthoringDocumentInvalid("revision", "changeType")
+        if target_key is not None:
+            raise AuthoringDocumentInvalid("revision", "targetKey")
         scope = ChangeScope(
             ChangeType.INITIAL_CHARACTER,
             True,
-            tuple(slot.chapter_uid for slot in ledger.chapter_slots),
+            _sorted_uids(slot.chapter_uid for slot in ledger.chapter_slots),
             True,
         )
     else:
@@ -410,7 +413,7 @@ def _calculate_scope(
         kind = ChangeType.QUEST_REVISION
         if quest_changed and not chapter_uids:
             chapter_uids = (
-                tuple(slot.chapter_uid for slot in ledger.chapter_slots)
+                _sorted_uids(slot.chapter_uid for slot in ledger.chapter_slots)
                 if ledger is not None
                 else all_chapter_uids
             )
@@ -427,8 +430,10 @@ def _ensure_requested_scope(intent: ChangeType, target_key: str | None, scope: C
         expected_target = str(scope.chapter_uids[0])
     elif scope.kind is ChangeType.QUEST_REVISION:
         expected_target = "main"
-    if intent is not scope.kind or target_key != expected_target:
+    if intent is not scope.kind:
         raise AuthoringDocumentInvalid("revision", "changeType")
+    if target_key != expected_target:
+        raise AuthoringDocumentInvalid("revision", "targetKey")
 
 
 def _ensure_ledger_identity(project: AuthoringProject, ledger: AuthoringLedger) -> None:
@@ -448,16 +453,15 @@ def _key_sort(key: DocumentKey) -> tuple[str, str]:
 def _all_chapter_uids(
     documents: tuple[RevisionDocument, ...],
 ) -> tuple[uuid.UUID, ...]:
-    return tuple(
-        sorted(
-            {
-                _chapter_uid(document.key)
-                for document in documents
-                if document.key.document_type in CHAPTER_DOCUMENT_TYPES
-            },
-            key=str,
-        )
+    return _sorted_uids(
+        _chapter_uid(document.key)
+        for document in documents
+        if document.key.document_type in CHAPTER_DOCUMENT_TYPES
     )
+
+
+def _sorted_uids(values: Iterable[uuid.UUID]) -> tuple[uuid.UUID, ...]:
+    return tuple(sorted(set(values), key=str))
 
 
 __all__ = [

@@ -10,6 +10,7 @@ import pytest
 import sqlalchemy as sa
 
 from app.api.auth import AdminPrincipal
+from app.api.schemas.authoring import AuthoringRevisionResponse
 from app.db.repository import SqlAuthoringRepository
 from app.domain.authoring import (
     AuthoringDocument,
@@ -22,6 +23,7 @@ from app.domain.authoring import (
 )
 from app.services.revisions import (
     AuthoringNoChanges,
+    AuthoringRevision,
     ChangeType,
     CharacterPackInvalid,
     RevisionService,
@@ -111,13 +113,67 @@ def expected_body_digest(value: str) -> str:
 
 
 def complete_documents() -> tuple[AuthoringDocument, ...]:
+    return complete_documents_for(CHAPTER_UID)
+
+
+def complete_documents_for(*chapter_uids: uuid.UUID) -> tuple[AuthoringDocument, ...]:
     return (
         document("PERSONA", "character", "a"),
         document("QUEST", "main", "b"),
-        document("CHAPTER_DEFINITION", str(CHAPTER_UID), "c"),
-        document("RELATIONSHIP_PROFILE", str(CHAPTER_UID), "d"),
-        document("CHAPTER_ASSET", f"{CHAPTER_UID}:cafe", "e"),
+        *(
+            item
+            for index, chapter_uid in enumerate(chapter_uids)
+            for item in (
+                document("CHAPTER_DEFINITION", str(chapter_uid), f"definition-{index}"),
+                document("RELATIONSHIP_PROFILE", str(chapter_uid), f"profile-{index}"),
+                document("CHAPTER_ASSET", f"{chapter_uid}:background", f"asset-{index}"),
+            )
+        ),
     )
+
+
+async def load_persisted_revision(
+    revision: AuthoringRevision, previous: AuthoringRevision | None = None
+) -> AuthoringRevision:
+    row_result = Mock()
+    row_result.mappings.return_value.first.return_value = {
+        "id": revision.id,
+        "project_id": revision.project_id,
+        "revision_number": revision.revision_number,
+        "previous_revision_id": revision.previous_revision_id,
+        "change_type": revision.change_type.value,
+        "target_key": revision.target_key,
+        "snapshot_digest": revision.snapshot_digest,
+        "validation_state": revision.validation_state,
+        "validation_report": revision.validation_report,
+        "created_by": revision.created_by,
+    }
+
+    def document_result(owner: AuthoringRevision) -> Mock:
+        result = Mock()
+        result.mappings.return_value = [
+            {
+                "document_type": item.key.document_type,
+                "document_key": item.key.document_key,
+                "body": item.body,
+                "body_sha256": item.body_sha256,
+            }
+            for item in owner.documents
+        ]
+        return result
+
+    side_effects = [row_result, document_result(revision)]
+    if previous is not None:
+        side_effects.append(document_result(previous))
+    connection = Mock()
+    connection.execute = AsyncMock(side_effect=side_effects)
+    context = AsyncMock()
+    context.__aenter__.return_value = connection
+    engine = Mock()
+    engine.connect.return_value = context
+    loaded = await SqlAuthoringRepository(engine).get_revision(revision.id)
+    assert loaded is not None
+    return loaded
 
 
 @pytest.mark.asyncio
@@ -255,6 +311,29 @@ async def test_chapter_revision_accepts_all_documents_scoped_to_one_chapter():
 
     assert revision.scope.chapter_uids == (CHAPTER_UID,)
     assert revision.scope.kind is ChangeType.CHAPTER_REVISION
+
+
+@pytest.mark.asyncio
+async def test_chapter_revision_wrong_target_reports_target_key_field():
+    repository = FakeRepository(complete_documents())
+    service = RevisionService(repository, FakeApiSvc())
+    initial = await service.create_revision(
+        repository.project.id, ChangeType.INITIAL_CHARACTER, None, AUTHOR
+    )
+    repository.approved_revision_id = initial.id
+    documents = list(complete_documents())
+    documents[2] = document("CHAPTER_DEFINITION", str(CHAPTER_UID), "changed")
+    repository.documents = tuple(documents)
+
+    with pytest.raises(AuthoringDocumentInvalid) as exc_info:
+        await service.create_revision(
+            repository.project.id,
+            ChangeType.CHAPTER_REVISION,
+            str(SECOND_CHAPTER_UID),
+            AUTHOR,
+        )
+
+    assert exc_info.value.details["field"] == "targetKey"
 
 
 @pytest.mark.asyncio
@@ -478,3 +557,72 @@ async def test_loaded_revision_reconstructs_actual_multi_chapter_scope():
     assert revision.scope.kind is ChangeType.QUEST_REVISION
     assert revision.scope.quest_changed is False
     assert revision.scope.chapter_uids == tuple(sorted((CHAPTER_UID, SECOND_CHAPTER_UID), key=str))
+
+
+@pytest.mark.asyncio
+async def test_multi_chapter_create_and_read_responses_use_identical_scope_order():
+    assert str(CHAPTER_UID) > str(SECOND_CHAPTER_UID)
+    api_svc = FakeApiSvc()
+    api_svc.ledger = replace(
+        api_svc.ledger,
+        chapter_slots=(
+            ChapterSlot(1, CHAPTER_UID, "CHAPTER", "INTRO", 30, "first"),
+            ChapterSlot(2, SECOND_CHAPTER_UID, "FREE_CHAT", "DATING", None, "second"),
+        ),
+    )
+    repository = FakeRepository(complete_documents_for(CHAPTER_UID, SECOND_CHAPTER_UID))
+    created = await RevisionService(repository, api_svc).create_revision(
+        repository.project.id, ChangeType.INITIAL_CHARACTER, None, AUTHOR
+    )
+
+    loaded = await load_persisted_revision(created)
+    created_response = AuthoringRevisionResponse.from_domain(created).model_dump(
+        by_alias=True, mode="json"
+    )
+    loaded_response = AuthoringRevisionResponse.from_domain(loaded).model_dump(
+        by_alias=True, mode="json"
+    )
+    assert created_response == loaded_response
+    assert created_response["scope"]["chapterUids"] == [
+        str(SECOND_CHAPTER_UID),
+        str(CHAPTER_UID),
+    ]
+    assert all("body" not in item for item in created_response["documents"])
+
+
+@pytest.mark.asyncio
+async def test_quest_only_create_and_read_responses_use_identical_scope_order():
+    api_svc = FakeApiSvc()
+    api_svc.ledger = replace(
+        api_svc.ledger,
+        chapter_slots=(
+            ChapterSlot(1, CHAPTER_UID, "CHAPTER", "INTRO", 30, "first"),
+            ChapterSlot(2, SECOND_CHAPTER_UID, "FREE_CHAT", "DATING", None, "second"),
+        ),
+    )
+    repository = FakeRepository(complete_documents_for(CHAPTER_UID, SECOND_CHAPTER_UID))
+    service = RevisionService(repository, api_svc)
+    initial = await service.create_revision(
+        repository.project.id, ChangeType.INITIAL_CHARACTER, None, AUTHOR
+    )
+    repository.approved_revision_id = initial.id
+    documents = list(repository.documents)
+    documents[1] = document("QUEST", "main", "quest-changed")
+    repository.documents = tuple(documents)
+    created = await service.create_revision(
+        repository.project.id, ChangeType.QUEST_REVISION, "main", AUTHOR
+    )
+
+    loaded = await load_persisted_revision(created, initial)
+
+    created_response = AuthoringRevisionResponse.from_domain(created).model_dump(
+        by_alias=True, mode="json"
+    )
+    loaded_response = AuthoringRevisionResponse.from_domain(loaded).model_dump(
+        by_alias=True, mode="json"
+    )
+    assert created_response == loaded_response
+    assert created_response["scope"]["chapterUids"] == [
+        str(SECOND_CHAPTER_UID),
+        str(CHAPTER_UID),
+    ]
