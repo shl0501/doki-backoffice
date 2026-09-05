@@ -18,6 +18,7 @@ from app.domain.authoring import (
     AuthoringDocumentInvalid,
     AuthoringLedger,
     AuthoringProject,
+    AuthoringRevisionNotFound,
     ChapterSlot,
     DocumentKey,
     PlatformLedgerMismatch,
@@ -71,7 +72,7 @@ class FakeRepository:
             (ChapterSlot(1, CHAPTER_UID, "CHAPTER", "INTRO", 30, "first"),),
         )
         self.project = AuthoringProject(
-            "project-1", 42, CHARACTER_UID, "ACTIVE", 1, None, "author-1", ledger
+            "project-1", 42, CHARACTER_UID, "ACTIVE", 1, None, "author-1", "author-1", ledger
         )
         self.documents = documents
         self.revisions = {}
@@ -138,8 +139,7 @@ def workspace_documents(
     documents: tuple[RevisionDocument, ...] | list[RevisionDocument],
 ) -> tuple[AuthoringDocument, ...]:
     return tuple(
-        AuthoringDocument("project-1", item.key, item.body, item.body_sha256)
-        for item in documents
+        AuthoringDocument("project-1", item.key, item.body, item.body_sha256) for item in documents
     )
 
 
@@ -152,6 +152,7 @@ def valid_project() -> AuthoringProject:
         "ACTIVE",
         1,
         None,
+        AUTHOR.actor_id,
         AUTHOR.actor_id,
         authoritative,
     )
@@ -613,9 +614,10 @@ def test_two_chapter_reference_updates_require_quest_level_impact():
         if item.key == DocumentKey("QUEST", "main"):
             for index in range(2):
                 body["chapters"][index]["chapterRevision"] = f"chapter-{index + 1}-r2"
-        elif item.key.document_type == "CHAPTER_DEFINITION" and uuid.UUID(
-            item.key.document_key
-        ) in changed_uids:
+        elif (
+            item.key.document_type == "CHAPTER_DEFINITION"
+            and uuid.UUID(item.key.document_key) in changed_uids
+        ):
             index = changed_uids.index(uuid.UUID(item.key.document_key)) + 1
             body["chapterRevision"] = f"chapter-{index}-r2"
         current.append(revision_document(item, body))
@@ -640,9 +642,7 @@ def test_multi_chapter_generation_revision_keeps_scoped_quest_impact_and_evidenc
     target_uids = VALID_CHAPTER_UIDS[:2]
     candidate = build_revision(
         project=valid_project(),
-        documents=workspace_documents(
-            multi_chapter_generation_documents(initial, target_uids)
-        ),
+        documents=workspace_documents(multi_chapter_generation_documents(initial, target_uids)),
         previous_revision=initial,
         intent=ChangeType.QUEST_REVISION,
         target_key="main",
@@ -778,6 +778,20 @@ async def test_diff_exposes_only_keys_and_before_after_digests():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["get", "diff"])
+async def test_missing_revision_uses_revision_not_found_error(operation: str):
+    service = RevisionService(FakeRepository(complete_documents()), FakeApiSvc())
+
+    with pytest.raises(AuthoringRevisionNotFound) as exc_info:
+        if operation == "get":
+            await service.get_revision("revision-missing")
+        else:
+            await service.diff_revision("revision-missing")
+
+    assert exc_info.value.code == "AUTHORING_REVISION_NOT_FOUND"
+
+
+@pytest.mark.asyncio
 async def test_reserved_platform_ledger_is_not_in_snapshot_or_diff():
     documents = (
         *complete_documents(),
@@ -804,6 +818,7 @@ async def test_sql_repository_locks_project_and_atomically_inserts_initial_snaps
         "workspace_version": 7,
         "latest_revision_id": None,
         "created_by": "author-1",
+        "updated_by": "author-1",
     }
     documents_result = Mock()
     documents_result.mappings.return_value = [
@@ -827,6 +842,7 @@ async def test_sql_repository_locks_project_and_atomically_inserts_initial_snaps
             documents_result,
             previous_result,
             number_result,
+            Mock(),
             Mock(),
             Mock(),
             Mock(),

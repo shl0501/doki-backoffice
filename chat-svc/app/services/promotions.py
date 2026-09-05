@@ -160,6 +160,7 @@ class PromotionAttempt:
     promotion: PromotionRecord
     revision: AuthoringRevision
     idempotency_id: str
+    executor_actor_id: str | None = None
 
 
 class PromotionRepository(Protocol):

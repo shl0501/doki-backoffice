@@ -17,6 +17,17 @@ class AuthoringProjectNotFound(AdminApiError):
         super().__init__("AUTHORING_PROJECT_NOT_FOUND", "프로젝트 없음", False, {}, 404)
 
 
+class AuthoringRevisionNotFound(AdminApiError):
+    def __init__(self) -> None:
+        super().__init__(
+            "AUTHORING_REVISION_NOT_FOUND",
+            "작성 리비전을 찾을 수 없습니다.",
+            False,
+            {},
+            404,
+        )
+
+
 class AuthoringVersionConflict(AdminApiError):
     def __init__(self, expected_version: int, current_version: int) -> None:
         super().__init__(
@@ -183,6 +194,7 @@ class AuthoringProject:
     workspace_version: int
     latest_revision_id: str | None
     created_by: str
+    updated_by: str
     ledger_snapshot: AuthoringLedger
 
 
@@ -216,6 +228,7 @@ __all__ = [
     "AuthoringLedger",
     "AuthoringProject",
     "AuthoringProjectNotFound",
+    "AuthoringRevisionNotFound",
     "AuthoringVersionConflict",
     "ChapterSlot",
     "DocumentKey",

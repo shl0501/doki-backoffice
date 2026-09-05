@@ -20,6 +20,7 @@ from app.domain.authoring import (
     AuthoringLedger,
     AuthoringProject,
     AuthoringProjectNotFound,
+    AuthoringRevisionNotFound,
     DocumentKey,
     PlatformLedgerMismatch,
 )
@@ -158,7 +159,7 @@ class RevisionService:
     async def get_revision(self, revision_id: str) -> AuthoringRevision:
         revision = await _call_dependency(self.repository.get_revision(revision_id))
         if revision is None:
-            raise AuthoringProjectNotFound()
+            raise AuthoringRevisionNotFound()
         return revision
 
     async def diff_revision(self, revision_id: str) -> RevisionDiff:

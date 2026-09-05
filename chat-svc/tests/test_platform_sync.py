@@ -273,6 +273,7 @@ async def test_platform_sync_route_preserves_idempotency_and_audit_headers() -> 
         content_environment="staging",
         api_svc_base_url="https://api.internal",
         api_svc_admin_token="secret",
+        debug=True,
     )
     app = create_app(settings, check_schema_on_startup=False)
 

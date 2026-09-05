@@ -240,6 +240,7 @@ async def seed_authoring(engine: AsyncEngine) -> AuthoringRevision:
                 workspace_version=1,
                 latest_revision_id=None,
                 created_by="author",
+                updated_by="author",
                 created_at=NOW,
                 updated_at=NOW,
             )

@@ -98,6 +98,8 @@ def _configure_documented_environment(
         "API_SVC_BASE_URL": "http://api-svc:8000",
         "API_SVC_ADMIN_TOKEN": "integration-token",
         "JWT_SECRET": "integration-jwt-secret-at-least-32-characters",
+        "DEBUG": "false",
+        "ALLOWED_HOSTS": "test,localhost",
     }
     for name, value in values.items():
         monkeypatch.setenv(name, value)

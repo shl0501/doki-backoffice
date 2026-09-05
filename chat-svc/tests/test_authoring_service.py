@@ -64,6 +64,7 @@ class FakeRepository:
             workspace_version=1,
             latest_revision_id=None,
             created_by=created_by,
+            updated_by=created_by,
             ledger_snapshot=ledger,
         )
         self.projects[project.id] = project
@@ -93,6 +94,7 @@ class FakeRepository:
         body: dict,
         body_sha256: str,
         expected_workspace_version: int,
+        updated_by: str,
     ) -> int:
         project = self.projects.get(project_id)
         if project is None:
@@ -109,18 +111,26 @@ class FakeRepository:
                 409,
             )
         version = project.workspace_version + 1
-        self.projects[project_id] = replace(project, workspace_version=version)
+        self.projects[project_id] = replace(
+            project, workspace_version=version, updated_by=updated_by
+        )
         self.documents[(project_id, key)] = AuthoringDocument(project_id, key, body, body_sha256)
         return version
 
     async def delete_document(
-        self, project_id: str, key: DocumentKey, expected_workspace_version: int
+        self,
+        project_id: str,
+        key: DocumentKey,
+        expected_workspace_version: int,
+        updated_by: str,
     ) -> int:
         project = self.projects[project_id]
         if project.workspace_version != expected_workspace_version:
             raise AssertionError("unexpected stale version")
         version = project.workspace_version + 1
-        self.projects[project_id] = replace(project, workspace_version=version)
+        self.projects[project_id] = replace(
+            project, workspace_version=version, updated_by=updated_by
+        )
         self.documents.pop((project_id, key), None)
         return version
 
@@ -129,12 +139,15 @@ class FakeRepository:
         project_id: str,
         documents: list[AuthoringDocument],
         expected_workspace_version: int,
+        updated_by: str,
     ) -> int:
         self.bundle_calls += 1
         project = self.projects[project_id]
         assert project.workspace_version == expected_workspace_version
         version = project.workspace_version + 1
-        self.projects[project_id] = replace(project, workspace_version=version)
+        self.projects[project_id] = replace(
+            project, workspace_version=version, updated_by=updated_by
+        )
         self.documents = {
             (owner, key): document
             for (owner, key), document in self.documents.items()
@@ -431,6 +444,7 @@ async def test_concurrent_same_platform_and_uid_creation_returns_existing_projec
         "workspace_version": 1,
         "latest_revision_id": None,
         "created_by": "author-1",
+        "updated_by": "author-1",
     }
     connection = Mock()
     connection.execute = AsyncMock(side_effect=[insert_result, platform_result])
@@ -499,7 +513,7 @@ async def test_repository_error_boundary_preserves_cas_conflict():
     repository = SqlAuthoringRepository(engine)
 
     with pytest.raises(AdminApiError) as exc_info:
-        await repository.delete_document("project-1", DOC_KEY, 1)
+        await repository.delete_document("project-1", DOC_KEY, 1, AUTHOR.actor_id)
 
     assert exc_info.value.code == "AUTHORING_VERSION_CONFLICT"
     assert dict(exc_info.value.details) == {"expectedVersion": 1, "currentVersion": 2}
@@ -510,7 +524,7 @@ async def test_sql_bundle_uses_one_transaction_and_one_compare_and_swap():
     update_result = Mock()
     update_result.scalar_one_or_none.return_value = 2
     connection = Mock()
-    connection.execute = AsyncMock(side_effect=[update_result, Mock(), Mock()])
+    connection.execute = AsyncMock(side_effect=[update_result, Mock(), Mock(), Mock()])
     transaction = AsyncMock()
     transaction.__aenter__.return_value = connection
     engine = Mock()
@@ -518,11 +532,11 @@ async def test_sql_bundle_uses_one_transaction_and_one_compare_and_swap():
     repository = SqlAuthoringRepository(engine)
     document = AuthoringDocument("project-1", DOC_KEY, BODY, "a" * 64)
 
-    version = await repository.put_bundle("project-1", [document], 1)
+    version = await repository.put_bundle("project-1", [document], 1, AUTHOR.actor_id)
 
     statements = [call.args[0] for call in connection.execute.await_args_list]
     assert version == 2
     assert sum(isinstance(statement, sa.sql.dml.Update) for statement in statements) == 1
     assert sum(isinstance(statement, sa.sql.dml.Delete) for statement in statements) == 1
-    assert sum(isinstance(statement, sa.sql.dml.Insert) for statement in statements) == 1
+    assert sum(isinstance(statement, sa.sql.dml.Insert) for statement in statements) == 2
     engine.begin.assert_called_once_with()

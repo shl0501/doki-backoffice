@@ -57,6 +57,8 @@ class ReviewRepository(Protocol):
 
     async def begin_draft_validation(self, **values) -> tuple[str, ReviewMutationResult | None]: ...
 
+    async def release_draft_validation_claim(self, **values) -> None: ...
+
     async def fail_draft_validation(self, *args, **values) -> None: ...
 
 
@@ -202,6 +204,16 @@ class ReviewService:
             return claimed_replay
         try:
             report = await validator.evaluate_revision(revision_id)
+        except AdminDependencyUnavailable:
+            await _dependency(
+                self.repository.release_draft_validation_claim(
+                    claim_id=claim_id,
+                    actor_id=actor.actor_id,
+                    idempotency_key=idempotency_key,
+                    request_hash=request_hash,
+                )
+            )
+            raise
         except (CharacterPackInvalid, PlatformLedgerMismatch) as error:
             document = (
                 "PLATFORM_LEDGER" if isinstance(error, PlatformLedgerMismatch) else "revision"

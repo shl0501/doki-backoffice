@@ -34,6 +34,7 @@ EXPECTED_ADMIN_SIGNATURE = (
     ("admin", "authoring_projects", "platform_character_id", "BIGINT", False, False),
     ("admin", "authoring_projects", "state", "TEXT", False, False),
     ("admin", "authoring_projects", "updated_at", "TIMESTAMP", False, False),
+    ("admin", "authoring_projects", "updated_by", "TEXT", False, False),
     ("admin", "authoring_projects", "workspace_version", "INTEGER", False, False),
     ("admin", "authoring_revision_documents", "body", "JSONB", False, False),
     ("admin", "authoring_revision_documents", "body_sha256", "TEXT", False, False),

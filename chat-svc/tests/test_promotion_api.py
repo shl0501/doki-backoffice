@@ -71,6 +71,7 @@ def app():
         content_environment="staging",
         api_svc_base_url="https://api.internal",
         api_svc_admin_token="secret",
+        debug=True,
     )
     application = create_app(settings, check_schema_on_startup=False)
     service = FakePromotionService()

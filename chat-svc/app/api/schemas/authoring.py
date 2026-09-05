@@ -56,6 +56,7 @@ class AuthoringProjectResponse(AuthoringWireModel):
     workspace_version: int = Field(serialization_alias="workspaceVersion")
     latest_revision_id: str | None = Field(serialization_alias="latestRevisionId")
     created_by: str = Field(serialization_alias="createdBy")
+    updated_by: str = Field(serialization_alias="updatedBy")
     ledger_snapshot: LedgerSnapshotResponse = Field(serialization_alias="ledgerSnapshot")
 
     @classmethod

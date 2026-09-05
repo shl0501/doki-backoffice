@@ -3,9 +3,13 @@
 import importlib
 import tomllib
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from uvicorn.importer import import_from_string
 
+from app.api.routes.reviews import get_review_service
 from app.config import Settings
 from app.main import create_app
 
@@ -106,6 +110,8 @@ def test_release_runbook_uses_executable_settings_driver_and_factory() -> None:
         "API_SVC_BASE_URL",
         "API_SVC_ADMIN_TOKEN",
         "JWT_SECRET",
+        "DEBUG",
+        "ALLOWED_HOSTS",
     }
     assert required_settings <= {name.upper() for name in Settings.model_fields}
     for variable in required_settings:
@@ -127,6 +133,56 @@ def test_release_runbook_uses_executable_settings_driver_and_factory() -> None:
     assert "app.main:app" not in text
 
 
+def test_exact_documented_production_environment_enables_all_safety_controls(
+    monkeypatch,
+) -> None:
+    text = RELEASE_RUNBOOK.read_text(encoding="utf-8")
+    documented = {}
+    for line in text.splitlines():
+        if not line.startswith("export ") or "=" not in line:
+            continue
+        name, value = line.removeprefix("export ").split("=", 1)
+        documented[name] = value.strip().strip('"')
+    values = {
+        "ADMIN_DATABASE_URL": "postgresql+asyncpg://rqc_admin:test@localhost/rqc_docs",
+        "CONTENT_DATABASE_URL": "postgresql+asyncpg://rqc_content:test@localhost/rqc_docs",
+        "CONTENT_ENVIRONMENT": "staging",
+        "API_SVC_BASE_URL": "http://localhost:8000",
+        "API_SVC_ADMIN_TOKEN": "internal-token",
+        "JWT_SECRET": "unique-production-doc-secret-at-least-32-characters",
+        "DEBUG": "false",
+        "ALLOWED_HOSTS": "authoring.example.internal",
+    }
+    assert set(values) <= set(documented)
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+
+    settings = Settings(_env_file=None)
+    app = create_app(settings, check_schema_on_startup=False)
+    app.state.database_engines = SimpleNamespace(admin=object())
+    service = get_review_service(SimpleNamespace(app=app))
+
+    assert settings.debug is False
+    assert settings.allowed_host_list == ["authoring.example.internal"]
+    assert any(item.cls is TrustedHostMiddleware for item in app.user_middleware)
+    assert service.production is True
+
+
+def test_default_settings_fail_closed_without_production_secret_and_hosts(monkeypatch) -> None:
+    for name in ("DEBUG", "JWT_SECRET", "ALLOWED_HOSTS"):
+        monkeypatch.delenv(name, raising=False)
+    values = {
+        "admin_database_url": "postgresql+asyncpg://rqc_admin:test@localhost/rqc_docs",
+        "content_database_url": "postgresql+asyncpg://rqc_content:test@localhost/rqc_docs",
+        "content_environment": "staging",
+        "api_svc_base_url": "http://localhost:8000",
+        "api_svc_admin_token": "internal-token",
+    }
+
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(**values, _env_file=None)
+
+
 def test_api_contract_matches_openapi_idempotency_boundary() -> None:
     """Derive the mutation-header boundary from generated OpenAPI, not prose alone."""
 
@@ -137,6 +193,7 @@ def test_api_contract_matches_openapi_idempotency_boundary() -> None:
         api_svc_base_url="http://localhost:8000",
         api_svc_admin_token="test-token",
         jwt_secret="test-doc-secret-at-least-32-characters",
+        debug=True,
     )
     openapi = create_app(settings, check_schema_on_startup=False).openapi()
     paths = openapi["paths"]
@@ -174,9 +231,7 @@ def test_api_contract_matches_openapi_idempotency_boundary() -> None:
     }
     assert not requires_idempotency("POST", "/admin/v1/authoring/projects")
     assert not requires_idempotency("PUT", "/admin/v1/authoring/projects/{project_id}/bundle")
-    assert not requires_idempotency(
-        "POST", "/admin/v1/authoring/projects/{project_id}/revisions"
-    )
+    assert not requires_idempotency("POST", "/admin/v1/authoring/projects/{project_id}/revisions")
     assert not requires_idempotency("POST", "/admin/v1/promotions/{promotion_id}/reconcile")
 
     def required_body_fields(method: str, path: str) -> set[str]:

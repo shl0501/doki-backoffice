@@ -292,6 +292,29 @@ class SqlDraftReviewRepositoryMixin:
             return claim_id, None if replay is None else _mutation_or_error(replay)
 
     @_translate_persistence_errors
+    async def release_draft_validation_claim(
+        self,
+        *,
+        claim_id: str,
+        actor_id: str,
+        idempotency_key: str,
+        request_hash: str,
+    ) -> None:
+        """Release only this request's still-live pre-side-effect validation claim."""
+
+        async with self.engine.begin() as connection:
+            await connection.execute(
+                sa.delete(idempotency_records).where(
+                    idempotency_records.c.id == claim_id,
+                    idempotency_records.c.actor_id == actor_id,
+                    idempotency_records.c.operation == "VALIDATE_DRAFT",
+                    idempotency_records.c.idempotency_key == idempotency_key,
+                    idempotency_records.c.request_hash == request_hash,
+                    idempotency_records.c.state == "IN_PROGRESS",
+                )
+            )
+
+    @_translate_persistence_errors
     async def mark_draft_validated(
         self,
         draft_id: str,

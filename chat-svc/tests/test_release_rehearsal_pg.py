@@ -14,11 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from app.db.publisher import ContentVerifyFailed, OverlayPublisher
 from app.db.schema import (
     chapter_versions,
-    chapters,
     character_versions,
-    characters,
     content_metadata,
-    content_release_head,
     content_releases,
     generation_profile_versions,
     release_chapters,
@@ -39,6 +36,13 @@ from app.services.revisions import (
 )
 from app.services.validation import canonical_digest, validate_snapshot
 from tests.pg_safety import require_destructive_test_database
+from tests.release_fixture_support import (
+    BASE_HEAD,
+    UNTOUCHED_CHAPTER_UID,
+    UNTOUCHED_CHARACTER_UID,
+    memberships,
+    seed_untouched_head,
+)
 from tests.test_pack_validation import (
     CHAPTER_UIDS,
     CHARACTER_UID,
@@ -49,16 +53,7 @@ from tests.test_pack_validation import (
     split_bundle_body,
 )
 
-BASE_HEAD = "release-00000000000000000000000000000009"
-UNTOUCHED_CHARACTER_UID = uuid.UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
-UNTOUCHED_CHAPTER_UID = uuid.UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
 SECOND_FREE_CHAT_UID = uuid.UUID("50bb5d14-7ed0-4e84-bc87-a80c39442a61")
-
-
-@dataclass(frozen=True, slots=True)
-class _Memberships:
-    characters: dict[uuid.UUID, tuple[int, int]]
-    chapters: dict[uuid.UUID, tuple[uuid.UUID, int, int, int]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +90,7 @@ def _project(current_ledger: AuthoringLedger) -> AuthoringProject:
         "ACTIVE",
         1,
         None,
+        "rehearsal-author",
         "rehearsal-author",
         current_ledger,
     )
@@ -337,45 +333,6 @@ def _free_chat_addition_revision(
     return _validated(candidate, current_ledger), current_ledger
 
 
-async def _memberships(engine: AsyncEngine, release_id: str) -> _Memberships:
-    async with engine.connect() as connection:
-        character_rows = (
-            await connection.execute(
-                sa.select(
-                    release_characters.c.character_uid,
-                    release_characters.c.character_version_id,
-                    release_characters.c.display_order,
-                ).where(release_characters.c.release_id == release_id)
-            )
-        ).all()
-        chapter_rows = (
-            await connection.execute(
-                sa.select(
-                    release_chapters.c.chapter_uid,
-                    release_chapters.c.character_uid,
-                    release_chapters.c.chapter_version_id,
-                    release_chapters.c.generation_profile_version_id,
-                    release_chapters.c.number,
-                ).where(release_chapters.c.release_id == release_id)
-            )
-        ).all()
-    return _Memberships(
-        {
-            row.character_uid: (row.character_version_id, row.display_order)
-            for row in character_rows
-        },
-        {
-            row.chapter_uid: (
-                row.character_uid,
-                row.chapter_version_id,
-                row.generation_profile_version_id,
-                row.number,
-            )
-            for row in chapter_rows
-        },
-    )
-
-
 async def _publication_storage_counts(engine: AsyncEngine) -> tuple[int, ...]:
     counts = []
     async with engine.connect() as connection:
@@ -393,167 +350,6 @@ async def _publication_storage_counts(engine: AsyncEngine) -> tuple[int, ...]:
                 ).scalar_one()
             )
     return tuple(counts)
-
-
-async def _seed_untouched_head(engine: AsyncEngine) -> None:
-    character_projection = {
-        "characterUid": str(UNTOUCHED_CHARACTER_UID),
-        "characterSlug": "untouched",
-        "name": "Untouched",
-        "tagline": "must survive every overlay",
-        "displayOrder": 99,
-        "persona": {"revision": "untouched-persona-r1"},
-    }
-    character_hash = canonical_digest(character_projection)
-    chapter_payload = {"source": "untouched-rehearsal-fixture"}
-    chapter_projection = {
-        "chapterUid": str(UNTOUCHED_CHAPTER_UID),
-        "characterUid": str(UNTOUCHED_CHARACTER_UID),
-        "sourceChapterRevision": "untouched-source-r1",
-        "chapterSlug": "untouched-chapter",
-        "number": 1,
-        "title": "Untouched chapter",
-        "goal": "Preserve this membership",
-        "turnLimit": 10,
-        "entryStage": "STRANGER",
-        "kernelReady": True,
-        "payload": chapter_payload,
-    }
-    chapter_hash = canonical_digest(chapter_projection)
-    generation_payload = {"source": "untouched-generation"}
-    generation_hash = canonical_digest(generation_payload)
-    character_revision = "untouched-character-r1"
-    chapter_revision = "untouched-chapter-r1"
-    generation_revision = "untouched-generation-r1"
-    manifest_hash = canonical_digest(
-        {
-            "aggregates": sorted(
-                [
-                    [
-                        "character",
-                        str(UNTOUCHED_CHARACTER_UID),
-                        character_revision,
-                        character_hash,
-                    ],
-                    [
-                        "chapter",
-                        str(UNTOUCHED_CHAPTER_UID),
-                        chapter_revision,
-                        chapter_hash,
-                    ],
-                    [
-                        "generation_profile",
-                        generation_revision,
-                        generation_revision,
-                        generation_hash,
-                    ],
-                ]
-            ),
-            "memberships": sorted(
-                [
-                    [
-                        "character",
-                        str(UNTOUCHED_CHARACTER_UID),
-                        character_revision,
-                        99,
-                    ],
-                    [
-                        "chapter",
-                        str(UNTOUCHED_CHARACTER_UID),
-                        str(UNTOUCHED_CHAPTER_UID),
-                        chapter_revision,
-                        generation_revision,
-                        1,
-                    ],
-                ]
-            ),
-        }
-    )
-    async with engine.begin() as connection:
-        await connection.execute(
-            sa.insert(characters).values(character_uid=UNTOUCHED_CHARACTER_UID)
-        )
-        await connection.execute(
-            sa.insert(chapters).values(
-                chapter_uid=UNTOUCHED_CHAPTER_UID,
-                character_uid=UNTOUCHED_CHARACTER_UID,
-            )
-        )
-        character_version_id = (
-            await connection.execute(
-                sa.insert(character_versions)
-                .values(
-                    character_uid=UNTOUCHED_CHARACTER_UID,
-                    revision=character_revision,
-                    slug="untouched",
-                    name="Untouched",
-                    tagline="must survive every overlay",
-                    display_order=99,
-                    persona={"revision": "untouched-persona-r1"},
-                    payload_hash=character_hash,
-                )
-                .returning(character_versions.c.id)
-            )
-        ).scalar_one()
-        chapter_version_id = (
-            await connection.execute(
-                sa.insert(chapter_versions)
-                .values(
-                    chapter_uid=UNTOUCHED_CHAPTER_UID,
-                    revision=chapter_revision,
-                    source_chapter_revision="untouched-source-r1",
-                    slug="untouched-chapter",
-                    number=1,
-                    title="Untouched chapter",
-                    goal="Preserve this membership",
-                    turn_limit=10,
-                    entry_stage="STRANGER",
-                    kernel_ready=True,
-                    payload=chapter_payload,
-                    payload_hash=chapter_hash,
-                )
-                .returning(chapter_versions.c.id)
-            )
-        ).scalar_one()
-        generation_version_id = (
-            await connection.execute(
-                sa.insert(generation_profile_versions)
-                .values(
-                    revision=generation_revision,
-                    payload=generation_payload,
-                    payload_hash=generation_hash,
-                )
-                .returning(generation_profile_versions.c.id)
-            )
-        ).scalar_one()
-        await connection.execute(
-            sa.insert(content_releases).values(
-                id=BASE_HEAD,
-                manifest_hash=manifest_hash,
-                published_by="rehearsal-seed",
-            )
-        )
-        await connection.execute(
-            sa.insert(release_characters).values(
-                release_id=BASE_HEAD,
-                character_uid=UNTOUCHED_CHARACTER_UID,
-                character_version_id=character_version_id,
-                display_order=99,
-            )
-        )
-        await connection.execute(
-            sa.insert(release_chapters).values(
-                release_id=BASE_HEAD,
-                character_uid=UNTOUCHED_CHARACTER_UID,
-                chapter_uid=UNTOUCHED_CHAPTER_UID,
-                chapter_version_id=chapter_version_id,
-                generation_profile_version_id=generation_version_id,
-                number=1,
-            )
-        )
-        await connection.execute(
-            sa.insert(content_release_head).values(singleton=1, release_id=BASE_HEAD)
-        )
 
 
 class ReleaseRehearsal:
@@ -576,13 +372,13 @@ class ReleaseRehearsal:
         return plan, published, verified
 
     async def run(self, fixture_name: str) -> RehearsalResult:
-        base = await _memberships(self.engine, BASE_HEAD)
+        base = await memberships(self.engine, BASE_HEAD)
         initial = _initial_revision()
         first_plan, first, first_verify = await self._advance(initial, BASE_HEAD)
         assert first_verify.passed
         assert first.manifest_hash == first_plan.manifest_hash
 
-        before_change = await _memberships(self.engine, first.release_id)
+        before_change = await memberships(self.engine, first.release_id)
         plan = first_plan
         published = first
         verified = first_verify
@@ -590,7 +386,7 @@ class ReleaseRehearsal:
         if fixture_name == "persona_only":
             candidate, _current_ledger = _persona_only_revision(initial)
             plan, published, verified = await self._advance(candidate, first.release_id)
-            after_change = await _memberships(self.engine, published.release_id)
+            after_change = await memberships(self.engine, published.release_id)
             unaffected_scope_preserved = (
                 after_change.chapters == before_change.chapters
                 and after_change.characters[CHARACTER_UID]
@@ -599,7 +395,7 @@ class ReleaseRehearsal:
         elif fixture_name == "chapter_only":
             candidate, _current_ledger = _chapter_only_revision(initial)
             plan, published, verified = await self._advance(candidate, first.release_id)
-            after_change = await _memberships(self.engine, published.release_id)
+            after_change = await memberships(self.engine, published.release_id)
             unaffected_scope_preserved = (
                 after_change.characters == before_change.characters
                 and after_change.chapters[CHAPTER_UIDS[0]]
@@ -612,7 +408,7 @@ class ReleaseRehearsal:
         elif fixture_name == "multi_chapter_generation":
             candidate, _current_ledger = _multi_chapter_generation_revision(initial)
             plan, published, verified = await self._advance(candidate, first.release_id)
-            after_change = await _memberships(self.engine, published.release_id)
+            after_change = await memberships(self.engine, published.release_id)
             target_uids = frozenset(CHAPTER_UIDS[:2])
             unaffected_scope_preserved = (
                 after_change.characters == before_change.characters
@@ -632,7 +428,7 @@ class ReleaseRehearsal:
         elif fixture_name == "free_chat_addition":
             candidate, _current_ledger = _free_chat_addition_revision(initial)
             plan, published, verified = await self._advance(candidate, first.release_id)
-            after_change = await _memberships(self.engine, published.release_id)
+            after_change = await memberships(self.engine, published.release_id)
             unaffected_scope_preserved = SECOND_FREE_CHAT_UID in after_change.chapters and {
                 chapter_uid
                 for chapter_uid, membership in after_change.chapters.items()
@@ -641,7 +437,7 @@ class ReleaseRehearsal:
         elif fixture_name != "initial_character":
             raise AssertionError(f"unknown rehearsal fixture: {fixture_name}")
 
-        after = await _memberships(self.engine, published.release_id)
+        after = await memberships(self.engine, published.release_id)
         untouched_preserved = (
             after.characters[UNTOUCHED_CHARACTER_UID] == base.characters[UNTOUCHED_CHARACTER_UID]
             and after.chapters[UNTOUCHED_CHAPTER_UID] == base.chapters[UNTOUCHED_CHAPTER_UID]
@@ -670,7 +466,7 @@ async def rehearsal() -> AsyncIterator[ReleaseRehearsal]:
         await connection.execute(sa.text("DROP SCHEMA IF EXISTS content CASCADE"))
         await connection.execute(sa.text("CREATE SCHEMA content"))
         await connection.run_sync(content_metadata.create_all)
-    await _seed_untouched_head(engine)
+    await seed_untouched_head(engine)
     try:
         yield ReleaseRehearsal(engine)
     finally:
@@ -719,7 +515,7 @@ async def test_real_multi_chapter_revision_rejects_missing_memberships_without_w
                 release_chapters.c.chapter_uid.in_(target_uids),
             )
         )
-    before_memberships = await _memberships(rehearsal.engine, first.release_id)
+    before_memberships = await memberships(rehearsal.engine, first.release_id)
     before_counts = await _publication_storage_counts(rehearsal.engine)
 
     with pytest.raises(ContentVerifyFailed):
@@ -731,5 +527,5 @@ async def test_real_multi_chapter_revision_rejects_missing_memberships_without_w
         )
 
     assert await rehearsal.current_head() == first.release_id
-    assert await _memberships(rehearsal.engine, first.release_id) == before_memberships
+    assert await memberships(rehearsal.engine, first.release_id) == before_memberships
     assert await _publication_storage_counts(rehearsal.engine) == before_counts

@@ -18,6 +18,7 @@ def settings() -> Settings:
         content_environment="staging",
         api_svc_base_url="http://api-svc:8000",
         api_svc_admin_token="internal-token",
+        debug=True,
     )
 
 
@@ -69,6 +70,7 @@ def test_bootstrap_owner_uses_the_legacy_cutover_environment_name(
         content_environment="staging",
         api_svc_base_url="http://api-svc:8000",
         api_svc_admin_token="internal-token",
+        debug=True,
     )
 
     assert settings.admin_bootstrap_owner_id == "owner-1"

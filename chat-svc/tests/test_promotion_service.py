@@ -471,6 +471,7 @@ async def admin_engine() -> AsyncIterator[AsyncEngine]:
                 state="ACTIVE",
                 workspace_version=1,
                 created_by=AUTHOR,
+                updated_by=AUTHOR,
                 created_at=NOW,
                 updated_at=NOW,
             )

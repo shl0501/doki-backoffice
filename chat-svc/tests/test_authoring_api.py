@@ -26,6 +26,7 @@ from app.domain.authoring import (
     WorkspaceMutation,
 )
 from app.main import create_app
+from app.services.authoring import AuthoringService
 from app.services.revisions import (
     AuthoringRevision,
     ChangeScope,
@@ -44,7 +45,9 @@ LEDGER = AuthoringLedger(
     False,
     (ChapterSlot(1, CHAPTER_UID, "CHAPTER", "INTRO", 30, "first-meeting"),),
 )
-PROJECT = AuthoringProject("project-1", 42, CHARACTER_UID, "ACTIVE", 1, None, "author-1", LEDGER)
+PROJECT = AuthoringProject(
+    "project-1", 42, CHARACTER_UID, "ACTIVE", 1, None, "author-1", "author-1", LEDGER
+)
 DOCUMENT = AuthoringDocument(
     "project-1", DocumentKey("character", "profile"), {"name": "나리"}, "a" * 64
 )
@@ -127,6 +130,7 @@ def settings() -> Settings:
         content_environment="staging",
         api_svc_base_url="http://api-svc:8000",
         api_svc_admin_token="internal-token",
+        debug=True,
     )
 
 
@@ -220,6 +224,26 @@ async def test_document_and_bundle_mutations_return_one_new_workspace_version(ap
         "workspaceVersion": 2,
         "bodySha256": None,
     }
+
+
+@pytest.mark.asyncio
+async def test_authoring_service_forwards_modifier_to_every_workspace_mutation():
+    repository = SimpleNamespace(
+        put_document=AsyncMock(return_value=2),
+        delete_document=AsyncMock(return_value=3),
+        put_bundle=AsyncMock(return_value=4),
+    )
+    service = AuthoringService(repository, SimpleNamespace())
+    actor = AdminPrincipal("modifier-1", frozenset({"AUTHOR"}))
+    key = DocumentKey("PERSONA", "character")
+
+    await service.put_document("project-1", key, {"name": "나리"}, 1, actor)
+    await service.delete_document("project-1", key, 2, actor)
+    await service.put_bundle("project-1", [(key, {"name": "나리"})], 3, actor)
+
+    assert repository.put_document.await_args.args[-1] == "modifier-1"
+    assert repository.delete_document.await_args.args[-1] == "modifier-1"
+    assert repository.put_bundle.await_args.args[-1] == "modifier-1"
 
 
 @pytest.mark.asyncio

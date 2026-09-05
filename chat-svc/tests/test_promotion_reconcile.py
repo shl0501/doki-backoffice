@@ -37,6 +37,7 @@ from app.config import Settings
 from app.db.promotion_repository import SqlPromotionRepository
 from app.db.publisher import OverlayPublisher, PublicationResult, VerificationResult
 from app.db.schema import (
+    audit_events,
     content_drafts,
     content_release_head,
     content_releases,
@@ -59,6 +60,7 @@ TARGET = "release-22222222222222222222222222222222"
 MANIFEST = "a" * 64
 NOW = datetime(2026, 9, 5, tzinfo=UTC)
 PROMOTER = AdminPrincipal("promoter", frozenset({"PROMOTER"}))
+RECONCILER = AdminPrincipal("reconciler", frozenset({"PROMOTER"}))
 
 
 def _pending() -> PromotionRecord:
@@ -215,6 +217,34 @@ async def test_reconcile_recovers_each_crash_boundary(
     assert len(publisher.published) == expected_publish_count, crash_point
     if publisher.published:
         assert publisher.published[0][3] == MANIFEST
+
+
+@pytest.mark.asyncio
+async def test_reconcile_preserves_initiator_and_records_actual_terminal_executor():
+    class ExecutorRepository(RecoveryRepository):
+        terminal_attempt: PromotionAttempt | None = None
+
+        async def prepare_reconciliation(self, promotion_id, actor):
+            assert promotion_id == self.record.id
+            return replace(self.attempt, executor_actor_id=actor.actor_id)
+
+        async def finalize_promotion(self, attempt, publication, verification, *, now):
+            self.terminal_attempt = attempt
+            return await super().finalize_promotion(attempt, publication, verification, now=now)
+
+    repository = ExecutorRepository()
+    service = PromotionService(
+        repository,
+        RecoveryPublisher(),
+        content_environment="staging",
+        clock=lambda: NOW,
+    )
+
+    recovered = await service.reconcile("promotion-1", RECONCILER)
+
+    assert recovered.actor_id == "promoter"
+    assert repository.terminal_attempt is not None
+    assert repository.terminal_attempt.executor_actor_id == "reconciler"
 
 
 @pytest.mark.asyncio
@@ -462,6 +492,7 @@ async def test_reconcile_route_rejects_wrong_pool_before_content_with_real_repos
         content_environment="staging",
         api_svc_base_url="https://api.internal",
         api_svc_admin_token="secret",
+        debug=True,
     )
     app = create_app(settings, check_schema_on_startup=False)
     actor = AdminPrincipal("promoter", frozenset({"PRODUCTION_PUBLISHER"}))
@@ -545,6 +576,28 @@ async def test_postgresql_reconcile_recovers_all_transaction_boundaries(
         )
     assert stored["state"] == "PUBLISHED"
     assert idempotency["state"] == "COMPLETED"
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_postgresql_reconcile_terminal_audit_attributes_actual_executor(
+    pg_recovery,
+) -> None:
+    recovered = await pg_recovery.service.reconcile(PG_PROMOTION_ID, SECOND_PROMOTER)
+
+    assert recovered.state is PromotionState.PUBLISHED
+    async with pg_recovery.admin_engine.connect() as connection:
+        terminal = (
+            (
+                await connection.execute(
+                    sa.select(audit_events).where(audit_events.c.action == "PROMOTION_PUBLISHED")
+                )
+            )
+            .mappings()
+            .one()
+        )
+    assert terminal["actor_id"] == SECOND_PROMOTER.actor_id
+    assert terminal["metadata"]["initiatorActorId"] == PG_PROMOTER.actor_id
 
 
 @pytest.mark.pg

@@ -17,6 +17,7 @@ from app.domain.authoring import (
     AuthoringLedger,
     AuthoringProject,
     AuthoringProjectNotFound,
+    AuthoringRevisionNotFound,
     DocumentKey,
     PlatformLedgerMismatch,
 )
@@ -201,7 +202,7 @@ class ValidationService:
         self._last_report = None
         revision = await _dependency(self.repository.get_revision(revision_id))
         if revision is None:
-            raise AuthoringProjectNotFound()
+            raise AuthoringRevisionNotFound()
         project = await _dependency(self.repository.get_project(revision.project_id))
         if project is None:
             raise AuthoringProjectNotFound()
@@ -266,7 +267,7 @@ class ValidationService:
         self._last_report = None
         revision = await _dependency(self.repository.get_revision(revision_id))
         if revision is None:
-            raise AuthoringProjectNotFound()
+            raise AuthoringRevisionNotFound()
         project = await _dependency(self.repository.get_project(revision.project_id))
         if project is None:
             raise AuthoringProjectNotFound()

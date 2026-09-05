@@ -13,7 +13,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -25,6 +25,7 @@ from app.clients.api_svc import ApiSvcClient
 from app.config import Settings
 from app.db.publisher import LOCK_KEY, _compile_revision
 from app.db.schema import (
+    audit_events,
     authoring_documents,
     authoring_projects,
     authoring_revision_documents,
@@ -39,6 +40,7 @@ from app.db.schema import (
     principals,
     release_chapters,
     release_characters,
+    role_bindings,
 )
 from app.db.session import create_database_engines
 from app.domain.authoring import AuthoringLedger, ChapterSlot, DocumentKey
@@ -906,10 +908,23 @@ class SqlAdminImporter:
                     {"key": _admin_lock_key(ledger.platform_character_id)},
                 )
                 principal_status = await connection.scalar(
-                    sa.select(principals.c.status).where(principals.c.actor_id == actor)
+                    sa.select(principals.c.status)
+                    .where(principals.c.actor_id == actor)
+                    .with_for_update()
                 )
-                if principal_status != "ACTIVE":
-                    raise ImportAdminConflict("import actor is not an active Admin principal")
+                author_binding = await connection.scalar(
+                    sa.select(role_bindings.c.id)
+                    .where(
+                        role_bindings.c.actor_id == actor,
+                        role_bindings.c.role == "AUTHOR",
+                        role_bindings.c.revoked_at.is_(None),
+                    )
+                    .with_for_update()
+                )
+                if principal_status != "ACTIVE" or author_binding is None:
+                    raise ImportAdminConflict(
+                        "import actor is not an active AUTHOR Admin principal"
+                    )
                 existing = (
                     (
                         await connection.execute(
@@ -949,6 +964,7 @@ class SqlAdminImporter:
                         workspace_version=1,
                         latest_revision_id=None,
                         created_by=actor,
+                        updated_by=actor,
                     )
                 )
                 await connection.execute(
@@ -1002,10 +1018,21 @@ class SqlAdminImporter:
                         authoring_projects.c.id == project_id,
                         authoring_projects.c.latest_revision_id.is_(None),
                     )
-                    .values(latest_revision_id=revision_id, updated_at=sa.func.now())
+                    .values(
+                        latest_revision_id=revision_id,
+                        updated_by=actor,
+                        updated_at=sa.func.now(),
+                    )
                 )
                 if updated.rowcount != 1:
                     raise ImportAdminConflict("authoring project changed during import")
+                await self._append_import_audit(
+                    connection,
+                    actor=actor,
+                    project_id=project_id,
+                    revision_id=revision_id,
+                    snapshot_digest=revision.snapshot_digest,
+                )
             return AdminImportOutcome(project_id, revision_id, False)
         except ImportAdminConflict:
             raise
@@ -1034,6 +1061,7 @@ class SqlAdminImporter:
                 project["workspace_version"] != 1,
                 project["latest_revision_id"] != revision_id,
                 project["created_by"] != actor,
+                project["updated_by"] != actor,
             )
         ):
             return False
@@ -1122,6 +1150,32 @@ class SqlAdminImporter:
             for row in revision_documents
         }
         return actual_revision_documents == expected_revision_documents
+
+    async def _append_import_audit(
+        self,
+        connection: AsyncConnection,
+        *,
+        actor: str,
+        project_id: str,
+        revision_id: str,
+        snapshot_digest: str,
+    ) -> None:
+        await connection.execute(
+            sa.insert(audit_events).values(
+                id=f"audit_{uuid4().hex}",
+                actor_id=actor,
+                action="AUTHORING_IMPORT_APPLIED",
+                target_type="AUTHORING_PROJECT",
+                target_id=project_id,
+                request_id=None,
+                idempotency_key=None,
+                metadata={
+                    "projectId": project_id,
+                    "revisionId": revision_id,
+                    "snapshotDigest": snapshot_digest,
+                },
+            )
+        )
 
 
 def _stable_id(prefix: str, material: str) -> str:

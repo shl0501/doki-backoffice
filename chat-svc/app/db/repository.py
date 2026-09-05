@@ -109,6 +109,7 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
                     state="ACTIVE",
                     workspace_version=1,
                     created_by=created_by,
+                    updated_by=created_by,
                 )
                 .on_conflict_do_nothing()
                 .returning(*authoring_projects.c)
@@ -124,6 +125,18 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
                         body=ledger_body,
                         body_sha256=ledger_digest,
                     )
+                )
+                await self._append_authoring_audit(
+                    connection,
+                    actor_id=created_by,
+                    action="AUTHORING_PROJECT_CREATED",
+                    target_type="AUTHORING_PROJECT",
+                    target_id=project_id,
+                    metadata={
+                        "platformCharacterId": platform_character_id,
+                        "characterUid": str(ledger.character_uid),
+                        "workspaceVersion": 1,
+                    },
                 )
                 return _project_from_row(row, ledger)
 
@@ -228,10 +241,11 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
         body: dict[str, Any],
         body_sha256: str,
         expected_workspace_version: int,
+        updated_by: str,
     ) -> int:
         async with self.engine.begin() as connection:
             version = await self._increment_workspace_version(
-                connection, project_id, expected_workspace_version
+                connection, project_id, expected_workspace_version, updated_by
             )
             statement = pg_insert(authoring_documents).values(
                 project_id=project_id,
@@ -249,15 +263,32 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
                     },
                 )
             )
+            await self._append_authoring_audit(
+                connection,
+                actor_id=updated_by,
+                action="AUTHORING_DOCUMENT_PUT",
+                target_type="AUTHORING_PROJECT",
+                target_id=project_id,
+                metadata={
+                    "documentType": key.document_type,
+                    "documentKey": key.document_key,
+                    "bodySha256": body_sha256,
+                    "workspaceVersion": version,
+                },
+            )
             return version
 
     @_translate_persistence_errors
     async def delete_document(
-        self, project_id: str, key: DocumentKey, expected_workspace_version: int
+        self,
+        project_id: str,
+        key: DocumentKey,
+        expected_workspace_version: int,
+        updated_by: str,
     ) -> int:
         async with self.engine.begin() as connection:
             version = await self._increment_workspace_version(
-                connection, project_id, expected_workspace_version
+                connection, project_id, expected_workspace_version, updated_by
             )
             await connection.execute(
                 sa.delete(authoring_documents).where(
@@ -265,6 +296,18 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
                     authoring_documents.c.document_type == key.document_type,
                     authoring_documents.c.document_key == key.document_key,
                 )
+            )
+            await self._append_authoring_audit(
+                connection,
+                actor_id=updated_by,
+                action="AUTHORING_DOCUMENT_DELETED",
+                target_type="AUTHORING_PROJECT",
+                target_id=project_id,
+                metadata={
+                    "documentType": key.document_type,
+                    "documentKey": key.document_key,
+                    "workspaceVersion": version,
+                },
             )
             return version
 
@@ -274,10 +317,11 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
         project_id: str,
         documents: list[AuthoringDocument],
         expected_workspace_version: int,
+        updated_by: str,
     ) -> int:
         async with self.engine.begin() as connection:
             version = await self._increment_workspace_version(
-                connection, project_id, expected_workspace_version
+                connection, project_id, expected_workspace_version, updated_by
             )
             await connection.execute(
                 sa.delete(authoring_documents).where(
@@ -304,6 +348,17 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
                         for document in documents
                     ],
                 )
+            await self._append_authoring_audit(
+                connection,
+                actor_id=updated_by,
+                action="AUTHORING_BUNDLE_PUT",
+                target_type="AUTHORING_PROJECT",
+                target_id=project_id,
+                metadata={
+                    "documentCount": len(documents),
+                    "workspaceVersion": version,
+                },
+            )
             return version
 
     @_translate_persistence_errors
@@ -400,7 +455,24 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
             await connection.execute(
                 sa.update(authoring_projects)
                 .where(authoring_projects.c.id == project_id)
-                .values(latest_revision_id=revision.id, updated_at=sa.func.now())
+                .values(
+                    latest_revision_id=revision.id,
+                    updated_by=created_by,
+                    updated_at=sa.func.now(),
+                )
+            )
+            await self._append_authoring_audit(
+                connection,
+                actor_id=created_by,
+                action="AUTHORING_REVISION_CREATED",
+                target_type="AUTHORING_REVISION",
+                target_id=revision.id,
+                metadata={
+                    "projectId": project_id,
+                    "revisionNumber": revision.revision_number,
+                    "changeType": revision.change_type.value,
+                    "snapshotDigest": revision.snapshot_digest,
+                },
             )
             return revision
 
@@ -493,7 +565,11 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
         return documents
 
     async def _increment_workspace_version(
-        self, connection: AsyncConnection, project_id: str, expected_version: int
+        self,
+        connection: AsyncConnection,
+        project_id: str,
+        expected_version: int,
+        updated_by: str,
     ) -> int:
         result = await connection.execute(
             sa.update(authoring_projects)
@@ -503,6 +579,7 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
             )
             .values(
                 workspace_version=authoring_projects.c.workspace_version + 1,
+                updated_by=updated_by,
                 updated_at=sa.func.now(),
             )
             .returning(authoring_projects.c.workspace_version)
@@ -518,6 +595,29 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
         if current is None:
             raise AuthoringProjectNotFound()
         raise AuthoringVersionConflict(expected_version, current)
+
+    async def _append_authoring_audit(
+        self,
+        connection: AsyncConnection,
+        *,
+        actor_id: str,
+        action: str,
+        target_type: str,
+        target_id: str,
+        metadata: Mapping[str, Any],
+    ) -> None:
+        await connection.execute(
+            sa.insert(audit_events).values(
+                id=f"audit_{uuid.uuid4().hex}",
+                actor_id=actor_id,
+                action=action,
+                target_type=target_type,
+                target_id=target_id,
+                request_id=None,
+                idempotency_key=None,
+                metadata=dict(metadata),
+            )
+        )
 
     async def _ledger_snapshot(
         self, connection: AsyncConnection, project_id: str
@@ -1155,6 +1255,7 @@ def _project_from_row(row: Mapping[str, Any], ledger: AuthoringLedger) -> Author
         workspace_version=row["workspace_version"],
         latest_revision_id=row["latest_revision_id"],
         created_by=row["created_by"],
+        updated_by=row["updated_by"],
         ledger_snapshot=ledger,
     )
 

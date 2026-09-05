@@ -19,6 +19,7 @@ from app.domain.admin import (
     ReviewMutationResult,
     ReviewRecord,
 )
+from app.domain.authoring import AdminDependencyUnavailable
 from app.main import create_app
 from app.services.reviews import ReviewService, active_evidence_digest
 from app.services.revisions import ChangeScope, ChangeType, CharacterPackInvalid
@@ -395,6 +396,7 @@ def settings() -> Settings:
         content_environment="staging",
         api_svc_base_url="http://api-svc:8000",
         api_svc_admin_token="internal-token",
+        debug=True,
     )
 
 
@@ -660,4 +662,101 @@ async def test_failed_validation_is_finalized_and_replayed_without_second_extern
         "external-validation",
         "atomic-failure",
         "replay",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_transient_validation_failure_releases_exact_claim_for_same_key_retry():
+    events: list[str] = []
+    current = replace(
+        draft(),
+        state=DraftState.DRAFT,
+        closure_digest=None,
+        closure_report=None,
+        submitted_by=None,
+        submitted_at=None,
+    )
+
+    class RetryRepository:
+        claimed = False
+
+        async def replay_review_mutation(self, **_values):
+            events.append("replay")
+            return None
+
+        async def get_draft(self, _draft_id: str):
+            events.append("draft")
+            return current
+
+        async def begin_draft_validation(self, **_values):
+            assert self.claimed is False
+            self.claimed = True
+            events.append("claim")
+            return "idem-claim", None
+
+        async def release_draft_validation_claim(self, **values):
+            assert values == {
+                "claim_id": "idem-claim",
+                "actor_id": "author-1",
+                "idempotency_key": "validate-1",
+                "request_hash": values["request_hash"],
+            }
+            self.claimed = False
+            events.append("release-exact-claim")
+
+        async def mark_draft_validated(self, *args, **values):
+            assert values["claim_id"] == "idem-claim"
+            events.append("atomic-complete")
+            return replace(
+                current,
+                state=DraftState.VALIDATED,
+                closure_digest="c" * 64,
+                closure_report=validation_report().to_dict(),
+            ), "audit-1"
+
+        async def fail_draft_validation(self, *_args, **_values):
+            raise AssertionError("transient failures must not terminalize validation")
+
+    class FlakyValidator:
+        calls = 0
+
+        async def evaluate_revision(self, _revision_id: str):
+            self.calls += 1
+            events.append("external-validation")
+            if self.calls == 1:
+                raise AdminDependencyUnavailable()
+            return validation_report()
+
+    repository = RetryRepository()
+    validator = FlakyValidator()
+    service = ReviewService(
+        repository,
+        validation_service=validator,
+        production=True,
+        clock=lambda: NOW,
+    )
+    arguments = (
+        "draft-1",
+        1,
+        AdminPrincipal("author-1", frozenset({"AUTHOR"})),
+    )
+    options = {"request_id": "request-1", "idempotency_key": "validate-1"}
+
+    with pytest.raises(AdminDependencyUnavailable):
+        await service.validate_draft(*arguments, **options)
+    result = await service.validate_draft(*arguments, **options)
+
+    assert result.audit_id == "audit-1"
+    assert validator.calls == 2
+    assert events == [
+        "replay",
+        "draft",
+        "claim",
+        "external-validation",
+        "release-exact-claim",
+        "replay",
+        "draft",
+        "claim",
+        "external-validation",
+        "atomic-complete",
     ]

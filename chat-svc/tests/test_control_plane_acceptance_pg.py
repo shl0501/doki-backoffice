@@ -6,6 +6,7 @@ import os
 import socket
 import subprocess
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -20,15 +21,15 @@ from app.db.schema import content_releases
 from app.main import create_app
 from app.services.reviews import canonical_content_digest
 from tests.pg_safety import require_destructive_test_database
+from tests.release_fixture_support import (
+    BASE_HEAD,
+    UNTOUCHED_CHARACTER_UID,
+    memberships,
+    seed_untouched_head,
+)
 from tests.test_pack_validation import CHAPTER_UIDS as FIXTURE_CHAPTER_UIDS
 from tests.test_pack_validation import CHARACTER_UID as FIXTURE_CHARACTER_UID
 from tests.test_pack_validation import revision_documents
-from tests.test_release_rehearsal_pg import (
-    BASE_HEAD,
-    UNTOUCHED_CHARACTER_UID,
-    _memberships,
-    _seed_untouched_head,
-)
 
 pytestmark = [pytest.mark.pg, pytest.mark.asyncio]
 
@@ -39,6 +40,25 @@ AUTHOR = "acceptance-author"
 REVIEWER = "acceptance-reviewer"
 PROMOTER = "acceptance-promoter"
 USER_ID = "acceptance-user"
+
+
+@dataclass(frozen=True, slots=True)
+class PlatformFixture:
+    token: str
+    headers: dict[str, str]
+    character_id: int
+    character_uid: str
+    ledger: dict[str, Any]
+    chapter_uids: list[str]
+
+
+@dataclass(frozen=True, slots=True)
+class ReleaseStage:
+    project: dict[str, Any]
+    revision: dict[str, Any]
+    promotion: dict[str, Any]
+    release_id: str
+    evidence: list[dict[str, Any]]
 
 
 def _required_environment(name: str) -> str:
@@ -351,6 +371,265 @@ async def _review_and_promote(
     return approved, promotion
 
 
+async def stage_platform_fixture(platform: httpx.AsyncClient) -> PlatformFixture:
+    token = _expect(
+        await platform.post(
+            "/api/v1/admin/login",
+            json={"password": "acceptance-platform-password"},
+        ),
+        200,
+    )["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    created = _expect(
+        await platform.post(
+            "/api/v1/admin/characters",
+            headers=headers,
+            json={
+                "name": "인수 캐릭터",
+                "handle": "acceptance-character",
+                "isActive": False,
+            },
+        ),
+        201,
+    )
+    character_id = created["id"]
+    character_uid = created["characterUid"]
+    ledger = _expect(
+        await platform.get(
+            f"/api/v1/admin/characters/{character_id}/authoring-ledger",
+            headers=headers,
+        ),
+        200,
+    )
+    assert ledger["characterUid"] == character_uid
+    assert ledger["isActive"] is False
+    assert ledger["chatReady"] is False
+    chapter_uids = [item["chapterUid"] for item in ledger["chapterSlots"]]
+    assert [item["mode"] for item in ledger["chapterSlots"]] == [
+        "CHAPTER",
+        "CHAPTER",
+        "CHAPTER",
+        "FREE_CHAT",
+    ]
+    return PlatformFixture(token, headers, character_id, character_uid, ledger, chapter_uids)
+
+
+async def stage_initial_release(
+    client: AsyncClient,
+    fixture: PlatformFixture,
+) -> ReleaseStage:
+    project = _expect(
+        await client.post(
+            "/admin/v1/authoring/projects",
+            headers=_headers(AUTHOR),
+            json={"platformCharacterId": fixture.character_id},
+        ),
+        201,
+    )
+    assert project["characterUid"] == fixture.character_uid
+    assert project["ledgerSnapshot"] == fixture.ledger
+    assert project["createdBy"] == AUTHOR
+    assert project["updatedBy"] == AUTHOR
+
+    scratch = _expect(
+        await client.put(
+            f"/admin/v1/authoring/projects/{project['id']}/documents/PERSONA/acceptance-scratch",
+            headers=_headers(AUTHOR),
+            json={
+                "body": {"temporary": True},
+                "expectedWorkspaceVersion": project["workspaceVersion"],
+            },
+        ),
+        200,
+    )
+    deleted = _expect(
+        await client.request(
+            "DELETE",
+            f"/admin/v1/authoring/projects/{project['id']}/documents/PERSONA/acceptance-scratch",
+            headers=_headers(AUTHOR),
+            json={"expectedWorkspaceVersion": scratch["workspaceVersion"]},
+        ),
+        200,
+    )
+    documents = _bundle_documents(fixture.character_uid, fixture.chapter_uids)
+    bundle_result = _expect(
+        await client.put(
+            f"/admin/v1/authoring/projects/{project['id']}/bundle",
+            headers=_headers(AUTHOR),
+            json={
+                "documents": documents,
+                "expectedWorkspaceVersion": deleted["workspaceVersion"],
+            },
+        ),
+        200,
+    )
+    initial_revision = _expect(
+        await client.post(
+            f"/admin/v1/authoring/projects/{project['id']}/revisions",
+            headers=_headers(AUTHOR),
+            json={"changeType": "INITIAL_CHARACTER", "targetKey": None},
+        ),
+        201,
+    )
+    assert initial_revision["scope"] | {"chapterUids": []} == {
+        "kind": "INITIAL_CHARACTER",
+        "characterChanged": True,
+        "chapterUids": [],
+        "questChanged": True,
+    }
+    assert set(initial_revision["scope"]["chapterUids"]) == set(fixture.chapter_uids)
+    initial_evidence = [
+        _evidence(
+            revision_id=initial_revision["id"],
+            character_uid=fixture.character_uid,
+            progression_uids=fixture.chapter_uids[:3],
+            scenario="FULL_JOURNEY",
+            run_id=f"initial-journey-{number}",
+        )
+        for number in (1, 2)
+    ]
+    initial_evidence += [
+        _evidence(
+            revision_id=initial_revision["id"],
+            character_uid=fixture.character_uid,
+            progression_uids=fixture.chapter_uids[:3],
+            scenario="FREE_CHAT_BACKGROUND",
+            run_id=f"initial-free-chat-{background.lower()}",
+            target_uid=fixture.chapter_uids[3],
+            background=background,
+        )
+        for background in ("CAFE", "PARK")
+    ]
+    _approved, initial_promotion = await _review_and_promote(
+        client,
+        revision=initial_revision,
+        expected_head=BASE_HEAD,
+        evidence=initial_evidence,
+        prefix="initial",
+    )
+    initial_release = initial_promotion["targetReleaseId"]
+    head = _expect(
+        await client.get("/admin/v1/content/head", headers=_headers(PROMOTER)),
+        200,
+    )
+    assert head == {"releaseId": initial_release}
+    assert bundle_result["workspaceVersion"] == 4
+    return ReleaseStage(
+        project,
+        initial_revision,
+        initial_promotion,
+        initial_release,
+        initial_evidence,
+    )
+
+
+async def stage_chapter_release(
+    client: AsyncClient,
+    fixture: PlatformFixture,
+    initial: ReleaseStage,
+) -> ReleaseStage:
+    current_bundle = _expect(
+        await client.get(
+            f"/admin/v1/authoring/projects/{initial.project['id']}/bundle",
+            headers=_headers(AUTHOR),
+        ),
+        200,
+    )
+    assert current_bundle["workspaceVersion"] == 4
+    updated_documents = copy.deepcopy(current_bundle["documents"])
+    for document in updated_documents:
+        if document["documentType"] == "QUEST":
+            document["body"]["chapters"][0]["chapterRevision"] = "chapter-1-r2"
+        elif (
+            document["documentType"] == "CHAPTER_DEFINITION"
+            and document["documentKey"] == fixture.chapter_uids[0]
+        ):
+            document["body"]["chapterRevision"] = "chapter-1-r2"
+            document["body"]["display"]["title"] = "챕터 1 인수 개정"
+    wire_documents = [
+        {
+            "documentType": item["documentType"],
+            "documentKey": item["documentKey"],
+            "body": item["body"],
+        }
+        for item in updated_documents
+    ]
+    _expect(
+        await client.put(
+            f"/admin/v1/authoring/projects/{initial.project['id']}/bundle",
+            headers=_headers(AUTHOR),
+            json={
+                "documents": wire_documents,
+                "expectedWorkspaceVersion": current_bundle["workspaceVersion"],
+            },
+        ),
+        200,
+    )
+    chapter_revision = _expect(
+        await client.post(
+            f"/admin/v1/authoring/projects/{initial.project['id']}/revisions",
+            headers=_headers(AUTHOR),
+            json={
+                "changeType": "CHAPTER_REVISION",
+                "targetKey": fixture.chapter_uids[0],
+            },
+        ),
+        201,
+    )
+    assert chapter_revision["scope"] == {
+        "kind": "CHAPTER_REVISION",
+        "characterChanged": False,
+        "chapterUids": [fixture.chapter_uids[0]],
+        "questChanged": False,
+    }
+    chapter_evidence = [
+        _evidence(
+            revision_id=chapter_revision["id"],
+            character_uid=fixture.character_uid,
+            progression_uids=fixture.chapter_uids[:3],
+            scenario="CHAPTER_FLOW",
+            run_id="chapter-one-flow",
+            target_uid=fixture.chapter_uids[0],
+        )
+    ]
+    _approved, chapter_promotion = await _review_and_promote(
+        client,
+        revision=chapter_revision,
+        expected_head=initial.release_id,
+        evidence=chapter_evidence,
+        prefix="chapter-one",
+    )
+    return ReleaseStage(
+        initial.project,
+        chapter_revision,
+        chapter_promotion,
+        chapter_promotion["targetReleaseId"],
+        chapter_evidence,
+    )
+
+
+def assert_lifecycle_audit(audit: dict[str, Any]) -> None:
+    actions = [item["action"] for item in audit["items"]]
+    for action in (
+        "AUTHORING_PROJECT_CREATED",
+        "AUTHORING_DOCUMENT_PUT",
+        "AUTHORING_DOCUMENT_DELETED",
+        "AUTHORING_BUNDLE_PUT",
+        "AUTHORING_REVISION_CREATED",
+        "DRAFT_CREATED",
+        "DRAFT_VALIDATED",
+        "DRAFT_EVIDENCE_ADDED",
+        "DRAFT_SUBMITTED",
+        "DRAFT_APPROVED",
+        "PROMOTION_PUBLISHED",
+        "PLATFORM_SYNCED",
+    ):
+        assert action in actions
+    assert sum(item["idempotencyKey"] == "initial-draft" for item in audit["items"]) == 1
+    assert sum(item["idempotencyKey"] == "initial-promote" for item in audit["items"]) == 1
+    assert all(item["requestId"] for item in audit["items"] if item["idempotencyKey"] is not None)
+
+
 async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
     owner_url = _required_environment("RQC_TEST_DATABASE_URL")
     admin_url = _required_environment("RQC_ACCEPTANCE_ADMIN_DATABASE_URL")
@@ -361,7 +640,7 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
 
     owner_engine: AsyncEngine = create_async_engine(owner_url)
     await require_destructive_test_database(owner_url, owner_engine)
-    await _seed_untouched_head(owner_engine)
+    await seed_untouched_head(owner_engine)
 
     runtime_port = _free_port()
     platform_port = _free_port()
@@ -426,53 +705,17 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
         await _wait_for_http(f"{platform_origin}/openapi.json", platform_process, platform_log)
 
         async with httpx.AsyncClient(base_url=platform_origin, timeout=10) as platform:
-            platform_token = _expect(
-                await platform.post(
-                    "/api/v1/admin/login",
-                    json={"password": "acceptance-platform-password"},
-                ),
-                200,
-            )["access_token"]
-            platform_headers = {"Authorization": f"Bearer {platform_token}"}
-            created = _expect(
-                await platform.post(
-                    "/api/v1/admin/characters",
-                    headers=platform_headers,
-                    json={
-                        "name": "인수 캐릭터",
-                        "handle": "acceptance-character",
-                        "isActive": False,
-                    },
-                ),
-                201,
-            )
-            platform_character_id = created["id"]
-            character_uid = created["characterUid"]
-            ledger = _expect(
-                await platform.get(
-                    f"/api/v1/admin/characters/{platform_character_id}/authoring-ledger",
-                    headers=platform_headers,
-                ),
-                200,
-            )
-            assert ledger["characterUid"] == character_uid
-            assert ledger["isActive"] is False
-            assert ledger["chatReady"] is False
-            chapter_uids = [item["chapterUid"] for item in ledger["chapterSlots"]]
-            chapter_ids = [uuid.UUID(value) for value in chapter_uids]
-            assert [item["mode"] for item in ledger["chapterSlots"]] == [
-                "CHAPTER",
-                "CHAPTER",
-                "CHAPTER",
-                "FREE_CHAT",
-            ]
+            fixture = await stage_platform_fixture(platform)
+            character_uid = fixture.character_uid
+            chapter_uids = fixture.chapter_uids
+            chapter_ids = [uuid.UUID(value) for value in fixture.chapter_uids]
 
             settings = Settings(
                 admin_database_url=admin_url,
                 content_database_url=content_url,
                 content_environment="staging",
                 api_svc_base_url=platform_origin,
-                api_svc_admin_token=platform_token,
+                api_svc_admin_token=fixture.token,
                 jwt_secret=JWT_SECRET,
                 admin_bootstrap_owner_id=OWNER,
                 debug=False,
@@ -487,78 +730,9 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                     await _grant(client, REVIEWER, "REVIEWER")
                     await _grant(client, PROMOTER, "PROMOTER")
 
-                    project = _expect(
-                        await client.post(
-                            "/admin/v1/authoring/projects",
-                            headers=_headers(AUTHOR),
-                            json={"platformCharacterId": platform_character_id},
-                        ),
-                        201,
-                    )
-                    assert project["characterUid"] == character_uid
-                    assert project["ledgerSnapshot"] == ledger
-                    documents = _bundle_documents(character_uid, chapter_uids)
-                    bundle_result = _expect(
-                        await client.put(
-                            f"/admin/v1/authoring/projects/{project['id']}/bundle",
-                            headers=_headers(AUTHOR),
-                            json={
-                                "documents": documents,
-                                "expectedWorkspaceVersion": project["workspaceVersion"],
-                            },
-                        ),
-                        200,
-                    )
-                    initial_revision = _expect(
-                        await client.post(
-                            f"/admin/v1/authoring/projects/{project['id']}/revisions",
-                            headers=_headers(AUTHOR),
-                            json={"changeType": "INITIAL_CHARACTER", "targetKey": None},
-                        ),
-                        201,
-                    )
-                    assert initial_revision["scope"] | {"chapterUids": []} == {
-                        "kind": "INITIAL_CHARACTER",
-                        "characterChanged": True,
-                        "chapterUids": [],
-                        "questChanged": True,
-                    }
-                    assert set(initial_revision["scope"]["chapterUids"]) == set(chapter_uids)
-                    initial_evidence = [
-                        _evidence(
-                            revision_id=initial_revision["id"],
-                            character_uid=character_uid,
-                            progression_uids=chapter_uids[:3],
-                            scenario="FULL_JOURNEY",
-                            run_id=f"initial-journey-{number}",
-                        )
-                        for number in (1, 2)
-                    ]
-                    initial_evidence += [
-                        _evidence(
-                            revision_id=initial_revision["id"],
-                            character_uid=character_uid,
-                            progression_uids=chapter_uids[:3],
-                            scenario="FREE_CHAT_BACKGROUND",
-                            run_id=f"initial-free-chat-{background.lower()}",
-                            target_uid=chapter_uids[3],
-                            background=background,
-                        )
-                        for background in ("CAFE", "PARK")
-                    ]
-                    _approved, initial_promotion = await _review_and_promote(
-                        client,
-                        revision=initial_revision,
-                        expected_head=BASE_HEAD,
-                        evidence=initial_evidence,
-                        prefix="initial",
-                    )
-                    initial_release = initial_promotion["targetReleaseId"]
-                    head = _expect(
-                        await client.get("/admin/v1/content/head", headers=_headers(PROMOTER)),
-                        200,
-                    )
-                    assert head == {"releaseId": initial_release}
+                    initial = await stage_initial_release(client, fixture)
+                    initial_promotion = initial.promotion
+                    initial_release = initial.release_id
 
                     initial_sync = _expect(
                         await client.post(
@@ -580,8 +754,8 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
 
                     synced_ledger = _expect(
                         await platform.get(
-                            f"/api/v1/admin/characters/{platform_character_id}/authoring-ledger",
-                            headers=platform_headers,
+                            f"/api/v1/admin/characters/{fixture.character_id}/authoring-ledger",
+                            headers=fixture.headers,
                         ),
                         200,
                     )
@@ -605,80 +779,11 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                     run_id = running["runId"]
                     assert running["chapter"]["title"] == "챕터 1"
 
-                    before = await _memberships(owner_engine, initial_release)
-                    current_bundle = _expect(
-                        await client.get(
-                            f"/admin/v1/authoring/projects/{project['id']}/bundle",
-                            headers=_headers(AUTHOR),
-                        ),
-                        200,
-                    )
-                    assert current_bundle["workspaceVersion"] == bundle_result["workspaceVersion"]
-                    updated_documents = copy.deepcopy(current_bundle["documents"])
-                    for document in updated_documents:
-                        if document["documentType"] == "QUEST":
-                            document["body"]["chapters"][0]["chapterRevision"] = "chapter-1-r2"
-                        elif (
-                            document["documentType"] == "CHAPTER_DEFINITION"
-                            and document["documentKey"] == chapter_uids[0]
-                        ):
-                            document["body"]["chapterRevision"] = "chapter-1-r2"
-                            document["body"]["display"]["title"] = "챕터 1 인수 개정"
-                    wire_documents = [
-                        {
-                            "documentType": item["documentType"],
-                            "documentKey": item["documentKey"],
-                            "body": item["body"],
-                        }
-                        for item in updated_documents
-                    ]
-                    _expect(
-                        await client.put(
-                            f"/admin/v1/authoring/projects/{project['id']}/bundle",
-                            headers=_headers(AUTHOR),
-                            json={
-                                "documents": wire_documents,
-                                "expectedWorkspaceVersion": current_bundle["workspaceVersion"],
-                            },
-                        ),
-                        200,
-                    )
-                    chapter_revision = _expect(
-                        await client.post(
-                            f"/admin/v1/authoring/projects/{project['id']}/revisions",
-                            headers=_headers(AUTHOR),
-                            json={
-                                "changeType": "CHAPTER_REVISION",
-                                "targetKey": chapter_uids[0],
-                            },
-                        ),
-                        201,
-                    )
-                    assert chapter_revision["scope"] == {
-                        "kind": "CHAPTER_REVISION",
-                        "characterChanged": False,
-                        "chapterUids": [chapter_uids[0]],
-                        "questChanged": False,
-                    }
-                    chapter_evidence = [
-                        _evidence(
-                            revision_id=chapter_revision["id"],
-                            character_uid=character_uid,
-                            progression_uids=chapter_uids[:3],
-                            scenario="CHAPTER_FLOW",
-                            run_id="chapter-one-flow",
-                            target_uid=chapter_uids[0],
-                        )
-                    ]
-                    _approved, chapter_promotion = await _review_and_promote(
-                        client,
-                        revision=chapter_revision,
-                        expected_head=initial_release,
-                        evidence=chapter_evidence,
-                        prefix="chapter-one",
-                    )
-                    chapter_release = chapter_promotion["targetReleaseId"]
-                    after = await _memberships(owner_engine, chapter_release)
+                    before = await memberships(owner_engine, initial_release)
+                    chapter = await stage_chapter_release(client, fixture, initial)
+                    chapter_promotion = chapter.promotion
+                    chapter_release = chapter.release_id
+                    after = await memberships(owner_engine, chapter_release)
                     assert after.characters == before.characters
                     assert (
                         after.characters[UNTOUCHED_CHARACTER_UID]
@@ -708,7 +813,7 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                                 )
                             ).all()
                         )
-                        pinned_release = await connection.scalar(
+                        pin_before_restart = await connection.scalar(
                             sa.text(
                                 "SELECT release_id FROM runtime.run_content_snapshots "
                                 "WHERE run_id = :run_id"
@@ -719,7 +824,7 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                         initial_release: BASE_HEAD,
                         chapter_release: initial_release,
                     }
-                    assert pinned_release == initial_release
+                    assert pin_before_restart == initial_release
 
                     _stop_process(runtime_process, runtime_stream)
                     runtime_process = None
@@ -740,6 +845,15 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                         )
                     assert rehydrated["chapter"]["title"] == "챕터 1"
                     assert latest_catalog["chapters"][0]["title"] == "챕터 1 인수 개정"
+                    async with owner_engine.connect() as connection:
+                        pin_after_restart = await connection.scalar(
+                            sa.text(
+                                "SELECT release_id FROM runtime.run_content_snapshots "
+                                "WHERE run_id = :run_id"
+                            ),
+                            {"run_id": run_id},
+                        )
+                    assert pin_after_restart == initial_release
 
                     chapter_sync = _expect(
                         await client.post(
@@ -751,8 +865,8 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                     assert chapter_sync["state"] == "SYNCED"
                     activated = _expect(
                         await platform.patch(
-                            f"/api/v1/admin/characters/{platform_character_id}",
-                            headers=platform_headers,
+                            f"/api/v1/admin/characters/{fixture.character_id}",
+                            headers=fixture.headers,
                             json={"isActive": True},
                         ),
                         200,
@@ -761,8 +875,8 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                     assert activated["chatReady"] is True
                     active_ledger = _expect(
                         await platform.get(
-                            f"/api/v1/admin/characters/{platform_character_id}/authoring-ledger",
-                            headers=platform_headers,
+                            f"/api/v1/admin/characters/{fixture.character_id}/authoring-ledger",
+                            headers=fixture.headers,
                         ),
                         200,
                     )
@@ -773,30 +887,8 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                         await client.get("/admin/v1/audit?limit=100", headers=_headers(OWNER)),
                         200,
                     )
-                    actions = [item["action"] for item in audit["items"]]
-                    for action in (
-                        "DRAFT_CREATED",
-                        "DRAFT_VALIDATED",
-                        "DRAFT_EVIDENCE_ADDED",
-                        "DRAFT_SUBMITTED",
-                        "DRAFT_APPROVED",
-                        "PROMOTION_PUBLISHED",
-                        "PLATFORM_SYNCED",
-                    ):
-                        assert action in actions
-                    assert (
-                        sum(item["idempotencyKey"] == "initial-draft" for item in audit["items"])
-                        == 1
-                    )
-                    assert (
-                        sum(item["idempotencyKey"] == "initial-promote" for item in audit["items"])
-                        == 1
-                    )
-                    assert all(
-                        item["requestId"]
-                        for item in audit["items"]
-                        if item["idempotencyKey"] is not None
-                    )
+                    assert_lifecycle_audit(audit)
+                    assert len(audit["items"]) == 32
 
                     print(
                         "ACCEPTANCE_RESULT="
@@ -812,9 +904,9 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                                     initial_release,
                                     chapter_release,
                                 ],
-                                "runtimePinAfterRestart": pinned_release,
-                                "syntheticEvidenceCount": len(initial_evidence)
-                                + len(chapter_evidence),
+                                "runtimePinAfterRestart": pin_after_restart,
+                                "syntheticEvidenceCount": len(initial.evidence)
+                                + len(chapter.evidence),
                             },
                             sort_keys=True,
                         )

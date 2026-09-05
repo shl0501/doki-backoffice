@@ -21,6 +21,7 @@ from app.config import Settings
 from app.db.publisher import OverlayPublisher
 from app.db.schema import (
     admin_metadata,
+    audit_events,
     authoring_documents,
     authoring_projects,
     authoring_revision_documents,
@@ -736,6 +737,14 @@ async def pg_engines() -> AsyncIterator[tuple[AsyncEngine, AsyncEngine]]:
         await connection.execute(
             sa.insert(principals).values(actor_id="migration-agent", status="ACTIVE")
         )
+        await connection.execute(
+            sa.insert(role_bindings).values(
+                id="role-import-author",
+                actor_id="migration-agent",
+                role="AUTHOR",
+                granted_by="migration-agent",
+            )
+        )
     try:
         yield admin_engine, content_engine
     finally:
@@ -960,6 +969,17 @@ async def test_apply_atomically_imports_only_authoring_rows_and_replays(
         )
         assert stored_revision["validation_state"] == "VALIDATED"
         assert stored_revision["validation_report"]["characterUid"] == str(CHARACTER_UID)
+        stored_project = (await connection.execute(sa.select(authoring_projects))).mappings().one()
+        assert stored_project["created_by"] == "migration-agent"
+        assert stored_project["updated_by"] == "migration-agent"
+        import_audits = (
+            await connection.execute(
+                sa.select(audit_events.c.action, audit_events.c.actor_id).where(
+                    audit_events.c.action == "AUTHORING_IMPORT_APPLIED"
+                )
+            )
+        ).all()
+        assert import_audits == [("AUTHORING_IMPORT_APPLIED", "migration-agent")]
     async with content_engine.connect() as connection:
         after_head = await connection.scalar(
             sa.select(content_release_head.c.release_id).where(
@@ -987,6 +1007,32 @@ async def test_imported_revision_requires_db_author_role_before_authenticated_dr
         admin_importer=SqlAdminImporter(admin_engine),
         ledger_client=_LedgerClient(),
     )
+    async with admin_engine.begin() as connection:
+        await connection.execute(
+            sa.delete(role_bindings).where(role_bindings.c.actor_id == "migration-agent")
+        )
+
+    with pytest.raises(ImportAdminConflict, match="active AUTHOR"):
+        await importer.import_pack(
+            data_dir,
+            platform_character_id=42,
+            actor="migration-agent",
+            apply=True,
+        )
+    async with admin_engine.connect() as connection:
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_projects)) == 0
+        )
+
+    async with admin_engine.begin() as connection:
+        await connection.execute(
+            sa.insert(role_bindings).values(
+                id="role-import-author-restored",
+                actor_id="migration-agent",
+                role="AUTHOR",
+                granted_by="migration-agent",
+            )
+        )
     imported = await importer.import_pack(
         data_dir,
         platform_character_id=42,
@@ -1003,6 +1049,7 @@ async def test_imported_revision_requires_db_author_role_before_authenticated_dr
         api_svc_base_url="http://localhost:8000",
         api_svc_admin_token="test-platform-admin-token",
         jwt_secret=token,
+        debug=True,
     )
     app = create_app(settings, check_schema_on_startup=False)
     app.state.database_engines = DatabaseEngines(admin_engine, content_engine)
@@ -1013,31 +1060,6 @@ async def test_imported_revision_requires_db_author_role_before_authenticated_dr
     }
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        forbidden = await client.post(
-            "/admin/v1/drafts",
-            headers=headers,
-            json={"authoringRevisionId": imported.revision_id},
-        )
-        assert forbidden.status_code == 403
-        assert forbidden.json() == {
-            "error": {
-                "code": "ADMIN_FORBIDDEN",
-                "message": "이 작업을 수행할 권한이 없습니다.",
-                "retryable": False,
-                "details": {},
-            }
-        }
-
-        async with admin_engine.begin() as connection:
-            await connection.execute(
-                sa.insert(role_bindings).values(
-                    id="role-import-author",
-                    actor_id="migration-agent",
-                    role="AUTHOR",
-                    granted_by="migration-agent",
-                )
-            )
-
         created = await client.post(
             "/admin/v1/drafts",
             headers=headers,
@@ -1062,6 +1084,47 @@ async def test_imported_revision_requires_db_author_role_before_authenticated_dr
         assert draft.created_by == revision_author
         assert draft.authoring_revision_id == imported.revision_id
     assert await OverlayPublisher(content_engine).current_head() == expected_head.release_id
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_import_audit_failure_rolls_back_all_authoring_rows(
+    tmp_path: Path,
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    admin_engine, content_engine = pg_engines
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    await _seed_matching_content(content_engine)
+
+    class AuditFailureImporter(SqlAdminImporter):
+        async def _append_import_audit(self, *_args, **_kwargs) -> None:
+            raise RuntimeError("audit insert failed")
+
+    importer = GitAuthoringImporter(
+        compiler=CanonicalGitCompiler(FIXTURE_MODELS),
+        content_reader=ReadOnlyContentHeadReader(content_engine),
+        admin_importer=AuditFailureImporter(admin_engine),
+        ledger_client=_LedgerClient(),
+    )
+
+    with pytest.raises(RuntimeError, match="audit insert failed"):
+        await importer.import_pack(
+            data_dir,
+            platform_character_id=42,
+            actor="migration-agent",
+            apply=True,
+        )
+
+    async with admin_engine.connect() as connection:
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_projects)) == 0
+        )
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(authoring_revisions))
+            == 0
+        )
+        assert await connection.scalar(sa.select(sa.func.count()).select_from(audit_events)) == 0
 
 
 @pytest.mark.pg
@@ -1168,6 +1231,7 @@ async def test_conflicting_existing_project_fails_without_partial_import(
                 state="ACTIVE",
                 workspace_version=1,
                 created_by="migration-agent",
+                updated_by="migration-agent",
             )
         )
     importer = GitAuthoringImporter(

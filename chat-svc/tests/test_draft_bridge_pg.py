@@ -26,8 +26,8 @@ from app.db.schema import (
     idempotency_records,
     principals,
 )
-from app.domain.authoring import DocumentKey
-from app.services.reviews import ReviewService
+from app.domain.authoring import AdminDependencyUnavailable, DocumentKey
+from app.services.reviews import ReviewService, request_fingerprint
 from app.services.revisions import RevisionDocument, snapshot_digest
 from app.services.validation import ValidationReport
 from tests.pg_safety import require_destructive_test_database
@@ -73,6 +73,7 @@ async def pg_engine() -> AsyncIterator[AsyncEngine]:
                 state="ACTIVE",
                 workspace_version=1,
                 created_by="author-1",
+                updated_by="author-1",
                 created_at=NOW,
                 updated_at=NOW,
             )
@@ -233,4 +234,115 @@ async def test_bridge_conflicts_and_invalid_revision_leave_no_success_debris(
         assert (
             await connection.scalar(sa.select(sa.func.count()).select_from(idempotency_records))
             == 1
+        )
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_transient_validation_dependency_failure_releases_claim_then_same_key_succeeds(
+    pg_engine: AsyncEngine,
+) -> None:
+    class FlakyValidator(_Validator):
+        calls = 0
+
+        async def evaluate_revision(self, revision_id: str) -> ValidationReport:
+            self.calls += 1
+            if self.calls == 1:
+                raise AdminDependencyUnavailable()
+            return await super().evaluate_revision(revision_id)
+
+    ids = itertools.count(1)
+    validator = FlakyValidator()
+    service = ReviewService(
+        SqlAuthoringRepository(pg_engine),
+        validator,
+        production=True,
+        clock=lambda: NOW,
+        id_factory=lambda prefix: f"{prefix}-{next(ids)}",
+    )
+    created = await service.create_draft(
+        "revision-1",
+        None,
+        AUTHOR,
+        request_id="request-create-transient",
+        idempotency_key="draft-create-transient",
+    )
+
+    with pytest.raises(AdminDependencyUnavailable):
+        await service.validate_draft(
+            created.draft.id,
+            1,
+            AUTHOR,
+            request_id="request-validate-transient",
+            idempotency_key="draft-validate-transient",
+        )
+
+    async with pg_engine.connect() as connection:
+        assert (
+            await connection.scalar(sa.select(sa.func.count()).select_from(idempotency_records))
+            == 1
+        )
+        assert (
+            await connection.scalar(
+                sa.select(authoring_revisions.c.validation_state).where(
+                    authoring_revisions.c.id == "revision-1"
+                )
+            )
+            == "PENDING"
+        )
+        assert (await connection.execute(sa.select(audit_events.c.action))).scalars().all() == [
+            "DRAFT_CREATED"
+        ]
+
+    validated = await service.validate_draft(
+        created.draft.id,
+        1,
+        AUTHOR,
+        request_id="request-validate-transient",
+        idempotency_key="draft-validate-transient",
+    )
+
+    assert validated.draft.state.value == "VALIDATED"
+    assert validator.calls == 2
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_exact_validation_claim_cleanup_cannot_delete_concurrent_winner(
+    pg_engine: AsyncEngine,
+) -> None:
+    request_hash = request_fingerprint(
+        "VALIDATE_DRAFT",
+        AUTHOR.actor_id,
+        "draft-concurrent",
+        {"expectedDraftVersion": 1},
+    )
+    async with pg_engine.begin() as connection:
+        await connection.execute(
+            sa.insert(idempotency_records).values(
+                id="idem-concurrent-winner",
+                actor_id=AUTHOR.actor_id,
+                operation="VALIDATE_DRAFT",
+                idempotency_key="validate-concurrent",
+                request_hash=request_hash,
+                state="IN_PROGRESS",
+                created_at=NOW,
+            )
+        )
+
+    await SqlAuthoringRepository(pg_engine).release_draft_validation_claim(
+        claim_id="idem-stale-loser",
+        actor_id=AUTHOR.actor_id,
+        idempotency_key="validate-concurrent",
+        request_hash=request_hash,
+    )
+
+    async with pg_engine.connect() as connection:
+        assert (
+            await connection.scalar(
+                sa.select(idempotency_records.c.id).where(
+                    idempotency_records.c.id == "idem-concurrent-winner"
+                )
+            )
+            == "idem-concurrent-winner"
         )

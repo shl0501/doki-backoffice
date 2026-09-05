@@ -52,10 +52,11 @@ class AuthoringRepository(Protocol):
         body: dict[str, Any],
         body_sha256: str,
         expected_workspace_version: int,
+        updated_by: str,
     ) -> int: ...
 
     async def delete_document(
-        self, project_id: str, key: DocumentKey, expected_workspace_version: int
+        self, project_id: str, key: DocumentKey, expected_workspace_version: int, updated_by: str
     ) -> int: ...
 
     async def put_bundle(
@@ -63,6 +64,7 @@ class AuthoringRepository(Protocol):
         project_id: str,
         documents: list[AuthoringDocument],
         expected_workspace_version: int,
+        updated_by: str,
     ) -> int: ...
 
 
@@ -107,13 +109,15 @@ class AuthoringService:
         key: DocumentKey,
         body: dict[str, Any],
         expected_workspace_version: int,
-        actor: AdminPrincipal | str | None = None,
+        actor: AdminPrincipal | str,
     ) -> WorkspaceMutation:
-        del actor
         _ensure_public_key(key)
         digest = canonical_json_sha256(body, key)
+        actor_id = actor.actor_id if isinstance(actor, AdminPrincipal) else actor
         version = await _call_dependency(
-            self.repository.put_document(project_id, key, body, digest, expected_workspace_version)
+            self.repository.put_document(
+                project_id, key, body, digest, expected_workspace_version, actor_id
+            )
         )
         return WorkspaceMutation(project_id, version, digest)
 
@@ -122,12 +126,12 @@ class AuthoringService:
         project_id: str,
         key: DocumentKey,
         expected_workspace_version: int,
-        actor: AdminPrincipal | str | None = None,
+        actor: AdminPrincipal | str,
     ) -> WorkspaceMutation:
-        del actor
         _ensure_public_key(key)
+        actor_id = actor.actor_id if isinstance(actor, AdminPrincipal) else actor
         version = await _call_dependency(
-            self.repository.delete_document(project_id, key, expected_workspace_version)
+            self.repository.delete_document(project_id, key, expected_workspace_version, actor_id)
         )
         return WorkspaceMutation(project_id, version, None)
 
@@ -148,9 +152,8 @@ class AuthoringService:
         project_id: str,
         documents: list[tuple[DocumentKey, dict[str, Any]]],
         expected_workspace_version: int,
-        actor: AdminPrincipal | str | None = None,
+        actor: AdminPrincipal | str,
     ) -> WorkspaceMutation:
-        del actor
         validated: list[AuthoringDocument] = []
         keys: set[DocumentKey] = set()
         for key, body in documents:
@@ -160,8 +163,9 @@ class AuthoringService:
             keys.add(key)
             digest = canonical_json_sha256(body, key)
             validated.append(AuthoringDocument(project_id, key, body, digest))
+        actor_id = actor.actor_id if isinstance(actor, AdminPrincipal) else actor
         version = await _call_dependency(
-            self.repository.put_bundle(project_id, validated, expected_workspace_version)
+            self.repository.put_bundle(project_id, validated, expected_workspace_version, actor_id)
         )
         return WorkspaceMutation(project_id, version, None)
 

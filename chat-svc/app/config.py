@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "backoffice-chat-svc"
-    debug: bool = True
+    debug: bool = False
     admin_database_url: str
     content_database_url: str
     content_environment: str

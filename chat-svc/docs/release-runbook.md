@@ -6,7 +6,7 @@ activation은 별도 승인 없이 건드리지 않는다.
 ## Backoffice 실행 계약
 
 backoffice `chat-svc`는 asyncpg URL 두 개로 같은 database에 접속하되 application role은 분리한다.
-아래 여섯 setting은 모든 기동에 필요하다. `JWT_SECRET`은 trusted internal bearer이고
+아래 여덟 setting은 모든 운영 기동에 필요하다. `JWT_SECRET`은 trusted internal bearer이고
 `API_SVC_ADMIN_TOKEN`은 platform Admin service credential이다. 서로 대체하지 않는다.
 
 ```bash
@@ -16,7 +16,12 @@ export CONTENT_ENVIRONMENT=staging
 export API_SVC_BASE_URL='http://127.0.0.1:8000'
 export API_SVC_ADMIN_TOKEN='<platform-admin-service-token>'
 export JWT_SECRET='<backoffice-trusted-bearer-at-least-32-characters>'
+export DEBUG=false
+export ALLOWED_HOSTS='chat-authoring.internal.example'
 ```
+
+`DEBUG=false`가 운영 계약이며 nonempty `ALLOWED_HOSTS`가 `TrustedHostMiddleware`를 설치한다.
+`DEBUG=true`는 명시적으로 격리된 일회용 local 개발에서만 허용한다.
 
 ### 최초 OWNER 기동 순서
 
@@ -82,9 +87,9 @@ curl -fsS -X POST "$BACKOFFICE_ORIGIN/admin/v1/drafts" \
 ```
 
 Importer apply는 Content advisory lock 아래 `READ ONLY` 검증을 유지하며 Admin만 쓴다.
-import 자체는 AUTHOR를 검사하거나 Draft를 자동 생성/승인하지 않는다. 그러나 immutable revision의
-`created_by`는 `--actor` 그대로이므로 apply 전에 chosen import actor가 ACTIVE+AUTHOR인지 확인하고,
-bridge에서도 반드시 같은 actor를 사용한다. 그렇지 않으면 authenticated Draft 요청은 403이다.
+Admin transaction 안에서 chosen actor의 ACTIVE principal과 active AUTHOR binding을 잠그고 확인하며
+Draft를 자동 생성/승인하지 않는다. immutable revision의 `created_by`는 `--actor` 그대로이므로
+bridge에서도 반드시 같은 actor를 사용한다.
 `CONTENT_ENVIRONMENT`는 promotion path와 같아야 한다. 두 DB URL은 같은 database의 exact
 `rqc_admin`/`rqc_content` role이며 TLS allowlist는 `ssl=require|verify-ca|verify-full`이다.
 
@@ -97,8 +102,10 @@ API에, writer secret은 chat runtime에 주지 않는다.
 
 ## Recovery
 
-validation process death는 `IDEMPOTENCY_IN_PROGRESS`, platform-sync death는 `PENDING`을 남길 수
-있고 자동 lease/takeover는 없다. 이전 process/attempt가 죽었음을 먼저 확인한다. durable audit,
+외부 ledger timeout/503 같은 일반 validation dependency 실패는 side effect 전에 exact
+`IN_PROGRESS` claim을 삭제하므로 같은 key로 안전하게 재시도한다. cancellation/process death는
+여전히 `IDEMPOTENCY_IN_PROGRESS`, platform-sync death는 `PENDING`을 남길 수 있고 자동
+lease/takeover는 없다. 이전 process/attempt가 죽었음을 먼저 확인한다. durable audit,
 idempotency, revision/draft digest, Content HEAD/release, platform ledger/sync state를 read-only로
 대조한 뒤 담당자 한 명만 bounded recovery한다. key를 무작정 바꾸거나 중복 live execution하지
 않는다.

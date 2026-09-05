@@ -10,6 +10,7 @@ import pytest
 from app.domain.authoring import (
     AuthoringLedger,
     AuthoringProject,
+    AuthoringRevisionNotFound,
     ChapterSlot,
     DocumentKey,
     PlatformLedgerMismatch,
@@ -474,7 +475,15 @@ class FakeRepository:
     def __init__(self, candidate: AuthoringRevision) -> None:
         self.candidate = candidate
         self.project = AuthoringProject(
-            "project-1", 42, CHARACTER_UID, "ACTIVE", 1, "revision-1", "author-1", ledger()
+            "project-1",
+            42,
+            CHARACTER_UID,
+            "ACTIVE",
+            1,
+            "revision-1",
+            "author-1",
+            "author-1",
+            ledger(),
         )
         self.saved: tuple[str, str, dict] | None = None
 
@@ -508,6 +517,21 @@ class MissingLedgerClient:
     async def get_authoring_ledger(self, platform_character_id: int) -> AuthoringLedger:
         assert platform_character_id == 42
         raise PlatformLedgerMismatch()
+
+
+@pytest.mark.asyncio
+async def test_evaluate_missing_revision_uses_revision_not_found_error():
+    class MissingRevisionRepository:
+        async def get_revision(self, _revision_id: str):
+            return None
+
+    repository = MissingRevisionRepository()
+    service = ValidationService(repository, FakeLedgerClient())
+
+    with pytest.raises(AuthoringRevisionNotFound) as exc_info:
+        await service.evaluate_revision("revision-missing")
+
+    assert exc_info.value.code == "AUTHORING_REVISION_NOT_FOUND"
 
 
 @pytest.mark.asyncio

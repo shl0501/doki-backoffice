@@ -303,7 +303,7 @@ class SqlPromotionRepository:
             await self._audit(
                 connection,
                 f"audit_{uuid.uuid4().hex}",
-                record.actor_id,
+                attempt.executor_actor_id or record.actor_id,
                 "PROMOTION_PUBLISHED" if passed else "PROMOTION_VERIFY_FAILED",
                 record.id,
                 None,
@@ -312,6 +312,7 @@ class SqlPromotionRepository:
                     "releaseId": publication.release_id,
                     "manifestHash": publication.manifest_hash,
                     "verifyStatus": verify_status.value,
+                    "initiatorActorId": record.actor_id,
                 },
                 now,
             )
@@ -354,12 +355,16 @@ class SqlPromotionRepository:
             await self._audit(
                 connection,
                 f"audit_{uuid.uuid4().hex}",
-                attempt.promotion.actor_id,
+                attempt.executor_actor_id or attempt.promotion.actor_id,
                 "PROMOTION_FAILED",
                 attempt.promotion.id,
                 None,
                 None,
-                {"errorCode": error.code, "state": state.value},
+                {
+                    "errorCode": error.code,
+                    "state": state.value,
+                    "initiatorActorId": attempt.promotion.actor_id,
+                },
                 now,
             )
             current = await self._locked_promotion(connection, attempt.promotion.id)
@@ -433,7 +438,12 @@ class SqlPromotionRepository:
             )
             if idempotency is None or idempotency["state"] != "IN_PROGRESS":
                 raise AdminDependencyUnavailable()
-            return PromotionAttempt(record, revision, idempotency["id"])
+            return PromotionAttempt(
+                record,
+                revision,
+                idempotency["id"],
+                executor_actor_id=actor.actor_id,
+            )
 
     @staticmethod
     async def _authenticate_actor(connection: AsyncConnection, actor_id: str) -> None:
