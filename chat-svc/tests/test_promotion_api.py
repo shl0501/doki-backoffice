@@ -11,7 +11,7 @@ from app.api.routes.promotions import get_promotion_service
 from app.config import Settings
 from app.db.publisher import ContentReleaseHeadConflict
 from app.main import create_app
-from app.services.promotions import PromotionRecord, PromotionState, VerifyStatus
+from app.services.promotions import PromotionRecord, PromotionService, PromotionState, VerifyStatus
 
 HEAD = "release-11111111111111111111111111111111"
 TARGET = "release-22222222222222222222222222222222"
@@ -27,6 +27,8 @@ def published() -> PromotionRecord:
         state=PromotionState.PUBLISHED,
         actor_id="promoter",
         review_id="review-1",
+        authoring_revision_id="revision-1",
+        planned_manifest_hash="c" * 64,
         artifact_sha256="a" * 64,
         closure_digest="b" * 64,
         expected_release_id=HEAD,
@@ -66,6 +68,7 @@ def app():
     settings = Settings(
         admin_database_url="postgresql+asyncpg://admin",
         content_database_url="postgresql+asyncpg://content",
+        content_environment="staging",
         api_svc_base_url="https://api.internal",
         api_svc_admin_token="secret",
     )
@@ -98,6 +101,8 @@ async def test_promotion_route_contract_requires_expected_head_and_idempotency(a
         "state": "PUBLISHED",
         "actorId": "promoter",
         "reviewId": "review-1",
+        "authoringRevisionId": "revision-1",
+        "plannedManifestHash": "c" * 64,
         "artifactSha256": "a" * 64,
         "closureDigest": "b" * 64,
         "expectedReleaseId": HEAD,
@@ -171,6 +176,40 @@ async def test_production_promotion_requires_complete_source_lineage(app):
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "ADMIN_INPUT_INVALID"
+
+
+@pytest.mark.asyncio
+async def test_route_cannot_use_staging_path_policy_for_production_content(app):
+    class NeverRepository:
+        async def resolve_promotion(self, **values):
+            raise AssertionError("admin repository must not be reached")
+
+    class NeverPublisher:
+        async def plan(self, revision, expected_release_id):
+            raise AssertionError("content publisher must not be reached")
+
+    service = PromotionService(
+        NeverRepository(), NeverPublisher(), content_environment="production"
+    )
+    app.dependency_overrides[get_promotion_service] = lambda: service
+    app.state.promotion_service = service
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/admin/v1/environments/staging/promotions",
+            headers={"Idempotency-Key": "publish-bypass-1"},
+            json={"draftId": "draft-1", "draftVersion": 3, "expectedReleaseId": HEAD},
+        )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "error": {
+            "code": "PROMOTION_INTENT_CONFLICT",
+            "message": "배포 요청이 충돌합니다.",
+            "retryable": False,
+            "details": {},
+        }
+    }
 
 
 @pytest.mark.asyncio

@@ -79,6 +79,12 @@ class PublicationResult:
 
 
 @dataclass(frozen=True, slots=True)
+class PublicationPlan:
+    expected_release_id: str
+    manifest_hash: str
+
+
+@dataclass(frozen=True, slots=True)
 class VerificationResult:
     release_id: str
     expected_manifest_hash: str
@@ -211,11 +217,35 @@ class OverlayPublisher:
         async with self.engine.connect() as connection:
             return await self._head(connection)
 
+    async def plan(
+        self,
+        revision: AuthoringRevision,
+        expected_release_id: str,
+    ) -> PublicationPlan:
+        _validate_publish_input(revision)
+        compiled = _compile_revision(revision)
+        _validate_compiled_scope(revision, compiled)
+        async with self.engine.connect() as connection:
+            actual = await self._head(connection)
+            if actual != expected_release_id:
+                raise ContentReleaseHeadConflict(expected_release_id, actual)
+            planned = await self._planned_projection(
+                connection,
+                expected_release_id,
+                revision,
+                compiled,
+                _planned_character_ids(revision, compiled),
+                _planned_chapter_ids(revision, compiled),
+            )
+        return PublicationPlan(expected_release_id, planned.manifest_hash())
+
     async def publish(
         self,
         revision: AuthoringRevision,
         expected_release_id: str,
         actor_id: str,
+        *,
+        planned_manifest_hash: str | None = None,
     ) -> PublicationResult:
         _validate_publish_input(revision)
         compiled = _compile_revision(revision)
@@ -229,18 +259,20 @@ class OverlayPublisher:
             if actual != expected_release_id:
                 raise ContentReleaseHeadConflict(expected_release_id, actual)
 
-            character_versions_by_uid, chapter_versions_by_uid = await self._versions(
-                connection, revision, compiled
-            )
             planned = await self._planned_projection(
                 connection,
                 expected_release_id,
                 revision,
                 compiled,
-                character_versions_by_uid,
-                chapter_versions_by_uid,
+                _planned_character_ids(revision, compiled),
+                _planned_chapter_ids(revision, compiled),
             )
             manifest_hash = planned.manifest_hash()
+            if planned_manifest_hash is not None and manifest_hash != planned_manifest_hash:
+                raise ContentVerifyFailed()
+            character_versions_by_uid, chapter_versions_by_uid = await self._versions(
+                connection, revision, compiled
+            )
             release_id = f"release-{uuid.uuid4().hex}"
             await connection.execute(
                 sa.insert(content_releases).values(
@@ -324,16 +356,8 @@ class OverlayPublisher:
         revision: AuthoringRevision,
         compiled: _CompiledRevision,
     ) -> tuple[dict[uuid.UUID, int], dict[uuid.UUID, tuple[int, int]]]:
-        scoped_chapters = {
-            item.chapter_uid: item
-            for item in compiled.chapters
-            if revision.scope.kind is ChangeType.INITIAL_CHARACTER
-            or item.chapter_uid in revision.scope.chapter_uids
-        }
-        include_character = revision.scope.kind is ChangeType.INITIAL_CHARACTER or (
-            revision.scope.kind is ChangeType.CHARACTER_REVISION
-            and revision.scope.character_changed
-        )
+        scoped_chapters = _scoped_chapters(revision, compiled)
+        include_character = _includes_character(revision)
         if include_character:
             await connection.execute(
                 pg_insert(characters)
@@ -567,18 +591,26 @@ class OverlayPublisher:
                 compiled.character,
                 character_ids[compiled.character.character_uid],
             )
-        elif revision.scope.kind is ChangeType.CHARACTER_REVISION:
+        elif revision.scope.kind is ChangeType.CHARACTER_REVISION or (
+            revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed
+        ):
             if compiled.character.character_uid not in characters_by_uid:
                 raise ContentVerifyFailed()
             characters_by_uid[compiled.character.character_uid] = _character_membership(
                 compiled.character,
                 character_ids[compiled.character.character_uid],
             )
+        if revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed:
+            chapters_by_uid = {
+                chapter_uid: item
+                for chapter_uid, item in chapters_by_uid.items()
+                if item.character_uid != compiled.character.character_uid
+            }
         for candidate in compiled.chapters:
             if candidate.chapter_uid not in chapter_ids:
                 continue
             if (
-                revision.scope.kind is not ChangeType.INITIAL_CHARACTER
+                revision.scope.kind is ChangeType.CHAPTER_REVISION
                 and candidate.chapter_uid not in chapters_by_uid
             ):
                 raise ContentVerifyFailed()
@@ -646,7 +678,9 @@ class OverlayPublisher:
                     display_order=character.display_order,
                 )
             )
-        elif revision.scope.kind is ChangeType.CHARACTER_REVISION:
+        elif revision.scope.kind is ChangeType.CHARACTER_REVISION or (
+            revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed
+        ):
             updated = await connection.execute(
                 sa.update(release_characters)
                 .where(
@@ -661,7 +695,14 @@ class OverlayPublisher:
             if updated.rowcount != 1:
                 raise ContentVerifyFailed()
         scoped = [item for item in compiled.chapters if item.chapter_uid in chapter_ids]
-        if revision.scope.kind is not ChangeType.INITIAL_CHARACTER and scoped:
+        if revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed:
+            await connection.execute(
+                sa.delete(release_chapters).where(
+                    release_chapters.c.release_id == release_id,
+                    release_chapters.c.character_uid == character.character_uid,
+                )
+            )
+        elif revision.scope.kind is not ChangeType.INITIAL_CHARACTER and scoped:
             await connection.execute(
                 sa.delete(release_chapters).where(
                     release_chapters.c.release_id == release_id,
@@ -1061,6 +1102,45 @@ def _validate_compiled_scope(revision: AuthoringRevision, compiled: _CompiledRev
         raise CharacterPackInvalid("revision")
 
 
+def _includes_character(revision: AuthoringRevision) -> bool:
+    return (
+        revision.scope.kind is ChangeType.INITIAL_CHARACTER
+        or (revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed)
+        or (
+            revision.scope.kind is ChangeType.CHARACTER_REVISION
+            and revision.scope.character_changed
+        )
+    )
+
+
+def _scoped_chapters(
+    revision: AuthoringRevision,
+    compiled: _CompiledRevision,
+) -> dict[uuid.UUID, _ChapterCandidate]:
+    replace_all = revision.scope.kind is ChangeType.INITIAL_CHARACTER or (
+        revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed
+    )
+    return {
+        item.chapter_uid: item
+        for item in compiled.chapters
+        if replace_all or item.chapter_uid in revision.scope.chapter_uids
+    }
+
+
+def _planned_character_ids(
+    revision: AuthoringRevision,
+    compiled: _CompiledRevision,
+) -> dict[uuid.UUID, int]:
+    return {compiled.character.character_uid: 0} if _includes_character(revision) else {}
+
+
+def _planned_chapter_ids(
+    revision: AuthoringRevision,
+    compiled: _CompiledRevision,
+) -> dict[uuid.UUID, tuple[int, int]]:
+    return {chapter_uid: (0, 0) for chapter_uid in _scoped_chapters(revision, compiled)}
+
+
 def _character_membership(candidate: _CharacterCandidate, version_id: int) -> _CharacterMembership:
     return _CharacterMembership(
         candidate.character_uid,
@@ -1134,6 +1214,7 @@ __all__ = [
     "ContentReleaseHeadConflict",
     "ContentVerifyFailed",
     "OverlayPublisher",
+    "PublicationPlan",
     "PublicationResult",
     "VerificationResult",
 ]

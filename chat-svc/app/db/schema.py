@@ -450,6 +450,12 @@ environment_promotions = sa.Table(
         sa.ForeignKey("admin.draft_reviews.id", ondelete="RESTRICT"),
         nullable=False,
     ),
+    sa.Column(
+        "authoring_revision_id",
+        sa.Text,
+        sa.ForeignKey("admin.authoring_revisions.id", ondelete="RESTRICT"),
+    ),
+    sa.Column("planned_manifest_hash", sa.Text),
     sa.Column("artifact_sha256", sa.Text, nullable=False),
     sa.Column("closure_digest", sa.Text, nullable=False),
     sa.Column("expected_release_id", sa.Text, nullable=False),
@@ -483,6 +489,14 @@ environment_promotions = sa.Table(
     sa.CheckConstraint(
         "char_length(environment) BETWEEN 1 AND 128",
         name="ck_admin_environment_promotions_environment_length",
+    ),
+    sa.CheckConstraint(
+        "planned_manifest_hash IS NULL OR planned_manifest_hash ~ '^[0-9a-f]{64}$'",
+        name="ck_admin_environment_promotions_planned_manifest_hash",
+    ),
+    sa.CheckConstraint(
+        "(authoring_revision_id IS NULL) = (planned_manifest_hash IS NULL)",
+        name="ck_admin_environment_promotions_recovery_identity",
     ),
     sa.CheckConstraint(
         "artifact_sha256 ~ '^[0-9a-f]{64}$'",

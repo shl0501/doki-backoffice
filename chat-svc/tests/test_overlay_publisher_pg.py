@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from app.db.publisher import (
     ContentImmutableVersionConflict,
     ContentReleaseHeadConflict,
+    ContentVerifyFailed,
     OverlayPublisher,
 )
 from app.db.schema import (
@@ -46,6 +47,9 @@ EXISTING_CHARACTER_UID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 EXISTING_CHAPTER_UID = uuid.UUID("22222222-2222-4222-8222-222222222222")
 NEW_CHARACTER_UID = uuid.UUID("33333333-3333-4333-8333-333333333333")
 NEW_CHAPTER_UID = uuid.UUID("44444444-4444-4444-8444-444444444444")
+SECOND_CHAPTER_UID = uuid.UUID("55555555-5555-4555-8555-555555555555")
+OTHER_CHARACTER_UID = uuid.UUID("66666666-6666-4666-8666-666666666666")
+OTHER_CHAPTER_UID = uuid.UUID("77777777-7777-4777-8777-777777777777")
 
 
 def _digest(value: object) -> str:
@@ -251,6 +255,113 @@ def _existing_revision(change_type: ChangeType) -> AuthoringRevision:
     )
 
 
+def _two_chapter_quest_revision() -> AuthoringRevision:
+    bindings = [
+        {
+            "chapterUid": str(EXISTING_CHAPTER_UID),
+            "chapterSlug": "existing-chapter",
+            "chapterRevision": "existing-source-r2",
+            "profileRevision": "existing-profile-r1",
+        },
+        {
+            "chapterUid": str(SECOND_CHAPTER_UID),
+            "chapterSlug": "second-chapter",
+            "chapterRevision": "second-source-r1",
+            "profileRevision": "second-profile-r1",
+        },
+    ]
+    quest = {
+        "questRevision": "existing-quest-r2",
+        "characterUid": str(EXISTING_CHARACTER_UID),
+        "characterSlug": "existing",
+        "display": {"name": "Existing", "tagline": "existing tagline", "order": 10},
+        "personaRevision": "existing-persona-r1",
+        "chapters": bindings,
+    }
+
+    def chapter_documents(
+        chapter_uid: uuid.UUID,
+        source_revision: str,
+        profile_revision: str,
+        asset_revision: str,
+        bundle_revision: str,
+        title: str,
+    ) -> tuple[RevisionDocument, ...]:
+        definition = {
+            "chapterRevision": source_revision,
+            "chapterId": title.lower().replace(" ", "-"),
+            "display": {"title": title, "goalSummary": "Existing goal", "kernelReady": True},
+            "scene": {"chapterAssetRevision": asset_revision, "activityRevision": None},
+            "runtime": {"entryStage": "STRANGER", "turnLimit": 30},
+            "splitPromptBundleRevision": bundle_revision,
+        }
+        generation = {
+            "promptFrame": {"promptFrameRevision": "existing-frame-r1"},
+            "promptRoles": {"dialogue": {"promptVersion": "dialogue-r1"}},
+            "modelConfigs": {"dialogue": {"configVersion": "existing-model-r1"}},
+        }
+        return (
+            _document("CHAPTER_DEFINITION", str(chapter_uid), definition),
+            _document("RELATIONSHIP_PROFILE", str(chapter_uid), {"revision": profile_revision}),
+            _document(
+                "CHAPTER_ASSET",
+                f"{chapter_uid}:default",
+                {"chapterAssetId": asset_revision},
+            ),
+            _document(
+                "SPLIT_PROMPT_BUNDLE",
+                str(chapter_uid),
+                {"splitPromptBundleRevision": bundle_revision},
+            ),
+            _document("GENERATION_PROFILE", str(chapter_uid), generation),
+        )
+
+    documents = tuple(
+        sorted(
+            (
+                _document("QUEST", "main", quest),
+                _document("PERSONA", "character", {"revision": "existing-persona-r1"}),
+                *chapter_documents(
+                    EXISTING_CHAPTER_UID,
+                    "existing-source-r2",
+                    "existing-profile-r1",
+                    "existing-asset-r1",
+                    "existing-bundle-r1",
+                    "Existing revised chapter",
+                ),
+                *chapter_documents(
+                    SECOND_CHAPTER_UID,
+                    "second-source-r1",
+                    "second-profile-r1",
+                    "second-asset-r1",
+                    "second-bundle-r1",
+                    "Second chapter",
+                ),
+            ),
+            key=lambda item: (item.key.document_type, item.key.document_key),
+        )
+    )
+    return AuthoringRevision(
+        id="revision-quest-two-chapters",
+        project_id="project-existing",
+        revision_number=2,
+        previous_revision_id="revision-existing-r1",
+        change_type=ChangeType.QUEST_REVISION,
+        target_key="main",
+        snapshot_digest=snapshot_digest(documents),
+        validation_state="VALIDATED",
+        validation_report=None,
+        created_by="author",
+        documents=documents,
+        scope=ChangeScope(
+            ChangeType.QUEST_REVISION,
+            False,
+            (EXISTING_CHAPTER_UID,),
+            True,
+        ),
+    )
+
+
 @pytest_asyncio.fixture
 async def pg_engine() -> AsyncIterator[AsyncEngine]:
     database_url = os.environ.get("RQC_TEST_DATABASE_URL")
@@ -411,6 +522,26 @@ async def test_stale_expected_head_rejects_without_advancing(pg_engine: AsyncEng
     assert await publisher.current_head() == HEAD
 
 
+async def test_planned_manifest_mismatch_rolls_back_before_publication(
+    pg_engine: AsyncEngine,
+) -> None:
+    publisher = OverlayPublisher(pg_engine)
+
+    with pytest.raises(ContentVerifyFailed):
+        await publisher.publish(
+            _initial_revision(),
+            HEAD,
+            "publisher",
+            planned_manifest_hash="0" * 64,
+        )
+
+    assert await publisher.current_head() == HEAD
+    async with pg_engine.connect() as connection:
+        assert (
+            await connection.execute(sa.select(sa.func.count()).select_from(content_releases))
+        ).scalar_one() == 1
+
+
 async def _memberships(engine: AsyncEngine, release_id: str):
     async with engine.connect() as connection:
         character_rows = (
@@ -437,6 +568,315 @@ async def _memberships(engine: AsyncEngine, release_id: str):
         {row.character_uid: tuple(row[1:]) for row in character_rows},
         {row.chapter_uid: tuple(row[2:]) for row in chapter_rows},
     )
+
+
+async def _canonical_manifest_from_storage(engine: AsyncEngine, release_id: str) -> str:
+    """Independent projection of the canonical chat-svc CompiledRelease contract."""
+
+    async with engine.connect() as connection:
+        character_rows = (
+            await connection.execute(
+                sa.select(
+                    release_characters.c.character_uid,
+                    character_versions.c.revision,
+                    release_characters.c.display_order,
+                    character_versions.c.payload_hash,
+                )
+                .join(
+                    character_versions,
+                    character_versions.c.id == release_characters.c.character_version_id,
+                )
+                .where(release_characters.c.release_id == release_id)
+            )
+        ).all()
+        chapter_rows = (
+            await connection.execute(
+                sa.select(
+                    release_chapters.c.character_uid,
+                    release_chapters.c.chapter_uid,
+                    chapter_versions.c.revision,
+                    generation_profile_versions.c.revision.label("generation_revision"),
+                    release_chapters.c.number,
+                    chapter_versions.c.payload_hash,
+                    generation_profile_versions.c.payload_hash.label("generation_payload_hash"),
+                )
+                .join(
+                    chapter_versions,
+                    chapter_versions.c.id == release_chapters.c.chapter_version_id,
+                )
+                .join(
+                    generation_profile_versions,
+                    generation_profile_versions.c.id
+                    == release_chapters.c.generation_profile_version_id,
+                )
+                .where(release_chapters.c.release_id == release_id)
+            )
+        ).all()
+    generations = {(row.generation_revision, row.generation_payload_hash) for row in chapter_rows}
+    return _digest(
+        {
+            "aggregates": sorted(
+                [
+                    ["character", str(row.character_uid), row.revision, row.payload_hash]
+                    for row in character_rows
+                ]
+                + [
+                    ["chapter", str(row.chapter_uid), row.revision, row.payload_hash]
+                    for row in chapter_rows
+                ]
+                + [
+                    ["generation_profile", revision, revision, payload_hash]
+                    for revision, payload_hash in generations
+                ]
+            ),
+            "memberships": sorted(
+                [
+                    [
+                        "character",
+                        str(row.character_uid),
+                        row.revision,
+                        row.display_order,
+                    ]
+                    for row in character_rows
+                ]
+                + [
+                    [
+                        "chapter",
+                        str(row.character_uid),
+                        str(row.chapter_uid),
+                        row.revision,
+                        row.generation_revision,
+                        row.number,
+                    ]
+                    for row in chapter_rows
+                ]
+            ),
+        }
+    )
+
+
+async def _add_second_and_other_character_to_head(engine: AsyncEngine) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            sa.insert(characters),
+            [
+                {"character_uid": OTHER_CHARACTER_UID},
+            ],
+        )
+        await connection.execute(
+            sa.insert(chapters),
+            [
+                {
+                    "chapter_uid": SECOND_CHAPTER_UID,
+                    "character_uid": EXISTING_CHARACTER_UID,
+                },
+                {"chapter_uid": OTHER_CHAPTER_UID, "character_uid": OTHER_CHARACTER_UID},
+            ],
+        )
+        other_character_projection = {
+            "characterUid": str(OTHER_CHARACTER_UID),
+            "characterSlug": "other",
+            "name": "Other",
+            "tagline": "untouched",
+            "displayOrder": 30,
+            "persona": {"revision": "other-persona-r1"},
+        }
+        other_character_id = (
+            await connection.execute(
+                sa.insert(character_versions)
+                .values(
+                    character_uid=OTHER_CHARACTER_UID,
+                    revision="other-character-r1",
+                    slug="other",
+                    name="Other",
+                    tagline="untouched",
+                    display_order=30,
+                    persona={"revision": "other-persona-r1"},
+                    payload_hash=_digest(other_character_projection),
+                )
+                .returning(character_versions.c.id)
+            )
+        ).scalar_one()
+        generation_id = (
+            await connection.execute(
+                sa.insert(generation_profile_versions)
+                .values(
+                    revision="extra-generation-r1",
+                    payload={"seed": "extra"},
+                    payload_hash=_digest({"seed": "extra"}),
+                )
+                .returning(generation_profile_versions.c.id)
+            )
+        ).scalar_one()
+        chapter_ids: dict[uuid.UUID, int] = {}
+        for chapter_uid, character_uid, number, slug in (
+            (SECOND_CHAPTER_UID, EXISTING_CHARACTER_UID, 2, "second-chapter"),
+            (OTHER_CHAPTER_UID, OTHER_CHARACTER_UID, 1, "other-chapter"),
+        ):
+            payload = {"seed": slug}
+            projection = {
+                "chapterUid": str(chapter_uid),
+                "characterUid": str(character_uid),
+                "sourceChapterRevision": f"{slug}-source-r1",
+                "chapterSlug": slug,
+                "number": number,
+                "title": slug,
+                "goal": "seed goal",
+                "turnLimit": 10,
+                "entryStage": "STRANGER",
+                "kernelReady": True,
+                "payload": payload,
+            }
+            chapter_ids[chapter_uid] = (
+                await connection.execute(
+                    sa.insert(chapter_versions)
+                    .values(
+                        chapter_uid=chapter_uid,
+                        revision=f"{slug}-aggregate-r1",
+                        source_chapter_revision=f"{slug}-source-r1",
+                        slug=slug,
+                        number=number,
+                        title=slug,
+                        goal="seed goal",
+                        turn_limit=10,
+                        entry_stage="STRANGER",
+                        kernel_ready=True,
+                        payload=payload,
+                        payload_hash=_digest(projection),
+                    )
+                    .returning(chapter_versions.c.id)
+                )
+            ).scalar_one()
+        await connection.execute(
+            sa.insert(release_characters).values(
+                release_id=HEAD,
+                character_uid=OTHER_CHARACTER_UID,
+                character_version_id=other_character_id,
+                display_order=30,
+            )
+        )
+        await connection.execute(
+            sa.insert(release_chapters),
+            [
+                {
+                    "release_id": HEAD,
+                    "character_uid": EXISTING_CHARACTER_UID,
+                    "chapter_uid": SECOND_CHAPTER_UID,
+                    "chapter_version_id": chapter_ids[SECOND_CHAPTER_UID],
+                    "generation_profile_version_id": generation_id,
+                    "number": 2,
+                },
+                {
+                    "release_id": HEAD,
+                    "character_uid": OTHER_CHARACTER_UID,
+                    "chapter_uid": OTHER_CHAPTER_UID,
+                    "chapter_version_id": chapter_ids[OTHER_CHAPTER_UID],
+                    "generation_profile_version_id": generation_id,
+                    "number": 1,
+                },
+            ],
+        )
+
+
+async def test_quest_overlay_recompiles_all_character_chapters_and_matches_planned_manifest(
+    pg_engine: AsyncEngine,
+) -> None:
+    await _add_second_and_other_character_to_head(pg_engine)
+    publisher = OverlayPublisher(pg_engine)
+    revision = _two_chapter_quest_revision()
+    before_characters, before_chapters = await _memberships(pg_engine, HEAD)
+
+    plan = await publisher.plan(revision, HEAD)
+    result = await publisher.publish(
+        revision,
+        HEAD,
+        "publisher",
+        planned_manifest_hash=plan.manifest_hash,
+    )
+    after_characters, after_chapters = await _memberships(pg_engine, result.release_id)
+    verification = await publisher.verify(result.release_id, plan.manifest_hash)
+
+    first_revision = _digest(
+        {
+            "sources": sorted(
+                [
+                    ["quest", "existing-quest-r2"],
+                    ["relationship_profile", "existing-profile-r1"],
+                    ["chapter_definition", "existing-source-r2"],
+                    ["chapter_asset", "existing-asset-r1"],
+                    ["split_prompt_bundle", "existing-bundle-r1"],
+                ]
+            )
+        }
+    )
+    second_revision = _digest(
+        {
+            "sources": sorted(
+                [
+                    ["quest", "existing-quest-r2"],
+                    ["relationship_profile", "second-profile-r1"],
+                    ["chapter_definition", "second-source-r1"],
+                    ["chapter_asset", "second-asset-r1"],
+                    ["split_prompt_bundle", "second-bundle-r1"],
+                ]
+            )
+        }
+    )
+    async with pg_engine.connect() as connection:
+        character_revision = (
+            await connection.execute(
+                sa.select(character_versions.c.revision)
+                .join(
+                    release_characters,
+                    release_characters.c.character_version_id == character_versions.c.id,
+                )
+                .where(
+                    release_characters.c.release_id == result.release_id,
+                    release_characters.c.character_uid == EXISTING_CHARACTER_UID,
+                )
+            )
+        ).scalar_one()
+        revisions = {
+            row.chapter_uid: row.revision
+            for row in (
+                await connection.execute(
+                    sa.select(chapter_versions.c.chapter_uid, chapter_versions.c.revision)
+                    .join(
+                        release_chapters,
+                        release_chapters.c.chapter_version_id == chapter_versions.c.id,
+                    )
+                    .where(
+                        release_chapters.c.release_id == result.release_id,
+                        release_chapters.c.character_uid == EXISTING_CHARACTER_UID,
+                    )
+                )
+            )
+        }
+
+    assert revisions == {
+        EXISTING_CHAPTER_UID: first_revision,
+        SECOND_CHAPTER_UID: second_revision,
+    }
+    assert character_revision == _digest(
+        {
+            "sources": sorted(
+                [
+                    ["quest", "existing-quest-r2"],
+                    ["persona", "existing-persona-r1"],
+                ]
+            )
+        }
+    )
+    assert after_characters[EXISTING_CHARACTER_UID] != before_characters[EXISTING_CHARACTER_UID]
+    assert after_chapters[EXISTING_CHAPTER_UID] != before_chapters[EXISTING_CHAPTER_UID]
+    assert after_chapters[SECOND_CHAPTER_UID] != before_chapters[SECOND_CHAPTER_UID]
+    assert after_characters[OTHER_CHARACTER_UID] == before_characters[OTHER_CHARACTER_UID]
+    assert after_chapters[OTHER_CHAPTER_UID] == before_chapters[OTHER_CHAPTER_UID]
+    assert result.manifest_hash == plan.manifest_hash == verification.actual_manifest_hash
+    assert result.manifest_hash == await _canonical_manifest_from_storage(
+        pg_engine, result.release_id
+    )
+    assert verification.passed
 
 
 @pytest.mark.parametrize("change_type", list(ChangeType))
@@ -466,8 +906,11 @@ async def test_all_overlay_types_write_complete_snapshots_and_preserve_untouched
     elif change_type is ChangeType.CHARACTER_REVISION:
         assert after_characters[EXISTING_CHARACTER_UID] != before_characters[EXISTING_CHARACTER_UID]
         assert after_chapters == before_chapters
-    else:
+    elif change_type is ChangeType.CHAPTER_REVISION:
         assert after_characters == before_characters
+        assert after_chapters[EXISTING_CHAPTER_UID] != before_chapters[EXISTING_CHAPTER_UID]
+    else:
+        assert after_characters[EXISTING_CHARACTER_UID] != before_characters[EXISTING_CHARACTER_UID]
         assert after_chapters[EXISTING_CHAPTER_UID] != before_chapters[EXISTING_CHAPTER_UID]
 
 

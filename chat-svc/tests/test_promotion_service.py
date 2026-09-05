@@ -6,6 +6,7 @@ import os
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
@@ -17,6 +18,8 @@ from app.api.errors import AdminApiError
 from app.db.promotion_repository import SqlPromotionRepository
 from app.db.publisher import (
     ContentReleaseHeadConflict,
+    OverlayPublisher,
+    PublicationPlan,
     PublicationResult,
     VerificationResult,
 )
@@ -27,6 +30,9 @@ from app.db.schema import (
     authoring_revision_documents,
     authoring_revisions,
     content_drafts,
+    content_metadata,
+    content_release_head,
+    content_releases,
     draft_evidence,
     draft_reviews,
     environment_promotions,
@@ -65,6 +71,8 @@ def promotion(state: PromotionState = PromotionState.PENDING) -> PromotionRecord
         state=state,
         actor_id="promoter",
         review_id="review-1",
+        authoring_revision_id="revision-1",
+        planned_manifest_hash=MANIFEST,
         artifact_sha256="b" * 64,
         closure_digest="c" * 64,
         expected_release_id=HEAD,
@@ -81,11 +89,16 @@ def promotion(state: PromotionState = PromotionState.PENDING) -> PromotionRecord
 class FakeRepository:
     def __init__(self) -> None:
         self.pending = promotion()
-        self.revision = object()
+        self.revision = SimpleNamespace(id="revision-1")
         self.claims = 0
         self.completed: list[tuple[str, str, str]] = []
         self.failures = []
         self.replay: PromotionRecord | None = None
+
+    async def resolve_promotion(self, **values):
+        if self.replay is not None:
+            return self.replay
+        return self.revision
 
     async def claim_promotion(self, **values):
         self.claims += 1
@@ -118,8 +131,11 @@ class FakePublisher:
         self.published = []
         self.verified = []
 
-    async def publish(self, revision, expected_release_id, actor_id):
-        self.published.append((revision, expected_release_id, actor_id))
+    async def plan(self, revision, expected_release_id):
+        return PublicationPlan(expected_release_id, MANIFEST)
+
+    async def publish(self, revision, expected_release_id, actor_id, *, planned_manifest_hash=None):
+        self.published.append((revision, expected_release_id, actor_id, planned_manifest_hash))
         return PublicationResult(TARGET, MANIFEST)
 
     async def verify(self, release_id, expected_manifest_hash):
@@ -164,6 +180,7 @@ async def test_promote_separates_pending_content_and_finalization_transactions()
     service = PromotionService(
         repository,
         publisher,
+        content_environment="staging",
         clock=lambda: NOW,
         id_factory=lambda prefix: f"{prefix}-1",
     )
@@ -171,7 +188,7 @@ async def test_promote_separates_pending_content_and_finalization_transactions()
 
     assert result.state is PromotionState.PUBLISHED
     assert repository.claims == 1
-    assert publisher.published == [(repository.revision, HEAD, "promoter")]
+    assert publisher.published == [(repository.revision, HEAD, "promoter", MANIFEST)]
     assert publisher.verified == [(TARGET, MANIFEST)]
     assert repository.completed == [("promotion-1", TARGET, MANIFEST)]
 
@@ -181,7 +198,9 @@ async def test_completed_idempotency_replay_does_not_publish_again():
     repository = FakeRepository()
     repository.replay = promotion(PromotionState.PUBLISHED)
     publisher = FakePublisher()
-    service = PromotionService(repository, publisher, clock=lambda: NOW)
+    service = PromotionService(
+        repository, publisher, content_environment="staging", clock=lambda: NOW
+    )
 
     result = await service.promote(command(), PROMOTER, "publish-1")
 
@@ -193,12 +212,30 @@ async def test_completed_idempotency_replay_does_not_publish_again():
 async def test_production_promotion_requires_dedicated_publisher_role_before_claim():
     repository = FakeRepository()
     publisher = FakePublisher()
-    service = PromotionService(repository, publisher, clock=lambda: NOW)
+    service = PromotionService(
+        repository, publisher, content_environment="production", clock=lambda: NOW
+    )
 
     with pytest.raises(AdminApiError) as exc_info:
         await service.promote(production_command(), PROMOTER, "publish-production-1")
 
     assert exc_info.value.code == "ADMIN_FORBIDDEN"
+    assert repository.claims == 0
+    assert publisher.published == []
+
+
+@pytest.mark.asyncio
+async def test_trusted_production_environment_rejects_staging_path_before_content_access():
+    repository = FakeRepository()
+    publisher = FakePublisher()
+    service = PromotionService(
+        repository, publisher, content_environment="production", clock=lambda: NOW
+    )
+
+    with pytest.raises(AdminApiError) as exc_info:
+        await service.promote(command(), PROMOTER, "publish-bypass-1")
+
+    assert exc_info.value.code == "PROMOTION_INTENT_CONFLICT"
     assert repository.claims == 0
     assert publisher.published == []
 
@@ -219,7 +256,9 @@ async def test_verification_failure_finalizes_failed_promotion():
         )
 
     publisher.verify = failed_verify
-    service = PromotionService(repository, publisher, clock=lambda: NOW)
+    service = PromotionService(
+        repository, publisher, content_environment="staging", clock=lambda: NOW
+    )
 
     result = await service.promote(command(), PROMOTER, "publish-1")
 
@@ -233,11 +272,13 @@ async def test_known_publication_conflict_is_terminalized_before_safe_error_reth
     repository = FakeRepository()
     publisher = FakePublisher()
 
-    async def conflict(_revision, expected_release_id, _actor_id):
+    async def conflict(_revision, expected_release_id, _actor_id, *, planned_manifest_hash=None):
         raise ContentReleaseHeadConflict(expected_release_id, TARGET)
 
     publisher.publish = conflict
-    service = PromotionService(repository, publisher, clock=lambda: NOW)
+    service = PromotionService(
+        repository, publisher, content_environment="staging", clock=lambda: NOW
+    )
 
     with pytest.raises(ContentReleaseHeadConflict):
         await service.promote(command(), PROMOTER, "publish-1")
@@ -250,7 +291,9 @@ async def test_reconcile_surface_returns_terminal_record_without_publication():
     repository = FakeRepository()
     repository.pending = promotion(PromotionState.PUBLISHED)
     publisher = FakePublisher()
-    service = PromotionService(repository, publisher, clock=lambda: NOW)
+    service = PromotionService(
+        repository, publisher, content_environment="staging", clock=lambda: NOW
+    )
 
     result = await service.reconcile("promotion-1", PROMOTER)
 
@@ -321,8 +364,41 @@ async def admin_engine() -> AsyncIterator[AsyncEngine]:
                 },
             ],
         )
+        approved_character_uid = "66666666-6666-4666-8666-666666666666"
+        approved_chapter_uid = "11111111-1111-4111-8111-111111111111"
         persona = {"revision": "persona-r1"}
-        quest = {"questRevision": "quest-r1", "chapters": []}
+        quest = {
+            "questRevision": "quest-r1",
+            "characterUid": approved_character_uid,
+            "characterSlug": "approved-character",
+            "display": {"name": "Approved", "tagline": "ready", "order": 1},
+            "personaRevision": "persona-r1",
+            "chapters": [
+                {
+                    "chapterUid": approved_chapter_uid,
+                    "chapterSlug": "approved-chapter",
+                    "chapterRevision": "chapter-r1",
+                    "profileRevision": "profile-r1",
+                }
+            ],
+        }
+        definition = {
+            "chapterRevision": "chapter-r1",
+            "chapterId": "approved-chapter",
+            "display": {
+                "title": "Approved chapter",
+                "goalSummary": "Ship safely",
+                "kernelReady": True,
+            },
+            "scene": {"chapterAssetRevision": "asset-r1", "activityRevision": None},
+            "runtime": {"entryStage": "STRANGER", "turnLimit": 30},
+            "splitPromptBundleRevision": "bundle-r1",
+        }
+        generation = {
+            "promptFrame": {"promptFrameRevision": "frame-r1"},
+            "promptRoles": {"dialogue": {"promptVersion": "dialogue-r1"}},
+            "modelConfigs": {"dialogue": {"configVersion": "model-r1"}},
+        }
         documents = tuple(
             sorted(
                 (
@@ -330,6 +406,31 @@ async def admin_engine() -> AsyncIterator[AsyncEngine]:
                         DocumentKey("PERSONA", "character"), persona, _json_digest(persona)
                     ),
                     RevisionDocument(DocumentKey("QUEST", "main"), quest, _json_digest(quest)),
+                    RevisionDocument(
+                        DocumentKey("CHAPTER_DEFINITION", approved_chapter_uid),
+                        definition,
+                        _json_digest(definition),
+                    ),
+                    RevisionDocument(
+                        DocumentKey("RELATIONSHIP_PROFILE", approved_chapter_uid),
+                        {"revision": "profile-r1"},
+                        _json_digest({"revision": "profile-r1"}),
+                    ),
+                    RevisionDocument(
+                        DocumentKey("CHAPTER_ASSET", f"{approved_chapter_uid}:default"),
+                        {"chapterAssetId": "asset-r1"},
+                        _json_digest({"chapterAssetId": "asset-r1"}),
+                    ),
+                    RevisionDocument(
+                        DocumentKey("SPLIT_PROMPT_BUNDLE", approved_chapter_uid),
+                        {"splitPromptBundleRevision": "bundle-r1"},
+                        _json_digest({"splitPromptBundleRevision": "bundle-r1"}),
+                    ),
+                    RevisionDocument(
+                        DocumentKey("GENERATION_PROFILE", approved_chapter_uid),
+                        generation,
+                        _json_digest(generation),
+                    ),
                 ),
                 key=lambda item: (item.key.document_type, item.key.document_key),
             )
@@ -463,6 +564,8 @@ def _claim_values(*, key: str = "publish-1", request_hash: str = "f" * 64):
         "promotion_id": f"promotion-{key}",
         "idempotency_id": f"idem-{key}",
         "audit_id": f"audit-{key}",
+        "authoring_revision_id": "revision-1",
+        "planned_manifest_hash": MANIFEST,
     }
 
 
@@ -478,6 +581,8 @@ async def test_sql_claim_rechecks_current_approval_authorization_and_evidence_di
     assert isinstance(attempt, PromotionAttempt)
     assert attempt.promotion.state is PromotionState.PENDING
     assert attempt.revision.id == "revision-1"
+    assert attempt.promotion.authoring_revision_id == "revision-1"
+    assert attempt.promotion.planned_manifest_hash == MANIFEST
     async with admin_engine.connect() as connection:
         assert (
             await connection.execute(sa.select(sa.func.count()).select_from(environment_promotions))
@@ -485,6 +590,87 @@ async def test_sql_claim_rechecks_current_approval_authorization_and_evidence_di
         assert (
             await connection.execute(sa.select(sa.func.count()).select_from(audit_events))
         ).scalar_one() == 1
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_pending_row_pins_revision_and_manifest_before_admin_finalization(
+    admin_engine: AsyncEngine,
+) -> None:
+    async with admin_engine.begin() as connection:
+        await connection.execute(sa.text("DROP SCHEMA IF EXISTS content CASCADE"))
+        await connection.execute(sa.text("CREATE SCHEMA content"))
+        await connection.run_sync(content_metadata.create_all)
+        await connection.execute(
+            sa.insert(content_releases).values(id=HEAD, manifest_hash="d" * 64)
+        )
+        await connection.execute(
+            sa.insert(content_release_head).values(singleton=1, release_id=HEAD)
+        )
+
+    repository = SqlPromotionRepository(admin_engine)
+    publisher = OverlayPublisher(admin_engine)
+    candidate = await repository.resolve_promotion(
+        command=command(),
+        actor=PROMOTER,
+        idempotency_key="publish-crash-boundary",
+        request_hash="e" * 64,
+    )
+    assert not isinstance(candidate, PromotionRecord)
+    plan = await publisher.plan(candidate, HEAD)
+    attempt = await repository.claim_promotion(
+        **(
+            _claim_values(key="publish-crash-boundary", request_hash="e" * 64)
+            | {
+                "authoring_revision_id": candidate.id,
+                "planned_manifest_hash": plan.manifest_hash,
+            }
+        )
+    )
+    assert isinstance(attempt, PromotionAttempt)
+
+    async with admin_engine.connect() as connection:
+        pending = (
+            (
+                await connection.execute(
+                    sa.select(environment_promotions).where(
+                        environment_promotions.c.id == attempt.promotion.id
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
+    assert pending["state"] == "PENDING"
+    assert pending["authoring_revision_id"] == candidate.id
+    assert pending["planned_manifest_hash"] == plan.manifest_hash
+
+    publication = await publisher.publish(
+        attempt.revision,
+        HEAD,
+        PROMOTER.actor_id,
+        planned_manifest_hash=pending["planned_manifest_hash"],
+    )
+
+    async with admin_engine.connect() as connection:
+        still_pending = (
+            await connection.execute(
+                sa.select(environment_promotions.c.state).where(
+                    environment_promotions.c.id == attempt.promotion.id
+                )
+            )
+        ).scalar_one()
+        successor = (
+            await connection.execute(
+                sa.select(
+                    content_releases.c.previous_release_id,
+                    content_releases.c.manifest_hash,
+                ).where(content_releases.c.id == publication.release_id)
+            )
+        ).one()
+    assert still_pending == "PENDING"
+    assert successor.previous_release_id == HEAD
+    assert successor.manifest_hash == pending["planned_manifest_hash"]
 
 
 @pytest.mark.pg

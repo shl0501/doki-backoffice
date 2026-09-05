@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from collections.abc import Mapping
 from datetime import datetime
@@ -44,10 +45,11 @@ from app.services.promotions import (
     VerifyStatus,
 )
 from app.services.reviews import active_evidence_digest
-from app.services.revisions import CharacterPackInvalid, snapshot_digest
+from app.services.revisions import AuthoringRevision, CharacterPackInvalid, snapshot_digest
 from app.services.validation import ValidationReport
 
 _OPERATION = "PROMOTE_DRAFT"
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 class SqlPromotionRepository:
@@ -56,6 +58,49 @@ class SqlPromotionRepository:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
         self._authoring = SqlAuthoringRepository(engine)
+
+    async def resolve_promotion(
+        self,
+        *,
+        command: PromotionCommand,
+        actor: AdminPrincipal,
+        idempotency_key: str,
+        request_hash: str,
+    ) -> AuthoringRevision | PromotionRecord:
+        """Resolve the immutable candidate without creating durable promotion state."""
+
+        async with self.engine.begin() as connection:
+            await self._authorize_actor(connection, actor.actor_id, command.environment)
+            existing = (
+                (
+                    await connection.execute(
+                        sa.select(idempotency_records).where(
+                            idempotency_records.c.actor_id == actor.actor_id,
+                            idempotency_records.c.operation == _OPERATION,
+                            idempotency_records.c.idempotency_key == idempotency_key,
+                        )
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if existing is not None:
+                return _promotion_or_error(
+                    self._resolved_idempotency_response(existing, request_hash)
+                )
+            draft = await self._locked_draft(connection, command.draft_id)
+            if draft["draft_version"] != command.draft_version:
+                raise DraftVersionConflict(command.draft_version, draft["draft_version"])
+            if (
+                draft["state"] != "APPROVED"
+                or draft["authoring_revision_id"] is None
+                or draft["closure_digest"] is None
+            ):
+                raise DraftStateConflict()
+            revision_row = await self._locked_revision(connection, draft["authoring_revision_id"])
+            revision = await self._authoring._revision_from_row(connection, revision_row)
+            self._validate_revision(revision_row, revision, draft["closure_digest"])
+            return revision
 
     async def claim_promotion(
         self,
@@ -68,7 +113,11 @@ class SqlPromotionRepository:
         promotion_id: str,
         idempotency_id: str,
         audit_id: str,
+        authoring_revision_id: str,
+        planned_manifest_hash: str,
     ) -> PromotionAttempt | PromotionRecord:
+        if _SHA256.fullmatch(planned_manifest_hash) is None:
+            raise _admin_error("PROMOTION_INTENT_CONFLICT")
         async with self.engine.begin() as connection:
             await self._authorize_actor(connection, actor.actor_id, command.environment)
             replay = await self._claim_idempotency(
@@ -94,8 +143,10 @@ class SqlPromotionRepository:
                 or draft["evidence_digest"] is None
             ):
                 raise DraftStateConflict()
+            if draft["authoring_revision_id"] != authoring_revision_id:
+                raise _admin_error("PROMOTION_INTENT_CONFLICT")
 
-            revision_row = await self._locked_revision(connection, draft["authoring_revision_id"])
+            revision_row = await self._locked_revision(connection, authoring_revision_id)
             revision = await self._authoring._revision_from_row(connection, revision_row)
             self._validate_revision(revision_row, revision, draft["closure_digest"])
 
@@ -136,6 +187,8 @@ class SqlPromotionRepository:
                 "state": PromotionState.PENDING.value,
                 "actor_id": actor.actor_id,
                 "review_id": review["id"],
+                "authoring_revision_id": authoring_revision_id,
+                "planned_manifest_hash": planned_manifest_hash,
                 "artifact_sha256": draft["artifact_sha256"],
                 "closure_digest": draft["closure_digest"],
                 "expected_release_id": command.expected_release_id,
@@ -158,6 +211,8 @@ class SqlPromotionRepository:
                     "environment": command.environment,
                     "expectedReleaseId": command.expected_release_id,
                     "reviewId": review["id"],
+                    "authoringRevisionId": authoring_revision_id,
+                    "plannedManifestHash": planned_manifest_hash,
                 },
                 now,
             )
@@ -179,6 +234,7 @@ class SqlPromotionRepository:
             and verification.expected_manifest_hash == publication.manifest_hash
             and verification.actual_manifest_hash == publication.manifest_hash
             and verification.stored_manifest_hash == publication.manifest_hash
+            and attempt.promotion.planned_manifest_hash == publication.manifest_hash
         )
         state = PromotionState.PUBLISHED if passed else PromotionState.FAILED
         verify_status = VerifyStatus.PASSED if passed else VerifyStatus.FAILED
@@ -509,6 +565,17 @@ class SqlPromotionRepository:
         return response
 
     @staticmethod
+    def _resolved_idempotency_response(
+        row: Mapping[str, Any], request_hash: str
+    ) -> Mapping[str, Any]:
+        if row["request_hash"] != request_hash:
+            raise _admin_error("IDEMPOTENCY_KEY_REUSED")
+        response = row.get("response_body")
+        if row["state"] != "COMPLETED" or not isinstance(response, Mapping):
+            raise _admin_error("IDEMPOTENCY_IN_PROGRESS")
+        return response
+
+    @staticmethod
     async def _complete_idempotency(
         connection: AsyncConnection,
         claim_id: str,
@@ -591,6 +658,8 @@ def _promotion_response(record: PromotionRecord) -> dict[str, Any]:
         "state": record.state.value,
         "actor_id": record.actor_id,
         "review_id": record.review_id,
+        "authoring_revision_id": record.authoring_revision_id,
+        "planned_manifest_hash": record.planned_manifest_hash,
         "artifact_sha256": record.artifact_sha256,
         "closure_digest": record.closure_digest,
         "expected_release_id": record.expected_release_id,

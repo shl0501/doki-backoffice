@@ -33,7 +33,9 @@ def get_promotion_service(request: Request) -> PromotionService:
 
     engines = request.app.state.database_engines
     return PromotionService(
-        SqlPromotionRepository(engines.admin), OverlayPublisher(engines.content)
+        SqlPromotionRepository(engines.admin),
+        OverlayPublisher(engines.content),
+        content_environment=request.app.state.settings.content_environment,
     )
 
 

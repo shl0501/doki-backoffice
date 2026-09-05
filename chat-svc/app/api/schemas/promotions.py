@@ -38,6 +38,8 @@ class PromotionResponse(PromotionWireModel):
     state: str
     actor_id: str = Field(serialization_alias="actorId")
     review_id: str = Field(serialization_alias="reviewId")
+    authoring_revision_id: str | None = Field(serialization_alias="authoringRevisionId")
+    planned_manifest_hash: str | None = Field(serialization_alias="plannedManifestHash")
     artifact_sha256: str = Field(serialization_alias="artifactSha256")
     closure_digest: str = Field(serialization_alias="closureDigest")
     expected_release_id: str = Field(serialization_alias="expectedReleaseId")
@@ -59,6 +61,8 @@ class PromotionResponse(PromotionWireModel):
             state=record.state.value,
             actor_id=record.actor_id,
             review_id=record.review_id,
+            authoring_revision_id=record.authoring_revision_id,
+            planned_manifest_hash=record.planned_manifest_hash,
             artifact_sha256=record.artifact_sha256,
             closure_digest=record.closure_digest,
             expected_release_id=record.expected_release_id,

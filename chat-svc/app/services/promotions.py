@@ -17,6 +17,7 @@ from app.db.publisher import (
     ContentReleaseHeadConflict,
     ContentVerifyFailed,
     OverlayPublisher,
+    PublicationPlan,
     PublicationResult,
     VerificationResult,
 )
@@ -114,6 +115,8 @@ class PromotionRecord:
     state: PromotionState
     actor_id: str
     review_id: str
+    authoring_revision_id: str | None
+    planned_manifest_hash: str | None
     artifact_sha256: str
     closure_digest: str
     expected_release_id: str
@@ -135,6 +138,8 @@ class PromotionRecord:
             state=PromotionState(row["state"]),
             actor_id=row["actor_id"],
             review_id=row["review_id"],
+            authoring_revision_id=row.get("authoring_revision_id"),
+            planned_manifest_hash=row.get("planned_manifest_hash"),
             artifact_sha256=row["artifact_sha256"],
             closure_digest=row["closure_digest"],
             expected_release_id=row["expected_release_id"],
@@ -158,6 +163,8 @@ class PromotionAttempt:
 
 
 class PromotionRepository(Protocol):
+    async def resolve_promotion(self, **values) -> AuthoringRevision | PromotionRecord: ...
+
     async def claim_promotion(self, **values) -> PromotionAttempt | PromotionRecord: ...
 
     async def finalize_promotion(
@@ -194,11 +201,15 @@ class PromotionService:
         repository: PromotionRepository,
         publisher: OverlayPublisher,
         *,
+        content_environment: str,
         clock: Clock = _clock,
         id_factory: IdFactory = _id,
     ) -> None:
         self.repository = repository
         self.publisher = publisher
+        if _ENVIRONMENT.fullmatch(content_environment) is None:
+            raise ValueError("invalid content environment")
+        self.content_environment = content_environment
         self.clock = clock
         self.id_factory = id_factory
 
@@ -208,6 +219,14 @@ class PromotionService:
         actor: AdminPrincipal,
         idempotency_key: str,
     ) -> PromotionRecord:
+        if command.environment != self.content_environment:
+            raise AdminApiError(
+                "PROMOTION_INTENT_CONFLICT",
+                "배포 요청이 충돌합니다.",
+                False,
+                {},
+                409,
+            )
         required_role = (
             "PRODUCTION_PUBLISHER" if command.environment == "production" else "PROMOTER"
         )
@@ -224,6 +243,29 @@ class PromotionService:
             command.fingerprint_payload(),
         )
         try:
+            resolved = await self.repository.resolve_promotion(
+                command=command,
+                actor=actor,
+                idempotency_key=key,
+                request_hash=request_hash,
+            )
+        except AdminApiError:
+            raise
+        except Exception:
+            raise AdminDependencyUnavailable() from None
+        if isinstance(resolved, PromotionRecord):
+            return resolved
+        revision = resolved
+        try:
+            plan: PublicationPlan = await self.publisher.plan(
+                revision,
+                command.expected_release_id,
+            )
+        except AdminApiError:
+            raise
+        except Exception:
+            raise AdminDependencyUnavailable() from None
+        try:
             claimed = await self.repository.claim_promotion(
                 command=command,
                 actor=actor,
@@ -233,6 +275,8 @@ class PromotionService:
                 promotion_id=self.id_factory("promotion"),
                 idempotency_id=self.id_factory("idem"),
                 audit_id=self.id_factory("audit"),
+                authoring_revision_id=revision.id,
+                planned_manifest_hash=plan.manifest_hash,
             )
         except AdminApiError:
             raise
@@ -246,6 +290,7 @@ class PromotionService:
                 attempt.revision,
                 command.expected_release_id,
                 actor.actor_id,
+                planned_manifest_hash=attempt.promotion.planned_manifest_hash,
             )
         except (
             ContentReleaseHeadConflict,

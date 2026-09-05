@@ -377,6 +377,7 @@ def settings() -> Settings:
     return Settings(
         admin_database_url="postgresql+asyncpg://admin:password@localhost/admin",
         content_database_url="postgresql+asyncpg://content:password@localhost/content",
+        content_environment="staging",
         api_svc_base_url="http://api-svc:8000",
         api_svc_admin_token="internal-token",
     )

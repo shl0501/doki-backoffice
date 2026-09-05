@@ -15,6 +15,7 @@ def settings() -> Settings:
     return Settings(
         admin_database_url="postgresql+asyncpg://admin:password@localhost/admin",
         content_database_url="postgresql+asyncpg://content:password@localhost/content",
+        content_environment="staging",
         api_svc_base_url="http://api-svc:8000",
         api_svc_admin_token="internal-token",
     )
@@ -83,6 +84,16 @@ def test_production_rejects_unsafe_settings(settings: Settings, override: dict, 
 
     with pytest.raises(ValidationError, match=message):
         Settings(**values)
+
+
+def test_content_environment_is_required_and_cannot_silently_default():
+    with pytest.raises(ValidationError, match="content_environment"):
+        Settings(
+            admin_database_url="postgresql+asyncpg://admin:password@localhost/admin",
+            content_database_url="postgresql+asyncpg://content:password@localhost/content",
+            api_svc_base_url="http://api-svc:8000",
+            api_svc_admin_token="internal-token",
+        )
 
 
 @pytest.mark.asyncio

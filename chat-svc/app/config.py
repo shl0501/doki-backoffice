@@ -1,5 +1,6 @@
 """Environment-backed settings for the independent chat authoring service."""
 
+import re
 from functools import lru_cache
 
 from pydantic import model_validator
@@ -7,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dokilabs-dev-secret-change-in-production"
 MIN_JWT_SECRET_LENGTH = 32
+CONTENT_ENVIRONMENT = re.compile(r"[a-z][a-z0-9-]{0,63}")
 
 
 class Settings(BaseSettings):
@@ -20,6 +22,7 @@ class Settings(BaseSettings):
     debug: bool = True
     admin_database_url: str
     content_database_url: str
+    content_environment: str
     expected_alembic_revision: str = "0004_authoring_workspace"
     api_svc_base_url: str
     api_svc_admin_token: str
@@ -32,6 +35,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_deployment(self) -> "Settings":
+        if CONTENT_ENVIRONMENT.fullmatch(self.content_environment) is None:
+            raise ValueError("CONTENT_ENVIRONMENT must be a canonical environment name")
         if self.debug:
             return self
         if not self.admin_database_url.strip():
