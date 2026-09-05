@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from app.api.auth import AdminPrincipal
+from app.api.auth import AdminPrincipal, require_roles
 from app.api.routes.authoring import authenticated_principal
 from app.api.routes.promotions import get_promotion_service
 from app.config import Settings
@@ -149,6 +149,12 @@ async def test_promotion_route_requires_promoter_role(app):
     app.dependency_overrides[authenticated_principal] = lambda: AdminPrincipal(
         "reviewer", frozenset({"REVIEWER"})
     )
+    service = app.state.promotion_service
+
+    async def role_checked_promote(command, actor, idempotency_key):
+        require_roles(actor, "PROMOTER")
+
+    service.promote = role_checked_promote
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.post(
@@ -159,6 +165,23 @@ async def test_promotion_route_requires_promoter_role(app):
 
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "ADMIN_FORBIDDEN"
+
+
+@pytest.mark.asyncio
+async def test_promotion_route_allows_service_to_replay_after_role_revocation(app):
+    app.dependency_overrides[authenticated_principal] = lambda: AdminPrincipal(
+        "promoter", frozenset()
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/admin/v1/environments/staging/promotions",
+            headers={"Idempotency-Key": "publish-1"},
+            json={"draftId": "draft-1", "draftVersion": 3, "expectedReleaseId": HEAD},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["state"] == "PUBLISHED"
 
 
 @pytest.mark.asyncio

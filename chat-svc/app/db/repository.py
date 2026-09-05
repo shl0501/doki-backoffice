@@ -6,6 +6,7 @@ import hashlib
 import json
 import uuid
 from collections.abc import Mapping
+from datetime import datetime
 from functools import wraps
 from typing import Any
 
@@ -13,15 +14,22 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app.api.auth import AdminPrincipal
 from app.api.errors import AdminApiError
 from app.db.review_repository import SqlDraftReviewRepositoryMixin
 from app.db.schema import (
+    audit_events,
     authoring_documents,
     authoring_projects,
     authoring_revision_documents,
     authoring_revisions,
     content_drafts,
+    environment_promotions,
+    idempotency_records,
+    principals,
+    role_bindings,
 )
+from app.domain.admin import admin_forbidden
 from app.domain.authoring import (
     AdminDependencyUnavailable,
     AuthoringBundle,
@@ -33,16 +41,28 @@ from app.domain.authoring import (
     DocumentKey,
     PlatformLedgerMismatch,
 )
+from app.services.platform_sync import (
+    PlatformChapterSyncResult,
+    PlatformSyncAttempt,
+    PlatformSyncFailed,
+    PlatformSyncResult,
+    PlatformSyncState,
+    PlatformSyncTarget,
+)
+from app.services.promotions import PromotionState
 from app.services.revisions import (
     AuthoringRevision,
     ChangeType,
     RevisionDocument,
     build_revision,
     calculate_scope,
+    snapshot_digest,
 )
+from app.services.validation import ValidationReport
 
 LEDGER_DOCUMENT_TYPE = "PLATFORM_LEDGER"
 LEDGER_DOCUMENT_KEY = "authoritative"
+_PLATFORM_SYNC_OPERATION = "SYNC_PLATFORM"
 
 
 def _translate_persistence_errors(operation):
@@ -507,6 +527,589 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
             raise AdminDependencyUnavailable() from None
 
 
+class SqlPlatformSyncRepository:
+    """Admin transaction owner for the independent platform-sync state machine."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self.engine = engine
+        self._authoring = SqlAuthoringRepository(engine)
+
+    @_translate_persistence_errors
+    async def claim_platform_sync(
+        self,
+        *,
+        promotion_id: str,
+        actor: AdminPrincipal,
+        idempotency_key: str,
+        request_hash: str,
+        idempotency_id: str,
+        audit_id: str,
+        request_id: str | None,
+        now: datetime,
+    ) -> PlatformSyncAttempt | PlatformSyncResult:
+        async with self.engine.begin() as connection:
+            promotion = await self._locked_promotion(connection, promotion_id)
+            await self._authorize_actor(
+                connection,
+                actor.actor_id,
+                promotion["environment"],
+            )
+            existing = await self._idempotency(
+                connection,
+                actor.actor_id,
+                idempotency_key,
+            )
+            if existing is not None:
+                return _platform_sync_or_error(existing, request_hash)
+            if promotion["state"] != PromotionState.PUBLISHED.value:
+                raise _sync_admin_error("PROMOTION_INTENT_CONFLICT")
+            if promotion["platform_sync_state"] == PlatformSyncState.PENDING.value:
+                raise _sync_admin_error("IDEMPOTENCY_IN_PROGRESS")
+
+            target = await self._target_from_pinned_revision(connection, promotion)
+            if promotion["platform_sync_state"] == PlatformSyncState.SYNCED.value:
+                result = PlatformSyncResult(
+                    promotion_id=promotion_id,
+                    state=PlatformSyncState.SYNCED,
+                    character_uid=target.character_uid,
+                    synced=target.expected_synced,
+                    error_code=None,
+                    synced_at=promotion["platform_synced_at"],
+                )
+                await self._insert_completed_idempotency(
+                    connection,
+                    idempotency_id=idempotency_id,
+                    actor_id=actor.actor_id,
+                    idempotency_key=idempotency_key,
+                    request_hash=request_hash,
+                    response=_platform_sync_response(result),
+                    status_code=200,
+                    promotion_id=promotion_id,
+                    now=now,
+                )
+                return result
+
+            inserted = (
+                await connection.execute(
+                    pg_insert(idempotency_records)
+                    .values(
+                        id=idempotency_id,
+                        actor_id=actor.actor_id,
+                        operation=_PLATFORM_SYNC_OPERATION,
+                        idempotency_key=idempotency_key,
+                        request_hash=request_hash,
+                        state="IN_PROGRESS",
+                        created_at=now,
+                    )
+                    .on_conflict_do_nothing(
+                        index_elements=[
+                            idempotency_records.c.actor_id,
+                            idempotency_records.c.operation,
+                            idempotency_records.c.idempotency_key,
+                        ]
+                    )
+                    .returning(idempotency_records.c.id)
+                )
+            ).scalar_one_or_none()
+            if inserted is None:
+                raced = await self._idempotency(
+                    connection,
+                    actor.actor_id,
+                    idempotency_key,
+                    for_update=True,
+                )
+                if raced is None:
+                    raise AdminDependencyUnavailable()
+                return _platform_sync_or_error(raced, request_hash)
+            updated = await connection.execute(
+                sa.update(environment_promotions)
+                .where(
+                    environment_promotions.c.id == promotion_id,
+                    environment_promotions.c.state == PromotionState.PUBLISHED.value,
+                    environment_promotions.c.platform_sync_state.in_(
+                        [
+                            PlatformSyncState.NOT_REQUESTED.value,
+                            PlatformSyncState.FAILED.value,
+                        ]
+                    ),
+                )
+                .values(
+                    platform_sync_state=PlatformSyncState.PENDING.value,
+                    platform_sync_error_code=None,
+                    platform_synced_at=None,
+                )
+            )
+            if updated.rowcount != 1:
+                raise AdminDependencyUnavailable()
+            await self._audit(
+                connection,
+                audit_id=audit_id,
+                actor_id=actor.actor_id,
+                action="PLATFORM_SYNC_PENDING",
+                promotion_id=promotion_id,
+                request_id=request_id,
+                idempotency_key=idempotency_key,
+                metadata={
+                    "platformCharacterId": target.platform_character_id,
+                    "characterUid": str(target.character_uid),
+                    "expectedSynced": target.expected_synced,
+                },
+                now=now,
+            )
+            return PlatformSyncAttempt(
+                promotion_id=promotion_id,
+                target=target,
+                actor_id=actor.actor_id,
+                idempotency_id=idempotency_id,
+                idempotency_key=idempotency_key,
+                request_id=request_id,
+            )
+
+    @_translate_persistence_errors
+    async def complete_platform_sync(
+        self,
+        attempt: PlatformSyncAttempt,
+        response: PlatformChapterSyncResult,
+        *,
+        now: datetime,
+    ) -> PlatformSyncResult:
+        result = PlatformSyncResult(
+            promotion_id=attempt.promotion_id,
+            state=PlatformSyncState.SYNCED,
+            character_uid=response.character_uid,
+            synced=response.synced,
+            error_code=None,
+            synced_at=now,
+        )
+        async with self.engine.begin() as connection:
+            promotion = await self._locked_promotion(connection, attempt.promotion_id)
+            if (
+                promotion["state"] != PromotionState.PUBLISHED.value
+                or promotion["platform_sync_state"] != PlatformSyncState.PENDING.value
+                or response.character_uid != attempt.target.character_uid
+                or response.synced != attempt.target.expected_synced
+            ):
+                raise AdminDependencyUnavailable()
+            updated = await connection.execute(
+                sa.update(environment_promotions)
+                .where(
+                    environment_promotions.c.id == attempt.promotion_id,
+                    environment_promotions.c.state == PromotionState.PUBLISHED.value,
+                    environment_promotions.c.platform_sync_state == PlatformSyncState.PENDING.value,
+                )
+                .values(
+                    platform_sync_state=PlatformSyncState.SYNCED.value,
+                    platform_sync_error_code=None,
+                    platform_synced_at=now,
+                )
+            )
+            if updated.rowcount != 1:
+                raise AdminDependencyUnavailable()
+            await self._complete_idempotency(
+                connection,
+                attempt.idempotency_id,
+                _platform_sync_response(result),
+                status_code=200,
+                promotion_id=attempt.promotion_id,
+                now=now,
+            )
+            await self._audit(
+                connection,
+                audit_id=f"audit_{uuid.uuid4().hex}",
+                actor_id=attempt.actor_id,
+                action="PLATFORM_SYNCED",
+                promotion_id=attempt.promotion_id,
+                request_id=attempt.request_id,
+                idempotency_key=attempt.idempotency_key,
+                metadata={
+                    "characterUid": str(response.character_uid),
+                    "synced": response.synced,
+                },
+                now=now,
+            )
+        return result
+
+    @_translate_persistence_errors
+    async def fail_platform_sync(
+        self,
+        attempt: PlatformSyncAttempt,
+        error: PlatformSyncFailed,
+        *,
+        now: datetime,
+    ) -> None:
+        async with self.engine.begin() as connection:
+            promotion = await self._locked_promotion(connection, attempt.promotion_id)
+            if promotion["state"] != PromotionState.PUBLISHED.value:
+                raise AdminDependencyUnavailable()
+            if promotion["platform_sync_state"] != PlatformSyncState.PENDING.value:
+                return
+            updated = await connection.execute(
+                sa.update(environment_promotions)
+                .where(
+                    environment_promotions.c.id == attempt.promotion_id,
+                    environment_promotions.c.state == PromotionState.PUBLISHED.value,
+                    environment_promotions.c.platform_sync_state == PlatformSyncState.PENDING.value,
+                )
+                .values(
+                    platform_sync_state=PlatformSyncState.FAILED.value,
+                    platform_sync_error_code=error.code,
+                    platform_synced_at=None,
+                )
+            )
+            if updated.rowcount != 1:
+                raise AdminDependencyUnavailable()
+            await self._complete_idempotency(
+                connection,
+                attempt.idempotency_id,
+                _sync_error_response(error),
+                status_code=error.status_code,
+                promotion_id=attempt.promotion_id,
+                now=now,
+            )
+            await self._audit(
+                connection,
+                audit_id=f"audit_{uuid.uuid4().hex}",
+                actor_id=attempt.actor_id,
+                action="PLATFORM_SYNC_FAILED",
+                promotion_id=attempt.promotion_id,
+                request_id=attempt.request_id,
+                idempotency_key=attempt.idempotency_key,
+                metadata={"errorCode": error.code},
+                now=now,
+            )
+
+    async def _target_from_pinned_revision(
+        self,
+        connection: AsyncConnection,
+        promotion: Mapping[str, Any],
+    ) -> PlatformSyncTarget:
+        revision_id = promotion.get("authoring_revision_id")
+        if not isinstance(revision_id, str):
+            raise PlatformSyncFailed()
+        revision_row = (
+            (
+                await connection.execute(
+                    sa.select(authoring_revisions)
+                    .where(authoring_revisions.c.id == revision_id)
+                    .with_for_update(read=True)
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if revision_row is None:
+            raise PlatformSyncFailed()
+        project = (
+            (
+                await connection.execute(
+                    sa.select(authoring_projects)
+                    .where(authoring_projects.c.id == revision_row["project_id"])
+                    .with_for_update(read=True)
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if project is None:
+            raise PlatformSyncFailed()
+        ledger_row = (
+            (
+                await connection.execute(
+                    sa.select(
+                        authoring_documents.c.body,
+                        authoring_documents.c.body_sha256,
+                    )
+                    .where(
+                        authoring_documents.c.project_id == project["id"],
+                        authoring_documents.c.document_type == LEDGER_DOCUMENT_TYPE,
+                        authoring_documents.c.document_key == LEDGER_DOCUMENT_KEY,
+                    )
+                    .with_for_update(read=True)
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if ledger_row is None:
+            raise PlatformSyncFailed()
+        try:
+            revision = await self._authoring._revision_from_row(connection, revision_row)
+            report = ValidationReport.from_dict(revision.validation_report)
+            ledger_body = ledger_row["body"]
+            if not isinstance(ledger_body, dict):
+                raise ValueError
+            ledger = AuthoringLedger.from_json(ledger_body)
+            quest = next(
+                document.body
+                for document in revision.documents
+                if document.key == DocumentKey("QUEST", "main")
+            )
+            character_uid = uuid.UUID(quest["characterUid"])
+            bindings = quest["chapters"]
+            chapter_uids = tuple(uuid.UUID(item["chapterUid"]) for item in bindings)
+            report_uids = report.progression_chapter_uids + report.free_chat_chapter_uids
+            valid = (
+                revision.validation_state == "VALIDATED"
+                and snapshot_digest(revision.documents) == revision.snapshot_digest
+                and all(
+                    _json_digest(document.body) == document.body_sha256
+                    for document in revision.documents
+                )
+                and not report.findings
+                and report.closure_digest == promotion["closure_digest"]
+                and _json_digest(ledger_body) == ledger_row["body_sha256"]
+                and ledger.platform_character_id == project["platform_character_id"]
+                and character_uid
+                == ledger.character_uid
+                == project["character_uid"]
+                == report.character_uid
+                and len(chapter_uids) == len(set(chapter_uids))
+                and set(chapter_uids) == set(report_uids)
+            )
+        except (AttributeError, KeyError, StopIteration, TypeError, ValueError):
+            valid = False
+            bindings = ()
+            character_uid = project["character_uid"]
+        if not valid:
+            raise PlatformSyncFailed()
+        return PlatformSyncTarget(
+            platform_character_id=ledger.platform_character_id,
+            character_uid=ledger.character_uid,
+            expected_synced=len(bindings),
+        )
+
+    @staticmethod
+    async def _locked_promotion(
+        connection: AsyncConnection,
+        promotion_id: str,
+    ) -> Mapping[str, Any]:
+        row = (
+            (
+                await connection.execute(
+                    sa.select(environment_promotions)
+                    .where(environment_promotions.c.id == promotion_id)
+                    .with_for_update()
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise _sync_admin_error("PROMOTION_NOT_FOUND")
+        return row
+
+    @staticmethod
+    async def _authorize_actor(
+        connection: AsyncConnection,
+        actor_id: str,
+        environment: str,
+    ) -> None:
+        role = "PRODUCTION_PUBLISHER" if environment == "production" else "PROMOTER"
+        status = await connection.scalar(
+            sa.select(principals.c.status)
+            .where(principals.c.actor_id == actor_id)
+            .with_for_update()
+        )
+        binding = await connection.scalar(
+            sa.select(role_bindings.c.id)
+            .where(
+                role_bindings.c.actor_id == actor_id,
+                role_bindings.c.role == role,
+                role_bindings.c.revoked_at.is_(None),
+            )
+            .with_for_update()
+        )
+        if status != "ACTIVE" or binding is None:
+            raise admin_forbidden()
+
+    @staticmethod
+    async def _idempotency(
+        connection: AsyncConnection,
+        actor_id: str,
+        idempotency_key: str,
+        *,
+        for_update: bool = False,
+    ) -> Mapping[str, Any] | None:
+        query = sa.select(idempotency_records).where(
+            idempotency_records.c.actor_id == actor_id,
+            idempotency_records.c.operation == _PLATFORM_SYNC_OPERATION,
+            idempotency_records.c.idempotency_key == idempotency_key,
+        )
+        if for_update:
+            query = query.with_for_update()
+        return (await connection.execute(query)).mappings().first()
+
+    @staticmethod
+    async def _complete_idempotency(
+        connection: AsyncConnection,
+        idempotency_id: str,
+        response: Mapping[str, Any],
+        *,
+        status_code: int,
+        promotion_id: str,
+        now: datetime,
+    ) -> None:
+        result = await connection.execute(
+            sa.update(idempotency_records)
+            .where(
+                idempotency_records.c.id == idempotency_id,
+                idempotency_records.c.state == "IN_PROGRESS",
+            )
+            .values(
+                state="COMPLETED",
+                status_code=status_code,
+                response_body=dict(response),
+                resource_type="PLATFORM_SYNC",
+                resource_id=promotion_id,
+                completed_at=now,
+            )
+        )
+        if result.rowcount != 1:
+            raise AdminDependencyUnavailable()
+
+    @staticmethod
+    async def _insert_completed_idempotency(
+        connection: AsyncConnection,
+        *,
+        idempotency_id: str,
+        actor_id: str,
+        idempotency_key: str,
+        request_hash: str,
+        response: Mapping[str, Any],
+        status_code: int,
+        promotion_id: str,
+        now: datetime,
+    ) -> None:
+        await connection.execute(
+            sa.insert(idempotency_records).values(
+                id=idempotency_id,
+                actor_id=actor_id,
+                operation=_PLATFORM_SYNC_OPERATION,
+                idempotency_key=idempotency_key,
+                request_hash=request_hash,
+                state="COMPLETED",
+                status_code=status_code,
+                response_body=dict(response),
+                resource_type="PLATFORM_SYNC",
+                resource_id=promotion_id,
+                created_at=now,
+                completed_at=now,
+            )
+        )
+
+    @staticmethod
+    async def _audit(
+        connection: AsyncConnection,
+        *,
+        audit_id: str,
+        actor_id: str,
+        action: str,
+        promotion_id: str,
+        request_id: str | None,
+        idempotency_key: str,
+        metadata: Mapping[str, Any],
+        now: datetime,
+    ) -> None:
+        await connection.execute(
+            sa.insert(audit_events).values(
+                id=audit_id,
+                actor_id=actor_id,
+                action=action,
+                target_type="PROMOTION",
+                target_id=promotion_id,
+                request_id=request_id,
+                idempotency_key=idempotency_key,
+                metadata=dict(metadata),
+                created_at=now,
+            )
+        )
+
+
+def _platform_sync_response(result: PlatformSyncResult) -> dict[str, Any]:
+    return {
+        "platformSync": {
+            "promotion_id": result.promotion_id,
+            "state": result.state.value,
+            "character_uid": str(result.character_uid),
+            "synced": result.synced,
+            "error_code": result.error_code,
+            "synced_at": None if result.synced_at is None else result.synced_at.isoformat(),
+        }
+    }
+
+
+def _sync_error_response(error: AdminApiError) -> dict[str, Any]:
+    return {
+        "error": {
+            "code": error.code,
+            "message": error.message,
+            "retryable": error.retryable,
+            "details": dict(error.details),
+            "statusCode": error.status_code,
+        }
+    }
+
+
+def _platform_sync_or_error(
+    row: Mapping[str, Any],
+    request_hash: str,
+) -> PlatformSyncResult:
+    if row["request_hash"] != request_hash:
+        raise _sync_admin_error("IDEMPOTENCY_KEY_REUSED")
+    response = row.get("response_body")
+    if row["state"] != "COMPLETED" or not isinstance(response, Mapping):
+        raise _sync_admin_error("IDEMPOTENCY_IN_PROGRESS")
+    raw_error = response.get("error")
+    if raw_error is not None:
+        if not isinstance(raw_error, Mapping) or not isinstance(raw_error.get("details"), Mapping):
+            raise AdminDependencyUnavailable()
+        try:
+            raise AdminApiError(
+                str(raw_error["code"]),
+                str(raw_error["message"]),
+                raw_error["retryable"],
+                dict(raw_error["details"]),
+                int(raw_error["statusCode"]),
+            )
+        except (KeyError, TypeError, ValueError):
+            raise AdminDependencyUnavailable() from None
+    raw = response.get("platformSync")
+    if not isinstance(raw, Mapping):
+        raise AdminDependencyUnavailable()
+    try:
+        synced_at = raw["synced_at"]
+        result = PlatformSyncResult(
+            promotion_id=str(raw["promotion_id"]),
+            state=PlatformSyncState(str(raw["state"])),
+            character_uid=uuid.UUID(str(raw["character_uid"])),
+            synced=raw["synced"],
+            error_code=None if raw.get("error_code") is None else str(raw["error_code"]),
+            synced_at=None if synced_at is None else datetime.fromisoformat(str(synced_at)),
+        )
+    except (KeyError, TypeError, ValueError):
+        raise AdminDependencyUnavailable() from None
+    if (
+        result.state is not PlatformSyncState.SYNCED
+        or type(result.synced) is not int
+        or result.synced < 1
+        or result.error_code is not None
+        or result.synced_at is None
+    ):
+        raise AdminDependencyUnavailable()
+    return result
+
+
+def _sync_admin_error(code: str) -> AdminApiError:
+    values = {
+        "IDEMPOTENCY_IN_PROGRESS": ("동일한 요청이 처리 중입니다.", True, 409),
+        "IDEMPOTENCY_KEY_REUSED": ("멱등성 키가 다른 요청에 사용되었습니다.", False, 409),
+        "PROMOTION_INTENT_CONFLICT": ("배포 요청이 충돌합니다.", False, 409),
+        "PROMOTION_NOT_FOUND": ("배포 기록을 찾을 수 없습니다.", False, 404),
+    }
+    message, retryable, status_code = values[code]
+    return AdminApiError(code, message, retryable, {}, status_code)
+
+
 def _project_from_row(row: Mapping[str, Any], ledger: AuthoringLedger) -> AuthoringProject:
     return AuthoringProject(
         id=row["id"],
@@ -544,4 +1147,9 @@ def _json_digest(body: object) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-__all__ = ["LEDGER_DOCUMENT_KEY", "LEDGER_DOCUMENT_TYPE", "SqlAuthoringRepository"]
+__all__ = [
+    "LEDGER_DOCUMENT_KEY",
+    "LEDGER_DOCUMENT_TYPE",
+    "SqlAuthoringRepository",
+    "SqlPlatformSyncRepository",
+]

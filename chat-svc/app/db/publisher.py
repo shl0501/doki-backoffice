@@ -85,6 +85,12 @@ class PublicationPlan:
 
 
 @dataclass(frozen=True, slots=True)
+class ReleaseRecoverySnapshot:
+    current_release_id: str | None
+    successors: tuple[PublicationResult, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class VerificationResult:
     release_id: str
     expected_manifest_hash: str
@@ -217,6 +223,42 @@ class OverlayPublisher:
         async with self.engine.connect() as connection:
             return await self._head(connection)
 
+    async def recovery_snapshot(self, expected_release_id: str) -> ReleaseRecoverySnapshot:
+        async with self.engine.connect() as connection:
+            limited_successors = (
+                sa.select(content_releases.c.id, content_releases.c.manifest_hash)
+                .where(content_releases.c.previous_release_id == expected_release_id)
+                .order_by(content_releases.c.id)
+                .limit(2)
+                .cte("limited_successors")
+            )
+            row = (
+                await connection.execute(
+                    sa.select(
+                        sa.select(content_release_head.c.release_id)
+                        .where(content_release_head.c.singleton == 1)
+                        .scalar_subquery()
+                        .label("current_release_id"),
+                        sa.select(
+                            sa.func.json_agg(
+                                sa.func.json_build_array(
+                                    limited_successors.c.id,
+                                    limited_successors.c.manifest_hash,
+                                )
+                            )
+                        )
+                        .select_from(limited_successors)
+                        .scalar_subquery()
+                        .label("successors"),
+                    )
+                )
+            ).one()
+        successors = tuple(
+            PublicationResult(release_id, manifest_hash)
+            for release_id, manifest_hash in (row.successors or ())
+        )
+        return ReleaseRecoverySnapshot(row.current_release_id, successors)
+
     async def plan(
         self,
         revision: AuthoringRevision,
@@ -245,7 +287,7 @@ class OverlayPublisher:
         expected_release_id: str,
         actor_id: str,
         *,
-        planned_manifest_hash: str | None = None,
+        planned_manifest_hash: str,
     ) -> PublicationResult:
         _validate_publish_input(revision)
         compiled = _compile_revision(revision)
@@ -268,7 +310,7 @@ class OverlayPublisher:
                 _planned_chapter_ids(revision, compiled),
             )
             manifest_hash = planned.manifest_hash()
-            if planned_manifest_hash is not None and manifest_hash != planned_manifest_hash:
+            if manifest_hash != planned_manifest_hash:
                 raise ContentVerifyFailed()
             character_versions_by_uid, chapter_versions_by_uid = await self._versions(
                 connection, revision, compiled

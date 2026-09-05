@@ -480,7 +480,15 @@ async def pg_engine() -> AsyncIterator[AsyncEngine]:
 
 
 async def test_initial_overlay_preserves_existing_complete_snapshot(pg_engine: AsyncEngine) -> None:
-    result = await OverlayPublisher(pg_engine).publish(_initial_revision(), HEAD, "publisher")
+    publisher = OverlayPublisher(pg_engine)
+    revision = _initial_revision()
+    plan = await publisher.plan(revision, HEAD)
+    result = await publisher.publish(
+        revision,
+        HEAD,
+        "publisher",
+        planned_manifest_hash=plan.manifest_hash,
+    )
 
     async with pg_engine.connect() as connection:
         character_uids = set(
@@ -513,6 +521,7 @@ async def test_stale_expected_head_rejects_without_advancing(pg_engine: AsyncEng
             _initial_revision(),
             "release-99999999999999999999999999999999",
             "publisher",
+            planned_manifest_hash="0" * 64,
         )
 
     assert exc_info.value.details == {
@@ -892,7 +901,13 @@ async def test_all_overlay_types_write_complete_snapshots_and_preserve_untouched
         else _existing_revision(change_type)
     )
 
-    result = await publisher.publish(revision, HEAD, "publisher")
+    plan = await publisher.plan(revision, HEAD)
+    result = await publisher.publish(
+        revision,
+        HEAD,
+        "publisher",
+        planned_manifest_hash=plan.manifest_hash,
+    )
     after_characters, after_chapters = await _memberships(pg_engine, result.release_id)
     verification = await publisher.verify(result.release_id, result.manifest_hash)
 
@@ -918,9 +933,21 @@ async def test_concurrent_writers_from_same_head_advance_exactly_once(
     pg_engine: AsyncEngine,
 ) -> None:
     publisher = OverlayPublisher(pg_engine)
+    revision = _initial_revision()
+    plan = await publisher.plan(revision, HEAD)
     results = await asyncio.gather(
-        publisher.publish(_initial_revision(), HEAD, "publisher-a"),
-        publisher.publish(_initial_revision(), HEAD, "publisher-b"),
+        publisher.publish(
+            revision,
+            HEAD,
+            "publisher-a",
+            planned_manifest_hash=plan.manifest_hash,
+        ),
+        publisher.publish(
+            revision,
+            HEAD,
+            "publisher-b",
+            planned_manifest_hash=plan.manifest_hash,
+        ),
         return_exceptions=True,
     )
 
@@ -941,7 +968,13 @@ async def test_immutable_key_with_different_payload_rolls_back_every_content_wri
 ) -> None:
     publisher = OverlayPublisher(pg_engine)
     initial = _initial_revision()
-    published = await publisher.publish(initial, HEAD, "publisher")
+    initial_plan = await publisher.plan(initial, HEAD)
+    published = await publisher.publish(
+        initial,
+        HEAD,
+        "publisher",
+        planned_manifest_hash=initial_plan.manifest_hash,
+    )
     mutated_documents = []
     for document in initial.documents:
         if document.key.document_type == "GENERATION_PROFILE":
@@ -974,8 +1007,14 @@ async def test_immutable_key_with_different_payload_rolls_back_every_content_wri
                 ).scalar_one()
             )
 
+    conflicting_plan = await publisher.plan(conflicting, published.release_id)
     with pytest.raises(ContentImmutableVersionConflict):
-        await publisher.publish(conflicting, published.release_id, "publisher")
+        await publisher.publish(
+            conflicting,
+            published.release_id,
+            "publisher",
+            planned_manifest_hash=conflicting_plan.manifest_hash,
+        )
 
     assert await publisher.current_head() == published.release_id
     async with pg_engine.connect() as connection:
@@ -998,7 +1037,14 @@ async def test_verify_recomputes_manifest_and_detects_generation_payload_tamperi
     pg_engine: AsyncEngine,
 ) -> None:
     publisher = OverlayPublisher(pg_engine)
-    published = await publisher.publish(_initial_revision(), HEAD, "publisher")
+    revision = _initial_revision()
+    plan = await publisher.plan(revision, HEAD)
+    published = await publisher.publish(
+        revision,
+        HEAD,
+        "publisher",
+        planned_manifest_hash=plan.manifest_hash,
+    )
     verified = await publisher.verify(published.release_id, published.manifest_hash)
     assert verified.passed
 

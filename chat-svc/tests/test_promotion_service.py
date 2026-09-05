@@ -95,6 +95,9 @@ class FakeRepository:
         self.failures = []
         self.replay: PromotionRecord | None = None
 
+    async def replay_promotion(self, **values):
+        return self.replay
+
     async def resolve_promotion(self, **values):
         if self.replay is not None:
             return self.replay
@@ -125,6 +128,13 @@ class FakeRepository:
     async def get_promotion(self, promotion_id):
         return self.pending if promotion_id == self.pending.id else None
 
+    async def prepare_reconciliation(self, promotion_id, actor):
+        if promotion_id != self.pending.id:
+            return None
+        if self.pending.state is not PromotionState.PENDING:
+            return self.pending
+        return PromotionAttempt(self.pending, self.revision, "idem-1")
+
 
 class FakePublisher:
     def __init__(self) -> None:
@@ -134,7 +144,7 @@ class FakePublisher:
     async def plan(self, revision, expected_release_id):
         return PublicationPlan(expected_release_id, MANIFEST)
 
-    async def publish(self, revision, expected_release_id, actor_id, *, planned_manifest_hash=None):
+    async def publish(self, revision, expected_release_id, actor_id, *, planned_manifest_hash):
         self.published.append((revision, expected_release_id, actor_id, planned_manifest_hash))
         return PublicationResult(TARGET, MANIFEST)
 

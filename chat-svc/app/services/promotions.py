@@ -163,6 +163,8 @@ class PromotionAttempt:
 
 
 class PromotionRepository(Protocol):
+    async def replay_promotion(self, **values) -> PromotionRecord | None: ...
+
     async def resolve_promotion(self, **values) -> AuthoringRevision | PromotionRecord: ...
 
     async def claim_promotion(self, **values) -> PromotionAttempt | PromotionRecord: ...
@@ -182,9 +184,13 @@ class PromotionRepository(Protocol):
         error: AdminApiError,
         *,
         now: datetime,
-    ) -> None: ...
+    ) -> PromotionRecord: ...
 
     async def get_promotion(self, promotion_id: str) -> PromotionRecord | None: ...
+
+    async def prepare_reconciliation(
+        self, promotion_id: str, actor: AdminPrincipal
+    ) -> PromotionAttempt | PromotionRecord: ...
 
 
 def _clock() -> datetime:
@@ -227,10 +233,6 @@ class PromotionService:
                 {},
                 409,
             )
-        required_role = (
-            "PRODUCTION_PUBLISHER" if command.environment == "production" else "PROMOTER"
-        )
-        require_roles(actor, required_role)
         if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key.strip()) <= 200:
             raise AdminApiError(
                 "ADMIN_INPUT_INVALID", "입력값이 올바르지 않습니다.", False, {}, 422
@@ -242,6 +244,23 @@ class PromotionService:
             command.draft_id,
             command.fingerprint_payload(),
         )
+        try:
+            replay = await self.repository.replay_promotion(
+                command=command,
+                actor=actor,
+                idempotency_key=key,
+                request_hash=request_hash,
+            )
+        except AdminApiError:
+            raise
+        except Exception:
+            raise AdminDependencyUnavailable() from None
+        if replay is not None:
+            return replay
+        required_role = (
+            "PRODUCTION_PUBLISHER" if command.environment == "production" else "PROMOTER"
+        )
+        require_roles(actor, required_role)
         try:
             resolved = await self.repository.resolve_promotion(
                 command=command,
@@ -346,10 +365,108 @@ class PromotionService:
 
     async def reconcile(self, promotion_id: str, actor: AdminPrincipal) -> PromotionRecord:
         require_roles(actor, "PROMOTER", "PRODUCTION_PUBLISHER")
-        record = await self.get(promotion_id, actor)
-        if record.state is PromotionState.PENDING:
+        if _IDENTIFIER.fullmatch(promotion_id) is None:
+            raise PromotionNotFound()
+        try:
+            prepared = await self.repository.prepare_reconciliation(promotion_id, actor)
+        except AdminApiError:
+            raise
+        except Exception:
+            raise AdminDependencyUnavailable() from None
+        if isinstance(prepared, PromotionRecord):
+            return prepared
+        promotion = prepared.promotion
+        if promotion.planned_manifest_hash is None:
             raise AdminDependencyUnavailable()
-        return record
+        try:
+            snapshot = await self.publisher.recovery_snapshot(promotion.expected_release_id)
+            if len(snapshot.successors) > 1:
+                return await self.repository.fail_promotion(
+                    prepared,
+                    ContentReleaseHeadConflict(
+                        promotion.expected_release_id,
+                        snapshot.current_release_id,
+                    ),
+                    now=self.clock(),
+                )
+            if snapshot.successors:
+                return await self._finalize_recovered_successor(
+                    prepared,
+                    snapshot.successors[0],
+                )
+            if snapshot.current_release_id != promotion.expected_release_id:
+                return await self.repository.fail_promotion(
+                    prepared,
+                    ContentReleaseHeadConflict(
+                        promotion.expected_release_id,
+                        snapshot.current_release_id,
+                    ),
+                    now=self.clock(),
+                )
+            try:
+                publication = await self.publisher.publish(
+                    prepared.revision,
+                    promotion.expected_release_id,
+                    actor.actor_id,
+                    planned_manifest_hash=promotion.planned_manifest_hash,
+                )
+            except ContentReleaseHeadConflict:
+                raced = await self.publisher.recovery_snapshot(promotion.expected_release_id)
+                if len(raced.successors) == 1:
+                    return await self._finalize_recovered_successor(
+                        prepared,
+                        raced.successors[0],
+                    )
+                return await self.repository.fail_promotion(
+                    prepared,
+                    ContentReleaseHeadConflict(
+                        promotion.expected_release_id,
+                        raced.current_release_id,
+                    ),
+                    now=self.clock(),
+                )
+            except (ContentImmutableVersionConflict, ContentVerifyFailed) as error:
+                return await self.repository.fail_promotion(
+                    prepared,
+                    error,
+                    now=self.clock(),
+                )
+            if publication.manifest_hash != promotion.planned_manifest_hash:
+                return await self.repository.fail_promotion(
+                    prepared,
+                    ContentImmutableVersionConflict(),
+                    now=self.clock(),
+                )
+            return await self._finalize_recovered_successor(prepared, publication)
+        except AdminApiError:
+            raise
+        except Exception:
+            raise AdminDependencyUnavailable() from None
+
+    async def _finalize_recovered_successor(
+        self,
+        attempt: PromotionAttempt,
+        publication: PublicationResult,
+    ) -> PromotionRecord:
+        planned_manifest_hash = attempt.promotion.planned_manifest_hash
+        if planned_manifest_hash is None:
+            raise AdminDependencyUnavailable()
+        if publication.manifest_hash != planned_manifest_hash:
+            return await self.repository.fail_promotion(
+                attempt,
+                ContentImmutableVersionConflict(),
+                now=self.clock(),
+            )
+        verification = await self.publisher.verify(
+            publication.release_id,
+            planned_manifest_hash,
+        )
+        return await self.repository.finalize_promotion(
+            attempt,
+            publication,
+            verification,
+            now=self.clock(),
+        )
 
     async def content_head(self, actor: AdminPrincipal) -> str | None:
         try:

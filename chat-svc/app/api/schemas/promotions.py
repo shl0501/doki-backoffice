@@ -6,6 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.services.platform_sync import PlatformSyncResult
 from app.services.promotions import PromotionRecord
 
 _IDENTIFIER = r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$"
@@ -80,4 +81,29 @@ class ContentHeadResponse(PromotionWireModel):
     release_id: str | None = Field(serialization_alias="releaseId")
 
 
-__all__ = ["ContentHeadResponse", "PromotionBody", "PromotionResponse"]
+class PlatformSyncResponse(PromotionWireModel):
+    promotion_id: str = Field(serialization_alias="promotionId")
+    state: str
+    character_uid: str = Field(serialization_alias="characterUid")
+    synced: int
+    error_code: str | None = Field(serialization_alias="errorCode")
+    synced_at: datetime | None = Field(serialization_alias="syncedAt")
+
+    @classmethod
+    def from_domain(cls, result: PlatformSyncResult) -> PlatformSyncResponse:
+        return cls(
+            promotion_id=result.promotion_id,
+            state=result.state.value,
+            character_uid=str(result.character_uid),
+            synced=result.synced,
+            error_code=result.error_code,
+            synced_at=result.synced_at,
+        )
+
+
+__all__ = [
+    "ContentHeadResponse",
+    "PlatformSyncResponse",
+    "PromotionBody",
+    "PromotionResponse",
+]

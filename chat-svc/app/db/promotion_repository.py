@@ -40,6 +40,7 @@ from app.domain.authoring import AdminDependencyUnavailable
 from app.services.promotions import (
     PromotionAttempt,
     PromotionCommand,
+    PromotionNotFound,
     PromotionRecord,
     PromotionState,
     VerifyStatus,
@@ -58,6 +59,35 @@ class SqlPromotionRepository:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
         self._authoring = SqlAuthoringRepository(engine)
+
+    async def replay_promotion(
+        self,
+        *,
+        command: PromotionCommand,
+        actor: AdminPrincipal,
+        idempotency_key: str,
+        request_hash: str,
+    ) -> PromotionRecord | None:
+        """Authenticate the principal, then replay before mutable authorization gates."""
+
+        async with self.engine.begin() as connection:
+            await self._authenticate_actor(connection, actor.actor_id)
+            existing = (
+                (
+                    await connection.execute(
+                        sa.select(idempotency_records).where(
+                            idempotency_records.c.actor_id == actor.actor_id,
+                            idempotency_records.c.operation == _OPERATION,
+                            idempotency_records.c.idempotency_key == idempotency_key,
+                        )
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if existing is None:
+                return None
+            return _promotion_or_error(self._resolved_idempotency_response(existing, request_hash))
 
     async def resolve_promotion(
         self,
@@ -293,7 +323,7 @@ class SqlPromotionRepository:
         error: AdminApiError,
         *,
         now: datetime,
-    ) -> None:
+    ) -> PromotionRecord:
         state = (
             PromotionState.CONFLICT
             if error.code in {"CONTENT_RELEASE_HEAD_CONFLICT", "CONTENT_IMMUTABLE_VERSION_CONFLICT"}
@@ -312,7 +342,7 @@ class SqlPromotionRepository:
                 current = await self._locked_promotion(connection, attempt.promotion.id)
                 if current["state"] == PromotionState.PENDING.value:
                     raise AdminDependencyUnavailable()
-                return
+                return PromotionRecord.from_record(current)
             await self._complete_idempotency(
                 connection,
                 attempt.idempotency_id,
@@ -332,6 +362,8 @@ class SqlPromotionRepository:
                 {"errorCode": error.code, "state": state.value},
                 now,
             )
+            current = await self._locked_promotion(connection, attempt.promotion.id)
+            return PromotionRecord.from_record(current)
 
     async def get_promotion(self, promotion_id: str) -> PromotionRecord | None:
         async with self.engine.connect() as connection:
@@ -347,6 +379,73 @@ class SqlPromotionRepository:
                 .first()
             )
             return None if row is None else PromotionRecord.from_record(row)
+
+    async def prepare_reconciliation(
+        self,
+        promotion_id: str,
+        actor: AdminPrincipal,
+    ) -> PromotionAttempt | PromotionRecord:
+        """Load recovery identity from the PENDING row, never from the mutable draft."""
+
+        async with self.engine.begin() as connection:
+            current = await self._locked_promotion(connection, promotion_id, not_found=True)
+            await self._authorize_actor(connection, actor.actor_id, current["environment"])
+            record = PromotionRecord.from_record(current)
+            if record.state is not PromotionState.PENDING:
+                return record
+            if record.authoring_revision_id is None or record.planned_manifest_hash is None:
+                raise AdminDependencyUnavailable()
+
+            revision_row = await self._locked_revision(connection, record.authoring_revision_id)
+            revision = await self._authoring._revision_from_row(connection, revision_row)
+            self._validate_revision(revision_row, revision, record.closure_digest)
+
+            correlation_rows = (
+                await connection.execute(
+                    sa.select(audit_events.c.idempotency_key)
+                    .where(
+                        audit_events.c.action == "PROMOTION_PENDING",
+                        audit_events.c.target_type == "PROMOTION",
+                        audit_events.c.target_id == promotion_id,
+                    )
+                    .order_by(audit_events.c.created_at, audit_events.c.id)
+                    .limit(2)
+                    .with_for_update()
+                )
+            ).all()
+            if len(correlation_rows) != 1 or correlation_rows[0].idempotency_key is None:
+                raise AdminDependencyUnavailable()
+            idempotency = (
+                (
+                    await connection.execute(
+                        sa.select(idempotency_records)
+                        .where(
+                            idempotency_records.c.actor_id == record.actor_id,
+                            idempotency_records.c.operation == _OPERATION,
+                            idempotency_records.c.idempotency_key
+                            == correlation_rows[0].idempotency_key,
+                        )
+                        .with_for_update()
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if idempotency is None or idempotency["state"] != "IN_PROGRESS":
+                raise AdminDependencyUnavailable()
+            return PromotionAttempt(record, revision, idempotency["id"])
+
+    @staticmethod
+    async def _authenticate_actor(connection: AsyncConnection, actor_id: str) -> None:
+        status = (
+            await connection.execute(
+                sa.select(principals.c.status)
+                .where(principals.c.actor_id == actor_id)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if status != "ACTIVE":
+            raise admin_forbidden()
 
     @staticmethod
     async def _authorize_actor(
@@ -605,7 +704,10 @@ class SqlPromotionRepository:
 
     @staticmethod
     async def _locked_promotion(
-        connection: AsyncConnection, promotion_id: str
+        connection: AsyncConnection,
+        promotion_id: str,
+        *,
+        not_found: bool = False,
     ) -> Mapping[str, Any]:
         row = (
             (
@@ -619,6 +721,8 @@ class SqlPromotionRepository:
             .first()
         )
         if row is None:
+            if not_found:
+                raise PromotionNotFound()
             raise AdminDependencyUnavailable()
         return row
 
