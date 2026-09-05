@@ -282,3 +282,76 @@ Complete.
 
 There is no remaining Fix Round 2 implementation or resource-cleanup blocker. The only known
 failures are the explicitly sequenced Task 11 contracts above.
+
+## Fix Round 3 — Cross-database repair boundary and public-object ownership
+
+### Status and commits
+
+Complete.
+
+- `relationship-quest-chat`: `fe2d3004a594d460f17a28edae3bb91013c0ea16` —
+  `fix: scope database ownership validation`
+- `backoffice`: no application or deployment code changed; this report section is included in a
+  report-only follow-up commit.
+
+### Corrections
+
+- The local role bootstrap now verifies, before creating or altering a role or changing any
+  ownership, that it is running in the intended `rqc` database as the local `rqc` cluster owner.
+  It inspects shared owner dependencies for all three application roles and refuses to run if one
+  owns another database, a tablespace, or any other out-of-scope shared object. This makes the
+  subsequent `REASSIGN OWNED` safe for current-database repair without silently transferring an
+  external database while leaving its internal objects behind.
+- Current-database contamination remains repairable: after the shared-object preflight passes,
+  local bootstrap still restores the `rqc` database, application schemas, tables, sequences,
+  routines, and types to `rqc`, hardens role attributes, and removes direct and delegated
+  memberships.
+- Production ownership validation still requires exact migration-owner ownership throughout
+  `admin`, `content`, and `runtime`. The `public` schema itself must remain migration-owned or use
+  PostgreSQL's equivalent `pg_database_owner`; unrelated extension/vendor-owned objects inside
+  `public` are now allowed and left owned by that role. The generic `pg_shdepend` check remains in
+  force, so any `rqc_admin`, `rqc_content`, or `rqc_runtime` ownership in `public` or elsewhere in
+  the current database still fails before the first ACL mutation.
+- No DSN, TEMP, readiness, runtime topology, or Task 11 helper-relocation code was changed in this
+  round.
+
+### RED evidence
+
+- The local guard contract failed `1/1` because there was no pre-mutation shared-owner check.
+- A fresh Compose cluster reproduced the cross-database blast: `otherdb` and its table initially
+  belonged to `rqc_runtime`; the old bootstrap changed `otherdb` to `rqc` while the table remained
+  `rqc_runtime`. The probe's preservation assertion therefore failed.
+- A real disposable-PostgreSQL integration test created `public.vendor_ownership_probe`, assigned
+  it to a non-application vendor role, and expected normal grant convergence. The old production
+  preflight instead raised `AdminGrantError`, establishing the public-schema false positive.
+
+### PostgreSQL and Compose evidence
+
+- The corrected cross-database probe deliberately combined `otherdb` ownership and an internal
+  runtime-owned table with contaminated current `rqc` database/schema/table/identity-sequence
+  ownership, `CREATEDB`, `ADMIN OPTION`, and a downstream membership. Bootstrap exited `3` with
+  its bounded safe-bootstrap error. Both external owners and every deliberately contaminated
+  current state remained unchanged, proving the guard preceded all mutations.
+- After removing only the out-of-scope database, rerunning the same mounted SQL restored all
+  current owners to `rqc`, removed `CREATEDB` and both membership edges, and passed production
+  grant convergence. Runtime Content update remained denied while Content read and Runtime DML
+  remained available.
+- The live ownership test now proves that a vendor-owned public table permits convergence and
+  remains vendor-owned, while runtime ownership of a public table, the Content schema, a Content
+  table, or a Content sequence is rejected before a sentinel ACL can change.
+- Fresh relationship PostgreSQL gate: created `rqc_test_26b94824f1df`, migrated, published,
+  verified, ran `300 passed, 2874 deselected in 71.34s`, and removed the database. Every Fix Round
+  3 container, database, volume, and network was removed.
+
+### Final verification
+
+- Relationship focused grant/canary/Compose suite: `153 passed, 1 skipped in 0.72s`; the skipped
+  live test passed separately in the full PostgreSQL gate.
+- Relationship broad non-PostgreSQL run: `2858 passed, 300 deselected, 16 failed in 71.52s`.
+  Every failure remains in the exact Task 11 ledger: 12 removed runtime-Admin topology assertions
+  and four stale documentation assertions.
+- Ruff lint and changed-file format checks passed; `compileall`, local Compose rendering,
+  `git diff --check`, and disposable-resource cleanup passed.
+
+There is no remaining Fix Round 3 implementation or cleanup blocker. The only known failures are
+the explicitly sequenced Task 11 contracts.
