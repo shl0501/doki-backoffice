@@ -23,7 +23,13 @@ from app.domain.admin import (
 )
 from app.services.reviews import ReviewService, active_evidence_digest
 from app.services.revisions import ChangeScope, ChangeType
-from app.services.validation import EvidenceRequirement, ValidationReport, required_evidence
+from app.services.validation import (
+    EvidenceArtifactError,
+    EvidenceRequirement,
+    ValidationReport,
+    required_evidence,
+    validate_evidence_artifact,
+)
 
 CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
 CHAPTER_UIDS = tuple(
@@ -200,6 +206,56 @@ def test_initial_requirements_preserve_two_journey_slots_and_each_free_chat_back
     }
     assert {item.identity for item in journeys} == {"journey-1", "journey-2"}
     assert backgrounds == {(CHAPTER_UIDS[3], "CAFE"), (CHAPTER_UIDS[3], "PARK")}
+
+
+def test_canonical_evidence_excerpts_are_accepted_in_their_declared_transcript_scopes():
+    journey = evidence("journey", "FULL_JOURNEY", "run-1")
+    free_chat = evidence(
+        "free-chat",
+        "FREE_CHAT_BACKGROUND",
+        "run-2",
+        target=CHAPTER_UIDS[3],
+        background="CAFE",
+    )
+
+    assert validate_evidence_artifact(journey, report()).background is None
+    assert validate_evidence_artifact(free_chat, report()).background == "CAFE"
+
+
+def test_full_journey_rejects_checks_citing_a_different_chapter_transcript():
+    sample = evidence("journey", "FULL_JOURNEY", "run-1")
+    content = json.loads(json.dumps(sample.content))
+    for check in content["checks"]:
+        if check["chapterUid"] in {str(CHAPTER_UIDS[1]), str(CHAPTER_UIDS[2])}:
+            check["evidence"] = ["대화-1"]
+    invalid = replace(sample, content=content, content_sha256=canonical_digest(content))
+
+    with pytest.raises(EvidenceArtifactError, match="checks.evidence"):
+        validate_evidence_artifact(invalid, report())
+
+
+def test_free_chat_rejects_check_excerpt_from_a_different_background_scope():
+    sample = evidence(
+        "free-chat",
+        "FREE_CHAT_BACKGROUND",
+        "run-1",
+        target=CHAPTER_UIDS[3],
+        background="CAFE",
+    )
+    content = json.loads(json.dumps(sample.content))
+    content["checks"].append(
+        {
+            "id": "SAFETY_STYLE",
+            "chapterUid": str(CHAPTER_UIDS[3]),
+            "background": "PARK",
+            "passed": True,
+            "evidence": ["자유 대화"],
+        }
+    )
+    invalid = replace(sample, content=content, content_sha256=canonical_digest(content))
+
+    with pytest.raises(EvidenceArtifactError, match="checks.evidence"):
+        validate_evidence_artifact(invalid, report())
 
 
 def test_one_full_journey_run_cannot_satisfy_both_required_scenarios():

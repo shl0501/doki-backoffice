@@ -14,6 +14,7 @@ from app.domain.authoring import (
     DocumentKey,
     PlatformLedgerMismatch,
 )
+from app.services.canonical_content import CanonicalContentError, validate_prompt_frame
 from app.services.revisions import (
     AuthoringRevision,
     ChangeScope,
@@ -137,6 +138,58 @@ def prompt_frame_body() -> dict:
             "defaultActivityDisplayName": "산책",
         },
     }
+
+
+def prompt_frame_v2_body(*, speech_level_blocks: bool = False) -> dict:
+    frame = json.loads(json.dumps(prompt_frame_body()))
+    frame["schemaVersion"] = "prompt-frame-v2"
+    frame["promptFrameRevision"] = "split-frame-r5-v12"
+    frame["writer"]["openingTurnBlock"] = "{character_name}의 첫 말을 쓴다"
+    character_context = {
+        "personaHeader": "이름={display_name}",
+        "personaSections": {
+            name: "{items}"
+            for name in (
+                "canonFacts",
+                "canonTimeline",
+                "canonCompetencies",
+                "canonLimitations",
+                "corePsycheNeeds",
+                "corePsycheFears",
+                "corePsycheSelfStories",
+                "corePsycheValues",
+                "corePsycheBlindSpots",
+                "corePsycheNonNegotiables",
+                "baseExpressionVoice",
+                "baseExpressionPatterns",
+                "lifeRoutines",
+                "lifeResponsibilities",
+                "lifeSocialTies",
+                "lifeInterests",
+                "lifeConversationMaterial",
+            )
+        },
+        "relationshipProfile": "profile={profile_id}; speech={speech_level}",
+        "chapterStartRelationship": "stage={relationship_stage}",
+        "enabledBehaviorLoops": "loops={loops}",
+        "behaviorLoop": "loop={id}",
+        "behaviorLoopAdjustments": "adjustments={adjustments}",
+        "currentScene": "chapter={chapter_id}; scene={scene_key}",
+        "meetingContext": "context={meeting_context}; fact={meeting_fact}",
+        "sceneBoundaries": "rules={rules}",
+        "activityCandidates": "candidates={candidates}",
+        "activityCandidate": "title={title}; canon={canon}",
+    }
+    if speech_level_blocks:
+        character_context["relationshipProfile"] = (
+            "profile={profile_id}; speech={speech_level_block}"
+        )
+        character_context["speechLevelBlocks"] = {
+            name: "{character_name}: {addressee_stance}"
+            for name in ("POLITE_KOREAN", "FLEXIBLE", "CASUAL_KOREAN")
+        }
+    frame["context"]["characterContext"] = character_context
+    return frame
 
 
 def model_config(version: str) -> dict:
@@ -474,6 +527,126 @@ async def test_validate_revision_uses_immutable_documents_and_refreshes_exact_le
     assert repository.saved is not None
     assert repository.saved[1] == "VALIDATED"
     assert repository.saved[2]["closureDigest"] == report.closure_digest
+
+
+@pytest.mark.asyncio
+async def test_validate_revision_accepts_canonical_authored_chapter_opening():
+    docs = list(revision_documents())
+    target = DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+    index = next(i for i, item in enumerate(docs) if item.key == target)
+    body = json.loads(json.dumps(docs[index].body))
+    body["opening"] = {
+        "text": "어… 혹시 오늘 만나기로 한 분 맞죠?",
+        "audioRef": "characters/nari/chapter-1/opening.mp3",
+    }
+    docs[index] = document(target.document_type, target.document_key, body)
+    repository = FakeRepository(revision(documents=tuple(docs)))
+
+    result = await ValidationService(repository, FakeLedgerClient()).validate_revision("revision-1")
+
+    assert result.character_uid == CHARACTER_UID
+    assert repository.saved is not None
+    assert repository.saved[1] == "VALIDATED"
+
+
+@pytest.mark.parametrize(
+    ("opening", "field"),
+    [
+        ({"text": "", "audioRef": None}, "text"),
+        ({"text": "안녕하세요", "audioRef": "https://cdn.example/opening.mp3"}, "audioRef"),
+        ({"text": "안녕하세요", "audioRef": "../opening.mp3"}, "audioRef"),
+        ({"text": "안녕하세요", "audioRef": None, "extra": True}, "fields"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_validate_revision_rejects_invalid_canonical_authored_opening(
+    opening: dict, field: str
+):
+    docs = list(revision_documents())
+    target = DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+    index = next(i for i, item in enumerate(docs) if item.key == target)
+    body = json.loads(json.dumps(docs[index].body))
+    body["opening"] = opening
+    docs[index] = document(target.document_type, target.document_key, body)
+    repository = FakeRepository(revision(documents=tuple(docs)))
+
+    with pytest.raises(Exception) as exc_info:
+        await ValidationService(repository, FakeLedgerClient()).validate_revision("revision-1")
+
+    assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"
+    assert repository.saved is not None
+    assert any(field in finding["field"] for finding in repository.saved[2]["findings"])
+
+
+def test_prompt_frame_accepts_canonical_split_frame_r5_v12_character_context():
+    assert validate_prompt_frame(prompt_frame_v2_body(speech_level_blocks=True)) == (
+        "split-frame-r5-v12"
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid_template"),
+    [
+        ("relationshipProfile", "non-empty text with {speech_level}"),
+        ("chapterStartRelationship", "non-empty text"),
+        ("enabledBehaviorLoops", "non-empty text"),
+        ("behaviorLoop", "non-empty text"),
+        ("behaviorLoopAdjustments", "non-empty text"),
+        ("currentScene", "chapter={chapter_id}"),
+        ("meetingContext", "context={meeting_context}"),
+        ("sceneBoundaries", "non-empty text"),
+        ("activityCandidates", "non-empty text"),
+        ("activityCandidate", "title={title}"),
+    ],
+)
+def test_prompt_frame_rejects_missing_character_context_placeholders(
+    field: str, invalid_template: str
+):
+    frame = prompt_frame_v2_body()
+    frame["context"]["characterContext"][field] = invalid_template
+
+    with pytest.raises(CanonicalContentError):
+        validate_prompt_frame(frame)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "relationshipProfile",
+        "chapterStartRelationship",
+        "enabledBehaviorLoops",
+        "behaviorLoop",
+        "behaviorLoopAdjustments",
+        "currentScene",
+        "meetingContext",
+        "sceneBoundaries",
+        "activityCandidates",
+        "activityCandidate",
+    ],
+)
+def test_prompt_frame_rejects_unknown_character_context_placeholders(field: str):
+    frame = prompt_frame_v2_body()
+    frame["context"]["characterContext"][field] += " {unknown}"
+
+    with pytest.raises(CanonicalContentError):
+        validate_prompt_frame(frame)
+
+
+@pytest.mark.parametrize(
+    ("speech_level_blocks", "profile_template"),
+    [
+        (False, "profile={profile_id}; speech={speech_level_block}"),
+        (True, "profile={profile_id}; speech={speech_level}"),
+    ],
+)
+def test_prompt_frame_relationship_profile_speech_placeholder_matches_frame_shape(
+    speech_level_blocks: bool, profile_template: str
+):
+    frame = prompt_frame_v2_body(speech_level_blocks=speech_level_blocks)
+    frame["context"]["characterContext"]["relationshipProfile"] = profile_template
+
+    with pytest.raises(CanonicalContentError):
+        validate_prompt_frame(frame)
 
 
 @pytest.mark.asyncio

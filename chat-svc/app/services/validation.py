@@ -840,7 +840,7 @@ def validate_evidence_artifact(
     if not isinstance(transcript, list) or not transcript:
         raise EvidenceArtifactError("transcript")
     transcript_scopes: list[tuple[uuid.UUID, str | None]] = []
-    assistant_texts: set[str] = set()
+    assistant_texts_by_scope: dict[tuple[uuid.UUID, str | None], set[str]] = {}
     known_uids = (
         set(report.progression_chapter_uids + report.free_chat_chapter_uids)
         if report is not None
@@ -861,6 +861,10 @@ def validate_evidence_artifact(
             not isinstance(segment_background, str) or not segment_background
         ):
             raise EvidenceArtifactError("transcript.background")
+        segment_scope = (segment_uid, segment_background)
+        if segment_scope in assistant_texts_by_scope:
+            raise EvidenceArtifactError("transcript.scope")
+        assistant_texts: set[str] = set()
         messages = segment.get("messages")
         if not isinstance(messages, list) or len(messages) < 2:
             raise EvidenceArtifactError("transcript.messages")
@@ -877,7 +881,10 @@ def validate_evidence_artifact(
                 assistant_texts.add(text)
         if roles != {"USER", "ASSISTANT"}:
             raise EvidenceArtifactError("transcript.messages")
-        transcript_scopes.append((segment_uid, segment_background))
+        assistant_texts_by_scope[segment_scope] = assistant_texts
+        transcript_scopes.append(segment_scope)
+
+    global_assistant_texts = set().union(*assistant_texts_by_scope.values())
 
     checks = content.get("checks")
     if not isinstance(checks, list) or not checks:
@@ -901,12 +908,23 @@ def validate_evidence_artifact(
             not isinstance(check_background, str) or not check_background
         ):
             raise EvidenceArtifactError("checks.background")
+        if check_uid is None:
+            if check_background is not None:
+                raise EvidenceArtifactError("checks.evidence")
+            scoped_assistant_texts = global_assistant_texts
+        else:
+            scoped_assistant_texts = assistant_texts_by_scope.get((check_uid, check_background))
+            if scoped_assistant_texts is None:
+                raise EvidenceArtifactError("checks.evidence")
         excerpts = check.get("evidence")
         if (
             check.get("passed") is not True
             or not isinstance(excerpts, list)
             or not excerpts
-            or any(not isinstance(value, str) or value not in assistant_texts for value in excerpts)
+            or any(
+                not isinstance(value, str) or value not in scoped_assistant_texts
+                for value in excerpts
+            )
         ):
             raise EvidenceArtifactError("checks.evidence")
         key = (check_id, check_uid, check_background)

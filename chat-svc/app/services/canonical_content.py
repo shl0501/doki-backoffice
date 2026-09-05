@@ -85,6 +85,13 @@ def _optional_text(value: object, document: str, field: str) -> str | None:
     return None if value is None else _text(value, document, field)
 
 
+def _media_key(value: str, document: str, field: str) -> None:
+    if value != value.strip() or "://" in value or value.startswith("/") or "\\" in value:
+        _fail(document, field)
+    if any(part in {"", ".", ".."} for part in value.split("/")):
+        _fail(document, field)
+
+
 def _texts(
     value: object,
     document: str,
@@ -290,7 +297,7 @@ def validate_chapter_definition(
     free_chat: bool,
 ) -> tuple[str, str, str, dict[str, str]]:
     document = "CHAPTER_DEFINITION"
-    _exact(
+    _fields(
         body,
         {
             "schemaVersion",
@@ -301,6 +308,7 @@ def validate_chapter_definition(
             "runtime",
             "splitPromptBundleRevision",
         },
+        {"opening"},
         document,
         "fields",
     )
@@ -309,6 +317,13 @@ def validate_chapter_definition(
     if _text(body["chapterRevision"], document, "chapterRevision") != expected_revision:
         _fail(document, "chapterRevision")
     chapter_id = _text(body["chapterId"], document, "chapterId")
+    if "opening" in body:
+        opening = _object(body["opening"], document, "opening")
+        _exact(opening, {"text", "audioRef"}, document, "opening.fields")
+        _text(opening["text"], document, "opening.text")
+        audio_ref = _optional_text(opening["audioRef"], document, "opening.audioRef")
+        if audio_ref is not None:
+            _media_key(audio_ref, document, "opening.audioRef")
     bundle_revision = _text(
         body["splitPromptBundleRevision"], document, "splitPromptBundleRevision"
     )
@@ -973,7 +988,6 @@ def _validate_character_context(value: object) -> None:
             document,
             f"promptFrame.context.characterContext.personaSections.{name}",
         )
-    # Full placeholder tables are enforced for the high-risk identity/loop/scene blocks.
     _template(
         block["personaHeader"],
         {"display_name"},
@@ -981,8 +995,61 @@ def _validate_character_context(value: object) -> None:
         document,
         "promptFrame.context.characterContext.personaHeader",
     )
-    for name in required - {"personaHeader", "personaSections"}:
-        _text(block[name], document, f"promptFrame.context.characterContext.{name}")
+    template_rules = {
+        "relationshipProfile": (
+            {"profile_id"},
+            {
+                "revision",
+                "profile_id",
+                "applies_to_stage",
+                "speech_level",
+                "entry_posture",
+                "disclosure_ceiling",
+                "affection_expression_ceiling",
+                "initiative_policy",
+                "expression_delta",
+                "speech_level_block",
+            },
+        ),
+        "chapterStartRelationship": ({"relationship_stage"}, {"relationship_stage"}),
+        "enabledBehaviorLoops": ({"loops"}, {"loops"}),
+        "behaviorLoop": (
+            {"id"},
+            {
+                "id",
+                "trigger",
+                "activated_need_refs",
+                "activated_fear_refs",
+                "appraisal",
+                "approach_impulse",
+                "defense_impulse",
+                "default_choice",
+                "expression_refs",
+                "short_term_gain",
+                "long_term_cost",
+                "flip_conditions",
+                "repair",
+                "forbidden_shortcut",
+            },
+        ),
+        "behaviorLoopAdjustments": ({"adjustments"}, {"adjustments"}),
+        "currentScene": ({"chapter_id", "scene_key"}, {"chapter_id", "scene_key"}),
+        "meetingContext": (
+            {"meeting_context", "meeting_fact"},
+            {"meeting_context", "meeting_fact"},
+        ),
+        "sceneBoundaries": ({"rules"}, {"rules"}),
+        "activityCandidates": ({"candidates"}, {"candidates"}),
+        "activityCandidate": ({"title", "canon"}, {"title", "canon"}),
+    }
+    for name, (required_names, allowed_names) in template_rules.items():
+        _template(
+            block[name],
+            required_names,
+            allowed_names,
+            document,
+            f"promptFrame.context.characterContext.{name}",
+        )
     if "speechLevelBlocks" in block:
         levels = _object(
             block["speechLevelBlocks"],
@@ -1003,6 +1070,13 @@ def _validate_character_context(value: object) -> None:
                 document,
                 f"promptFrame.context.characterContext.speechLevelBlocks.{name}",
             )
+    profile_names = set(_PLACEHOLDER.findall(block["relationshipProfile"]))
+    if "speechLevelBlocks" in block:
+        required_profile_token, forbidden_profile_token = "speech_level_block", "speech_level"
+    else:
+        required_profile_token, forbidden_profile_token = "speech_level", "speech_level_block"
+    if required_profile_token not in profile_names or forbidden_profile_token in profile_names:
+        _fail(document, "promptFrame.context.characterContext.relationshipProfile")
 
 
 def _template(
