@@ -133,6 +133,34 @@ async def test_get_authoring_ledger_returns_none_for_missing_character(db):
     assert await ledger.get_authoring_ledger(db, character_id=9999) is None
 
 
+async def test_get_authoring_ledger_returns_additional_free_chat_slots_in_order(db):
+    character = await ledger.create_character(
+        db, name="테스트", handle="authoring-ledger-extra-slot"
+    )
+    db.add(
+        CharacterChapter(
+            character_id=character.id,
+            number=5,
+            mode="FREE_CHAT",
+            entry_stage="DATING",
+            turn_limit=None,
+        )
+    )
+    await db.flush()
+
+    result = await ledger.get_authoring_ledger(db, character.id)
+
+    assert result is not None
+    assert [slot.number for slot in result.chapter_slots] == [1, 2, 3, 4, 5]
+    assert [slot.mode for slot in result.chapter_slots] == [
+        "CHAPTER", "CHAPTER", "CHAPTER", "FREE_CHAT", "FREE_CHAT"
+    ]
+    assert [slot.entry_stage for slot in result.chapter_slots] == [
+        "STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING", "DATING"
+    ]
+    assert [slot.turn_limit for slot in result.chapter_slots] == [10, 10, 10, None, None]
+
+
 def _chat_settings(base: str = "http://chat-svc.test", token: str = "test-token"):
     return SimpleNamespace(
         chat_svc_base_url=base,
