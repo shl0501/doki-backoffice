@@ -674,9 +674,10 @@ class SqlPlatformSyncRepository:
             )
         try:
             return await self.prepare_platform_sync(claim)
-        except PlatformSyncFailed as error:
-            await self.fail_platform_sync(claim, error, now=now)
-            raise
+        except Exception:
+            failure = PlatformSyncFailed()
+            await self.fail_platform_sync(claim, failure, now=now)
+            raise failure from None
 
     @_translate_persistence_errors
     async def prepare_platform_sync(

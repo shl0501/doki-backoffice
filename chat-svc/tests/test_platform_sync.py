@@ -47,6 +47,7 @@ from app.db.schema import (
     environment_promotions,
     idempotency_records,
 )
+from app.domain.authoring import AdminDependencyUnavailable, AuthoringDocumentInvalid
 from app.main import create_app
 from app.services.platform_sync import (
     PlatformChapterSyncResult,
@@ -59,6 +60,7 @@ from app.services.platform_sync import (
 )
 from app.services.promotions import PromotionState
 from app.services.reviews import request_fingerprint
+from app.services.revisions import CharacterPackInvalid
 
 CHARACTER_UID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 OTHER_UID = uuid.UUID("22222222-2222-4222-8222-222222222222")
@@ -363,6 +365,62 @@ def _sync_claim_values(
     }
 
 
+async def _assert_durable_failed_sync(pg_sync, key: str, request_id: str) -> None:
+    async with pg_sync.engine.connect() as connection:
+        promotion = (
+            (
+                await connection.execute(
+                    sa.select(environment_promotions).where(
+                        environment_promotions.c.id == PG_PROMOTION_ID
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
+        idempotency = (
+            (
+                await connection.execute(
+                    sa.select(idempotency_records).where(
+                        idempotency_records.c.operation == "SYNC_PLATFORM",
+                        idempotency_records.c.idempotency_key == key,
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
+        audits = (
+            await connection.execute(
+                sa.select(
+                    audit_events.c.action,
+                    audit_events.c.request_id,
+                    audit_events.c.idempotency_key,
+                )
+                .where(audit_events.c.idempotency_key == key)
+                .order_by(audit_events.c.created_at, audit_events.c.id)
+            )
+        ).all()
+    assert promotion["state"] == "PUBLISHED"
+    assert promotion["platform_sync_state"] == "FAILED"
+    assert promotion["platform_sync_error_code"] == "PLATFORM_SYNC_FAILED"
+    assert idempotency["state"] == "COMPLETED"
+    assert idempotency["status_code"] == 503
+    assert idempotency["response_body"] == {
+        "error": {
+            "code": "PLATFORM_SYNC_FAILED",
+            "message": "플랫폼 동기화에 실패했습니다.",
+            "retryable": True,
+            "details": {},
+            "statusCode": 503,
+        }
+    }
+    assert audits == [
+        ("PLATFORM_SYNC_PENDING", request_id, key),
+        ("PLATFORM_SYNC_FAILED", request_id, key),
+    ]
+
+
 @pytest.mark.pg
 @pytest.mark.asyncio
 async def test_sql_platform_sync_claim_uses_pinned_revision_identity_after_draft_change(
@@ -524,6 +582,222 @@ async def test_invalid_pinned_target_durably_fails_and_replays_before_external_c
 
     assert retried.state is PlatformSyncState.SYNCED
     assert client.calls == [42]
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_character_pack_error_after_claim_is_failed_and_same_key_replays_without_prepare(
+    pg_sync,
+) -> None:
+    original_reconstruct = pg_sync.repository._authoring._revision_from_row
+    reconstruction_calls = 0
+
+    async def invalid_pack(_connection, _row):
+        nonlocal reconstruction_calls
+        reconstruction_calls += 1
+        raise CharacterPackInvalid("QUEST")
+
+    pg_sync.repository._authoring._revision_from_row = invalid_pack
+    sequence = iter(range(10))
+    client = SyncClient(PlatformChapterSyncResult(PG_CHARACTER_UID, 4))
+    service = PlatformSyncService(
+        pg_sync.repository,
+        client,
+        clock=lambda: PG_NOW,
+        id_factory=lambda prefix: f"{prefix}-pack-{next(sequence)}",
+    )
+
+    for _ in range(2):
+        with pytest.raises(AdminApiError) as raised:
+            await service.sync_platform(
+                PG_PROMOTION_ID,
+                PG_PROMOTER,
+                "sync-pack-1",
+                request_id="request-pack-1",
+            )
+        assert raised.value.code == "PLATFORM_SYNC_FAILED"
+
+    assert reconstruction_calls == 1
+    assert client.calls == []
+    await _assert_durable_failed_sync(pg_sync, "sync-pack-1", "request-pack-1")
+
+    pg_sync.repository._authoring._revision_from_row = original_reconstruct
+    retried = await service.sync_platform(
+        PG_PROMOTION_ID,
+        PG_PROMOTER,
+        "sync-pack-2",
+        request_id="request-pack-2",
+    )
+
+    assert retried.state is PlatformSyncState.SYNCED
+    assert client.calls == [42]
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "preparation_error",
+    [
+        pytest.param(
+            AuthoringDocumentInvalid("QUEST", "documentKey"),
+            id="validation-admin-error",
+        ),
+        pytest.param(AdminDependencyUnavailable(), id="dependency-error"),
+        pytest.param(
+            sa.exc.OperationalError("SELECT pinned revision", {}, RuntimeError("reset")),
+            id="sqlalchemy-error",
+        ),
+        pytest.param(RuntimeError("internal secret"), id="programming-error"),
+    ],
+)
+async def test_any_ordinary_preparation_error_after_claim_is_safely_failed_then_retryable(
+    pg_sync,
+    preparation_error: Exception,
+) -> None:
+    original_prepare = pg_sync.repository.prepare_platform_sync
+    preparation_calls = 0
+
+    async def fail_once(claim):
+        nonlocal preparation_calls
+        preparation_calls += 1
+        if preparation_calls == 1:
+            raise preparation_error
+        return await original_prepare(claim)
+
+    pg_sync.repository.prepare_platform_sync = fail_once
+    sequence = iter(range(10))
+    client = SyncClient(PlatformChapterSyncResult(PG_CHARACTER_UID, 4))
+    service = PlatformSyncService(
+        pg_sync.repository,
+        client,
+        clock=lambda: PG_NOW,
+        id_factory=lambda prefix: f"{prefix}-prepare-{next(sequence)}",
+    )
+
+    with pytest.raises(AdminApiError) as raised:
+        await service.sync_platform(
+            PG_PROMOTION_ID,
+            PG_PROMOTER,
+            "sync-prepare-1",
+            request_id="request-prepare-1",
+        )
+
+    assert raised.value.code == "PLATFORM_SYNC_FAILED"
+    assert raised.value.details == {}
+    assert client.calls == []
+    await _assert_durable_failed_sync(pg_sync, "sync-prepare-1", "request-prepare-1")
+
+    retried = await service.sync_platform(
+        PG_PROMOTION_ID,
+        PG_PROMOTER,
+        "sync-prepare-2",
+        request_id="request-prepare-2",
+    )
+
+    assert retried.state is PlatformSyncState.SYNCED
+    assert preparation_calls == 2
+    assert client.calls == [42]
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_post_claim_cancellation_is_not_normalized_or_finalized(pg_sync) -> None:
+    async def cancel_prepare(_claim):
+        raise asyncio.CancelledError
+
+    pg_sync.repository.prepare_platform_sync = cancel_prepare
+    client = SyncClient(PlatformChapterSyncResult(PG_CHARACTER_UID, 4))
+    service = PlatformSyncService(
+        pg_sync.repository,
+        client,
+        clock=lambda: PG_NOW,
+        id_factory=lambda prefix: f"{prefix}-cancel",
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.sync_platform(
+            PG_PROMOTION_ID,
+            PG_PROMOTER,
+            "sync-cancel-1",
+            request_id="request-cancel-1",
+        )
+
+    assert client.calls == []
+    async with pg_sync.engine.connect() as connection:
+        promotion = (
+            (
+                await connection.execute(
+                    sa.select(environment_promotions).where(
+                        environment_promotions.c.id == PG_PROMOTION_ID
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
+        idempotency = (
+            (
+                await connection.execute(
+                    sa.select(idempotency_records).where(
+                        idempotency_records.c.idempotency_key == "sync-cancel-1"
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
+        actions = (
+            (
+                await connection.execute(
+                    sa.select(audit_events.c.action).where(
+                        audit_events.c.idempotency_key == "sync-cancel-1"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert promotion["platform_sync_state"] == "PENDING"
+    assert idempotency["state"] == "IN_PROGRESS"
+    assert actions == ["PLATFORM_SYNC_PENDING"]
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_unavailable_failure_finalizer_surfaces_safe_dependency_error(pg_sync) -> None:
+    finalizer_calls = 0
+
+    async def fail_prepare(_claim):
+        raise RuntimeError("preparation detail must not escape")
+
+    async def unavailable_finalizer(_claim, error, *, now):
+        nonlocal finalizer_calls
+        finalizer_calls += 1
+        assert error.code == "PLATFORM_SYNC_FAILED"
+        assert now == PG_NOW
+        raise AdminDependencyUnavailable()
+
+    pg_sync.repository.prepare_platform_sync = fail_prepare
+    pg_sync.repository.fail_platform_sync = unavailable_finalizer
+    client = SyncClient(PlatformChapterSyncResult(PG_CHARACTER_UID, 4))
+    service = PlatformSyncService(
+        pg_sync.repository,
+        client,
+        clock=lambda: PG_NOW,
+        id_factory=lambda prefix: f"{prefix}-finalizer-down",
+    )
+
+    with pytest.raises(AdminApiError) as raised:
+        await service.sync_platform(
+            PG_PROMOTION_ID,
+            PG_PROMOTER,
+            "sync-finalizer-down-1",
+            request_id="request-finalizer-down-1",
+        )
+
+    assert raised.value.code == "ADMIN_DEPENDENCY_UNAVAILABLE"
+    assert finalizer_calls == 1
+    assert client.calls == []
 
 
 @pytest.mark.pg
