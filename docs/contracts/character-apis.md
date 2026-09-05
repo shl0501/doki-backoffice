@@ -24,9 +24,25 @@ Content-Type: application/json
 {"role":"AUTHOR","reason":"authoring duty"}
 ```
 
-모든 mutation은 명시된 `Idempotency-Key`와 선택적 `X-Request-Id`를 사용한다. unknown JSON
-field는 거부한다. 에러는 `{code,message,retryable,details}`이며 SQL/credential/raw prompt를
-노출하지 않는다.
+mutation header는 operation별 OpenAPI 계약을 따른다. unknown JSON field는 거부한다. 에러 body는
+`{"error":{"code":"...","message":"...","retryable":false,"details":{}}}` 형태이며
+SQL/credential/raw prompt를 노출하지 않는다.
+
+| operation | `Idempotency-Key` / concurrency 계약 |
+| --- | --- |
+| project 생성 | header 없음, CAS 없음 |
+| document PUT/DELETE, bundle PUT | header 없음, body의 `expectedWorkspaceVersion CAS` |
+| revision 생성 | header 없음, CAS 없음. revision 재시도는 idempotent하지 않다 |
+| Draft 생성/validate/evidence 생성·삭제/submit/approve/reject | 필수, 선택적 `X-Request-Id` |
+| promotion 생성, platform-sync | 필수, 선택적 `X-Request-Id` |
+| promotion reconcile | reconcile에는 `Idempotency-Key`가 없다. 저장된 pinned state만 조정한다 |
+| principal role/status mutation | 필수, 선택적 `X-Request-Id` |
+| GET | mutation header 없음 |
+
+authoring project/document/bundle/revision route는 보내진 `Idempotency-Key`를 처리하지 않는다.
+특히 revision 생성 응답을 잃었으면 같은 POST를 맹목적으로 재시도하지 말고 project와 revision 조회/diff로
+결과를 확인한다. CAS가 있는 workspace mutation은 최신 `workspaceVersion`을 다시 읽어 의도한 변경을
+재적용한다.
 
 ## Workspace와 revision
 

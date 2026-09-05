@@ -1,12 +1,20 @@
 """Operational documentation contract for the chat authoring control plane."""
 
+import importlib
+import tomllib
 from pathlib import Path
+
+from uvicorn.importer import import_from_string
+
+from app.config import Settings
+from app.main import create_app
 
 SERVICE = Path(__file__).resolve().parents[1]
 REPO = SERVICE.parent
 ONBOARDING = REPO / "docs/runbooks/character-onboarding.md"
 API_CONTRACT = REPO / "docs/contracts/character-apis.md"
 RELEASE_RUNBOOK = SERVICE / "docs/release-runbook.md"
+PYPROJECT = SERVICE / "pyproject.toml"
 
 
 def test_onboarding_uses_quest_v4_and_backoffice_api() -> None:
@@ -83,5 +91,117 @@ def test_release_runbook_pins_safe_cutover_recovery_and_rollback() -> None:
         "Content HEAD",
         "UPDATE",
         "RQC_ALLOW_DESTRUCTIVE_TEST_DB=1",
+    ):
+        assert phrase in text
+
+
+def test_release_runbook_uses_executable_settings_driver_and_factory() -> None:
+    """Keep the launch recipe tied to the service's executable configuration."""
+
+    text = RELEASE_RUNBOOK.read_text(encoding="utf-8")
+    required_settings = {
+        "ADMIN_DATABASE_URL",
+        "CONTENT_DATABASE_URL",
+        "CONTENT_ENVIRONMENT",
+        "API_SVC_BASE_URL",
+        "API_SVC_ADMIN_TOKEN",
+        "JWT_SECRET",
+    }
+    assert required_settings <= {name.upper() for name in Settings.model_fields}
+    for variable in required_settings:
+        assert variable in text
+
+    dependencies = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]["dependencies"]
+    assert any(dependency.startswith("asyncpg") for dependency in dependencies)
+    assert not any(dependency.startswith("psycopg") for dependency in dependencies)
+    module = importlib.import_module("app.main")
+    assert callable(module.create_app)
+    assert not hasattr(module, "app")
+    assert import_from_string("app.main:create_app") is module.create_app
+    assert "postgresql+asyncpg://" in text
+    assert "uv run uvicorn app.main:create_app --factory" in text
+    assert "postgresql+psycopg://" not in text
+    assert "app.main:app" not in text
+
+
+def test_api_contract_matches_openapi_idempotency_boundary() -> None:
+    """Derive the mutation-header boundary from generated OpenAPI, not prose alone."""
+
+    settings = Settings(
+        admin_database_url="postgresql+asyncpg://rqc_admin:test@localhost/rqc_test_docs",
+        content_database_url="postgresql+asyncpg://rqc_content:test@localhost/rqc_test_docs",
+        content_environment="staging",
+        api_svc_base_url="http://localhost:8000",
+        api_svc_admin_token="test-token",
+        jwt_secret="test-doc-secret-at-least-32-characters",
+    )
+    openapi = create_app(settings, check_schema_on_startup=False).openapi()
+    paths = openapi["paths"]
+
+    def requires_idempotency(method: str, path: str) -> bool:
+        parameters = paths[path][method.lower()].get("parameters", [])
+        return any(
+            parameter.get("in") == "header"
+            and parameter.get("name") == "Idempotency-Key"
+            and parameter.get("required") is True
+            for parameter in parameters
+        )
+
+    actual_required = {
+        (method.upper(), path)
+        for path, operations in paths.items()
+        for method in operations
+        if method.lower() in {"post", "put", "delete", "patch"}
+        and requires_idempotency(method, path)
+    }
+    assert actual_required == {
+        ("POST", "/admin/v1/drafts"),
+        ("POST", "/admin/v1/drafts/{draft_id}/validate"),
+        ("POST", "/admin/v1/drafts/{draft_id}/submit"),
+        ("POST", "/admin/v1/drafts/{draft_id}/approve"),
+        ("POST", "/admin/v1/drafts/{draft_id}/reject"),
+        ("POST", "/admin/v1/drafts/{draft_id}/evidence"),
+        ("DELETE", "/admin/v1/drafts/{draft_id}/evidence/{evidence_id}"),
+        ("POST", "/admin/v1/environments/{environment}/promotions"),
+        ("POST", "/admin/v1/promotions/{promotion_id}/platform-sync"),
+        ("POST", "/admin/v1/rbac/principals/{actor_id}/roles"),
+        ("DELETE", "/admin/v1/rbac/principals/{actor_id}/roles/{role}"),
+        ("POST", "/admin/v1/rbac/principals/{actor_id}/activate"),
+        ("POST", "/admin/v1/rbac/principals/{actor_id}/deactivate"),
+    }
+    assert not requires_idempotency("POST", "/admin/v1/authoring/projects")
+    assert not requires_idempotency("PUT", "/admin/v1/authoring/projects/{project_id}/bundle")
+    assert not requires_idempotency(
+        "POST", "/admin/v1/authoring/projects/{project_id}/revisions"
+    )
+    assert not requires_idempotency("POST", "/admin/v1/promotions/{promotion_id}/reconcile")
+
+    def required_body_fields(method: str, path: str) -> set[str]:
+        schema = paths[path][method.lower()]["requestBody"]["content"]["application/json"]["schema"]
+        component = schema["$ref"].rsplit("/", 1)[-1]
+        return set(openapi["components"]["schemas"][component].get("required", []))
+
+    for method, path in (
+        (
+            "PUT",
+            "/admin/v1/authoring/projects/{project_id}/documents/{document_type}/{document_key}",
+        ),
+        (
+            "DELETE",
+            "/admin/v1/authoring/projects/{project_id}/documents/{document_type}/{document_key}",
+        ),
+        ("PUT", "/admin/v1/authoring/projects/{project_id}/bundle"),
+    ):
+        assert "expectedWorkspaceVersion" in required_body_fields(method, path)
+    assert "expectedWorkspaceVersion" not in required_body_fields(
+        "POST", "/admin/v1/authoring/projects/{project_id}/revisions"
+    )
+
+    text = API_CONTRACT.read_text(encoding="utf-8")
+    for phrase in (
+        "revision 재시도는 idempotent하지 않다",
+        "expectedWorkspaceVersion CAS",
+        "reconcile에는 `Idempotency-Key`가 없다",
+        '"error":{"code"',
     ):
         assert phrase in text

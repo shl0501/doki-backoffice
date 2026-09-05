@@ -13,9 +13,11 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 import sqlalchemy as sa
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 import scripts.import_git_authoring as import_cli
+from app.config import Settings
 from app.db.publisher import OverlayPublisher
 from app.db.schema import (
     admin_metadata,
@@ -29,8 +31,11 @@ from app.db.schema import (
     content_release_head,
     content_releases,
     principals,
+    role_bindings,
 )
+from app.db.session import DatabaseEngines
 from app.domain.authoring import AuthoringLedger, ChapterSlot, PlatformLedgerMismatch
+from app.main import create_app
 from scripts.import_git_authoring import (
     AdminImportOutcome,
     CanonicalGitCompiler,
@@ -962,6 +967,101 @@ async def test_apply_atomically_imports_only_authoring_rows_and_replays(
             )
         )
     assert after_head == before_head
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_imported_revision_requires_db_author_role_before_authenticated_draft_bridge(
+    tmp_path: Path,
+    pg_engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    """An import author enters review through HTTP only after a durable AUTHOR grant."""
+
+    admin_engine, content_engine = pg_engines
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    expected_head = await _seed_matching_content(content_engine)
+    importer = GitAuthoringImporter(
+        compiler=CanonicalGitCompiler(FIXTURE_MODELS),
+        content_reader=ReadOnlyContentHeadReader(content_engine),
+        admin_importer=SqlAdminImporter(admin_engine),
+        ledger_client=_LedgerClient(),
+    )
+    imported = await importer.import_pack(
+        data_dir,
+        platform_character_id=42,
+        actor="migration-agent",
+        apply=True,
+    )
+    assert imported.revision_id is not None
+
+    token = "test-backoffice-bearer-at-least-32-characters"
+    settings = Settings(
+        admin_database_url="postgresql+asyncpg://rqc_admin:test@localhost/rqc_test_import",
+        content_database_url="postgresql+asyncpg://rqc_content:test@localhost/rqc_test_import",
+        content_environment="staging",
+        api_svc_base_url="http://localhost:8000",
+        api_svc_admin_token="test-platform-admin-token",
+        jwt_secret=token,
+    )
+    app = create_app(settings, check_schema_on_startup=False)
+    app.state.database_engines = DatabaseEngines(admin_engine, content_engine)
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-Admin-Actor-Id": "migration-agent",
+        "Idempotency-Key": "bridge-imported-revision-1",
+    }
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        forbidden = await client.post(
+            "/admin/v1/drafts",
+            headers=headers,
+            json={"authoringRevisionId": imported.revision_id},
+        )
+        assert forbidden.status_code == 403
+        assert forbidden.json() == {
+            "error": {
+                "code": "ADMIN_FORBIDDEN",
+                "message": "이 작업을 수행할 권한이 없습니다.",
+                "retryable": False,
+                "details": {},
+            }
+        }
+
+        async with admin_engine.begin() as connection:
+            await connection.execute(
+                sa.insert(role_bindings).values(
+                    id="role-import-author",
+                    actor_id="migration-agent",
+                    role="AUTHOR",
+                    granted_by="migration-agent",
+                )
+            )
+
+        created = await client.post(
+            "/admin/v1/drafts",
+            headers=headers,
+            json={"authoringRevisionId": imported.revision_id},
+        )
+        assert created.status_code == 201
+        assert created.json()["authoringRevisionId"] == imported.revision_id
+        assert created.json()["state"] == "DRAFT"
+
+    async with admin_engine.connect() as connection:
+        revision_author = await connection.scalar(
+            sa.select(authoring_revisions.c.created_by).where(
+                authoring_revisions.c.id == imported.revision_id
+            )
+        )
+        draft = (
+            await connection.execute(
+                sa.select(content_drafts.c.created_by, content_drafts.c.authoring_revision_id)
+            )
+        ).one()
+        assert revision_author == "migration-agent"
+        assert draft.created_by == revision_author
+        assert draft.authoring_revision_id == imported.revision_id
+    assert await OverlayPublisher(content_engine).current_head() == expected_head.release_id
 
 
 @pytest.mark.pg

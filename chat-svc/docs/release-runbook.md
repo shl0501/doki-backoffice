@@ -3,11 +3,27 @@
 이 런북은 backoffice를 유일한 HTTP mutation control plane으로 전환한다. 운영 RDS, credential,
 activation은 별도 승인 없이 건드리지 않는다.
 
+## Backoffice 실행 계약
+
+backoffice `chat-svc`는 asyncpg URL 두 개로 같은 database에 접속하되 application role은 분리한다.
+아래 여섯 setting은 모두 필요하다. `JWT_SECRET`은 trusted internal bearer이고
+`API_SVC_ADMIN_TOKEN`은 platform Admin service credential이다. 서로 대체하지 않는다.
+
+```bash
+export ADMIN_DATABASE_URL='postgresql+asyncpg://rqc_admin:<password>@127.0.0.1:<port>/<database>'
+export CONTENT_DATABASE_URL='postgresql+asyncpg://rqc_content:<password>@127.0.0.1:<port>/<database>'
+export CONTENT_ENVIRONMENT=staging
+export API_SVC_BASE_URL='http://127.0.0.1:8000'
+export API_SVC_ADMIN_TOKEN='<platform-admin-service-token>'
+export JWT_SECRET='<backoffice-trusted-bearer-at-least-32-characters>'
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8081
+```
+
 ## Cutover 순서
 
 1. **migration** — 별도 migration owner로 Alembic upgrade.
 2. **schema fence** — chat/backoffice 모두 `0004_authoring_workspace` 확인.
-3. **git import dry-run** — 명시적 checkout, platform ID, ACTIVE actor로 read-only Content 검증.
+3. **git import dry-run** — 명시적 checkout, platform ID, ACTIVE+AUTHOR actor로 read-only Content 검증.
 4. **git import apply** — 동일 입력으로 Admin project/workspace/initial revision만 atomic 생성.
 5. **disposable PostgreSQL** — `rqc_test_*` local DB에서 initial, Persona-only, chapter-only,
    FREE_CHAT addition 네 시나리오.
@@ -17,6 +33,13 @@ activation은 별도 승인 없이 건드리지 않는다.
 9. **old surface** — 성공 후 구 route/job/secret/mount 제거.
 
 ```bash
+# OWNER가 import 전에 chosen actor를 ACTIVE로 확인하고 AUTHOR를 부여한다.
+curl -fsS -X POST "$BACKOFFICE_ORIGIN/admin/v1/rbac/principals/migration-agent/roles" \
+  -H "Authorization: Bearer $JWT_SECRET" \
+  -H "X-Admin-Actor-Id: $OWNER_ACTOR" \
+  -H 'Idempotency-Key: grant-import-author-1' -H 'Content-Type: application/json' \
+  --data '{"role":"AUTHOR","reason":"legacy import revision owner"}'
+
 uv run python -m scripts.import_git_authoring \
   --data-dir /approved/relationship-quest-chat/data \
   --platform-character-id 42 --actor migration-agent --dry-run
@@ -27,9 +50,19 @@ uv run python -m scripts.import_git_authoring \
 RQC_TEST_DATABASE_URL="$RQC_TEST_DATABASE_URL" \
 RQC_ALLOW_DESTRUCTIVE_TEST_DB=1 \
 uv run pytest -m pg tests/test_release_rehearsal_pg.py -q
+
+# import 결과의 revisionId를 같은 migration-agent가 명시적으로 Draft로 연결한다.
+curl -fsS -X POST "$BACKOFFICE_ORIGIN/admin/v1/drafts" \
+  -H "Authorization: Bearer $JWT_SECRET" \
+  -H 'X-Admin-Actor-Id: migration-agent' \
+  -H 'Idempotency-Key: bridge-imported-revision-1' -H 'Content-Type: application/json' \
+  --data '{"authoringRevisionId":"revision-from-import-output"}'
 ```
 
 Importer apply는 Content advisory lock 아래 `READ ONLY` 검증을 유지하며 Admin만 쓴다.
+import 자체는 AUTHOR를 검사하거나 Draft를 자동 생성/승인하지 않는다. 그러나 immutable revision의
+`created_by`는 `--actor` 그대로이므로 apply 전에 chosen import actor가 ACTIVE+AUTHOR인지 확인하고,
+bridge에서도 반드시 같은 actor를 사용한다. 그렇지 않으면 authenticated Draft 요청은 403이다.
 `CONTENT_ENVIRONMENT`는 promotion path와 같아야 한다. 두 DB URL은 같은 database의 exact
 `rqc_admin`/`rqc_content` role이며 TLS allowlist는 `ssl=require|verify-ca|verify-full`이다.
 

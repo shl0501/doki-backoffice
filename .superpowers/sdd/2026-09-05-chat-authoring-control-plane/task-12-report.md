@@ -293,3 +293,143 @@ reruns and `git diff --check` passed in both repositories.
 
 None within Task 12 scope. The external/operator evidence listed above remains intentionally unproven,
 not silently treated as PASS.
+
+## Review fix round 1 (2026-09-06)
+
+Independent review found three documentation/test gaps. This round corrected the executable
+backoffice wiring, the import-actor role handoff, and the per-operation idempotency contract without
+changing the production API or importer behavior.
+
+### Changes
+
+- Current chat deployment/runbook pages now use the six required backoffice settings:
+  `ADMIN_DATABASE_URL`, `CONTENT_DATABASE_URL`, `CONTENT_ENVIRONMENT`, `API_SVC_BASE_URL`,
+  `API_SVC_ADMIN_TOKEN`, and `JWT_SECRET`. Both database URLs use `postgresql+asyncpg`; the executable
+  Uvicorn target is `app.main:create_app --factory`. The separate `RQC_*` canary-reset interface remains
+  explicitly scoped to the repository script and was not conflated with backoffice Settings.
+- The release runbook grants `AUTHOR` to the chosen ACTIVE import actor before apply and uses that exact
+  actor for `POST /admin/v1/drafts`. It states that import remains Admin-only and creates neither Draft
+  nor approval.
+- The API contract now records the exact OpenAPI boundary: authoring project creation and revision have
+  neither idempotency nor CAS; document/bundle mutations use `expectedWorkspaceVersion` CAS; revision
+  retry is not idempotent; Draft/review, promotion/platform-sync, and RBAC/status mutations require the
+  header; promotion reconcile does not. The error envelope is the actual nested
+  `{error:{code,message,retryable,details}}` shape.
+- The onboarding bundle curl now contains parseable JSON and labels the minimal wire example before
+  requiring the complete approved document set for revision creation.
+- Tests now inspect `Settings.model_fields`, installed `pyproject.toml` dependencies, the importable
+  Uvicorn factory, generated OpenAPI headers/body requirements, and JSON parsing rather than only
+  searching phrases.
+- A disposable-PostgreSQL test imports a real immutable revision, proves authenticated HTTP Draft
+  creation is rejected while the DB-loaded principal lacks `AUTHOR`, grants the role durably, then
+  proves 201 creation by the same revision author. It verifies revision/Draft attribution equality and
+  an unchanged Content head.
+
+### RED evidence
+
+```bash
+cd backoffice/chat-svc
+uv run pytest tests/test_docs_contract.py -q
+```
+
+```text
+2 failed, 4 passed in 0.32s
+```
+
+Failures identified the absent six-setting asyncpg/factory recipe and the stale blanket mutation
+idempotency/error-envelope description.
+
+```bash
+cd relationship-quest-chat
+uv run pytest tests/test_chat_svc_contract_docs.py -q
+```
+
+```text
+2 failed, 70 passed in 2.54s
+```
+
+Failures identified missing canonical backoffice settings and the invalid `documents:[...]` JSON.
+
+### GREEN evidence
+
+```bash
+cd backoffice/chat-svc
+uv run pytest tests/test_docs_contract.py -q
+```
+
+```text
+6 passed in 0.29s
+```
+
+```bash
+cd relationship-quest-chat
+uv run pytest tests/test_chat_svc_contract_docs.py -q
+```
+
+```text
+72 passed in 2.40s
+```
+
+The isolated PG target was created and removed with only this round's unique name:
+
+```bash
+docker run --name rqc-task12-r1-b72c \
+  -e POSTGRES_PASSWORD=task12-local-only \
+  -e POSTGRES_DB=rqc_test_task12r1b72c \
+  -p 127.0.0.1:55479:5432 -d postgres:16
+RQC_TEST_DATABASE_URL='postgresql+asyncpg://postgres:task12-local-only@127.0.0.1:55479/rqc_test_task12r1b72c' \
+RQC_ALLOW_DESTRUCTIVE_TEST_DB=1 \
+uv run pytest -q -m pg tests/test_draft_bridge_pg.py tests/test_import_git_authoring.py \
+  -k 'draft_bridge or imported_revision_requires_db_author_role_before_authenticated_draft_bridge'
+docker rm -f rqc-task12-r1-b72c
+docker ps -a --filter name=rqc-task12-r1-b72c --format '{{.Names}}'
+```
+
+```text
+3 passed, 31 deselected in 0.64s
+rqc-task12-r1-b72c
+<no filtered containers remain>
+```
+
+Focused non-PG auth/import/API/docs coverage and lint:
+
+```bash
+cd backoffice/chat-svc
+uv run pytest -q -m 'not pg' tests/test_docs_contract.py tests/test_import_git_authoring.py \
+  tests/test_health.py tests/test_review_api.py
+uv run ruff check tests/test_docs_contract.py tests/test_import_git_authoring.py
+```
+
+```text
+76 passed, 8 deselected in 0.54s
+All checks passed!
+```
+
+```bash
+cd relationship-quest-chat
+uv run pytest tests/test_chat_svc_contract_docs.py -q
+uv run ruff check tests/test_chat_svc_contract_docs.py
+```
+
+```text
+72 passed in 1.77s
+All checks passed!
+```
+
+The eight non-PG deselections are the explicitly excluded PG cases in the selected files; the changed
+PG path ran separately above with zero skips. Per the review-fix instruction, the already-green full
+suites were not rerun unnecessarily. No live service, provider credential, RDS, existing `dokilabs-*`
+project, activation, push, or merge was used.
+
+### Self-review, gaps, and concerns
+
+- The new integration test goes through FastAPI authentication and queries the durable principal/role
+  tables; it does not inject `AdminPrincipal` into the route.
+- The failed authorization occurs before an idempotency claim; using the same key after the role grant
+  confirms the rejected call left no success claim or Draft debris.
+- Importer semantics remain unchanged: immutable revision author is persisted, Content is read-only,
+  and Draft entry is explicit with no automatic approval.
+- Generated OpenAPI is the source of truth for the complete idempotency-header set and each authoring
+  CAS body assertion, reducing the chance that prose silently drifts again.
+- Managed deployment/auth-gateway and live credential behavior remain intentionally outside this
+  repository-only fix. No new concern was found within the review scope.
