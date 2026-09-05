@@ -170,3 +170,60 @@ Implementation commit: `985472b fix: enforce canonical authoring review gates`
   `IDEMPOTENCY_IN_PROGRESS` record and no revision/draft mutation. Automatic lease recovery for
   abandoned claims would require an idempotency schema/operations policy change and is outside
   Task 6.
+
+## Fix Round 2
+
+Implementation commit: `9e574ad fix: align authoring validation evidence scope`
+
+### Review findings resolved
+
+1. Restored canonical `chapter-definition-v2` parity for the optional authored `opening`. The
+   backoffice now accepts the exact `{text, audioRef}` object, requires non-empty text, permits a
+   null audio reference, and applies the canonical relative media-object-key safety rules to a
+   present audio reference.
+2. Ported the complete canonical required/allowed placeholder table for every character-context
+   template. This includes relationship profile, chapter-start relationship, behavior-loop blocks,
+   scene/meeting blocks, and activity blocks, plus the canonical coupling between
+   `speechLevelBlocks` presence and `{speech_level_block}` versus `{speech_level}`.
+3. Replaced globally pooled assistant excerpts with transcript excerpts indexed by
+   `(chapterUid, background)`. Every chapter-scoped or background-scoped check must now cite an
+   assistant message in that exact segment; global journey checks remain bound to actual assistant
+   text in the artifact. Duplicate transcript scopes are rejected as ambiguous.
+
+Approval transaction and validate-draft idempotency behavior from Fix Round 1 were not changed.
+
+### RED evidence
+
+- Focused parity/provenance regressions:
+
+  `uv run pytest -q tests/test_pack_validation.py -k 'authored_chapter_opening or prompt_frame' tests/test_evidence_gate.py -k 'authored_chapter_opening or prompt_frame or declared_transcript_scopes or different_chapter_transcript or different_background_scope'`
+
+  Result before the fix: `25 failed, 2 passed, 42 deselected in 0.34s`. The backoffice rejected a
+  canonical authored opening; accepted missing/unknown placeholders in all ten previously weak
+  sibling templates and both invalid speech-mode combinations; and accepted chapter-2/chapter-3
+  checks citing chapter-1 text plus a PARK-scoped check citing only the CAFE segment.
+
+### GREEN evidence
+
+- The same focused parity/provenance command passed: `27 passed, 42 deselected in 0.22s`.
+- Focused Task 6 suite:
+
+  `uv run pytest tests/test_pack_validation.py tests/test_evidence_gate.py tests/test_review_api.py -q`
+
+  Result: `80 passed in 0.41s`.
+- Full suite: `uv run pytest -q` -> `170 passed in 0.55s`.
+- Static/format checks: `uv run ruff check app tests` -> `All checks passed!`;
+  `uv run ruff format --check app tests` -> `37 files already formatted`.
+- Bytecode/import check: `uv run python -m compileall -q app tests` -> exit 0.
+- Patch hygiene: `git diff --check` -> exit 0.
+- Canonical-source diagnostics confirmed that the authoritative chapter parser accepts
+  `opening={text, audioRef}`, the authoritative prompt parser accepts `split-frame-r5-v12`, and
+  rejects its `relationshipProfile` when `{profile_id}` is removed. The backoffice validator also
+  accepted the unmodified canonical `split-frame-r5-v12` document. These were read-only
+  diagnostics only; no runtime import, source-path lookup, or filesystem fallback was introduced.
+
+### Concerns
+
+No new concerns. Evidence producers must attach check excerpts to the transcript segment matching
+the declared chapter/background; artifacts that relied on cross-segment text pooling are now
+correctly invalid and must be regenerated.
