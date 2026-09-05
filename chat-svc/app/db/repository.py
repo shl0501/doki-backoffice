@@ -6,6 +6,7 @@ import hashlib
 import json
 import uuid
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from functools import wraps
 from typing import Any
@@ -63,6 +64,15 @@ from app.services.validation import ValidationReport
 LEDGER_DOCUMENT_TYPE = "PLATFORM_LEDGER"
 LEDGER_DOCUMENT_KEY = "authoritative"
 _PLATFORM_SYNC_OPERATION = "SYNC_PLATFORM"
+
+
+@dataclass(frozen=True, slots=True)
+class _PlatformSyncClaim:
+    promotion_id: str
+    actor_id: str
+    idempotency_id: str
+    idempotency_key: str
+    request_id: str | None
 
 
 def _translate_persistence_errors(operation):
@@ -566,8 +576,8 @@ class SqlPlatformSyncRepository:
             if promotion["platform_sync_state"] == PlatformSyncState.PENDING.value:
                 raise _sync_admin_error("IDEMPOTENCY_IN_PROGRESS")
 
-            target = await self._target_from_pinned_revision(connection, promotion)
             if promotion["platform_sync_state"] == PlatformSyncState.SYNCED.value:
+                target = await self._target_from_pinned_revision(connection, promotion)
                 result = PlatformSyncResult(
                     promotion_id=promotion_id,
                     state=PlatformSyncState.SYNCED,
@@ -650,20 +660,45 @@ class SqlPlatformSyncRepository:
                 request_id=request_id,
                 idempotency_key=idempotency_key,
                 metadata={
-                    "platformCharacterId": target.platform_character_id,
-                    "characterUid": str(target.character_uid),
-                    "expectedSynced": target.expected_synced,
+                    "authoringRevisionId": promotion["authoring_revision_id"],
+                    "targetReleaseId": promotion["target_release_id"],
                 },
                 now=now,
             )
-            return PlatformSyncAttempt(
+            claim = _PlatformSyncClaim(
                 promotion_id=promotion_id,
-                target=target,
                 actor_id=actor.actor_id,
                 idempotency_id=idempotency_id,
                 idempotency_key=idempotency_key,
                 request_id=request_id,
             )
+        try:
+            return await self.prepare_platform_sync(claim)
+        except PlatformSyncFailed as error:
+            await self.fail_platform_sync(claim, error, now=now)
+            raise
+
+    @_translate_persistence_errors
+    async def prepare_platform_sync(
+        self,
+        claim: _PlatformSyncClaim,
+    ) -> PlatformSyncAttempt:
+        async with self.engine.begin() as connection:
+            promotion = await self._locked_promotion(connection, claim.promotion_id)
+            if (
+                promotion["state"] != PromotionState.PUBLISHED.value
+                or promotion["platform_sync_state"] != PlatformSyncState.PENDING.value
+            ):
+                raise AdminDependencyUnavailable()
+            target = await self._target_from_pinned_revision(connection, promotion)
+        return PlatformSyncAttempt(
+            promotion_id=claim.promotion_id,
+            target=target,
+            actor_id=claim.actor_id,
+            idempotency_id=claim.idempotency_id,
+            idempotency_key=claim.idempotency_key,
+            request_id=claim.request_id,
+        )
 
     @_translate_persistence_errors
     async def complete_platform_sync(
@@ -732,7 +767,7 @@ class SqlPlatformSyncRepository:
     @_translate_persistence_errors
     async def fail_platform_sync(
         self,
-        attempt: PlatformSyncAttempt,
+        attempt: PlatformSyncAttempt | _PlatformSyncClaim,
         error: PlatformSyncFailed,
         *,
         now: datetime,

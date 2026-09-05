@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import httpx
 import pytest
 import pytest_asyncio
 import sqlalchemy as sa
@@ -30,6 +31,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.api.auth import AdminPrincipal
 from app.api.errors import AdminApiError
+from app.api.routes.authoring import authenticated_principal
+from app.api.routes.promotions import get_promotion_service
+from app.config import Settings
 from app.db.promotion_repository import SqlPromotionRepository
 from app.db.publisher import OverlayPublisher, PublicationResult, VerificationResult
 from app.db.schema import (
@@ -40,6 +44,7 @@ from app.db.schema import (
     idempotency_records,
     role_bindings,
 )
+from app.main import create_app
 from app.services.promotions import (
     PromotionAttempt,
     PromotionCommand,
@@ -93,7 +98,7 @@ class RecoveryRepository:
     async def prepare_reconciliation(self, promotion_id, actor):
         assert promotion_id == self.record.id
         assert actor == PROMOTER
-        return self.attempt
+        return self.record if self.record.state is not PromotionState.PENDING else self.attempt
 
     async def finalize_promotion(self, attempt, publication, verification, *, now):
         self.record = replace(
@@ -168,6 +173,15 @@ class RecoveryPublisher:
     ):
         self.published.append((revision, expected_release_id, actor_id, planned_manifest_hash))
         return PublicationResult(TARGET, MANIFEST)
+
+
+class NoContentPublisher:
+    def __init__(self) -> None:
+        self.accessed = False
+
+    async def recovery_snapshot(self, _expected_release_id):
+        self.accessed = True
+        raise AssertionError("a mismatched environment must not inspect Content")
 
 
 @pytest.mark.parametrize(
@@ -279,6 +293,36 @@ async def test_repeat_reconciliation_returns_terminal_record_without_content_acc
     assert await service.reconcile("promotion-1", PROMOTER) == terminal_record
 
 
+@pytest.mark.parametrize("state", [PromotionState.PENDING, PromotionState.PUBLISHED])
+@pytest.mark.asyncio
+async def test_reconcile_rejects_cross_environment_before_content_or_terminal_mutation(
+    state: PromotionState,
+) -> None:
+    record = replace(
+        _pending(),
+        environment="production",
+        state=state,
+        target_release_id=TARGET if state is PromotionState.PUBLISHED else None,
+        verify_status=VerifyStatus.PASSED if state is PromotionState.PUBLISHED else None,
+        completed_at=NOW if state is PromotionState.PUBLISHED else None,
+    )
+    repository = RecoveryRepository(record)
+    publisher = NoContentPublisher()
+    service = PromotionService(
+        repository,
+        publisher,
+        content_environment="staging",
+        clock=lambda: NOW,
+    )
+
+    with pytest.raises(AdminApiError) as raised:
+        await service.reconcile(record.id, PROMOTER)
+
+    assert raised.value.code == "PROMOTION_INTENT_CONFLICT"
+    assert publisher.accessed is False
+    assert repository.failures == []
+
+
 @pytest.mark.asyncio
 async def test_terminal_promotion_replay_precedes_mutable_role_and_draft_preflight() -> None:
     terminal_record = replace(
@@ -386,6 +430,58 @@ async def test_sql_reconciliation_preserves_not_found_contract(pg_recovery) -> N
         await pg_recovery.repository.prepare_reconciliation("promotion-missing", PG_PROMOTER)
 
     assert raised.value.code == "PROMOTION_NOT_FOUND"
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_reconcile_route_rejects_wrong_pool_before_content_with_real_repository(
+    pg_recovery,
+) -> None:
+    async with pg_recovery.admin_engine.begin() as connection:
+        await connection.execute(
+            sa.update(environment_promotions)
+            .where(environment_promotions.c.id == PG_PROMOTION_ID)
+            .values(environment="production")
+        )
+        await connection.execute(
+            sa.update(role_bindings)
+            .where(role_bindings.c.id == "role-promoter")
+            .values(role="PRODUCTION_PUBLISHER")
+        )
+
+    publisher = NoContentPublisher()
+    service = PromotionService(
+        pg_recovery.repository,
+        publisher,
+        content_environment="staging",
+        clock=lambda: NOW,
+    )
+    settings = Settings(
+        admin_database_url="postgresql+asyncpg://admin",
+        content_database_url="postgresql+asyncpg://content",
+        content_environment="staging",
+        api_svc_base_url="https://api.internal",
+        api_svc_admin_token="secret",
+    )
+    app = create_app(settings, check_schema_on_startup=False)
+    actor = AdminPrincipal("promoter", frozenset({"PRODUCTION_PUBLISHER"}))
+    app.dependency_overrides[authenticated_principal] = lambda: actor
+    app.dependency_overrides[get_promotion_service] = lambda: service
+    transport = httpx.ASGITransport(app=app)
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(f"/admin/v1/promotions/{PG_PROMOTION_ID}/reconcile")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "PROMOTION_INTENT_CONFLICT"
+    assert publisher.accessed is False
+    async with pg_recovery.admin_engine.connect() as connection:
+        state = await connection.scalar(
+            sa.select(environment_promotions.c.state).where(
+                environment_promotions.c.id == PG_PROMOTION_ID
+            )
+        )
+    assert state == "PENDING"
 
 
 @pytest.mark.pg

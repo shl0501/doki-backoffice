@@ -226,13 +226,7 @@ class PromotionService:
         idempotency_key: str,
     ) -> PromotionRecord:
         if command.environment != self.content_environment:
-            raise AdminApiError(
-                "PROMOTION_INTENT_CONFLICT",
-                "배포 요청이 충돌합니다.",
-                False,
-                {},
-                409,
-            )
+            raise _promotion_intent_conflict()
         if not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key.strip()) <= 200:
             raise AdminApiError(
                 "ADMIN_INPUT_INVALID", "입력값이 올바르지 않습니다.", False, {}, 422
@@ -373,9 +367,11 @@ class PromotionService:
             raise
         except Exception:
             raise AdminDependencyUnavailable() from None
+        promotion = prepared if isinstance(prepared, PromotionRecord) else prepared.promotion
+        if promotion.environment != self.content_environment:
+            raise _promotion_intent_conflict()
         if isinstance(prepared, PromotionRecord):
-            return prepared
-        promotion = prepared.promotion
+            return promotion
         if promotion.planned_manifest_hash is None:
             raise AdminDependencyUnavailable()
         try:
@@ -473,6 +469,16 @@ class PromotionService:
             return await self.publisher.current_head()
         except Exception:
             raise AdminDependencyUnavailable() from None
+
+
+def _promotion_intent_conflict() -> AdminApiError:
+    return AdminApiError(
+        "PROMOTION_INTENT_CONFLICT",
+        "배포 요청이 충돌합니다.",
+        False,
+        {},
+        409,
+    )
 
 
 __all__ = [

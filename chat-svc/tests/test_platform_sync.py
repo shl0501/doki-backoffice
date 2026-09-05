@@ -41,6 +41,7 @@ from app.config import Settings
 from app.db.repository import SqlPlatformSyncRepository
 from app.db.schema import (
     audit_events,
+    authoring_documents,
     authoring_projects,
     content_drafts,
     environment_promotions,
@@ -408,6 +409,121 @@ async def test_sql_platform_sync_rejects_project_identity_that_disagrees_with_im
 
     with pytest.raises(PlatformSyncFailed):
         await pg_sync.repository.claim_platform_sync(**_sync_claim_values())
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_invalid_pinned_target_durably_fails_and_replays_before_external_call(
+    pg_sync,
+) -> None:
+    async with pg_sync.engine.begin() as connection:
+        original = (
+            (
+                await connection.execute(
+                    sa.select(authoring_documents).where(
+                        authoring_documents.c.project_id == "project-pg-1",
+                        authoring_documents.c.document_type == "PLATFORM_LEDGER",
+                        authoring_documents.c.document_key == "authoritative",
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
+        await connection.execute(
+            sa.update(authoring_documents)
+            .where(
+                authoring_documents.c.project_id == "project-pg-1",
+                authoring_documents.c.document_type == "PLATFORM_LEDGER",
+                authoring_documents.c.document_key == "authoritative",
+            )
+            .values(body={"malformed": True}, body_sha256="f" * 64)
+        )
+
+    sequence = iter(range(10))
+    client = SyncClient(PlatformChapterSyncResult(PG_CHARACTER_UID, 4))
+    service = PlatformSyncService(
+        pg_sync.repository,
+        client,
+        clock=lambda: PG_NOW,
+        id_factory=lambda prefix: f"{prefix}-invalid-{next(sequence)}",
+    )
+
+    for _ in range(2):
+        with pytest.raises(AdminApiError) as raised:
+            await service.sync_platform(
+                PG_PROMOTION_ID,
+                PG_PROMOTER,
+                "sync-invalid-1",
+                request_id="request-invalid-1",
+            )
+        assert raised.value.code == "PLATFORM_SYNC_FAILED"
+
+    assert client.calls == []
+    async with pg_sync.engine.connect() as connection:
+        promotion = (
+            (
+                await connection.execute(
+                    sa.select(environment_promotions).where(
+                        environment_promotions.c.id == PG_PROMOTION_ID
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
+        idempotency = (
+            (
+                await connection.execute(
+                    sa.select(idempotency_records).where(
+                        idempotency_records.c.operation == "SYNC_PLATFORM",
+                        idempotency_records.c.idempotency_key == "sync-invalid-1",
+                    )
+                )
+            )
+            .mappings()
+            .one()
+        )
+        audits = (
+            await connection.execute(
+                sa.select(
+                    audit_events.c.action,
+                    audit_events.c.request_id,
+                    audit_events.c.idempotency_key,
+                ).order_by(audit_events.c.created_at, audit_events.c.id)
+            )
+        ).all()
+    assert promotion["state"] == "PUBLISHED"
+    assert promotion["platform_sync_state"] == "FAILED"
+    assert promotion["platform_sync_error_code"] == "PLATFORM_SYNC_FAILED"
+    assert idempotency["state"] == "COMPLETED"
+    assert idempotency["status_code"] == 503
+    assert idempotency["response_body"]["error"]["code"] == "PLATFORM_SYNC_FAILED"
+    assert audits == [
+        ("PLATFORM_SYNC_PENDING", "request-invalid-1", "sync-invalid-1"),
+        ("PLATFORM_SYNC_FAILED", "request-invalid-1", "sync-invalid-1"),
+    ]
+
+    async with pg_sync.engine.begin() as connection:
+        await connection.execute(
+            sa.update(authoring_documents)
+            .where(
+                authoring_documents.c.project_id == "project-pg-1",
+                authoring_documents.c.document_type == "PLATFORM_LEDGER",
+                authoring_documents.c.document_key == "authoritative",
+            )
+            .values(body=original["body"], body_sha256=original["body_sha256"])
+        )
+
+    retried = await service.sync_platform(
+        PG_PROMOTION_ID,
+        PG_PROMOTER,
+        "sync-invalid-2",
+        request_id="request-invalid-2",
+    )
+
+    assert retried.state is PlatformSyncState.SYNCED
+    assert client.calls == [42]
 
 
 @pytest.mark.pg
