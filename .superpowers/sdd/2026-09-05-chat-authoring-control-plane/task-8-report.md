@@ -238,3 +238,74 @@ The original bounded stale-claim concern remains: an actual process death after 
 api-svc commit but before Admin success finalization leaves `PENDING` because the current schema
 has no lease proof for takeover. This fix specifically makes deterministic pre-call target
 validation failures durable and replayable; it does not broaden duplicate-call authority.
+
+## Fix Round 2 — Strict post-claim preparation boundary
+
+### Status and implementation commit
+
+Complete.
+
+- `801d165574bc45794db2ed406f174f4efcf29be0` —
+  `fix: finalize platform sync preparation failures`
+
+### Correction
+
+- The already-durable platform-sync claim now has one strict exception boundary around all target
+  preparation that occurs before api-svc is called. Every ordinary `Exception` is replaced with a
+  new detail-free, retryable `PLATFORM_SYNC_FAILED`; the original validation, dependency, driver,
+  or programming-error type/message is not exposed.
+- The normalized failure is passed through the existing real PostgreSQL failure finalizer, which
+  atomically moves the promotion's independent sync state from `PENDING` to `FAILED`, completes the
+  winning idempotency record with the safe 503 response, and writes the correlated
+  `PLATFORM_SYNC_FAILED` audit. Publication state and Content remain untouched.
+- Validation-domain `AdminApiError` subclasses are normalized as well as translated/raw dependency
+  errors. This closes the prior hole where `CharacterPackInvalid`, `AuthoringDocumentInvalid`,
+  `AdminDependencyUnavailable`, SQLAlchemy errors, or unexpected programming exceptions could
+  leave a permanent pre-external `PENDING`/`IN_PROGRESS` claim.
+- The boundary deliberately catches `Exception`, not `BaseException`. `asyncio.CancelledError`
+  therefore keeps its cancellation semantics and is not misreported or terminalized.
+- If the failure-finalization Admin transaction itself is unavailable, its safe
+  `ADMIN_DEPENDENCY_UNAVAILABLE` propagates. Persistence is not claimed in that case. A one-shot
+  preparation failure followed by a healthy finalizer does converge to durable `FAILED`.
+- Same-key replay reads the completed failure before preparation and api-svc; a new key can retry
+  and succeed once preparation is healthy. No schema or activation change was needed.
+
+### RED and regression evidence
+
+Before the boundary change, the new post-claim matrix produced `5 failed, 1 passed`:
+
+- pinned revision reconstruction leaked `CHARACTER_PACK_INVALID`;
+- representative validation leaked `AUTHORING_DOCUMENT_INVALID`;
+- dependency, SQLAlchemy, and unexpected programming failures surfaced
+  `ADMIN_DEPENDENCY_UNAVAILABLE`; and
+- each ordinary failure left the durable sync claim unfinished rather than producing the required
+  terminal failure lifecycle.
+
+The cancellation case was the sole initial pass, proving the old code already allowed
+`CancelledError` to escape. It remains a pass after the fix and asserts that no false failure audit
+or api-svc call occurs.
+
+Real-PostgreSQL regressions now cover pinned-revision `CharacterPackInvalid`, representative
+`AuthoringDocumentInvalid`, explicit dependency failure, a one-shot SQLAlchemy operational error,
+an unexpected runtime error, finalizer unavailability, cancellation, detail redaction, exact
+claim/failure audit correlation, same-key replay without re-preparation/external mutation, and
+successful new-key retry.
+
+### Final verification
+
+A fresh disposable PostgreSQL 16 container on `127.0.0.1:55438` was used.
+
+- Focused Task 8 PostgreSQL suite: `50 passed in 6.95s`.
+- Combined promotion service/API, Content publisher, reconciliation, and platform-sync regression
+  suite: `85 passed in 8.76s`.
+- Full chat-svc suite with real PostgreSQL: `256 passed in 8.93s`.
+- `uv run ruff check .` — `All checks passed!`
+- `uv run ruff format --check .` — `49 files already formatted`
+- `uv run python -m compileall -q app tests` — exit 0
+- `git diff --check` — exit 0
+
+### Concern
+
+The bounded crash concern is unchanged: cancellation or process death after the durable claim can
+leave `PENDING`, and the current schema has no lease proof for safe automatic takeover. Ordinary
+pre-call preparation failures are now fully normalized, terminalized, replayable, and retryable.
