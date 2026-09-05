@@ -106,14 +106,20 @@ class DraftEvidence:
 
     @property
     def passed(self) -> bool:
-        status = self.result.get("status")
-        return self.result.get("passed") is True or (
-            isinstance(status, str) and status.upper() == "PASS"
+        checks = self.content.get("checks")
+        return (
+            set(self.result) == {"schemaVersion", "status"}
+            and self.result.get("schemaVersion") == "authoring-evidence-result-v1"
+            and self.result.get("status") == "PASS"
+            and self.content.get("schemaVersion") == "authoring-evidence-artifact-v1"
+            and isinstance(checks, list)
+            and bool(checks)
+            and all(isinstance(item, dict) and item.get("passed") is True for item in checks)
         )
 
     @property
     def background(self) -> str | None:
-        value = self.content.get("background", self.result.get("background"))
+        value = self.content.get("background")
         return value if isinstance(value, str) and value else None
 
     def to_record(self) -> dict[str, Any]:

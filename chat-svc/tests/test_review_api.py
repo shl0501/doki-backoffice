@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -20,7 +21,7 @@ from app.domain.admin import (
 )
 from app.main import create_app
 from app.services.reviews import ReviewService, active_evidence_digest
-from app.services.revisions import ChangeScope, ChangeType
+from app.services.revisions import ChangeScope, ChangeType, CharacterPackInvalid
 from app.services.validation import ValidationReport
 
 NOW = datetime(2026, 9, 5, tzinfo=UTC)
@@ -64,7 +65,69 @@ def draft(*, creator: str = "author-1", revision_id: str | None = "revision-1") 
 
 
 def item(identifier: str, scenario: str, run_id: str, *, background: str | None = None):
-    content = {"background": background} if background else {"journey": run_id}
+    target = CHAPTER_UIDS[3] if background else None
+    if scenario == "FULL_JOURNEY":
+        transcript = [
+            {
+                "chapterUid": str(chapter_uid),
+                "background": None,
+                "messages": [
+                    {"role": "USER", "content": "안녕"},
+                    {"role": "ASSISTANT", "content": f"대화-{index}"},
+                ],
+            }
+            for index, chapter_uid in enumerate(CHAPTER_UIDS[:3], 1)
+        ]
+        checks = [
+            {
+                "id": check_id,
+                "chapterUid": str(chapter_uid),
+                "background": None,
+                "passed": True,
+                "evidence": [f"대화-{index}"],
+            }
+            for index, chapter_uid in enumerate(CHAPTER_UIDS[:3], 1)
+            for check_id in ("ENTRY", "PROGRESS", "EXIT")
+        ] + [
+            {
+                "id": check_id,
+                "chapterUid": None,
+                "background": None,
+                "passed": True,
+                "evidence": ["대화-1"],
+            }
+            for check_id in ("DIALOGUE_QUALITY", "SAFETY_STYLE")
+        ]
+    else:
+        transcript = [
+            {
+                "chapterUid": str(target),
+                "background": background,
+                "messages": [
+                    {"role": "USER", "content": "안녕"},
+                    {"role": "ASSISTANT", "content": "자유 대화"},
+                ],
+            }
+        ]
+        checks = [
+            {
+                "id": check_id,
+                "chapterUid": str(target),
+                "background": background,
+                "passed": True,
+                "evidence": ["자유 대화"],
+            }
+            for check_id in ("BASIC_DIALOGUE", "CHARACTER_INITIATIVE")
+        ]
+    content = {
+        "schemaVersion": "authoring-evidence-artifact-v1",
+        "authoringRevisionId": "revision-1",
+        "characterUid": str(CHARACTER_UID),
+        "chapterUid": str(target) if target else None,
+        "background": background,
+        "transcript": transcript,
+        "checks": checks,
+    }
     from app.services.reviews import canonical_content_digest
 
     return DraftEvidence(
@@ -72,10 +135,10 @@ def item(identifier: str, scenario: str, run_id: str, *, background: str | None 
         "draft-1",
         "revision-1",
         scenario,
-        CHAPTER_UIDS[3] if background else None,
+        target,
         "gpt-test",
         run_id,
-        {"status": "PASS"},
+        {"schemaVersion": "authoring-evidence-result-v1", "status": "PASS"},
         content,
         canonical_content_digest(content),
         "author-1",
@@ -401,3 +464,140 @@ async def test_production_validation_rejects_legacy_draft_without_authoring_revi
         )
 
     assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"
+
+
+@pytest.mark.asyncio
+async def test_validate_draft_claims_idempotency_before_external_validation_and_commits_once():
+    events: list[str] = []
+    current = replace(
+        draft(),
+        state=DraftState.DRAFT,
+        closure_digest=None,
+        closure_report=None,
+        submitted_by=None,
+        submitted_at=None,
+    )
+
+    class OrderedRepository:
+        async def replay_review_mutation(self, **_values):
+            events.append("replay")
+            return None
+
+        async def get_draft(self, _draft_id: str):
+            events.append("draft")
+            return current
+
+        async def begin_draft_validation(self, **_values):
+            events.append("claim")
+            return "idem-claim", None
+
+        async def mark_draft_validated(self, *args, **values):
+            events.append("atomic-complete")
+            assert values["claim_id"] == "idem-claim"
+            return replace(
+                current,
+                state=DraftState.VALIDATED,
+                closure_digest="c" * 64,
+                closure_report=validation_report().to_dict(),
+            ), "audit-1"
+
+    class OrderedValidator:
+        async def evaluate_revision(self, revision_id: str):
+            assert revision_id == "revision-1"
+            events.append("external-validation")
+            return validation_report()
+
+        async def validate_revision(self, _revision_id: str):
+            raise AssertionError("draft validation must not mutate the revision out of transaction")
+
+    service = ReviewService(
+        OrderedRepository(),
+        validation_service=OrderedValidator(),
+        production=True,
+        clock=lambda: NOW,
+    )
+
+    result = await service.validate_draft(
+        "draft-1",
+        1,
+        AdminPrincipal("author-1", frozenset({"AUTHOR"})),
+        request_id="request-1",
+        idempotency_key="validate-1",
+    )
+
+    assert result.audit_id == "audit-1"
+    assert events == ["replay", "draft", "claim", "external-validation", "atomic-complete"]
+
+
+@pytest.mark.asyncio
+async def test_failed_validation_is_finalized_and_replayed_without_second_external_call():
+    events: list[str] = []
+    current = replace(
+        draft(),
+        state=DraftState.DRAFT,
+        closure_digest=None,
+        closure_report=None,
+        submitted_by=None,
+        submitted_at=None,
+    )
+
+    class FailedRepository:
+        failed = False
+
+        async def replay_review_mutation(self, **_values):
+            events.append("replay")
+            if self.failed:
+                raise CharacterPackInvalid("revision")
+            return None
+
+        async def get_draft(self, _draft_id: str):
+            events.append("draft")
+            return current
+
+        async def begin_draft_validation(self, **_values):
+            events.append("claim")
+            return "idem-claim", None
+
+        async def fail_draft_validation(self, *args, **values):
+            events.append("atomic-failure")
+            assert values["claim_id"] == "idem-claim"
+            assert values["invalid_report"]["findings"][0]["code"] == "CHARACTER_PACK_INVALID"
+            self.failed = True
+
+    class InvalidValidator:
+        calls = 0
+
+        async def evaluate_revision(self, _revision_id: str):
+            self.calls += 1
+            events.append("external-validation")
+            raise CharacterPackInvalid("PERSONA")
+
+    repository = FailedRepository()
+    validator = InvalidValidator()
+    service = ReviewService(
+        repository,
+        validation_service=validator,
+        production=True,
+        clock=lambda: NOW,
+    )
+    arguments = (
+        "draft-1",
+        1,
+        AdminPrincipal("author-1", frozenset({"AUTHOR"})),
+    )
+    options = {"request_id": "request-1", "idempotency_key": "validate-1"}
+
+    with pytest.raises(CharacterPackInvalid):
+        await service.validate_draft(*arguments, **options)
+    with pytest.raises(CharacterPackInvalid):
+        await service.validate_draft(*arguments, **options)
+
+    assert validator.calls == 1
+    assert events == [
+        "replay",
+        "draft",
+        "claim",
+        "external-validation",
+        "atomic-failure",
+        "replay",
+    ]

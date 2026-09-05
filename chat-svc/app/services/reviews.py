@@ -25,14 +25,16 @@ from app.domain.admin import (
     admin_forbidden,
     admin_input_invalid,
 )
-from app.domain.authoring import AdminDependencyUnavailable
+from app.domain.authoring import AdminDependencyUnavailable, PlatformLedgerMismatch
 from app.services.revisions import AuthoringRevision, CharacterPackInvalid
 from app.services.validation import (
+    EvidenceArtifactError,
     EvidenceRequirement,
     ValidationReport,
     ValidationService,
     missing_evidence,
     required_evidence,
+    validate_evidence_artifact,
 )
 
 Clock = Callable[[], datetime]
@@ -50,6 +52,10 @@ class ReviewRepository(Protocol):
     async def list_evidence(
         self, draft_id: str, *, include_deleted: bool = False
     ) -> tuple[DraftEvidence, ...]: ...
+
+    async def begin_draft_validation(self, **values) -> tuple[str, ReviewMutationResult | None]: ...
+
+    async def fail_draft_validation(self, *args, **values) -> None: ...
 
 
 def _clock() -> datetime:
@@ -147,11 +153,54 @@ class ReviewService:
         validator = self.validation_service
         if validator is None:
             raise AdminDependencyUnavailable()
-        report = await validator.validate_revision(revision_id)
+        claim_id, claimed_replay = await _dependency(
+            self.repository.begin_draft_validation(
+                actor_id=actor.actor_id,
+                idempotency_key=idempotency_key,
+                request_hash=request_hash,
+                now=self.clock(),
+                id_factory=self.id_factory,
+            )
+        )
+        if claimed_replay is not None:
+            return claimed_replay
+        try:
+            report = await validator.evaluate_revision(revision_id)
+        except (CharacterPackInvalid, PlatformLedgerMismatch) as error:
+            document = (
+                "PLATFORM_LEDGER" if isinstance(error, PlatformLedgerMismatch) else "revision"
+            )
+            await _dependency(
+                self.repository.fail_draft_validation(
+                    draft_id,
+                    expected_draft_version,
+                    claim_id=claim_id,
+                    authoring_revision_id=revision_id,
+                    invalid_report={
+                        "schemaVersion": "authoring-validation-report-v1",
+                        "findings": [
+                            {
+                                "code": error.code,
+                                "document": document,
+                                "field": "closure",
+                            }
+                        ],
+                    },
+                    error=error,
+                    actor_id=actor.actor_id,
+                    request_id=request_id,
+                    idempotency_key=idempotency_key,
+                    request_hash=request_hash,
+                    now=self.clock(),
+                    id_factory=self.id_factory,
+                )
+            )
+            raise
         draft, audit_id = await _dependency(
             self.repository.mark_draft_validated(
                 draft_id,
                 expected_draft_version,
+                claim_id=claim_id,
                 authoring_revision_id=revision_id,
                 report=report,
                 actor_id=actor.actor_id,
@@ -227,6 +276,18 @@ class ReviewService:
             return replay
         candidate = await self._draft(draft_id)
         revision_id = _require_revision(candidate, production=self.production)
+        revision = await _dependency(self.repository.get_revision(revision_id))
+        if revision is None or getattr(revision, "validation_state", None) != "VALIDATED":
+            raise CharacterPackInvalid("revision")
+        raw_report = getattr(revision, "validation_report", None)
+        if not isinstance(raw_report, Mapping):
+            raise CharacterPackInvalid("revision")
+        try:
+            validation_report = ValidationReport.from_dict(raw_report)
+        except (KeyError, TypeError, ValueError):
+            raise CharacterPackInvalid("revision") from None
+        if validation_report.closure_digest != candidate.closure_digest:
+            raise DraftStateConflict()
         now = self.clock()
         evidence = DraftEvidence(
             id=self.id_factory("evidence"),
@@ -242,6 +303,10 @@ class ReviewService:
             created_by=actor.actor_id,
             created_at=now,
         )
+        try:
+            validate_evidence_artifact(evidence, validation_report)
+        except EvidenceArtifactError:
+            raise admin_input_invalid() from None
         stored, draft, audit_id = await _dependency(
             self.repository.add_draft_evidence(
                 evidence,
@@ -391,7 +456,6 @@ class ReviewService:
                 draft_version=draft_version,
                 decision=decision.value,
                 reason=bounded_reason,
-                requirements=requirements,
                 actor_id=actor.actor_id,
                 request_id=request_id,
                 idempotency_key=idempotency_key,

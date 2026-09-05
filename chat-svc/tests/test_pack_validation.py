@@ -43,6 +43,178 @@ def document(document_type: str, document_key: str, body: dict) -> RevisionDocum
     return RevisionDocument(DocumentKey(document_type, document_key), body, digest(body))
 
 
+def persona_body() -> dict:
+    return {
+        "schemaVersion": "character-persona-v5",
+        "personaId": "persona-nari",
+        "revision": "persona-r1",
+        "displayName": "나리",
+        "identity": {"age": 27, "occupation": "작가", "homeBase": "서울"},
+        "canon": {
+            "facts": ["글을 쓴다"],
+            "timeline": ["서울로 이사했다"],
+            "competencies": ["관찰력이 좋다"],
+            "limitations": ["낯을 가린다"],
+        },
+        "corePsyche": {
+            "needs": [{"id": "need-trust", "text": "신뢰가 필요하다"}],
+            "fears": [{"id": "fear-rejection", "text": "거절을 두려워한다"}],
+            "selfStories": ["천천히 가까워진다"],
+            "values": ["정직"],
+            "blindSpots": ["혼자 판단한다"],
+            "nonNegotiables": ["무례함은 거절한다"],
+        },
+        "relationshipBehavior": {
+            "loops": [
+                {
+                    "id": "loop-caution",
+                    "trigger": "상대가 서두른다",
+                    "activatedNeedRefs": ["need-trust"],
+                    "activatedFearRefs": ["fear-rejection"],
+                    "appraisal": "속도를 늦춰야 한다",
+                    "approachImpulse": "질문한다",
+                    "defenseImpulse": "거리를 둔다",
+                    "defaultChoice": "차분히 확인한다",
+                    "expressionRefs": ["expression-pause"],
+                    "shortTermGain": "안전하다",
+                    "longTermCost": "친밀감이 늦어진다",
+                    "flipConditions": "상대가 일관되다",
+                    "repair": "솔직히 이유를 설명한다",
+                    "forbiddenShortcut": "갑자기 마음을 연다",
+                }
+            ]
+        },
+        "expression": {
+            "voice": ["차분한 존댓말"],
+            "patterns": [{"id": "expression-pause", "description": "잠시 생각한다"}],
+        },
+        "lifeMaterial": {
+            "routines": ["아침 산책"],
+            "responsibilities": ["마감"],
+            "socialTies": ["편집자"],
+            "interests": ["독서"],
+            "conversationMaterial": ["최근 읽은 책"],
+        },
+        "qualityScenarioIds": ["baseline"],
+    }
+
+
+def prompt_frame_body() -> dict:
+    return {
+        "schemaVersion": "prompt-frame-v1",
+        "promptFrameRevision": "frame-r1",
+        "writer": {
+            "authorFrame": "{character_name}의 목소리로 쓴다",
+            "acceptance": {"author": "저자", "service": "서비스", "output": "출력"},
+            "spokenRegisterNorm": "대화체를 쓴다",
+            "partnerNameBlock": "상대 이름: {user_display_name}",
+            "loopApplicationRules": "행동 루프를 적용한다",
+            "dialogueOutputContract": "스키마: {schema_version}",
+            "normalTurnBlock": "{character_name}의 다음 말을 쓴다",
+        },
+        "context": {"pastToCurrentRules": "과거 대화를 현재 맥락에 연결한다"},
+        "assessment": {
+            "archiveBoundary": "아카이브 경계를 지킨다",
+            "reasonAxisMatrixIntro": "판정표:\n",
+            "currentTurnTail": "현재 턴만 판정한다",
+        },
+        "finalDialogue": {
+            "loopPriority": "행동 루프를 우선한다",
+            "outputContract": "{character_name}의 {required_act}를 {schema_version}으로 쓴다",
+            "responseFocusTemplate": "초점: {response_focus}",
+            "writeFinalTurn": "마지막 턴을 쓴다",
+        },
+        "repair": {"oneShotOutputRepair": "{codes}: {violation_details}"},
+        "userFinalMessage": {
+            "system": "사용자 마지막 메시지를 생성한다",
+            "userTemplate": "{character_display_name} / {action_instruction} / {transcript_json}",
+            "repair": "한 번만 고친다",
+            "actionInstructions": {
+                "USER_PROPOSE_ACTIVITY": "{character_display_name}에게 활동을 제안한다",
+                "USER_CONFIRM_MUTUAL_INTEREST": "{character_display_name}와 호감을 확인한다",
+                "USER_CONFESS": "{character_display_name}에게 고백한다",
+            },
+            "defaultActivityDisplayName": "산책",
+        },
+    }
+
+
+def model_config(version: str) -> dict:
+    return {
+        "configVersion": version,
+        "provider": "openai",
+        "endpoint": "responses",
+        "baseUrl": None,
+        "apiKeyEnv": "OPENAI_API_KEY",
+        "model": "gpt-test",
+        "reasoningEffort": "low",
+        "temperature": None,
+        "maxOutputTokens": 500,
+        "timeoutSeconds": 30,
+        "maxRetries": 1,
+        "store": False,
+    }
+
+
+def split_bundle_body(index: int, *, free_chat: bool) -> dict:
+    dialogue = {
+        "promptVersion": f"dialogue-{index}-v1",
+        "responseSchemaVersion": "dialogue-response-v1",
+        "modelConfigRevision": "model-dialogue-r1",
+        "contract": "대화 계약",
+    }
+    if free_chat:
+        dialogue |= {
+            "turnBlock": "{character_name}의 자유 대화를 이어간다",
+            "openingBlock": "{character_name}의 자유 대화를 시작한다",
+        }
+    assessment = None
+    final_dialogue = None
+    if not free_chat:
+        assessment = {
+            "promptVersion": f"assessment-{index}-v1",
+            "responseSchemaVersion": "assessment-response-v1",
+            "modelConfigRevision": "model-assessor-r1",
+            "contract": "판정 계약",
+            "relationshipRuleSetVersion": "relationship-rules-v2",
+        }
+        final_dialogue = {
+            "promptVersion": f"final-{index}-v1",
+            "responseSchemaVersion": "dialogue-response-v1",
+            "modelConfigRevision": "model-final-r1",
+            "contract": "마지막 대화 계약",
+            "responseFocus": "관계 변화",
+            "responseContexts": {"ACCEPT": "수락한다"},
+        }
+    return {
+        "schemaVersion": "split-prompt-bundle-v2",
+        "splitPromptBundleRevision": f"bundle-{index}-r1",
+        "frameRevision": "frame-r1",
+        "dialogue": dialogue,
+        "assessment": assessment,
+        "finalDialogue": final_dialogue,
+        "compilerOptions": {"writerRegister": "v2", "assessorVocabulary": "v3"},
+    }
+
+
+def generation_profile_body(bundle: dict) -> dict:
+    return {
+        "promptFrame": prompt_frame_body(),
+        "promptRoles": {
+            "dialogue": bundle["dialogue"],
+            "assessment": bundle["assessment"],
+            "finalDialogue": bundle["finalDialogue"],
+            "compilerOptions": bundle["compilerOptions"],
+        },
+        "modelConfigs": {
+            "dialogue": model_config("model-dialogue-r1"),
+            "assessor": model_config("model-assessor-r1"),
+            "final": model_config("model-final-r1"),
+            "user_final": model_config("model-user-final-r1"),
+        },
+    }
+
+
 def ledger() -> AuthoringLedger:
     return AuthoringLedger(
         42,
@@ -63,7 +235,7 @@ def revision_documents() -> tuple[RevisionDocument, ...]:
         document(
             "PERSONA",
             "character",
-            {"schemaVersion": "character-persona-v5", "revision": "persona-r1"},
+            persona_body(),
         ),
         document(
             "QUEST",
@@ -86,9 +258,25 @@ def revision_documents() -> tuple[RevisionDocument, ...]:
         ),
     ]
     stages = ("STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING")
+    targets = ("ACQUAINTANCE", "FLIRTING", "DATING", None)
+    terminal_actions = (
+        "USER_PROPOSE_ACTIVITY",
+        "USER_CONFIRM_MUTUAL_INTEREST",
+        "USER_CONFESS",
+    )
+    router_strategies = (
+        "ACTIVITY_INVITATION",
+        "MUTUAL_INTEREST_CONFIRMATION",
+        "CONFESSION",
+    )
     for index, (uid, stage) in enumerate(zip(CHAPTER_UIDS, stages, strict=True), 1):
         free_chat = index == 4
-        scene: dict[str, object] = {"chapterAssetRevision": f"asset-{index}-default"}
+        scene: dict[str, object] = {
+            "sceneKey": f"scene-{index}",
+            "chapterAssetRevision": f"asset-{index}-default",
+            "activityRevision": None,
+            "meetingContexts": {"DEFAULT": "처음 만난 장면"},
+        }
         if free_chat:
             scene["backgrounds"] = {
                 "CAFE": "asset-4-cafe",
@@ -98,7 +286,8 @@ def revision_documents() -> tuple[RevisionDocument, ...]:
         runtime: dict[str, object] = {
             "mode": "FREE_CHAT" if free_chat else "CHAPTER",
             "entryStage": stage,
-            "turnLimit": None if free_chat else 30,
+            "targetStage": targets[index - 1],
+            "dialoguePolicyId": "dialogue-policy-v1",
         }
         if free_chat:
             runtime |= {
@@ -110,34 +299,85 @@ def revision_documents() -> tuple[RevisionDocument, ...]:
                 "settlementRuleSetVersion": None,
                 "metricCatalogVersion": None,
             }
+        else:
+            runtime |= {
+                "initialState": {
+                    "familiarity": 0,
+                    "trust": 0,
+                    "comfort": 0,
+                    "attraction": 0,
+                },
+                "terminalAction": {
+                    "type": terminal_actions[index - 1],
+                    "routerStrategy": router_strategies[index - 1],
+                    "routerVersion": "router-v1",
+                    "activityRevision": None,
+                },
+                "gate": {
+                    "terminalBlockers": ["TOO_EARLY"],
+                    "failBlockerCode": "BLOCKED",
+                    "phaseGate": None,
+                    "prerequisiteKind": None,
+                    "prerequisiteActivityRevision": None,
+                    "failPrerequisiteCode": "PREREQUISITE_MISSING",
+                    "minPositiveMeaningful": 1,
+                    "minDistinctReasons": 1,
+                    "requiredReasonCode": None,
+                    "readinessFailureCode": "NOT_READY",
+                    "noProposalFailureCode": "NO_PROPOSAL",
+                    "passCodes": ["PASS"],
+                    "passAct": "ACCEPT",
+                },
+                "completionEvents": ["chapter.completed"],
+                "settlementRuleSetVersion": "settlement-r1",
+                "metricCatalogVersion": "metrics-r1",
+            }
         definition = {
             "schemaVersion": "chapter-definition-v2",
             "chapterRevision": f"chapter-{index}-r1",
+            "chapterId": f"chapter-{index}",
+            "display": {
+                "title": f"챕터 {index}",
+                "goalSummary": "관계를 발전시킨다",
+                "inputHint": "대화를 입력하세요",
+                "kernelReady": True,
+            },
             "scene": scene,
             "runtime": runtime,
             "splitPromptBundleRevision": f"bundle-{index}-r1",
-            "generationProfileRevision": f"generation-{index}-r1",
         }
+        bundle = split_bundle_body(index, free_chat=free_chat)
         docs.extend(
             (
                 document("CHAPTER_DEFINITION", str(uid), definition),
                 document(
                     "RELATIONSHIP_PROFILE",
                     str(uid),
-                    {"revision": f"profile-{index}-r1", "appliesToStage": stage},
+                    {
+                        "schemaVersion": "chapter-relationship-profile-v2",
+                        "profileId": f"profile-{index}",
+                        "revision": f"profile-{index}-r1",
+                        "personaId": "persona-nari",
+                        "chapterId": f"chapter-{index}",
+                        "appliesToStage": stage,
+                        "entryPosture": ["천천히 대화한다"],
+                        "addresseeStance": "상대를 존중한다",
+                        "speechLevel": "POLITE_KOREAN",
+                        "disclosureCeiling": "현재 단계만큼 공개한다",
+                        "affectionExpressionCeiling": "현재 단계만큼 표현한다",
+                        "initiativePolicy": "상황에 맞게 제안한다",
+                        "enabledLoopRefs": ["loop-caution"],
+                        "loopModifiers": [
+                            {"loopRef": "loop-caution", "adjustments": ["조금 완화한다"]}
+                        ],
+                        "expressionDelta": ["조금 더 따뜻하게 말한다"],
+                    },
                 ),
-                document(
-                    "SPLIT_PROMPT_BUNDLE",
-                    str(uid),
-                    {"revision": f"bundle-{index}-r1"},
-                ),
+                document("SPLIT_PROMPT_BUNDLE", str(uid), bundle),
                 document(
                     "GENERATION_PROFILE",
                     str(uid),
-                    {
-                        "revision": f"generation-{index}-r1",
-                        "splitPromptBundleRevision": f"bundle-{index}-r1",
-                    },
+                    generation_profile_body(bundle),
                 ),
             )
         )
@@ -146,7 +386,13 @@ def revision_documents() -> tuple[RevisionDocument, ...]:
             document(
                 "CHAPTER_ASSET",
                 f"{uid}:{name}",
-                {"chapterAssetId": f"asset-{index}-{name}"},
+                {
+                    "chapterAssetId": f"asset-{index}-{name}",
+                    "chapterId": f"chapter-{index}",
+                    "sceneFacts": ["조용한 공간이다"],
+                    "relationshipCanon": ["두 사람은 대화 중이다"],
+                    "activityCandidates": [],
+                },
             )
             for name in asset_names
         )
@@ -355,7 +601,13 @@ async def test_validate_revision_rejects_foreign_chapter_document_uid():
         document(
             "CHAPTER_ASSET",
             f"{foreign_uid}:default",
-            {"chapterAssetId": "foreign-asset-r1"},
+            {
+                "chapterAssetId": "foreign-asset-r1",
+                "chapterId": "foreign",
+                "sceneFacts": ["foreign"],
+                "relationshipCanon": ["foreign"],
+                "activityCandidates": [],
+            },
         ),
     )
 
@@ -365,3 +617,76 @@ async def test_validate_revision_rejects_foreign_chapter_document_uid():
         ).validate_revision("revision-1")
 
     assert getattr(exc_info.value, "code", None) == "PLATFORM_LEDGER_MISMATCH"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("document_key", "path", "replacement"),
+    [
+        (DocumentKey("PERSONA", "character"), ("schemaVersion",), "definitely-not-persona-v5"),
+        (
+            DocumentKey("PERSONA", "character"),
+            ("relationshipBehavior", "loops", 0, "activatedNeedRefs", 0),
+            "missing-need",
+        ),
+        (DocumentKey("QUEST", "main"), ("display", "unexpected"), "field"),
+        (
+            DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0])),
+            ("runtime", "terminalAction", "type"),
+            "USER_CONFESS",
+        ),
+        (
+            DocumentKey("RELATIONSHIP_PROFILE", str(CHAPTER_UIDS[0])),
+            ("personaId",),
+            "other-persona",
+        ),
+        (
+            DocumentKey("RELATIONSHIP_PROFILE", str(CHAPTER_UIDS[0])),
+            ("enabledLoopRefs", 0),
+            "missing-loop",
+        ),
+        (
+            DocumentKey("CHAPTER_ASSET", f"{CHAPTER_UIDS[0]}:default"),
+            ("chapterId",),
+            "chapter-2",
+        ),
+        (
+            DocumentKey("SPLIT_PROMPT_BUNDLE", str(CHAPTER_UIDS[0])),
+            ("assessment", "modelConfigRevision"),
+            "missing-model",
+        ),
+        (
+            DocumentKey("GENERATION_PROFILE", str(CHAPTER_UIDS[0])),
+            ("modelConfigs", "dialogue", "maxRetries"),
+            -1,
+        ),
+        (
+            DocumentKey("GENERATION_PROFILE", str(CHAPTER_UIDS[0])),
+            ("promptFrame", "writer", "authorFrame"),
+            "missing placeholder",
+        ),
+        (
+            DocumentKey("GENERATION_PROFILE", str(CHAPTER_UIDS[1])),
+            ("promptFrame", "writer", "spokenRegisterNorm"),
+            "같은 revision에 다른 프레임 본문",
+        ),
+    ],
+)
+async def test_validate_revision_rejects_canonical_schema_and_closure_mutations(
+    document_key: DocumentKey, path: tuple[object, ...], replacement: object
+):
+    docs = list(revision_documents())
+    index = next(i for i, item in enumerate(docs) if item.key == document_key)
+    body = json.loads(json.dumps(docs[index].body))
+    cursor: object = body
+    for part in path[:-1]:
+        cursor = cursor[part]  # type: ignore[index]
+    cursor[path[-1]] = replacement  # type: ignore[index]
+    docs[index] = document(document_key.document_type, document_key.document_key, body)
+
+    with pytest.raises(Exception) as exc_info:
+        await ValidationService(
+            FakeRepository(revision(documents=tuple(docs))), FakeLedgerClient()
+        ).validate_revision("revision-1")
+
+    assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"

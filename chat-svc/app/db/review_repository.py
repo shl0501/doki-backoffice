@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.api.errors import AdminApiError
 from app.db.schema import (
     audit_events,
+    authoring_revisions,
     content_drafts,
     draft_evidence,
     draft_reviews,
@@ -34,9 +35,17 @@ from app.domain.admin import (
     ReviewDecision,
     ReviewMutationResult,
     ReviewRecord,
+    admin_input_invalid,
 )
 from app.domain.authoring import AdminDependencyUnavailable
-from app.services.validation import EvidenceRequirement, ValidationReport, missing_evidence
+from app.services.revisions import CharacterPackInvalid
+from app.services.validation import (
+    EvidenceArtifactError,
+    ValidationReport,
+    missing_evidence,
+    required_evidence,
+    validate_evidence_artifact,
+)
 
 
 def _translate_persistence_errors(operation):
@@ -107,23 +116,20 @@ class SqlDraftReviewRepositoryMixin:
         response = row.get("response_body")
         if row["state"] != "COMPLETED" or not isinstance(response, Mapping):
             raise _admin_error("IDEMPOTENCY_IN_PROGRESS")
-        return _mutation_from_response(response)
+        return _mutation_or_error(response)
 
     @_translate_persistence_errors
-    async def mark_draft_validated(
+    async def begin_draft_validation(
         self,
-        draft_id: str,
-        expected_draft_version: int,
         *,
-        authoring_revision_id: str,
-        report: ValidationReport,
         actor_id: str,
-        request_id: str,
         idempotency_key: str,
         request_hash: str,
         now: datetime,
         id_factory: Callable[[str], str],
-    ) -> tuple[DraftRecord, str]:
+    ) -> tuple[str, ReviewMutationResult | None]:
+        """Persist the idempotency winner before invoking the external ledger check."""
+
         async with self.engine.begin() as connection:
             claim_id, replay = await self._claim_idempotency(
                 connection,
@@ -134,14 +140,52 @@ class SqlDraftReviewRepositoryMixin:
                 now=now,
                 id_factory=id_factory,
             )
-            if replay is not None:
-                return _draft_from_response(replay), _audit_id_from_response(replay)
+            return claim_id, None if replay is None else _mutation_or_error(replay)
+
+    @_translate_persistence_errors
+    async def mark_draft_validated(
+        self,
+        draft_id: str,
+        expected_draft_version: int,
+        *,
+        claim_id: str,
+        authoring_revision_id: str,
+        report: ValidationReport,
+        actor_id: str,
+        request_id: str,
+        idempotency_key: str,
+        request_hash: str,
+        now: datetime,
+        id_factory: Callable[[str], str],
+    ) -> tuple[DraftRecord, str]:
+        async with self.engine.begin() as connection:
             current = await self._locked_draft(connection, draft_id)
             current.check_version(expected_draft_version)
             if (
                 current.state not in {DraftState.DRAFT, DraftState.VALIDATED}
                 or current.authoring_revision_id != authoring_revision_id
             ):
+                raise DraftStateConflict()
+            revision_result = await connection.execute(
+                sa.select(authoring_revisions)
+                .where(authoring_revisions.c.id == authoring_revision_id)
+                .with_for_update()
+            )
+            revision_row = revision_result.mappings().first()
+            if revision_row is None:
+                raise CharacterPackInvalid("revision")
+            revision_update = await connection.execute(
+                sa.update(authoring_revisions)
+                .where(
+                    authoring_revisions.c.id == authoring_revision_id,
+                    authoring_revisions.c.snapshot_digest == revision_row["snapshot_digest"],
+                )
+                .values(
+                    validation_state="VALIDATED",
+                    validation_report=report.to_dict(),
+                )
+            )
+            if revision_update.rowcount != 1:
                 raise DraftStateConflict()
             validated = replace(
                 current,
@@ -182,6 +226,74 @@ class SqlDraftReviewRepositoryMixin:
                 now=now,
             )
             return validated, audit_id
+
+    @_translate_persistence_errors
+    async def fail_draft_validation(
+        self,
+        draft_id: str,
+        expected_draft_version: int,
+        *,
+        claim_id: str,
+        authoring_revision_id: str,
+        invalid_report: Mapping[str, Any],
+        error: AdminApiError,
+        actor_id: str,
+        request_id: str,
+        idempotency_key: str,
+        request_hash: str,
+        now: datetime,
+        id_factory: Callable[[str], str],
+    ) -> None:
+        """Atomically persist a terminal validation failure and its replay record."""
+
+        async with self.engine.begin() as connection:
+            current = await self._locked_draft(connection, draft_id)
+            current.check_version(expected_draft_version)
+            if current.authoring_revision_id != authoring_revision_id:
+                raise DraftStateConflict()
+            revision_result = await connection.execute(
+                sa.select(authoring_revisions)
+                .where(authoring_revisions.c.id == authoring_revision_id)
+                .with_for_update()
+            )
+            revision_row = revision_result.mappings().first()
+            if revision_row is None:
+                raise CharacterPackInvalid("revision")
+            update = await connection.execute(
+                sa.update(authoring_revisions)
+                .where(
+                    authoring_revisions.c.id == authoring_revision_id,
+                    authoring_revisions.c.snapshot_digest == revision_row["snapshot_digest"],
+                )
+                .values(validation_state="INVALID", validation_report=dict(invalid_report))
+            )
+            if update.rowcount != 1:
+                raise DraftStateConflict()
+            audit_id = id_factory("audit")
+            await self._append_audit(
+                connection,
+                audit_id=audit_id,
+                actor_id=actor_id,
+                action="DRAFT_VALIDATION_FAILED",
+                target_id=draft_id,
+                request_id=request_id,
+                idempotency_key=idempotency_key,
+                metadata=_draft_metadata(current) | {"validationError": error.code},
+                now=now,
+            )
+            await self._complete_idempotency(
+                connection,
+                claim_id=claim_id,
+                actor_id=actor_id,
+                operation="VALIDATE_DRAFT",
+                idempotency_key=idempotency_key,
+                request_hash=request_hash,
+                response=_error_response(error),
+                status_code=error.status_code,
+                resource_type="DRAFT",
+                resource_id=draft_id,
+                now=now,
+            )
 
     @_translate_persistence_errors
     async def submit_draft(
@@ -279,6 +391,26 @@ class SqlDraftReviewRepositoryMixin:
             current = await self._locked_draft(connection, evidence.draft_id)
             if current.authoring_revision_id != evidence.authoring_revision_id:
                 raise DraftStateConflict()
+            revision_result = await connection.execute(
+                sa.select(authoring_revisions)
+                .where(authoring_revisions.c.id == evidence.authoring_revision_id)
+                .with_for_update()
+            )
+            revision_row = revision_result.mappings().first()
+            if revision_row is None or revision_row["validation_state"] != "VALIDATED":
+                raise CharacterPackInvalid("revision")
+            try:
+                raw_report = revision_row["validation_report"]
+                if not isinstance(raw_report, Mapping):
+                    raise ValueError
+                report = ValidationReport.from_dict(raw_report)
+                if report.closure_digest != current.closure_digest:
+                    raise DraftStateConflict()
+                validate_evidence_artifact(evidence, report)
+            except EvidenceArtifactError:
+                raise admin_input_invalid() from None
+            except (KeyError, TypeError, ValueError):
+                raise CharacterPackInvalid("revision") from None
             updated = current.after_evidence_change(now)
             await connection.execute(pg_insert(draft_evidence).values(evidence.to_record()))
             await self._update_draft(connection, updated, current)
@@ -412,7 +544,6 @@ class SqlDraftReviewRepositoryMixin:
         draft_version: int,
         decision: str,
         reason: str,
-        requirements: frozenset[EvidenceRequirement],
         actor_id: str,
         request_id: str,
         idempotency_key: str,
@@ -454,6 +585,27 @@ class SqlDraftReviewRepositoryMixin:
             resolved_decision = ReviewDecision(decision)
             digest: str | None = None
             if resolved_decision is ReviewDecision.APPROVED:
+                if current.authoring_revision_id is None:
+                    raise CharacterPackInvalid("revision")
+                revision_result = await connection.execute(
+                    sa.select(authoring_revisions)
+                    .where(authoring_revisions.c.id == current.authoring_revision_id)
+                    .with_for_update()
+                )
+                revision_row = revision_result.mappings().first()
+                if revision_row is None or revision_row["validation_state"] != "VALIDATED":
+                    raise CharacterPackInvalid("revision")
+                revision = await self._revision_from_row(connection, revision_row)
+                try:
+                    raw_report = revision.validation_report
+                    if not isinstance(raw_report, Mapping):
+                        raise ValueError
+                    report = ValidationReport.from_dict(raw_report)
+                except (KeyError, TypeError, ValueError):
+                    raise CharacterPackInvalid("revision") from None
+                if report.closure_digest != current.closure_digest:
+                    raise DraftStateConflict()
+                authoritative_requirements = required_evidence(revision.scope, report)
                 evidence_result = await connection.execute(
                     sa.select(draft_evidence)
                     .where(
@@ -465,7 +617,7 @@ class SqlDraftReviewRepositoryMixin:
                     .with_for_update()
                 )
                 active = tuple(DraftEvidence.from_record(row) for row in evidence_result.mappings())
-                if missing_evidence(requirements, active):
+                if missing_evidence(authoritative_requirements, active, report):
                     raise EvidenceIncomplete()
                 digest = _active_evidence_digest(active)
             review = ReviewRecord(
@@ -699,6 +851,39 @@ def _mutation_from_response(response: Mapping[str, Any]) -> ReviewMutationResult
         review=None if response.get("review") is None else _review_from_response(response),
         audit_id=_audit_id_from_response(response),
     )
+
+
+def _mutation_or_error(response: Mapping[str, Any]) -> ReviewMutationResult:
+    raw_error = response.get("error")
+    if raw_error is None:
+        return _mutation_from_response(response)
+    if not isinstance(raw_error, Mapping):
+        raise AdminDependencyUnavailable()
+    details = raw_error.get("details")
+    if not isinstance(details, Mapping):
+        raise AdminDependencyUnavailable()
+    try:
+        raise AdminApiError(
+            str(raw_error["code"]),
+            str(raw_error["message"]),
+            raw_error["retryable"],
+            dict(details),
+            int(raw_error["statusCode"]),
+        )
+    except (KeyError, TypeError, ValueError):
+        raise AdminDependencyUnavailable() from None
+
+
+def _error_response(error: AdminApiError) -> dict[str, Any]:
+    return {
+        "error": {
+            "code": error.code,
+            "message": error.message,
+            "retryable": error.retryable,
+            "details": dict(error.details),
+            "statusCode": error.status_code,
+        }
+    }
 
 
 def _record_to_wire(record: Mapping[str, Any]) -> dict[str, Any]:

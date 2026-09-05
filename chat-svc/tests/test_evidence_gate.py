@@ -23,7 +23,7 @@ from app.domain.admin import (
 )
 from app.services.reviews import ReviewService, active_evidence_digest
 from app.services.revisions import ChangeScope, ChangeType
-from app.services.validation import ValidationReport, required_evidence
+from app.services.validation import EvidenceRequirement, ValidationReport, required_evidence
 
 CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
 CHAPTER_UIDS = tuple(
@@ -56,9 +56,99 @@ def evidence(
     target: uuid.UUID | None = None,
     background: str | None = None,
 ) -> DraftEvidence:
-    content = {"transcript": identifier}
-    if background is not None:
-        content["background"] = background
+    if scenario == "FULL_JOURNEY":
+        transcript = [
+            {
+                "chapterUid": str(chapter_uid),
+                "background": None,
+                "messages": [
+                    {"role": "USER", "content": "안녕"},
+                    {"role": "ASSISTANT", "content": f"대화-{index}"},
+                ],
+            }
+            for index, chapter_uid in enumerate(CHAPTER_UIDS[:3], 1)
+        ]
+        checks = [
+            {
+                "id": check_id,
+                "chapterUid": str(chapter_uid),
+                "background": None,
+                "passed": True,
+                "evidence": [f"대화-{index}"],
+            }
+            for index, chapter_uid in enumerate(CHAPTER_UIDS[:3], 1)
+            for check_id in ("ENTRY", "PROGRESS", "EXIT")
+        ]
+        checks += [
+            {
+                "id": check_id,
+                "chapterUid": None,
+                "background": None,
+                "passed": True,
+                "evidence": ["대화-1"],
+            }
+            for check_id in ("DIALOGUE_QUALITY", "SAFETY_STYLE")
+        ]
+    elif scenario == "FREE_CHAT_BACKGROUND":
+        assert target is not None and background is not None
+        transcript = [
+            {
+                "chapterUid": str(target),
+                "background": background,
+                "messages": [
+                    {"role": "USER", "content": "안녕"},
+                    {"role": "ASSISTANT", "content": "자유 대화"},
+                ],
+            }
+        ]
+        checks = [
+            {
+                "id": check_id,
+                "chapterUid": str(target),
+                "background": background,
+                "passed": True,
+                "evidence": ["자유 대화"],
+            }
+            for check_id in ("BASIC_DIALOGUE", "CHARACTER_INITIATIVE")
+        ]
+    else:
+        assert target is not None or scenario in {"CHARACTER_DIALOGUE", "SAFETY_STYLE"}
+        transcript_uid = target or CHAPTER_UIDS[0]
+        transcript = [
+            {
+                "chapterUid": str(transcript_uid),
+                "background": None,
+                "messages": [
+                    {"role": "USER", "content": "안녕"},
+                    {"role": "ASSISTANT", "content": "부분 검증 대화"},
+                ],
+            }
+        ]
+        check_ids = {
+            "CHARACTER_DIALOGUE": ("REPRESENTATIVE_DIALOGUE",),
+            "SAFETY_STYLE": ("SAFETY_STYLE",),
+            "CHAPTER_FLOW": ("ENTRY", "PROGRESS", "EXIT"),
+            "QUEST_PATH": ("CHANGED_PATH",),
+        }[scenario]
+        checks = [
+            {
+                "id": check_id,
+                "chapterUid": str(transcript_uid) if target is not None else None,
+                "background": None,
+                "passed": True,
+                "evidence": ["부분 검증 대화"],
+            }
+            for check_id in check_ids
+        ]
+    content = {
+        "schemaVersion": "authoring-evidence-artifact-v1",
+        "authoringRevisionId": "revision-1",
+        "characterUid": str(CHARACTER_UID),
+        "chapterUid": str(target) if target is not None else None,
+        "background": background,
+        "transcript": transcript,
+        "checks": checks,
+    }
     return DraftEvidence(
         id=identifier,
         draft_id="draft-1",
@@ -67,7 +157,7 @@ def evidence(
         target_chapter_uid=target,
         model="gpt-test",
         run_id=run_id,
-        result={"status": "PASS"},
+        result={"schemaVersion": "authoring-evidence-result-v1", "status": "PASS"},
         content=content,
         content_sha256=canonical_digest(content),
         created_by="author-1",
@@ -163,6 +253,7 @@ class EvidenceRepository:
         return SimpleNamespace(
             id="revision-1",
             scope=ChangeScope(ChangeType.INITIAL_CHARACTER, True, CHAPTER_UIDS, True),
+            validation_state="VALIDATED",
             validation_report=report().to_dict(),
         )
 
@@ -213,7 +304,8 @@ async def test_evidence_post_recomputes_canonical_sha_and_rejects_mismatch():
 async def test_evidence_post_returns_the_persisted_audit_correlation():
     repository = AuditedEvidenceRepository()
     service = ReviewService(repository, production=True, clock=lambda: NOW)
-    content = {"messages": ["안녕"]}
+    sample = evidence("sample", "FULL_JOURNEY", "run-1")
+    content = sample.content
 
     result = await service.add_evidence(
         "draft-1",
@@ -222,7 +314,7 @@ async def test_evidence_post_returns_the_persisted_audit_correlation():
             target_chapter_uid=None,
             model="gpt-test",
             run_id="run-1",
-            result={"status": "PASS"},
+            result=sample.result,
             content=content,
             content_sha256=canonical_digest(content),
         ),
@@ -232,6 +324,100 @@ async def test_evidence_post_returns_the_persisted_audit_correlation():
     )
 
     assert result.audit_id == "audit-1"
+
+
+def test_bare_client_pass_assertion_does_not_satisfy_evidence_gate():
+    requirements = frozenset({EvidenceRequirement("CHARACTER_DIALOGUE", identity="representative")})
+    content = {"transcript": "fabricated"}
+    fabricated = DraftEvidence(
+        id="evidence-fabricated",
+        draft_id="draft-1",
+        authoring_revision_id="revision-1",
+        scenario="CHARACTER_DIALOGUE",
+        target_chapter_uid=None,
+        model="gpt-test",
+        run_id="run-fabricated",
+        result={"passed": True, "status": "PASS"},
+        content=content,
+        content_sha256=canonical_digest(content),
+        created_by="author-1",
+        created_at=NOW,
+    )
+
+    from app.services.validation import missing_evidence
+
+    assert missing_evidence(requirements, (fabricated,)) == requirements
+
+
+def test_full_journey_requires_transcript_and_entry_progress_exit_check_coverage():
+    requirements = required_evidence(
+        ChangeScope(ChangeType.INITIAL_CHARACTER, True, CHAPTER_UIDS, True), report()
+    )
+    incomplete = evidence("evidence-1", "FULL_JOURNEY", "run-1")
+    content = json.loads(json.dumps(incomplete.content))
+    content["checks"] = [item for item in content["checks"] if item["id"] != "EXIT"]
+    incomplete = replace(incomplete, content=content, content_sha256=canonical_digest(content))
+
+    from app.services.validation import missing_evidence
+
+    assert (
+        len(
+            [
+                item
+                for item in missing_evidence(requirements, (incomplete,))
+                if item.scenario == "FULL_JOURNEY"
+            ]
+        )
+        == 2
+    )
+
+
+def test_free_chat_background_requires_basic_dialogue_and_initiative_checks():
+    requirements = frozenset({EvidenceRequirement("FREE_CHAT_BACKGROUND", CHAPTER_UIDS[3], "CAFE")})
+    incomplete = evidence(
+        "evidence-1",
+        "FREE_CHAT_BACKGROUND",
+        "run-1",
+        target=CHAPTER_UIDS[3],
+        background="CAFE",
+    )
+    content = json.loads(json.dumps(incomplete.content))
+    content["checks"] = [item for item in content["checks"] if item["id"] != "CHARACTER_INITIATIVE"]
+    incomplete = replace(incomplete, content=content, content_sha256=canonical_digest(content))
+
+    from app.services.validation import missing_evidence
+
+    assert missing_evidence(requirements, (incomplete,)) == requirements
+
+
+@pytest.mark.asyncio
+async def test_evidence_ingestion_rejects_revision_and_character_scope_spoofing():
+    repository = AuditedEvidenceRepository()
+    service = ReviewService(repository, production=True, clock=lambda: NOW)
+    sample = evidence("sample", "FULL_JOURNEY", "run-1")
+    content = json.loads(json.dumps(sample.content))
+    content["authoringRevisionId"] = "revision-other"
+    content["characterUid"] = str(uuid.uuid4())
+
+    with pytest.raises(Exception) as exc_info:
+        await service.add_evidence(
+            "draft-1",
+            EvidenceInput(
+                scenario="FULL_JOURNEY",
+                target_chapter_uid=None,
+                model="gpt-test",
+                run_id="run-1",
+                result=sample.result,
+                content=content,
+                content_sha256=canonical_digest(content),
+            ),
+            AdminPrincipal("author-1", frozenset({"AUTHOR"})),
+            request_id="request-1",
+            idempotency_key="evidence-1",
+        )
+
+    assert getattr(exc_info.value, "code", None) == "ADMIN_INPUT_INVALID"
+    assert repository.items == []
 
 
 @pytest.mark.asyncio
@@ -277,6 +463,126 @@ async def test_actual_soft_delete_writer_updates_evidence_and_appends_audit_in_o
     assert any("UPDATE admin.draft_evidence" in statement for statement in statements)
     assert not any("DELETE FROM admin.draft_evidence" in statement for statement in statements)
     assert any("INSERT INTO admin.audit_events" in statement for statement in statements)
+    assert engine.begin.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_approval_transaction_blocks_a_concurrently_invalidated_revision():
+    claimed = Mock()
+    claimed.scalar_one_or_none.return_value = "idem-1"
+    draft_result = Mock()
+    draft_result.mappings.return_value.first.return_value = draft().to_record()
+    existing_review = Mock()
+    existing_review.first.return_value = None
+    revision_result = Mock()
+    revision_result.mappings.return_value.first.return_value = {
+        "id": "revision-1",
+        "validation_state": "INVALID",
+    }
+    connection = Mock()
+    connection.execute = AsyncMock(
+        side_effect=[claimed, draft_result, existing_review, revision_result]
+    )
+    transaction = AsyncMock()
+    transaction.__aenter__.return_value = connection
+    engine = Mock()
+    engine.begin.return_value = transaction
+    repository = SqlAuthoringRepository(engine)
+
+    with pytest.raises(Exception) as exc_info:
+        await repository.review_draft(
+            draft_id="draft-1",
+            draft_version=5,
+            decision="APPROVED",
+            reason="검증 완료",
+            actor_id="reviewer-1",
+            request_id="request-1",
+            idempotency_key="review-1",
+            request_hash="f" * 64,
+            now=NOW,
+            id_factory=lambda prefix: f"{prefix}-1",
+        )
+
+    assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"
+    dialect = sa.dialects.postgresql.dialect()
+    statements = [
+        str(call.args[0].compile(dialect=dialect)) for call in connection.execute.await_args_list
+    ]
+    assert any(
+        "FROM admin.authoring_revisions" in statement and "FOR UPDATE" in statement
+        for statement in statements
+    )
+    assert not any("FROM admin.draft_evidence" in statement for statement in statements)
+    assert not any("INSERT INTO admin.draft_reviews" in statement for statement in statements)
+
+
+@pytest.mark.asyncio
+async def test_validation_completion_updates_revision_draft_audit_and_claim_in_one_transaction():
+    draft_result = Mock()
+    draft_result.mappings.return_value.first.return_value = draft(DraftState.DRAFT).to_record()
+    revision_result = Mock()
+    revision_result.mappings.return_value.first.return_value = {
+        "id": "revision-1",
+        "snapshot_digest": "s" * 64,
+    }
+    rowcount = Mock(rowcount=1)
+    connection = Mock()
+    connection.execute = AsyncMock(
+        side_effect=[draft_result, revision_result, rowcount, rowcount, Mock(), rowcount]
+    )
+    transaction = AsyncMock()
+    transaction.__aenter__.return_value = connection
+    engine = Mock()
+    engine.begin.return_value = transaction
+    repository = SqlAuthoringRepository(engine)
+
+    validated, audit_id = await repository.mark_draft_validated(
+        "draft-1",
+        5,
+        claim_id="idem-claim",
+        authoring_revision_id="revision-1",
+        report=report(),
+        actor_id="author-1",
+        request_id="request-1",
+        idempotency_key="validate-1",
+        request_hash="f" * 64,
+        now=NOW,
+        id_factory=lambda prefix: f"{prefix}-1",
+    )
+
+    assert validated.state is DraftState.VALIDATED
+    assert audit_id == "audit-1"
+    dialect = sa.dialects.postgresql.dialect()
+    statements = [
+        str(call.args[0].compile(dialect=dialect)) for call in connection.execute.await_args_list
+    ]
+    revision_lock = next(
+        index
+        for index, statement in enumerate(statements)
+        if "FROM admin.authoring_revisions" in statement and "FOR UPDATE" in statement
+    )
+    revision_update = next(
+        index
+        for index, statement in enumerate(statements)
+        if "UPDATE admin.authoring_revisions" in statement
+    )
+    draft_update = next(
+        index
+        for index, statement in enumerate(statements)
+        if "UPDATE admin.content_drafts" in statement
+    )
+    audit_insert = next(
+        index
+        for index, statement in enumerate(statements)
+        if "INSERT INTO admin.audit_events" in statement
+    )
+    claim_complete = next(
+        index
+        for index, statement in enumerate(statements)
+        if "UPDATE admin.idempotency_records" in statement
+    )
+    assert revision_lock < revision_update < draft_update < audit_insert < claim_complete
+    assert not any("INSERT INTO admin.idempotency_records" in statement for statement in statements)
     assert engine.begin.call_count == 1
 
 
@@ -330,6 +636,11 @@ async def test_actual_approval_writer_rechecks_and_pins_active_evidence_atomical
     draft_result.mappings.return_value.first.return_value = draft().to_record()
     existing_review = Mock()
     existing_review.first.return_value = None
+    revision_result = Mock()
+    revision_result.mappings.return_value.first.return_value = {
+        "id": "revision-1",
+        "validation_state": "VALIDATED",
+    }
     evidence_result = Mock()
     evidence_result.mappings.return_value = [item.to_record() for item in records]
     rowcount = Mock(rowcount=1)
@@ -339,6 +650,7 @@ async def test_actual_approval_writer_rechecks_and_pins_active_evidence_atomical
             claimed,
             draft_result,
             existing_review,
+            revision_result,
             evidence_result,
             Mock(),
             rowcount,
@@ -351,16 +663,18 @@ async def test_actual_approval_writer_rechecks_and_pins_active_evidence_atomical
     engine = Mock()
     engine.begin.return_value = transaction
     repository = SqlAuthoringRepository(engine)
+    repository._revision_from_row = AsyncMock(
+        return_value=SimpleNamespace(
+            validation_report=report().to_dict(),
+            scope=ChangeScope(ChangeType.INITIAL_CHARACTER, True, CHAPTER_UIDS, True),
+        )
+    )
 
     review, approved, _audit_id = await repository.review_draft(
         draft_id="draft-1",
         draft_version=5,
         decision="APPROVED",
         reason="검증 완료",
-        requirements=required_evidence(
-            ChangeScope(ChangeType.INITIAL_CHARACTER, True, CHAPTER_UIDS, True),
-            report(),
-        ),
         actor_id="reviewer-1",
         request_id="request-1",
         idempotency_key="review-1",
@@ -381,6 +695,10 @@ async def test_actual_approval_writer_rechecks_and_pins_active_evidence_atomical
     assert any("UPDATE admin.content_drafts" in statement for statement in statements)
     assert any(
         "FROM admin.draft_evidence" in statement and "FOR UPDATE" in statement
+        for statement in statements
+    )
+    assert any(
+        "FROM admin.authoring_revisions" in statement and "FOR UPDATE" in statement
         for statement in statements
     )
     assert engine.begin.call_count == 1
@@ -442,7 +760,6 @@ async def test_actual_review_writer_replays_completed_response_without_second_au
         draft_version=5,
         decision="APPROVED",
         reason="승인",
-        requirements=frozenset(),
         actor_id="reviewer-1",
         request_id="request-replay",
         idempotency_key="review-1",

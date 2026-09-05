@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -18,6 +19,16 @@ from app.domain.authoring import (
     AuthoringProjectNotFound,
     DocumentKey,
     PlatformLedgerMismatch,
+)
+from app.services.canonical_content import (
+    CanonicalContentError,
+    validate_chapter_asset,
+    validate_chapter_definition,
+    validate_generation_profile,
+    validate_persona_v5,
+    validate_quest_v4,
+    validate_relationship_profile,
+    validate_split_bundle,
 )
 from app.services.revisions import (
     AuthoringRevision,
@@ -146,6 +157,16 @@ class EvidenceRequirement:
     identity: str = ""
 
 
+@dataclass(frozen=True, slots=True)
+class EvidenceArtifact:
+    background: str | None
+    check_ids: frozenset[tuple[str, uuid.UUID | None, str | None]]
+
+
+class EvidenceArtifactError(ValueError):
+    """The uploaded evidence is not a scoped, inspectable authoring artifact."""
+
+
 class ValidationRepository(Protocol):
     async def get_revision(self, revision_id: str) -> AuthoringRevision | None: ...
 
@@ -235,6 +256,29 @@ class ValidationService:
         self._last_report = report
         return report
 
+    async def evaluate_revision(self, revision_id: str) -> ValidationReport:
+        """Evaluate a revision without persisting validation state.
+
+        Draft validation uses this form after its idempotency claim; the repository
+        then commits revision state, draft state, audit and idempotency atomically.
+        """
+
+        self._last_report = None
+        revision = await _dependency(self.repository.get_revision(revision_id))
+        if revision is None:
+            raise AuthoringProjectNotFound()
+        project = await _dependency(self.repository.get_project(revision.project_id))
+        if project is None:
+            raise AuthoringProjectNotFound()
+        ledger = await _dependency(self.api_svc.get_authoring_ledger(project.platform_character_id))
+        _validate_ledger_identity(project, ledger)
+        try:
+            report = validate_snapshot(revision, ledger)
+        except _InvalidPack as error:
+            raise CharacterPackInvalid(error.finding.document) from None
+        self._last_report = report
+        return report
+
     def required_evidence(
         self, scope: ChangeScope, report: ValidationReport | None = None
     ) -> frozenset[EvidenceRequirement]:
@@ -283,8 +327,11 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
     quest = _body(by_key, DocumentKey("QUEST", "main"))
     persona = _body(by_key, DocumentKey("PERSONA", "character"))
 
-    if quest.get("schemaVersion") != QUEST_SCHEMA_VERSION:
-        raise _InvalidPack("QUEST", "schemaVersion", "QUEST_SCHEMA_INVALID")
+    try:
+        validate_quest_v4(quest)
+        persona_id, persona_loop_ids = validate_persona_v5(persona)
+    except CanonicalContentError as error:
+        raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
     quest_revision = _text(quest.get("questRevision"), "QUEST", "questRevision")
     character_uid = _uuid_from_wire(quest.get("characterUid"), "QUEST.characterUid")
     if character_uid != ledger.character_uid:
@@ -302,6 +349,8 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
     _validate_ledger_shape(ledger)
     bound_uids: list[uuid.UUID] = []
     backgrounds: list[tuple[uuid.UUID, tuple[str, ...]]] = []
+    shared_frame_revision: str | None = None
+    shared_frame_digest: str | None = None
     for index, (binding_value, slot) in enumerate(
         zip(bindings, ledger.chapter_slots, strict=True), 1
     ):
@@ -342,7 +391,44 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
         if profile.get("appliesToStage") not in (None, slot.entry_stage):
             raise _InvalidPack("RELATIONSHIP_PROFILE", "appliesToStage", "STAGE_MISMATCH")
 
-        asset_revisions = _asset_revisions(documents, uid)
+        free_chat = index > 3
+        try:
+            chapter_id, bundle_revision, canonical_default_asset, canonical_backgrounds = (
+                validate_chapter_definition(
+                    definition,
+                    expected_revision=expected_chapter_revision,
+                    slot_index=index - 1,
+                    expected_stage=slot.entry_stage,
+                    free_chat=free_chat,
+                )
+            )
+            validate_relationship_profile(
+                profile,
+                expected_revision=expected_profile_revision,
+                persona_id=persona_id,
+                chapter_id=chapter_id,
+                stage=slot.entry_stage,
+                loop_ids=persona_loop_ids,
+            )
+        except CanonicalContentError as error:
+            raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
+
+        asset_revisions: set[str] = set()
+        prefix = f"{uid}:"
+        for asset_document in documents:
+            if asset_document.key.document_type != "CHAPTER_ASSET" or not (
+                asset_document.key.document_key.startswith(prefix)
+            ):
+                continue
+            try:
+                asset_id = validate_chapter_asset(asset_document.body, chapter_id=chapter_id)
+            except CanonicalContentError as error:
+                raise _InvalidPack(
+                    error.document, error.field, "CANONICAL_SCHEMA_INVALID"
+                ) from None
+            if asset_id in asset_revisions:
+                raise _InvalidPack("CHAPTER_ASSET", "chapterAssetId", "DUPLICATE_REVISION")
+            asset_revisions.add(asset_id)
         default_asset = _text(
             scene.get("chapterAssetRevision"),
             "CHAPTER_DEFINITION",
@@ -377,8 +463,42 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
                     raise _InvalidPack("CHAPTER_ASSET", "chapterAssetId", "REFERENCE_MISMATCH")
                 names.append(name)
             backgrounds.append((uid, tuple(sorted(names))))
+            if dict(canonical_backgrounds) != dict(raw_backgrounds):
+                raise _InvalidPack("CHAPTER_DEFINITION", "scene.backgrounds", "BACKGROUND_INVALID")
+        if canonical_default_asset != default_asset:
+            raise _InvalidPack(
+                "CHAPTER_DEFINITION", "scene.chapterAssetRevision", "REFERENCE_MISMATCH"
+            )
 
-        _validate_optional_generation_documents(by_key, uid, definition)
+        bundle_document = by_key.get(DocumentKey("SPLIT_PROMPT_BUNDLE", str(uid)))
+        generation_document = by_key.get(DocumentKey("GENERATION_PROFILE", str(uid)))
+        if bundle_document is None or generation_document is None:
+            raise _InvalidPack("GENERATION_PROFILE", "closure", "DOCUMENT_MISSING")
+        try:
+            frame_revision = validate_split_bundle(
+                bundle_document.body,
+                expected_revision=bundle_revision,
+                free_chat=free_chat,
+            )
+            generation_frame_revision = validate_generation_profile(
+                generation_document.body,
+                bundle=bundle_document.body,
+                frame_revision=frame_revision,
+                free_chat=free_chat,
+            )
+        except CanonicalContentError as error:
+            raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
+        if generation_frame_revision != frame_revision:
+            raise _InvalidPack("GENERATION_PROFILE", "promptFrame", "REFERENCE_MISMATCH")
+        if shared_frame_revision is None:
+            shared_frame_revision = frame_revision
+        elif shared_frame_revision != frame_revision:
+            raise _InvalidPack("SPLIT_PROMPT_BUNDLE", "frameRevision", "REFERENCE_MISMATCH")
+        frame_digest = canonical_digest(generation_document.body["promptFrame"])
+        if shared_frame_digest is None:
+            shared_frame_digest = frame_digest
+        elif shared_frame_digest != frame_digest:
+            raise _InvalidPack("GENERATION_PROFILE", "promptFrame", "REFERENCE_MISMATCH")
 
     if len(set(bound_uids)) != len(bound_uids):
         raise _InvalidPack("QUEST", "chapters.chapterUid", "DUPLICATE_UID")
@@ -622,10 +742,22 @@ def required_evidence(
 def missing_evidence(
     requirements: frozenset[EvidenceRequirement],
     evidence: Iterable[DraftEvidence],
+    report: ValidationReport | None = None,
 ) -> frozenset[EvidenceRequirement]:
-    active = tuple(item for item in evidence if item.active and item.passed)
+    active_items: list[tuple[DraftEvidence, EvidenceArtifact]] = []
+    for item in evidence:
+        if not item.active:
+            continue
+        try:
+            artifact = validate_evidence_artifact(item, report)
+        except EvidenceArtifactError:
+            continue
+        active_items.append((item, artifact))
+    active = tuple(active_items)
     missing: set[EvidenceRequirement] = set()
-    journeys = sorted({item.run_id for item in active if item.scenario == "FULL_JOURNEY"})
+    journeys = sorted(
+        {item.run_id for item, _artifact in active if item.scenario == "FULL_JOURNEY"}
+    )
     journey_requirements = sorted(
         (item for item in requirements if item.scenario == "FULL_JOURNEY"),
         key=lambda item: item.identity,
@@ -636,14 +768,14 @@ def missing_evidence(
         if requirement.scenario == "FULL_JOURNEY":
             continue
         found = False
-        for item in active:
+        for item, artifact in active:
             if (
                 item.scenario != requirement.scenario
                 or item.target_chapter_uid != requirement.target_chapter_uid
             ):
                 continue
             if requirement.scenario == "FREE_CHAT_BACKGROUND":
-                found = item.background == requirement.identity
+                found = artifact.background == requirement.identity
             else:
                 found = True
             if found:
@@ -653,8 +785,208 @@ def missing_evidence(
     return frozenset(missing)
 
 
+def validate_evidence_artifact(
+    item: DraftEvidence,
+    report: ValidationReport | None = None,
+) -> EvidenceArtifact:
+    """Validate evidence structure, scope and check-to-transcript provenance.
+
+    PASS is accepted only when every declared check is bound to actual assistant
+    transcript text and the required scenario-specific check set is present.
+    """
+
+    result = item.result
+    content = item.content
+    if (
+        set(result) != {"schemaVersion", "status"}
+        or result.get("schemaVersion") != "authoring-evidence-result-v1"
+        or result.get("status") != "PASS"
+    ):
+        raise EvidenceArtifactError("result")
+    expected_content_fields = {
+        "schemaVersion",
+        "authoringRevisionId",
+        "characterUid",
+        "chapterUid",
+        "background",
+        "transcript",
+        "checks",
+    }
+    if (
+        set(content) != expected_content_fields
+        or content.get("schemaVersion") != "authoring-evidence-artifact-v1"
+    ):
+        raise EvidenceArtifactError("content")
+    if content.get("authoringRevisionId") != item.authoring_revision_id:
+        raise EvidenceArtifactError("authoringRevisionId")
+    try:
+        character_uid = uuid.UUID(str(content.get("characterUid")))
+    except (AttributeError, TypeError, ValueError):
+        raise EvidenceArtifactError("characterUid") from None
+    if str(character_uid) != content.get("characterUid"):
+        raise EvidenceArtifactError("characterUid")
+    if report is not None and character_uid != report.character_uid:
+        raise EvidenceArtifactError("characterUid")
+    chapter_uid = _optional_evidence_uuid(content.get("chapterUid"), "chapterUid")
+    if chapter_uid != item.target_chapter_uid:
+        raise EvidenceArtifactError("chapterUid")
+    background = content.get("background")
+    if background is not None and (not isinstance(background, str) or not background):
+        raise EvidenceArtifactError("background")
+    if canonical_digest(content) != item.content_sha256:
+        raise EvidenceArtifactError("contentSha256")
+
+    transcript = content.get("transcript")
+    if not isinstance(transcript, list) or not transcript:
+        raise EvidenceArtifactError("transcript")
+    transcript_scopes: list[tuple[uuid.UUID, str | None]] = []
+    assistant_texts: set[str] = set()
+    known_uids = (
+        set(report.progression_chapter_uids + report.free_chat_chapter_uids)
+        if report is not None
+        else None
+    )
+    for segment in transcript:
+        if not isinstance(segment, Mapping) or set(segment) != {
+            "chapterUid",
+            "background",
+            "messages",
+        }:
+            raise EvidenceArtifactError("transcript")
+        segment_uid = _optional_evidence_uuid(segment.get("chapterUid"), "transcript.chapterUid")
+        if segment_uid is None or (known_uids is not None and segment_uid not in known_uids):
+            raise EvidenceArtifactError("transcript.chapterUid")
+        segment_background = segment.get("background")
+        if segment_background is not None and (
+            not isinstance(segment_background, str) or not segment_background
+        ):
+            raise EvidenceArtifactError("transcript.background")
+        messages = segment.get("messages")
+        if not isinstance(messages, list) or len(messages) < 2:
+            raise EvidenceArtifactError("transcript.messages")
+        roles: set[str] = set()
+        for message in messages:
+            if not isinstance(message, Mapping) or set(message) != {"role", "content"}:
+                raise EvidenceArtifactError("transcript.messages")
+            role = message.get("role")
+            text = message.get("content")
+            if role not in {"USER", "ASSISTANT"} or not isinstance(text, str) or not text.strip():
+                raise EvidenceArtifactError("transcript.messages")
+            roles.add(role)
+            if role == "ASSISTANT":
+                assistant_texts.add(text)
+        if roles != {"USER", "ASSISTANT"}:
+            raise EvidenceArtifactError("transcript.messages")
+        transcript_scopes.append((segment_uid, segment_background))
+
+    checks = content.get("checks")
+    if not isinstance(checks, list) or not checks:
+        raise EvidenceArtifactError("checks")
+    check_ids: set[tuple[str, uuid.UUID | None, str | None]] = set()
+    for check in checks:
+        if not isinstance(check, Mapping) or set(check) != {
+            "id",
+            "chapterUid",
+            "background",
+            "passed",
+            "evidence",
+        }:
+            raise EvidenceArtifactError("checks")
+        check_id = check.get("id")
+        if not isinstance(check_id, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", check_id):
+            raise EvidenceArtifactError("checks.id")
+        check_uid = _optional_evidence_uuid(check.get("chapterUid"), "checks.chapterUid")
+        check_background = check.get("background")
+        if check_background is not None and (
+            not isinstance(check_background, str) or not check_background
+        ):
+            raise EvidenceArtifactError("checks.background")
+        excerpts = check.get("evidence")
+        if (
+            check.get("passed") is not True
+            or not isinstance(excerpts, list)
+            or not excerpts
+            or any(not isinstance(value, str) or value not in assistant_texts for value in excerpts)
+        ):
+            raise EvidenceArtifactError("checks.evidence")
+        key = (check_id, check_uid, check_background)
+        if key in check_ids:
+            raise EvidenceArtifactError("checks")
+        check_ids.add(key)
+
+    scenario = item.scenario
+    transcript_uids = tuple(scope[0] for scope in transcript_scopes)
+    if scenario == "FULL_JOURNEY":
+        if chapter_uid is not None or background is not None or len(transcript_uids) != 3:
+            raise EvidenceArtifactError("FULL_JOURNEY.scope")
+        if len(set(transcript_uids)) != 3 or any(
+            value is not None for _, value in transcript_scopes
+        ):
+            raise EvidenceArtifactError("FULL_JOURNEY.transcript")
+        if report is not None and transcript_uids != report.progression_chapter_uids:
+            raise EvidenceArtifactError("FULL_JOURNEY.progression")
+        for value in transcript_uids:
+            for check_id in ("ENTRY", "PROGRESS", "EXIT"):
+                if (check_id, value, None) not in check_ids:
+                    raise EvidenceArtifactError("FULL_JOURNEY.checks")
+        for check_id in ("DIALOGUE_QUALITY", "SAFETY_STYLE"):
+            if (check_id, None, None) not in check_ids:
+                raise EvidenceArtifactError("FULL_JOURNEY.checks")
+    elif scenario == "FREE_CHAT_BACKGROUND":
+        if (
+            chapter_uid is None
+            or background is None
+            or transcript_scopes != [(chapter_uid, background)]
+        ):
+            raise EvidenceArtifactError("FREE_CHAT_BACKGROUND.scope")
+        if report is not None:
+            allowed = dict(report.free_chat_backgrounds)
+            if chapter_uid not in allowed or background not in allowed[chapter_uid]:
+                raise EvidenceArtifactError("FREE_CHAT_BACKGROUND.scope")
+        for check_id in ("BASIC_DIALOGUE", "CHARACTER_INITIATIVE"):
+            if (check_id, chapter_uid, background) not in check_ids:
+                raise EvidenceArtifactError("FREE_CHAT_BACKGROUND.checks")
+    elif scenario in {"CHARACTER_DIALOGUE", "SAFETY_STYLE"}:
+        if chapter_uid is not None or background is not None:
+            raise EvidenceArtifactError(f"{scenario}.scope")
+        required_check = (
+            "REPRESENTATIVE_DIALOGUE" if scenario == "CHARACTER_DIALOGUE" else "SAFETY_STYLE"
+        )
+        if (required_check, None, None) not in check_ids:
+            raise EvidenceArtifactError(f"{scenario}.checks")
+    elif scenario == "CHAPTER_FLOW":
+        if chapter_uid is None or background is not None or transcript_uids != (chapter_uid,):
+            raise EvidenceArtifactError("CHAPTER_FLOW.scope")
+        if report is not None and chapter_uid not in report.progression_chapter_uids:
+            raise EvidenceArtifactError("CHAPTER_FLOW.scope")
+        for check_id in ("ENTRY", "PROGRESS", "EXIT"):
+            if (check_id, chapter_uid, None) not in check_ids:
+                raise EvidenceArtifactError("CHAPTER_FLOW.checks")
+    elif scenario == "QUEST_PATH":
+        if background is not None or ("CHANGED_PATH", chapter_uid, None) not in check_ids:
+            raise EvidenceArtifactError("QUEST_PATH.checks")
+    else:
+        raise EvidenceArtifactError("scenario")
+    return EvidenceArtifact(background=background, check_ids=frozenset(check_ids))
+
+
+def _optional_evidence_uuid(value: object, field: str) -> uuid.UUID | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise EvidenceArtifactError(field)
+    try:
+        parsed = uuid.UUID(value)
+    except ValueError:
+        raise EvidenceArtifactError(field) from None
+    if str(parsed) != value:
+        raise EvidenceArtifactError(field)
+    return parsed
+
+
 __all__ = [
     "EvidenceRequirement",
+    "EvidenceArtifactError",
     "ValidationFinding",
     "ValidationReport",
     "ValidationService",
@@ -663,4 +995,5 @@ __all__ = [
     "missing_evidence",
     "required_evidence",
     "validate_snapshot",
+    "validate_evidence_artifact",
 ]
