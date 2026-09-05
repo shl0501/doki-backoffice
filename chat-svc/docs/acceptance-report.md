@@ -18,8 +18,58 @@ below.
 | api-svc original checkout | `6edaa27d58dab967b5cf9033c5c1e040aa3e9d07` | Read-only inventory revision; the original checkout was clean and had not advanced |
 | api-svc audit worktree | `3e052e2` | LLMWiki metadata maintenance on top of `6edaa27` |
 
-The final-fix report commit is the commit containing this document. No original checkout, remote
-branch, deployment, credential, RDS database, or live platform character was changed.
+The final-fix report was committed at `f1c1c98`; the final closure commit adds review/verification
+bookkeeping and removes this plan's temporary SDD reports, without changing production code.
+No original checkout, remote branch, deployment, credential, RDS database, or live platform character
+was changed.
+
+## Final independent review and closure
+
+The broad whole-branch review covered the BO, chat, and api-svc branch ranges and produced three
+Important and six Minor findings. One combined fix wave and one scoped independent re-review followed.
+The final reviewer inspected BO `0f390a8..f1c1c98` and chat `d9b12a7..d0e3741`; api-svc stayed at
+`3e052e29d4b9988cce336f93e5301ab60461268a`.
+
+All nine findings in the disposition table below were independently marked **ADDRESSED**. The
+re-review found no new Critical, Important, or Minor defect and no new out-of-scope observation.
+Its verdicts were **Spec Compliance: PASS**, **Code quality: APPROVED**, and **Ready to merge: YES**,
+subject to the production prerequisites and accepted limitations documented here. No second fix wave
+was required or performed.
+
+The controller independently refreshed the amended trees before closure:
+
+| Gate | Fresh controller result |
+| --- | --- |
+| BO chat `uv run pytest -q` | `307 passed, 85 skipped in 5.48s` |
+| BO api-svc `uv run pytest -q` | `121 passed, 38 known warnings in 4.56s` |
+| chat runtime `uv run pytest -q` | `2457 passed, 252 skipped, 1 known warning in 57.58s` |
+| standalone api-svc `uv run pytest -q` | `510 passed, 10 skipped, 205 known warnings in 18.89s` |
+| Disposable nine-stage acceptance runner | `1 passed in 3.85s`; 109 grants, 32 audits, five explicitly synthetic evidence records |
+| BO Ruff, API wiki/skill policies, and diff checks | Passed; the same three documented wiki source-newer warnings remain |
+
+The finishing pass repeated all four full default suites after the bookkeeping edit and scratch
+cleanup: BO chat `307 passed, 85 skipped in 3.66s`; BO api-svc `121 passed, 38 warnings in 3.97s`;
+chat runtime `2457 passed, 252 skipped, 1 warning in 57.81s`; standalone api-svc
+`510 passed, 10 skipped, 205 warnings in 17.74s`. BO/chat Ruff, both API policy checks, and diff checks
+also passed again with only the previously documented warnings. Production source did not change
+after the reviewed implementation commits.
+
+The independent runner re-queried the durable runtime pin after restart: it stayed at initial release
+`release-44410036a50d4cdb937a48fe815fa446` while the new chapter release was
+`release-3581b8181bb346019fd1f1a9a5cca6c5`. Its container cleanup was verified. Default-lane skips are
+not counted as executed database tests; the separate final BO 85-case and chat 254-case PostgreSQL
+gates below both completed with zero skips.
+
+Process-evidence caveat: the final fix's new PostgreSQL regressions were authored before the fixes but
+first executed after implementation. Unit-level failing-before-fix evidence exists for the functional
+defects; strict PostgreSQL RED-before-GREEN execution chronology is not evidenced. The reviewer
+classified this as an evidence limitation, not an unresolved functional finding.
+
+All controller rulings, task commit ranges, deferred-finding dispositions, verification results, and
+release prerequisites remain in this durable report. Only this plan's temporary SDD workspace is
+removed. The named branches and worktrees are retained pending the user's integration choice:
+`codex/chat-authoring-backoffice`, `codex/chat-authoring-control-plane`, and
+`codex/chat-authoring-audit`. No push, merge, deployment, real RDS write, or live activation was performed.
 
 ## Repeatable acceptance boundary
 
