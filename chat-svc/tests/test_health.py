@@ -110,6 +110,19 @@ def test_content_environment_is_required_and_cannot_silently_default():
         "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5433/rqc",
         # The right username on a different database family is still unsafe.
         "mysql+pymysql://rqc_content:content-super-secret-review@chat-db:5432/rqc",
+        # SQLAlchemy applies these query values after parsing the URL authority.
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?host=other-db",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?hostaddr=127.0.0.2",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?port=5433",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?database=other",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?dbname=other",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?user=rqc_admin",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?password=query-super-secret-review",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?service=other",
+        # Even a non-identity option is rejected unless it is explicitly allowlisted.
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?application_name=authoring",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?ssl=disable",
+        "postgresql+asyncpg://rqc_content:content-super-secret-review@chat-db:5432/rqc?ssl=require&ssl=verify-full",
     ],
 )
 def test_database_urls_reject_role_aliases_and_different_targets_without_secret_leaks(
@@ -133,6 +146,7 @@ def test_database_urls_reject_role_aliases_and_different_targets_without_secret_
     assert "DATABASE_URL" in rendered
     assert "admin-super-secret-review" not in rendered
     assert "content-super-secret-review" not in rendered
+    assert "query-super-secret-review" not in rendered
 
 
 def test_database_urls_normalize_postgres_host_and_default_port() -> None:
@@ -148,6 +162,26 @@ def test_database_urls_normalize_postgres_host_and_default_port() -> None:
     )
 
     assert settings.admin_database_url.endswith("@CHAT-DB./rqc")
+
+
+@pytest.mark.parametrize("ssl_mode", ("require", "verify-ca", "verify-full"))
+def test_database_urls_allow_only_the_explicit_tls_query_option(ssl_mode: str) -> None:
+    settings = Settings(
+        debug=False,
+        admin_database_url=(
+            f"postgresql+asyncpg://rqc_admin:admin-secret@chat-db:5432/rqc?ssl={ssl_mode}"
+        ),
+        content_database_url=(
+            f"postgresql+asyncpg://rqc_content:content-secret@chat-db:5432/rqc?ssl={ssl_mode}"
+        ),
+        content_environment="production",
+        api_svc_base_url="http://api-svc:8000",
+        api_svc_admin_token="internal-token",
+        jwt_secret="x" * 32,
+        allowed_hosts="chat-admin.example.com",
+    )
+
+    assert settings.admin_database_url.endswith(f"?ssl={ssl_mode}")
 
 
 @pytest.mark.parametrize(

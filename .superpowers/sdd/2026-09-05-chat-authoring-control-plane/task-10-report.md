@@ -201,3 +201,84 @@ Complete.
 
 There is no remaining Fix Round 1 implementation or resource-cleanup blocker. Task 11 still owns
 removal of the obsolete runtime-Admin tests and the migration/catalog documentation updates.
+
+## Fix Round 2 — DSN query authority, delegated membership, and ownership
+
+### Status and commits
+
+Complete.
+
+- `relationship-quest-chat`: `0ca3d1469a27a24feb770619a8a1a8db676bfcd2` —
+  `fix: close database role ownership escapes`
+- `backoffice`: this section is included in the follow-up implementation commit
+  `fix: reject database URL authority overrides`.
+
+### Corrections
+
+- Backoffice database URL validation now inspects query parameters before comparing normalized
+  authority fields or creating an engine. It rejects every connection-identity override,
+  including `host`, `hostaddr`, `port`, `database`, `dbname`, `user`, `password`, and `service`.
+  The complete query-option allowlist is the single asyncpg TLS key `ssl`, restricted to
+  `require`, `verify-ca`, or `verify-full`; duplicate and disabling values fail closed. Errors
+  remain bounded and hide both authority and query-string credentials.
+- Production role convergence now performs an ownership preflight inside the same transaction and
+  before the first ACL mutation. The migration role must remain the database owner; it must own
+  all application relations, views, sequences, routines, and types, and every application schema
+  except the `public` schema's equivalent `pg_database_owner` ownership. A generic
+  `pg_shdepend` owner-dependency check also rejects any other current-database object owned by
+  `rqc_admin`, `rqc_content`, or `rqc_runtime`.
+- The local bootstrap, which runs as the local cluster superuser, restores the `rqc` database
+  owner and uses `REASSIGN OWNED` to move contaminated application-owned schemas and objects back
+  to `rqc` before applying privileges. It now uses PostgreSQL `REVOKE ... CASCADE` when removing
+  memberships, so an application role's `ADMIN OPTION` and its downstream delegated grants are
+  converged safely rather than aborting the rerun.
+- No application role receives schema `CREATE`, ownership, grant options, or any restored Admin
+  service. The production path still fails closed on unsafe attributes or direct/transitive
+  memberships rather than attempting a privilege mutation it may not be authorized to perform.
+
+### RED evidence
+
+- The first backoffice query-bypass run produced `9 failed, 6 passed`: matching URL authorities
+  with query-level host, host address, port, database, database alias, user, password, service, or
+  unallowlisted application-name values all reached validation successfully before the fix.
+- Relationship source contracts failed `2/2` for the missing membership `CASCADE` and missing
+  ownership preflight. The ownership unit test specifically observed that the grant completed
+  instead of raising before ACL changes.
+- A fresh isolated PostgreSQL container reproduced the real delegated-edge failure: after
+  `rqc_runtime` received `rqc_content WITH ADMIN OPTION` and granted it onward, rerunning the
+  mounted local SQL exited `3` with `dependent privileges exist` and PostgreSQL's instruction to
+  use `CASCADE`.
+
+### PostgreSQL and Compose evidence
+
+- Fresh relationship PostgreSQL gate: created `rqc_test_e78aaf87f4c1`, migrated, published,
+  verified, ran `300 passed, 2874 deselected in 71.13s`, and removed the database. The live grant
+  test transferred the Content schema, a Content table, and a Content sequence to the runtime
+  role one at a time. Every attempt failed before removing a sentinel cross-schema ACL; after
+  ownership repair, normal convergence and the complete least-privilege matrix succeeded.
+- A separate isolated Compose database was contaminated with application ownership of the
+  database, Content schema, table, and identity sequence, plus an `ADMIN OPTION` membership and a
+  downstream delegated membership. Rerunning the actual mounted SQL restored every tested owner
+  to `rqc`, removed both membership edges (`unsafe_memberships=0`), and passed the production
+  ownership preflight. Runtime Content update still failed while Content read and Runtime DML
+  continued to work.
+- A real backoffice FastAPI lifespan ran against a separately created disposable
+  `rqc_test_task10fix2fence` database using exact `rqc_admin` and `rqc_content` URLs and passed the
+  pinned Alembic fence `1/1`. Both disposable Compose projects, databases, containers, networks,
+  and volumes were removed.
+
+### Final verification
+
+- Relationship focused grant/canary/Compose suite: `153 passed, 1 skipped in 0.45s`; the skipped
+  live test is included in the separately green PostgreSQL gate above.
+- Backoffice URL regression group: `20 passed in 0.24s`; full chat-svc suite:
+  `263 passed, 61 skipped in 0.90s`.
+- Relationship and backoffice Ruff lint and format checks passed; both repositories compiled with
+  `compileall`, both Compose configurations rendered, and both diffs passed `git diff --check`.
+- The Task 11 ledger remains exactly unchanged: the 12 removed-topology assertions and four stale
+  documentation assertions still produce `16 failed, 71 passed`. Runtime Admin services were not
+  restored. The already-ledgered explicit-port-zero and equivalent-IPv6-normalization observations
+  remain out-of-scope Minor items for a later change.
+
+There is no remaining Fix Round 2 implementation or resource-cleanup blocker. The only known
+failures are the explicitly sequenced Task 11 contracts above.

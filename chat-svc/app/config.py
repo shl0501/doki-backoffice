@@ -14,6 +14,7 @@ CONTENT_ENVIRONMENT = re.compile(r"[a-z][a-z0-9-]{0,63}")
 ADMIN_DATABASE_ROLE = "rqc_admin"
 CONTENT_DATABASE_ROLE = "rqc_content"
 POSTGRESQL_DEFAULT_PORT = 5432
+DATABASE_QUERY_OPTIONS = {"ssl": frozenset({"require", "verify-ca", "verify-full"})}
 
 
 def _database_identity(value: str, variable: str) -> tuple[tuple[str, str, int, str], str]:
@@ -21,6 +22,15 @@ def _database_identity(value: str, variable: str) -> tuple[tuple[str, str, int, 
 
     try:
         url = make_url(value)
+        unsupported_options = set(url.query).difference(DATABASE_QUERY_OPTIONS)
+        if unsupported_options:
+            raise ValueError
+        for option, allowed_values in DATABASE_QUERY_OPTIONS.items():
+            if option not in url.query:
+                continue
+            option_value = url.query[option]
+            if not isinstance(option_value, str) or option_value not in allowed_values:
+                raise ValueError
         family = url.drivername.partition("+")[0].casefold()
         if family == "postgres":
             family = "postgresql"
