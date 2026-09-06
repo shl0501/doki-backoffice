@@ -9,12 +9,14 @@ UID 슬롯에 동기화됐으며 각 리비전의 필수 내용이 완전한지�
 from __future__ import annotations
 
 from collections.abc import Sequence
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Character
 from app.models.character.character_chapter import CharacterChapter
+from app.services.character import chapter_sync
 
 
 def is_chat_ready(chapters: Sequence[CharacterChapter]) -> bool:
@@ -31,6 +33,38 @@ def is_chat_ready(chapters: Sequence[CharacterChapter]) -> bool:
         and bool(row.chat_chapter_revision.strip())
         and row.synced_at is not None
         for row in chapters
+    )
+
+
+def is_current_catalog_ready(
+    character_uid: str | UUID,
+    chapters: Sequence[CharacterChapter],
+    catalog: dict,
+) -> bool:
+    """Check the fetched catalog against the persisted copy without writing it."""
+    if not is_chat_ready(chapters):
+        return False
+    try:
+        parsed = chapter_sync.parse_chapters(catalog)
+        by_uid = chapter_sync.validate_catalog_slots(
+            character_uid, chapters, parsed
+        )
+    except (chapter_sync.ChapterSyncError, TypeError, ValueError):
+        return False
+    return all(
+        (
+            by_uid[current.chapter_uid].title,
+            by_uid[current.chapter_uid].goal,
+            by_uid[current.chapter_uid].turn_limit,
+            by_uid[current.chapter_uid].chat_chapter_revision,
+        )
+        == (
+            current.title,
+            current.goal,
+            current.turn_limit,
+            current.chat_chapter_revision,
+        )
+        for current in parsed.chapters
     )
 
 

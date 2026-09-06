@@ -83,11 +83,41 @@ async def _catalog_payload(db, character_id):
     }
 
 
-def _catalog_result(monkeypatch, payload):
+async def _stored_chapter_state(db, character_id):
+    from app.models.character.character_chapter import CharacterChapter
+
+    slots = list(
+        await db.scalars(
+            select(CharacterChapter)
+            .where(CharacterChapter.character_id == character_id)
+            .order_by(CharacterChapter.number)
+        )
+    )
+    return [
+        (
+            slot.id,
+            slot.chapter_uid,
+            slot.chapter_slug,
+            slot.number,
+            slot.title,
+            slot.goal,
+            slot.turn_limit,
+            slot.chat_chapter_revision,
+            slot.mode,
+            slot.entry_stage,
+            slot.synced_at,
+        )
+        for slot in slots
+    ]
+
+
+def _catalog_result(monkeypatch, payload, *, expected_character_uid=None):
     from app.services.character import ledger
 
     async def fetch_catalog(character_uid):
-        assert str(character_uid) == payload["characterUid"]
+        assert str(character_uid) == (
+            expected_character_uid or payload["characterUid"]
+        )
         return payload
 
     monkeypatch.setattr(ledger, "fetch_catalog", fetch_catalog)
@@ -243,6 +273,73 @@ async def test_character_create_and_sync_preserve_disabled_activation_flags(
     assert item["chatReady"] is True
 
 
+@pytest.mark.parametrize(
+    "stale_catalog",
+    ["unavailable", "character_uid", "chapter_uid", "layout", "revision"],
+)
+async def test_list_and_ledger_do_not_report_stale_catalog_ready_or_mutate_slots(
+    client, db, admin_pw, monkeypatch, stale_catalog
+):
+    from app.models.character.character import Character
+
+    token = await _token(client)
+    created = await client.post(
+        "/api/v1/admin/characters",
+        headers=_auth(token),
+        json={"name": "오래된 진단", "handle": f"stale-{stale_catalog}"},
+    )
+    character_id = created.json()["id"]
+    initial = await _catalog_payload(db, character_id)
+    _catalog_result(monkeypatch, initial)
+    synced = await client.post(
+        f"/api/v1/admin/characters/{character_id}/chapters/sync",
+        headers=_auth(token),
+    )
+    assert synced.status_code == 200, synced.text
+    assert synced.json()["chatReady"] is True
+    before = await _stored_chapter_state(db, character_id)
+
+    if stale_catalog == "unavailable":
+        _catalog_unavailable(monkeypatch)
+    else:
+        changed = {
+            "characterUid": initial["characterUid"],
+            "chapters": [dict(chapter) for chapter in initial["chapters"]],
+        }
+        if stale_catalog == "character_uid":
+            changed["characterUid"] = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        elif stale_catalog == "chapter_uid":
+            changed["chapters"][0]["chapterUid"] = (
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            )
+        elif stale_catalog == "layout":
+            changed["chapters"].pop()
+        else:
+            changed["chapters"][0]["chapterRevision"] = "route-chapter-1-v2"
+        _catalog_result(
+            monkeypatch,
+            changed,
+            expected_character_uid=initial["characterUid"],
+        )
+
+    listed = await client.get("/api/v1/admin/characters", headers=_auth(token))
+    ledger_response = await client.get(
+        f"/api/v1/admin/characters/{character_id}/authoring-ledger",
+        headers=_auth(token),
+    )
+
+    assert listed.status_code == 200, listed.text
+    item = next(row for row in listed.json()["items"] if row["id"] == character_id)
+    assert item["chatReady"] is False
+    assert ledger_response.status_code == 200, ledger_response.text
+    assert ledger_response.json()["chatReady"] is False
+    assert await _stored_chapter_state(db, character_id) == before
+    character = await db.get(Character, character_id)
+    await db.refresh(character)
+    assert character.is_active is False
+    assert character.chat_enabled is False
+
+
 async def test_character_patch_explicitly_enables_ready_discovery_and_chat(
     client, db, admin_pw, monkeypatch
 ):
@@ -316,8 +413,21 @@ async def test_chat_disable_only_bypasses_catalog_for_an_active_character(
         chat_enabled=True,
     )
     await db.commit()
-    _catalog_unavailable(monkeypatch)
     token = await _token(client)
+    _catalog_result(monkeypatch, await _catalog_payload(db, character.id))
+    synced = await client.post(
+        f"/api/v1/admin/characters/{character.id}/chapters/sync",
+        headers=_auth(token),
+    )
+    assert synced.status_code == 200, synced.text
+    before = await _stored_chapter_state(db, character.id)
+    catalog_calls = []
+
+    async def forbid_catalog_fetch(character_uid):
+        catalog_calls.append(character_uid)
+        raise AssertionError("emergency chat disable must not fetch the catalog")
+
+    monkeypatch.setattr(ledger, "fetch_catalog", forbid_catalog_fetch)
 
     disabled = await client.patch(
         f"/api/v1/admin/characters/{character.id}",
@@ -326,9 +436,12 @@ async def test_chat_disable_only_bypasses_catalog_for_an_active_character(
     )
 
     assert disabled.status_code == 200, disabled.text
+    assert disabled.json()["chatReady"] is False
+    assert catalog_calls == []
     await db.refresh(character)
     assert character.is_active is True
     assert character.chat_enabled is False
+    assert await _stored_chapter_state(db, character.id) == before
 
 
 async def test_mixed_chat_disable_patch_keeps_final_state_check_and_rolls_back(

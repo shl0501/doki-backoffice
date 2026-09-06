@@ -193,15 +193,25 @@ async def get_authoring_ledger(character_id: int, db: AsyncSession = Depends(get
     return AuthoringLedgerResponse.model_validate(ledger)
 
 
-async def _admin_character_response(db: AsyncSession, row) -> _AdminCharacterResponse:
+async def _admin_character_response(
+    db: AsyncSession,
+    row,
+    *,
+    verified_chat_ready: bool | None = None,
+) -> _AdminCharacterResponse:
     slots = await chapter_sync_service.list_chapters(db, row.id)
     response = _AdminCharacterResponse.model_validate(row)
+    chat_ready = (
+        await ledger_service.current_chat_ready(row, slots)
+        if verified_chat_ready is None
+        else verified_chat_ready
+    )
     return response.model_copy(
         update={
             "chapter_slots": [
                 AdminChapterSlotResponse.model_validate(slot) for slot in slots
             ],
-            "chat_ready": availability_service.is_chat_ready(slots),
+            "chat_ready": chat_ready,
         }
     )
 
@@ -311,7 +321,8 @@ async def admin_create_character(
         row = await ledger_service.create_character(
             db, name=body.name, handle=body.handle, voice_id=body.voice_id, **data
         )
-        if body.is_active or body.chat_enabled:
+        activation_requested = body.is_active or body.chat_enabled
+        if activation_requested:
             await _require_activation_allowed(db, row)
         await db.commit()
     except IntegrityError:
@@ -320,7 +331,11 @@ async def admin_create_character(
             status_code=status.HTTP_409_CONFLICT,
             detail="고유값 충돌 또는 참조 무결성 위반(handle 중복 또는 잘못된 voiceId)",
         )
-    return await _admin_character_response(db, row)
+    return await _admin_character_response(
+        db,
+        row,
+        verified_chat_ready=True if activation_requested else None,
+    )
 
 
 @router.patch(
@@ -357,7 +372,10 @@ async def admin_update_character(
     immediate_chat_disable = (
         body.model_fields_set == {"chat_enabled"} and body.chat_enabled is False
     )
-    if not immediate_chat_disable and (final_is_active or final_chat_enabled):
+    activation_verified = not immediate_chat_disable and (
+        final_is_active or final_chat_enabled
+    )
+    if activation_verified:
         await _require_activation_allowed(db, current)
     fields = {k: getattr(body, k) for k in body.model_fields_set}
     try:
@@ -370,7 +388,13 @@ async def admin_update_character(
             status_code=status.HTTP_409_CONFLICT,
             detail="고유값 충돌 또는 참조 무결성 위반(handle 중복 또는 잘못된 voiceId)",
         )
-    return await _admin_character_response(db, row)
+    return await _admin_character_response(
+        db,
+        row,
+        verified_chat_ready=(
+            False if immediate_chat_disable else True if activation_verified else None
+        ),
+    )
 
 
 def _storage_guard():

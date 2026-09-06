@@ -62,6 +62,21 @@ async def list_characters(db: AsyncSession) -> list[Character]:
     return list(rows)
 
 
+async def current_chat_ready(
+    character: Character, slots: list[CharacterChapter]
+) -> bool:
+    """Read and compare the current catalog; unavailable/unverified means false."""
+    if not availability_service.is_chat_ready(slots):
+        return False
+    try:
+        catalog = await fetch_catalog(character.character_uid)
+    except (CatalogNotFoundError, CatalogUnavailableError):
+        return False
+    return availability_service.is_current_catalog_ready(
+        character.character_uid, slots, catalog
+    )
+
+
 async def get_authoring_ledger(
     db: AsyncSession, character_id: int
 ) -> CharacterAuthoringLedger | None:
@@ -81,7 +96,7 @@ async def get_authoring_ledger(
         character_uid=character.character_uid,
         is_active=character.is_active,
         chat_enabled=character.chat_enabled,
-        chat_ready=availability_service.is_chat_ready(slots),
+        chat_ready=await current_chat_ready(character, slots),
         chapter_slots=slots,
     )
 

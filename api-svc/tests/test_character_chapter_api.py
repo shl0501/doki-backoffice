@@ -305,7 +305,10 @@ async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
         15,
         None,
     ]
-    assert len(requests) == 1
+    assert len(requests) == 2
+    assert {
+        request.url.path for request in requests
+    } == {f"/v1/characters/{CHARACTER_UID}"}
 
 
 def test_admin_chapter_contract_is_explicit_in_openapi(catalog_app):

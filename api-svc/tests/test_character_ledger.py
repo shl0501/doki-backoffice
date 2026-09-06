@@ -1,4 +1,5 @@
 """Character ledger CRUD and the UID-only chat-svc catalog boundary."""
+from copy import deepcopy
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -12,7 +13,7 @@ import app.models  # noqa: F401 -- expose every table to Base.metadata.create_al
 from app.db.base import Base
 from app.models.character.character_chapter import CharacterChapter
 from app.models.media.voice import Voice
-from app.services.character import ledger
+from app.services.character import chapter_sync, ledger
 
 
 CHARACTER_UID = UUID("11111111-1111-4111-8111-111111111111")
@@ -164,6 +165,60 @@ async def test_get_authoring_ledger_returns_additional_free_chat_slots_in_order(
         "STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING", "DATING"
     ]
     assert [slot.turn_limit for slot in result.chapter_slots] == [10, 10, 10, None, None]
+
+
+async def test_get_authoring_ledger_rejects_a_stale_remote_revision_without_writes(
+    db, monkeypatch
+):
+    character = await ledger.create_character(
+        db, name="테스트", handle="authoring-ledger-stale-revision"
+    )
+    slots = await chapter_sync.list_chapters(db, character.id)
+    catalog = {
+        "characterUid": str(character.character_uid),
+        "chapters": [
+            {
+                "chapterUid": str(slot.chapter_uid),
+                "chapterSlug": f"chapter-{slot.number}",
+                "number": slot.number,
+                "title": f"{slot.number}장",
+                "goal": f"{slot.number}장의 목표",
+                "turnLimit": slot.turn_limit,
+                "entryStage": slot.entry_stage,
+                "chapterRevision": f"chapter-{slot.number}-v1",
+                "mode": slot.mode,
+            }
+            for slot in slots
+        ],
+    }
+    await chapter_sync.sync_character_chapters(db, character, catalog)
+    before = [
+        (
+            slot.title,
+            slot.goal,
+            slot.chat_chapter_revision,
+            slot.synced_at,
+        )
+        for slot in slots
+    ]
+    stale = deepcopy(catalog)
+    stale["chapters"][0]["chapterRevision"] = "chapter-1-v2"
+
+    async def fetch_catalog(character_uid):
+        assert character_uid == character.character_uid
+        return stale
+
+    monkeypatch.setattr(ledger, "fetch_catalog", fetch_catalog)
+
+    result = await ledger.get_authoring_ledger(db, character.id)
+
+    assert result is not None
+    assert result.chat_ready is False
+    refreshed = await chapter_sync.list_chapters(db, character.id)
+    assert [
+        (slot.title, slot.goal, slot.chat_chapter_revision, slot.synced_at)
+        for slot in refreshed
+    ] == before
 
 
 def _chat_settings(base: str = "http://chat-svc.test", token: str = "test-token"):
