@@ -35,12 +35,8 @@ class CharacterStage(Base):
     #: 이 단계의 이야기. 통화에 들어가기 전에 읽히는 글이라 운영용 메모(`look`)와
     #: 칸을 나눈다. 비어 있으면 앱이 제 안의 기본 문구로 떨어진다.
     story: Mapped[Optional[str]] = mapped_column(Text)
-    #: 캐릭터가 통화를 열며 던지는 고정 첫 마디. 비면 chat-svc 의 공통 문구를 쓴다.
-    opening_line: Mapped[Optional[str]] = mapped_column(Text)
-    #: 그 첫 마디를 미리 합성해 둔 소리. 앱이 진입 화면에서 받아 두었다가 바로 튼다.
-    opening_audio_url: Mapped[Optional[str]] = mapped_column(Text)
-    #: 어떤 문구로 만든 소리인지. 문구가 바뀌면 이 값과 어긋나 낡은 것을 알아챈다.
-    opening_audio_line: Mapped[Optional[str]] = mapped_column(Text)
+    #: 첫 마디(문장·소리)는 여기 없다 — 정본은 chat-svc 챕터 콘텐츠
+    #: (`chapterDefinition.opening{text,audioRef}`)이고 `opening:stream` 으로 나간다(057 에서 컬럼 삭제).
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
