@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import select
 
 from app.config import get_settings
 
@@ -49,6 +50,56 @@ async def _token(client, pw="testpw"):
 
 def _auth(tok):
     return {"Authorization": f"Bearer {tok}"}
+
+
+async def _catalog_payload(db, character_id):
+    from app.models.character.character import Character
+    from app.models.character.character_chapter import CharacterChapter
+
+    character = await db.get(Character, character_id)
+    slots = list(
+        await db.scalars(
+            select(CharacterChapter)
+            .where(CharacterChapter.character_id == character_id)
+            .order_by(CharacterChapter.number)
+        )
+    )
+    return {
+        "characterUid": str(character.character_uid),
+        "chapters": [
+            {
+                "chapterUid": str(slot.chapter_uid),
+                "chapterSlug": f"route-chapter-{slot.number}",
+                "number": slot.number,
+                "title": f"{slot.number}장",
+                "goal": f"{slot.number}장의 목표",
+                "turnLimit": slot.turn_limit,
+                "entryStage": slot.entry_stage,
+                "chapterRevision": f"route-chapter-{slot.number}-v1",
+                "mode": slot.mode,
+            }
+            for slot in slots
+        ],
+    }
+
+
+def _catalog_result(monkeypatch, payload):
+    from app.services.character import ledger
+
+    async def fetch_catalog(character_uid):
+        assert str(character_uid) == payload["characterUid"]
+        return payload
+
+    monkeypatch.setattr(ledger, "fetch_catalog", fetch_catalog)
+
+
+def _catalog_unavailable(monkeypatch):
+    from app.services.character import ledger
+
+    async def fetch_catalog(character_uid):
+        raise ledger.CatalogUnavailableError(str(character_uid))
+
+    monkeypatch.setattr(ledger, "fetch_catalog", fetch_catalog)
 
 
 # ---------------- auth ----------------
@@ -107,6 +158,7 @@ async def test_authoring_ledger_returns_authoritative_detail(client, db, admin_p
         "platformCharacterId": character.id,
         "characterUid": str(character.character_uid),
         "isActive": False,
+        "chatEnabled": False,
         "chatReady": False,
         "chapterSlots": [
             {
@@ -154,6 +206,210 @@ async def test_authoring_ledger_returns_not_found_for_unknown_character(
         headers=_auth(token),
     )
     assert response.status_code == 404
+
+
+async def test_character_create_and_sync_preserve_disabled_activation_flags(
+    client, db, admin_pw, monkeypatch
+):
+    from app.models.character.character import Character
+
+    token = await _token(client)
+    created = await client.post(
+        "/api/v1/admin/characters",
+        headers=_auth(token),
+        json={"name": "비활성 초안", "handle": "disabled-draft"},
+    )
+
+    assert created.status_code == 201, created.text
+    assert created.json()["isActive"] is False
+    assert created.json()["chatEnabled"] is False
+    character_id = created.json()["id"]
+    _catalog_result(monkeypatch, await _catalog_payload(db, character_id))
+
+    synced = await client.post(
+        f"/api/v1/admin/characters/{character_id}/chapters/sync",
+        headers=_auth(token),
+    )
+
+    assert synced.status_code == 200, synced.text
+    await db.refresh(await db.get(Character, character_id))
+    character = await db.get(Character, character_id)
+    assert character.is_active is False
+    assert character.chat_enabled is False
+    listed = await client.get("/api/v1/admin/characters", headers=_auth(token))
+    item = next(row for row in listed.json()["items"] if row["id"] == character_id)
+    assert item["isActive"] is False
+    assert item["chatEnabled"] is False
+    assert item["chatReady"] is True
+
+
+async def test_character_patch_explicitly_enables_ready_discovery_and_chat(
+    client, db, admin_pw, monkeypatch
+):
+    from app.models.character.character import Character
+
+    token = await _token(client)
+    created = await client.post(
+        "/api/v1/admin/characters",
+        headers=_auth(token),
+        json={"name": "준비된 초안", "handle": "ready-draft"},
+    )
+    character_id = created.json()["id"]
+    _catalog_result(monkeypatch, await _catalog_payload(db, character_id))
+
+    activated = await client.patch(
+        f"/api/v1/admin/characters/{character_id}",
+        headers=_auth(token),
+        json={"isActive": True, "chatEnabled": True},
+    )
+
+    assert activated.status_code == 200, activated.text
+    assert activated.json()["isActive"] is True
+    assert activated.json()["chatEnabled"] is True
+    character = await db.get(Character, character_id)
+    await db.refresh(character)
+    assert character.is_active is True
+    assert character.chat_enabled is True
+
+
+async def test_character_patch_rolls_back_metadata_and_activation_when_not_ready(
+    client, db, admin_pw, monkeypatch
+):
+    from app.models.character.character import Character
+
+    token = await _token(client)
+    created = await client.post(
+        "/api/v1/admin/characters",
+        headers=_auth(token),
+        json={"name": "원래 이름", "handle": "rollback-draft"},
+    )
+    character_id = created.json()["id"]
+    payload = await _catalog_payload(db, character_id)
+    payload["chapters"].pop()
+    _catalog_result(monkeypatch, payload)
+
+    rejected = await client.patch(
+        f"/api/v1/admin/characters/{character_id}",
+        headers=_auth(token),
+        json={"name": "저장되면 안 됨", "isActive": True, "chatEnabled": True},
+    )
+
+    assert rejected.status_code == 422, rejected.text
+    character = await db.get(Character, character_id)
+    await db.refresh(character)
+    assert character.name == "원래 이름"
+    assert character.is_active is False
+    assert character.chat_enabled is False
+
+
+async def test_chat_disable_only_bypasses_catalog_for_an_active_character(
+    client, db, admin_pw, monkeypatch
+):
+    from app.models.character.character import Character
+    from app.services.character import ledger
+
+    character = await ledger.create_character(
+        db,
+        name="즉시 차단",
+        handle="immediate-chat-disable",
+        is_active=True,
+        chat_enabled=True,
+    )
+    await db.commit()
+    _catalog_unavailable(monkeypatch)
+    token = await _token(client)
+
+    disabled = await client.patch(
+        f"/api/v1/admin/characters/{character.id}",
+        headers=_auth(token),
+        json={"chatEnabled": False},
+    )
+
+    assert disabled.status_code == 200, disabled.text
+    await db.refresh(character)
+    assert character.is_active is True
+    assert character.chat_enabled is False
+
+
+async def test_mixed_chat_disable_patch_keeps_final_state_check_and_rolls_back(
+    client, db, admin_pw, monkeypatch
+):
+    from app.models.character.character import Character
+    from app.services.character import ledger
+
+    character = await ledger.create_character(
+        db,
+        name="기존 이름",
+        handle="mixed-disable-rollback",
+        is_active=True,
+        chat_enabled=True,
+    )
+    await db.commit()
+    _catalog_unavailable(monkeypatch)
+    token = await _token(client)
+
+    rejected = await client.patch(
+        f"/api/v1/admin/characters/{character.id}",
+        headers=_auth(token),
+        json={"name": "저장되면 안 됨", "chatEnabled": False},
+    )
+
+    assert rejected.status_code == 503, rejected.text
+    await db.refresh(character)
+    assert character.name == "기존 이름"
+    assert character.is_active is True
+    assert character.chat_enabled is True
+
+
+async def test_active_character_metadata_patch_revalidates_and_rolls_back(
+    client, db, admin_pw, monkeypatch
+):
+    from app.models.character.character import Character
+    from app.services.character import ledger
+
+    character = await ledger.create_character(
+        db,
+        name="활성 이름",
+        handle="active-metadata-rollback",
+        is_active=True,
+        chat_enabled=True,
+    )
+    await db.commit()
+    _catalog_unavailable(monkeypatch)
+    token = await _token(client)
+
+    rejected = await client.patch(
+        f"/api/v1/admin/characters/{character.id}",
+        headers=_auth(token),
+        json={"name": "저장되면 안 됨"},
+    )
+
+    assert rejected.status_code == 503, rejected.text
+    await db.refresh(character)
+    assert character.name == "활성 이름"
+    assert character.is_active is True
+    assert character.chat_enabled is True
+
+
+@pytest.mark.parametrize("field", ["isActive", "chatEnabled"])
+async def test_character_activation_flags_reject_explicit_null(
+    client, db, admin_pw, field
+):
+    from app.services.character import ledger
+
+    character = await ledger.create_character(
+        db, name="널 거부", handle=f"null-{field.lower()}"
+    )
+    await db.commit()
+    token = await _token(client)
+
+    rejected = await client.patch(
+        f"/api/v1/admin/characters/{character.id}",
+        headers=_auth(token),
+        json={field: None},
+    )
+
+    assert rejected.status_code == 422
 
 
 async def test_user_access_token_is_not_admin(client, s3_on):

@@ -67,7 +67,7 @@ class Member(Base):
     )
     payments: Mapped[list["Payment"]] = relationship(
         back_populates="member",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
     user_credits: Mapped[list["UserCredit"]] = relationship(
         back_populates="member",

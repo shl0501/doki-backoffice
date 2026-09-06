@@ -418,7 +418,6 @@ async def test_uid_or_slot_mismatch_returns_422_without_mutating_existing_rows(
         ("blank_free_chat_revision", "stage_mismatch"),
         ("whitespace_free_chat_revision", "stage_mismatch"),
         ("free_chat_with_turn_limit", "stage_mismatch"),
-        ("free_chat_wrong_stage", "stage_mismatch"),
     ],
 )
 async def test_activation_rolls_back_when_free_chat_is_not_ready(

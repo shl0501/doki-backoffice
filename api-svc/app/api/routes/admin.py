@@ -267,7 +267,7 @@ async def _require_activation_allowed(db: AsyncSession, row) -> None:
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
                 "code": "not_chat_ready",
-                "message": "필수 CHAPTER와 FREE_CHAT catalog 동기화가 완료되지 않았습니다.",
+                "message": "현재 chat-svc catalog 리비전 동기화가 완료되지 않았습니다.",
             },
         )
 
@@ -311,7 +311,7 @@ async def admin_create_character(
         row = await ledger_service.create_character(
             db, name=body.name, handle=body.handle, voice_id=body.voice_id, **data
         )
-        if body.is_active:
+        if body.is_active or body.chat_enabled:
             await _require_activation_allowed(db, row)
         await db.commit()
     except IntegrityError:
@@ -336,6 +336,11 @@ async def admin_update_character(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="isActive는 null일 수 없습니다. true 또는 false를 보내세요.",
         )
+    if "chat_enabled" in body.model_fields_set and body.chat_enabled is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="chatEnabled는 null일 수 없습니다. true 또는 false를 보내세요.",
+        )
     current = await ledger_service.get_character_for_update(db, character_id)
     if current is None:
         raise HTTPException(
@@ -344,7 +349,15 @@ async def admin_update_character(
     final_is_active = (
         body.is_active if "is_active" in body.model_fields_set else current.is_active
     )
-    if final_is_active:
+    final_chat_enabled = (
+        body.chat_enabled
+        if "chat_enabled" in body.model_fields_set
+        else current.chat_enabled
+    )
+    immediate_chat_disable = (
+        body.model_fields_set == {"chat_enabled"} and body.chat_enabled is False
+    )
+    if not immediate_chat_disable and (final_is_active or final_chat_enabled):
         await _require_activation_allowed(db, current)
     fields = {k: getattr(body, k) for k in body.model_fields_set}
     try:

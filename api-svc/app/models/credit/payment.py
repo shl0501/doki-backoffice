@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, Numeric, String
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Numeric, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -16,10 +17,10 @@ class Payment(Base):
     __tablename__ = "payment"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    member_id: Mapped[int] = mapped_column(
+    member_id: Mapped[Optional[int]] = mapped_column(
         BigInteger,
-        ForeignKey("member.id", ondelete="CASCADE"),
-        nullable=False,
+        ForeignKey("member.id", ondelete="SET NULL"),
+        nullable=True,
         index=True,
     )
     credit_package_id: Mapped[int] = mapped_column(
@@ -34,6 +35,9 @@ class Payment(Base):
     status: Mapped[Optional[str]] = mapped_column(String(50))
     currency: Mapped[Optional[str]] = mapped_column(String(10))
     amount: Mapped[Optional[int]] = mapped_column(Numeric(12, 2))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
-    member: Mapped["Member"] = relationship(back_populates="payments")
+    member: Mapped[Optional["Member"]] = relationship(back_populates="payments")
     credit_package: Mapped["CreditPackage"] = relationship(back_populates="payments")

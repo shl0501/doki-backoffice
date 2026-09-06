@@ -41,24 +41,11 @@ class CharacterChapter(Base):
             "entry_stage IN ('STRANGER', 'ACQUAINTANCE', 'FLIRTING', 'DATING')",
             name="ck_character_chapter_entry_stage",
         ),
+        # 열 사이의 규칙은 이것 하나다 — 자유 통화의 판별자는 `turn_limit` 부재이고
+        # `mode` 는 그것과 어긋나면 안 된다. 챕터 수·번호와 진입 단계의 짝은 편집
+        # 내용이라 스키마가 강제하지 않는다(api-svc `056` 과 같은 제약).
         CheckConstraint(
-            """
-            (
-              mode = 'CHAPTER'
-              AND number BETWEEN 1 AND 3
-              AND turn_limit IS NOT NULL
-              AND (
-                (number = 1 AND entry_stage = 'STRANGER') OR
-                (number = 2 AND entry_stage = 'ACQUAINTANCE') OR
-                (number = 3 AND entry_stage = 'FLIRTING')
-              )
-            ) OR (
-              mode = 'FREE_CHAT'
-              AND number >= 4
-              AND entry_stage = 'DATING'
-              AND turn_limit IS NULL
-            )
-            """,
+            "(mode = 'FREE_CHAT') = (turn_limit IS NULL)",
             name="ck_character_chapter_mode_contract",
         ),
     )

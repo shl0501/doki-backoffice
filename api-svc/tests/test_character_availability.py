@@ -29,27 +29,20 @@ def _chapter(number: int, **overrides):
     return SimpleNamespace(**values)
 
 
-def test_chat_ready_requires_three_chapters_and_free_chat():
-    chapters = [_chapter(4), _chapter(3), _chapter(1), _chapter(2)]
+def test_chat_ready_uses_synced_catalog_content_not_a_fixed_layout():
+    three_authored_chapters = [
+        _chapter(3, entry_stage="DATING"),
+        _chapter(1),
+        _chapter(2, entry_stage="STRANGER"),
+    ]
+    five_authored_chapters = [_chapter(number) for number in range(1, 6)]
 
-    assert availability.is_chat_ready(chapters) is True
+    assert availability.is_chat_ready(three_authored_chapters) is True
+    assert availability.is_chat_ready(five_authored_chapters) is True
 
 
-@pytest.mark.parametrize(
-    "chapters",
-    [
-        [_chapter(1), _chapter(2), _chapter(3)],
-        [_chapter(1), _chapter(2), _chapter(2)],
-        [_chapter(1), _chapter(2), _chapter(4)],
-        [_chapter(1), _chapter(2), _chapter(3), _chapter(5)],
-        [_chapter(1), _chapter(2, turn_limit=None), _chapter(3), _chapter(4)],
-        [_chapter(1), _chapter(2), _chapter(3), _chapter(4, mode="CHAPTER")],
-        [_chapter(1), _chapter(2), _chapter(3), _chapter(4, entry_stage="FLIRTING")],
-        [_chapter(1), _chapter(2), _chapter(3), _chapter(4, turn_limit=10)],
-    ],
-)
-def test_chat_ready_rejects_missing_duplicate_or_extra_slots(chapters):
-    assert availability.is_chat_ready(chapters) is False
+def test_chat_ready_rejects_an_empty_catalog_copy():
+    assert availability.is_chat_ready([]) is False
 
 
 @pytest.mark.parametrize(
@@ -79,18 +72,6 @@ def test_chat_ready_rejects_blank_synced_text(field, value):
     assert availability.is_chat_ready(chapters) is False
 
 
-@pytest.mark.parametrize("turn_limit", [0, -1, True])
-def test_chat_ready_requires_positive_integer_chapter_turn_limit(turn_limit):
-    chapters = [
-        _chapter(1),
-        _chapter(2, turn_limit=turn_limit),
-        _chapter(3),
-        _chapter(4),
-    ]
-
-    assert availability.is_chat_ready(chapters) is False
-
-
 def test_chat_ready_ignores_missing_duplicate_and_changed_slug_aliases():
     missing = [_chapter(1), _chapter(2), _chapter(3), _chapter(4)]
     duplicate = [
@@ -115,3 +96,17 @@ def test_chat_ready_accepts_multiple_consecutive_free_chats():
     chapters = [_chapter(number) for number in range(1, 6)]
 
     assert availability.is_chat_ready(chapters) is True
+
+
+async def test_chat_allowed_reads_the_explicit_platform_flag(db):
+    from app.services.character import ledger
+
+    character = await ledger.create_character(
+        db, name="채팅 플래그", handle="chat-allowed-flag"
+    )
+
+    assert await availability.chat_allowed(db, character.id) is False
+    character.chat_enabled = True
+    await db.flush()
+    assert await availability.chat_allowed(db, character.id) is True
+    assert await availability.chat_allowed(db, character.id + 9999) is False

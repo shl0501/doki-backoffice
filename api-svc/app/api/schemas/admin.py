@@ -105,6 +105,7 @@ class AdminCharacterCreate(AdminCharacterBase):
     handle: str
     voice_id: int | None = Field(default=None, alias="voiceId")
     is_active: bool = Field(default=False, alias="isActive")
+    chat_enabled: bool = Field(default=False, alias="chatEnabled")
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -112,6 +113,7 @@ class AdminCharacterUpdate(AdminCharacterBase):
     # UNSET 구분: 요청에 없던 필드는 model_fields_set에 없다.
     voice_id: int | None = Field(default=None, alias="voiceId")
     is_active: bool | None = Field(default=None, alias="isActive")
+    chat_enabled: bool | None = Field(default=None, alias="chatEnabled")
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -129,6 +131,7 @@ class AuthoringLedgerResponse(BaseModel):
     platform_character_id: int = Field(serialization_alias="platformCharacterId")
     character_uid: uuid.UUID = Field(serialization_alias="characterUid")
     is_active: bool = Field(serialization_alias="isActive")
+    chat_enabled: bool = Field(serialization_alias="chatEnabled")
     chat_ready: bool = Field(serialization_alias="chatReady")
     chapter_slots: list[AdminChapterSlotResponse] = Field(
         serialization_alias="chapterSlots"
@@ -150,6 +153,7 @@ class AdminCharacterResponse(BaseModel):
     tmi: str | None
     voice_id: int = Field(serialization_alias="voiceId")
     is_active: bool = Field(serialization_alias="isActive")
+    chat_enabled: bool = Field(serialization_alias="chatEnabled")
     chapter_slots: list[AdminChapterSlotResponse] = Field(
         default_factory=list, serialization_alias="chapterSlots"
     )

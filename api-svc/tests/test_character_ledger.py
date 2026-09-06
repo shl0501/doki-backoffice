@@ -33,7 +33,12 @@ def test_character_chapter_copies_product_constraint_contract():
         for constraint in CharacterChapter.__table__.constraints
         if constraint.name == "ck_character_chapter_mode_contract"
     )
-    assert "turn_limit IS NOT NULL" in str(mode_contract.sqltext)
+    # 열 사이의 규칙은 하나다 — 자유 통화의 판별자는 `turn_limit` 부재이고 `mode` 가
+    # 그것과 어긋나면 안 된다. 편성(챕터 수·번호와 단계의 짝)은 강제하지 않는다.
+    contract_sql = str(mode_contract.sqltext)
+    assert "turn_limit IS NULL" in contract_sql
+    assert "FREE_CHAT" in contract_sql
+    assert "BETWEEN" not in contract_sql
 
 
 @compiles(BigInteger, "sqlite")

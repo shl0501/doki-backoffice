@@ -17,7 +17,6 @@ from app.models.character.character_chapter import (
 )
 
 logger = logging.getLogger("dokilabs.admin")
-EXPECTED_ENTRY_STAGE = {1: "STRANGER", 2: "ACQUAINTANCE", 3: "FLIRTING"}
 
 
 class ChapterSyncError(Exception):
@@ -81,21 +80,28 @@ def _one(raw: object) -> ParsedChapter:
         raise ChapterSyncError(
             "uid_mismatch", f"챕터 number는 양의 정수여야 합니다: {number!r}"
         )
-    free_chat = number >= 4
+    # 편성은 chat-svc 가 발행한 콘텐츠다 — 번호가 몇 번이면 어느 단계라는 표를 여기서
+    # 다시 강제하지 않는다. 우리가 보는 것은 **자유 통화의 판별자는 `turnLimit` 부재
+    # 하나**(ADR-0017 Must Preserve)이고 `mode` 가 그것과 어긋나지 않는지뿐이다.
+    turn_limit = raw.get("turnLimit")
+    free_chat = turn_limit is None
     expected_mode = ChapterMode.FREE_CHAT if free_chat else ChapterMode.CHAPTER
-    expected_stage = (
-        ChapterEntryStage.DATING if free_chat else EXPECTED_ENTRY_STAGE[number]
-    )
     mode = raw.get("mode")
     if mode != expected_mode:
         raise _invalid(
-            f"{number}번 챕터의 mode가 {expected_mode}가 아닙니다: {mode!r}"
+            f"{number}번 챕터의 mode가 turnLimit 과 어긋납니다: "
+            f"mode={mode!r}, turnLimit={turn_limit!r}"
         )
     entry_stage = raw.get("entryStage")
-    if entry_stage != expected_stage:
+    known_stages = {
+        ChapterEntryStage.STRANGER,
+        ChapterEntryStage.ACQUAINTANCE,
+        ChapterEntryStage.FLIRTING,
+        ChapterEntryStage.DATING,
+    }
+    if entry_stage not in known_stages:
         raise _invalid(
-            f"{number}번 챕터의 entryStage가 {expected_stage}가 아닙니다: "
-            f"{entry_stage!r}"
+            f"{number}번 챕터의 entryStage를 알 수 없습니다: {entry_stage!r}"
         )
     chapter_slug = raw.get("chapterSlug")
     if chapter_slug is not None and not isinstance(chapter_slug, str):
@@ -107,9 +113,6 @@ def _one(raw: object) -> ParsedChapter:
             raise _invalid(f"{number}번 챕터의 {name}가 비어 있습니다.")
     if len(title) > 200:
         raise _invalid(f"{number}번 챕터의 title이 200자를 초과합니다.")
-    turn_limit = raw.get("turnLimit")
-    if free_chat and turn_limit is not None:
-        raise _invalid(f"{number}번 FREE_CHAT의 turnLimit은 null이어야 합니다.")
     if not free_chat and (
         not isinstance(turn_limit, int)
         or isinstance(turn_limit, bool)
@@ -146,10 +149,10 @@ def parse_chapters(payload: dict) -> ParsedCatalog:
     if not isinstance(raw_chapters, list):
         raise ChapterSyncError("uid_mismatch", "chat-svc 챕터 목록이 없습니다.")
     parsed = [_one(raw) for raw in raw_chapters]
-    if len(parsed) < 4:
+    # 개수는 편성이다 — 캐릭터마다 다를 수 있으므로 비어 있지 않기만 요구한다.
+    if not parsed:
         raise ChapterSyncError(
-            "uid_mismatch",
-            f"원장 슬롯과 대조할 챕터가 4개 이상이 아닙니다: {len(parsed)}개",
+            "uid_mismatch", "원장 슬롯과 대조할 챕터가 없습니다."
         )
     numbers = [chapter.number for chapter in parsed]
     expected_numbers = list(range(1, len(parsed) + 1))

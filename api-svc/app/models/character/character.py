@@ -53,6 +53,15 @@ class Character(Base):
     call_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true"), default=True
     )
+    #: 채팅을 chat-svc 에 맡길지(ADR-0017). 편성을 매번 계산하지 않고 값으로 둔다 —
+    #: `call_enabled` 와 같은 이유다. 끄면 채팅이 열리지 않고, 켜면 대사와 관계 판정을
+    #: 전부 chat-svc 가 한다(로컬 폴백 없음).
+    #:
+    #: **새 캐릭터는 꺼진 채로 시작한다.** chat-svc 에 콘텐츠가 발행되지 않았는데 켜져
+    #: 있으면 위임이 저쪽 404 로 떨어져 사용자에게 502 가 간다 — `is_active` 와 같은 이유다.
+    chat_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false"), default=False
+    )
     #: 서비스에 내보낼지. 새로 만든 캐릭터는 비활성으로 시작한다 — chat-svc 에
     #: 콘텐츠가 발행됐는지 확인한 뒤에 열어야 한다. 기존 행은 활성으로 백필된다.
     is_active: Mapped[bool] = mapped_column(

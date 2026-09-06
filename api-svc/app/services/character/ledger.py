@@ -26,7 +26,7 @@ UNSET: object = object()
 
 _MUTABLE_FIELDS = (
     "name", "handle", "gender", "age", "description", "job",
-    "height", "hobby", "likes", "tmi", "voice_id", "is_active",
+    "height", "hobby", "likes", "tmi", "voice_id", "is_active", "chat_enabled",
 )
 
 DEFAULT_CHAPTER_SLOTS = (
@@ -44,6 +44,7 @@ class CharacterAuthoringLedger:
     platform_character_id: int
     character_uid: UUID
     is_active: bool
+    chat_enabled: bool
     chat_ready: bool
     chapter_slots: list[CharacterChapter]
 
@@ -79,6 +80,7 @@ async def get_authoring_ledger(
         platform_character_id=character.id,
         character_uid=character.character_uid,
         is_active=character.is_active,
+        chat_enabled=character.chat_enabled,
         chat_ready=availability_service.is_chat_ready(slots),
         chapter_slots=slots,
     )
