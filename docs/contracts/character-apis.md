@@ -95,8 +95,11 @@ author인 AUTHOR만 호출할 수 있다. URI, hash, Quest identity는 complete 
 | `GET /admin/v1/drafts[/{id}]` | ACTIVE principal summary/list |
 
 Evidence body는 `scenario`, `targetChapterUid`, `model`, `runId`, `result`, `content`,
-`contentSha256`만 받는다. 최초 revision은 서로 다른 run의 `FULL_JOURNEY` 두 건과 모든
-`FREE_CHAT_BACKGROUND`가 필요하다. approval은 revision, closure, 활성 evidence digest를 pin한다.
+`contentSha256`만 받는다. progression이 있는 최초 revision은 실제 progression UID 전체를 순서대로
+포함하는 `FULL_JOURNEY` 두 건을 서로 다른 `runId`로 제출하고, 모든 실제 FREE_CHAT background의
+`FREE_CHAT_BACKGROUND`를 제출한다. FREE_CHAT-only 최초 revision은 허구의 `FULL_JOURNEY`를 만들지
+않고 모든 실제 FREE_CHAT background evidence를 제출한다. 두 경우 모두 독립 review가 필요하며,
+approval은 revision, closure, 활성 evidence digest를 pin한다.
 
 ## Promotion과 sync
 
@@ -131,11 +134,31 @@ bounded recovery한다. blind head mutation이나 중복 live execution은 금�
 
 `ADMIN_DATABASE_URL`과 `CONTENT_DATABASE_URL`은 같은 PostgreSQL host/port/database를 가리키되
 username은 정확히 `rqc_admin`/`rqc_content`다. 지원 query는 `ssl=require`, `ssl=verify-ca`,
-`ssl=verify-full`뿐이다. migration owner는 별도고 schema fence는
-`0004_authoring_workspace`다.
+`ssl=verify-full`뿐이다. migration owner는 별도다. 최종 owner head는 platform api-svc의
+`057_drop_stage_opening_columns`와 chat-svc의 `0007_authoring_workspace`이며, backoffice는 chat
+schema의 consumer/writer일 뿐 새 migration owner가 아니다. 운영자는 배포 전에 각 owner migration과
+이전 authoring migration의 미배포 전제를 확인해야 한다. local 검증은 live schema 상태를 인증하지 않는다.
+platform `057` downgrade는 제거된 opening column을 다시 만들지만 이미 삭제된 값은 복구하지 못한다.
+
+## Readiness와 activation
+
+`chatReady`, `chatEnabled`, `isActive`는 서로 다른 상태다. `chatReady`는 현재 catalog를 저장된 전체
+원장과 read-only로 비교하는 content readiness 진단이다. 이 진단은 DB를 갱신하지 않는다. catalog가
+unavailable, incompatible, stale, UID 불일치이거나 bounded list wait 안에 검증되지 않으면
+`chatReady=false`를 반환한다. 이 값만으로 `chatEnabled`나 `isActive`를 자동으로 끄지 않으며, false가
+항상 콘텐츠 결함을 확정한다는 뜻도 아니다.
+
+긴급 차단용 sole-field `PATCH` body `{"chatEnabled":false}`는 catalog를 호출하지 않고 요청한 field만
+저장한다. 응답의 `chatReady=false`는 보수적인 미검증 값이며, 이후 일반 목록/원장 진단으로 현재
+catalog를 다시 검증한다. 반대로 제공 활성화는 `{"isActive":true,"chatEnabled":true}`를 명시하고
+같은 transaction 안에서 현재 catalog 검증을 통과해야 한다. sync는 두 activation field를 바꾸지 않는다.
 
 ## Platform activation
 
 platform은 숫자 ID와 UUID ledger를 소유한다. 신규 행은 비활성으로 만든다. promotion과 platform
-sync 뒤 voice/media를 숫자 ID에 붙이고 별도 activation한다. 정확히 세 CHAPTER와 하나 이상의
-연속 FREE_CHAT, mode/entryStage/turnLimit 및 chat projection이 일치해야 한다.
+sync 뒤 voice/media를 숫자 ID에 붙이고 별도 activation한다. 3+1은 기본 template일 뿐이며, 실제
+nonempty contiguous ledger와 catalog 전체의 UID, mode, entryStage, nullable turnLimit, revision과
+chat projection이 일치해야 한다. content readiness는 per-user runtime eligibility가 아니다.
+FREE_CHAT-only content는 저작·검수·발행할 수 있지만, 현재 runtime은 owner history 또는
+predecessor/prior-call archive가 없는 신규 사용자의 첫 call을 `CHAPTER_LOCKED`로 거부한다. 이 정책을
+바꾸려면 별도의 product/runtime 승인이 필요하다.

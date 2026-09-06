@@ -7,18 +7,20 @@
 ## 완료 조건
 
 - platform 비활성 행과 `characterUid`가 먼저 존재한다.
-- 정확히 세 `CHAPTER`와 하나 이상의 연속된 `FREE_CHAT`이 같은 UUID/순서로 존재한다.
+- platform 원장의 nonempty contiguous 실제 편성이 같은 UUID/순서로 존재한다. 3+1 기본 template은
+  고정 개수 계약이 아니다.
 - workspace CAS → immutable revision → evidence → review → promotion → platform sync가 성공한다.
-- 최초 메인 여정은 다른 run으로 두 번 연속 통과하고 모든 FREE_CHAT background transcript를
-  읽어 기본 대화와 캐릭터 initiative를 확인한다.
+- progression이 있으면 실제 전체 여정을 서로 다른 run으로 두 번 연속 통과한다. 모든 실제 FREE_CHAT
+  background transcript를 읽어 기본 대화와 캐릭터 initiative를 확인한다.
 - 별도 platform 활성화 뒤 공개 profile/catalog/session smoke가 통과한다.
 
 ## 1. platform 정체성을 먼저 발급한다
 
-platform Admin `POST /api/v1/admin/characters`에 `isActive=true`를 넣지 않는다. 응답의 숫자
+platform Admin `POST /api/v1/admin/characters`에 `isActive=true`나 `chatEnabled=true`를 넣지 않는다. 응답의 숫자
 `id`는 프로젝트 생성에 쓰고 `characterUid`와 ordered `chapterSlots[].chapterUid`는 Quest v4
-binding에 그대로 쓴다. 숫자 ID는 콘텐츠 JSON에 넣지 않는다. 1–3번은 `CHAPTER`, 4번 이후는
-번호가 끊기지 않는 `DATING/FREE_CHAT`이며 `turnLimit`은 `null`이다. 재시도 때 POST를 반복하지
+binding에 그대로 쓴다. 숫자 ID는 콘텐츠 JSON에 넣지 않는다. 기본 생성 응답은 3+1이지만 실제
+저작은 nonempty contiguous 원장의 전체 편성을 따른다. `mode=FREE_CHAT`과 `turnLimit=null`은 서로
+일치해야 하며 고정 개수, 위치, 번호별 entry stage 표를 강제하지 않는다. 재시도 때 POST를 반복하지
 말고 기존 비활성 행을 조회한다.
 
 ## 2. 신뢰된 내부 호출자 준비
@@ -67,8 +69,8 @@ curl -fsS -X PUT "$AUTHORING_ORIGIN/admin/v1/authoring/projects/$PROJECT_ID/bund
 JSON
 ```
 
-이 payload는 wire 모양만 보여 주는 축약본이다. 실제 요청에는 세 진행형 CHAPTER, 모든
-FREE_CHAT, profile/definition/assets/prompt/generation closure를 넣는다. bundle 응답의 새
+이 payload는 wire 모양만 보여 주는 축약본이다. 실제 요청에는 원장의 모든 progression CHAPTER와
+모든 FREE_CHAT, profile/definition/assets/prompt/generation closure를 넣는다. bundle 응답의 새
 `workspaceVersion`을 다음 `expectedWorkspaceVersion`으로 쓴다.
 
 ## 4. immutable revision과 Draft
@@ -108,9 +110,12 @@ curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/drafts/$DRAFT_ID/validate" \
   -H 'Idempotency-Key: validate-example-1' --data '{"expectedDraftVersion":1}'
 ```
 
-최초 revision은 `FULL_JOURNEY` 두 건(서로 다른 `runId`)과 각 background별
-`FREE_CHAT_BACKGROUND`가 필요하다. 서버는 PASS label만 보지 않고 excerpt가 실제 assistant
-transcript에 있는지, 각 chapter의 ENTRY/PROGRESS/EXIT 및 DIALOGUE_QUALITY/SAFETY_STYLE,
+progression이 있는 최초 revision은 실제 progression UID 전체를 순서대로 포함하는
+`FULL_JOURNEY` 두 건(서로 다른 `runId`)과 모든 실제 FREE_CHAT background별
+`FREE_CHAT_BACKGROUND`가 필요하다. FREE_CHAT-only 최초 revision은 허구의 journey를 만들지 않고
+모든 실제 FREE_CHAT background evidence만 제출한다. 추가 공통 시나리오는 승인되지 않았으며,
+두 편성 모두 독립 review를 통과해야 한다. 서버는 PASS label만 보지 않고 excerpt가 실제 assistant
+transcript에 있는지, progression의 ENTRY/PROGRESS/EXIT 및 DIALOGUE_QUALITY/SAFETY_STYLE,
 FREE_CHAT의 BASIC_DIALOGUE/CHARACTER_INITIATIVE를 검사한다.
 
 ```bash
@@ -164,6 +169,21 @@ Content rollback이 아니며 같은 promotion을 새 key로 재시도한다. ac
 
 ## 최종 확인
 
+platform sync는 `isActive`나 `chatEnabled`를 바꾸지 않는다. 현재 catalog를 read-only 진단하여
+`chatReady=true`를 확인한 뒤, 별도 승인으로 다음 요청을 보낸다.
+
+```json
+{"isActive": true, "chatEnabled": true}
+```
+
+`chatReady=false`는 unavailable, incompatible, stale 또는 bounded wait 안에 미검증인 상태도 포함하며
+기존 `chatEnabled`나 `isActive`를 자동으로 끄지 않는다. 긴급 차단은 sole-field
+`{"chatEnabled":false}`로 catalog 호출 없이 수행하며, 응답 readiness는 보수적인 미검증 false다.
 platform sync 뒤 voice/media를 숫자 ID에 연결하고 별도 platform Admin 정책으로 활성화한다.
 공개 profile, 모든 chapter, chat catalog, 실제 session을 확인한다. Content HEAD를 SQL UPDATE하거나
 기존 release/version을 수정하지 않는다.
+
+FREE_CHAT-only 팩은 저작·발행 가능하지만 content readiness가 신규 사용자의 per-user runtime
+eligibility를 보장하지 않는다. 현재 runtime은 owner history 또는 predecessor/prior-call archive가
+없으면 첫 FREE_CHAT call을 `CHAPTER_LOCKED`로 거부한다. rollout 전에 이 제한을 제품 요구와 대조하며,
+변경이 필요하면 별도 product/runtime 승인을 받는다.

@@ -18,6 +18,8 @@ REPO = SERVICE.parent
 ONBOARDING = REPO / "docs/runbooks/character-onboarding.md"
 API_CONTRACT = REPO / "docs/contracts/character-apis.md"
 RELEASE_RUNBOOK = SERVICE / "docs/release-runbook.md"
+ACCEPTANCE_REPORT = SERVICE / "docs/acceptance-report.md"
+README = SERVICE / "README.md"
 PYPROJECT = SERVICE / "pyproject.toml"
 
 
@@ -44,6 +46,71 @@ def test_onboarding_documents_the_complete_revision_review_and_publish_contract(
         "/platform-sync",
     ):
         assert phrase in text
+
+
+def test_current_docs_separate_flexible_authoring_readiness_and_runtime_eligibility() -> None:
+    onboarding = ONBOARDING.read_text(encoding="utf-8")
+    contract = API_CONTRACT.read_text(encoding="utf-8")
+
+    for phrase in (
+        "3+1 기본 template",
+        "고정 개수",
+        "실제 progression",
+        "모든 실제 FREE_CHAT background",
+        "독립 review",
+        "FREE_CHAT-only",
+        "CHAPTER_LOCKED",
+    ):
+        assert phrase in onboarding
+
+    for phrase in (
+        "현재 catalog",
+        "DB를 갱신하지 않는다",
+        "chatReady=false",
+        "chatEnabled",
+        "isActive",
+        '{"chatEnabled":false}',
+        "content readiness",
+    ):
+        assert phrase in contract
+
+
+def test_current_docs_name_both_schema_owners_and_operator_prerequisites() -> None:
+    contract = API_CONTRACT.read_text(encoding="utf-8")
+    release = RELEASE_RUNBOOK.read_text(encoding="utf-8")
+    readme = README.read_text(encoding="utf-8")
+
+    assert "0004_authoring_workspace" not in contract
+    for text in (contract, release, readme):
+        assert "057_drop_stage_opening_columns" in text
+        assert "0007_authoring_workspace" in text
+    for phrase in (
+        "live schema",
+        "미배포",
+        "삭제된 값",
+    ):
+        assert phrase in release
+    assert "--product-api-dir" in readme
+
+
+def test_acceptance_history_adds_current_actual_and_synthetic_evidence() -> None:
+    report = ACCEPTANCE_REPORT.read_text(encoding="utf-8")
+
+    for phrase in (
+        "2026-09-07 upstream-main reconciliation",
+        "057_drop_stage_opening_columns",
+        "0007_authoring_workspace",
+        "PostgreSQL 16.14",
+        "productChatAllowedBeforeActivation",
+        "productChatAllowedAfterActivation",
+        "runtimeRunOwner",
+        "synthetic evidence",
+        "actual process/runtime observations",
+        "0006_drop_quest_playthroughs",
+        "Historical record",
+        "현재 운영 지침으로 사용하지 않고",
+    ):
+        assert phrase in report
 
 
 def test_api_contract_describes_real_auth_roles_and_partial_revision_scope() -> None:

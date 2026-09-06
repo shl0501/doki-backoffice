@@ -7,6 +7,90 @@ backoffice and chat runtime service boundaries on isolated fixtures. This is not
 or live-system certification; the operator prerequisites and unexercised live boundaries are listed
 below.
 
+## 2026-09-07 upstream-main reconciliation
+
+이 절은 아래의 2026-09-06 acceptance history를 바꾸지 않고, upstream-main 정합화 뒤의 현재 결과를
+별도로 기록한다. 세 feature branch의 검증 HEAD는 backoffice
+`18f5d541768dca6fd1aebd6e747595fa124c2b8f`, api-svc
+`5768704bf5eed78114f77ac9cea83bcb6c0e0296`, relationship-quest-chat
+`fbd50772ef06d85b04f41b311070195aad62f019`였다.
+
+최종 schema owner head는 platform api-svc의 `057_drop_stage_opening_columns`와 chat-svc의
+`0007_authoring_workspace`다. backoffice는 chat schema consumer/writer일 뿐 migration owner가
+아니다. 운영 RDS를 조회하거나 migration하지 않았으므로 배포 직전에 두 live head와 구 authoring
+migration의 미배포 전제를 확인해야 한다. `057` downgrade는 세 opening column을 다시 만들지만 이미
+삭제된 값은 복구하지 못한다.
+
+### Current integrated evidence
+
+| Lane | Result |
+| --- | --- |
+| BO chat default | `347 passed, 86 skipped` |
+| BO API default | `137 passed`, 기존 범주의 warning 55건 |
+| Product API default | `572 passed, 20 skipped`, 기존 범주의 warning 273건 |
+| CHAT default | `2448 passed, 237 skipped`, 기존 warning 2건 |
+| BO role-separated PostgreSQL 16 | `432 passed, 1 skipped`; acceptance는 아래 별도 lane에서 실행됨 |
+| Product API PostgreSQL 16.14 migration | `29 passed`, skip 0; fresh head `057_drop_stage_opening_columns`, legacy opening column 0개 |
+| CHAT PostgreSQL 16.14 gate | `240 passed, 2445 deselected`, skip 0; publish/verify 5 characters, 20 chapters, head `0007_authoring_workspace` |
+| Cross-service control-plane acceptance | `1 passed`, skip 0; disposable platform SQLite와 runner-owned PostgreSQL 사용 |
+
+실제 product gate는 별도 Python process가 동일한 disposable platform DB를 열고 product api-svc의
+`chat_allowed`를 직접 호출했다. 관찰값은 `productChatAllowedBeforeActivation=false`, 명시적인
+`{"isActive":true,"chatEnabled":true}` 뒤 `productChatAllowedAfterActivation=true`였다. 같은 실행은
+`runtimeRunOwner="acceptance-user"`, authored turn 0, initial/restart release pin, chapter-head lineage와
+9개 stage PASS를 확인했다.
+
+이 실행의 `synthetic evidence` 5건은 workflow 검수용 transcript fixture다. API route/service 응답,
+DB 상태, product predicate, authored opening, runtime owner, release pin과 restart pin은
+`actual process/runtime observations`다. synthetic transcript를 runtime 관찰로 표현하지 않는다.
+
+### Preserved Task 2 historical supplement
+
+Task 2의 CHAT merge `9a4c307a71aab18c18ed0479d695e7cbbbd5ceee`는 first parent
+`d0e37412513399272fbc9da54ce9f5cddd857e1c`와 pinned upstream
+`861e4d8a55e2dcc49086effa0952b8220eb02c91`을 합쳤다. BO paired-fence commit은
+`127ef3eca5deef8ccecb33dcedee249a828bf0ed`였다. upstream runtime 계보는
+`0006_drop_quest_playthroughs`까지 보존했고, 미배포 authoring migration의 DDL body는 바꾸지 않은 채
+그 뒤의 `0007_authoring_workspace`로 직렬화했다. runtime `quest_playthroughs`,
+`chapter_runs.playthrough_id`와 chat-local Admin package/entrypoint를 복원하지 않았다.
+
+PostgreSQL 16.14의 task-owned container에서 다음 CHAT gate를 실행했다.
+
+```bash
+RQC_PG_TEST_ADMIN_URL='postgresql://postgres:<disposable-password>@127.0.0.1:<port>/postgres' \
+  ./scripts/gate_postgres.sh
+```
+
+결과는 `240 passed, 2445 deselected`, skip 0이었고 5 characters/20 chapters publish/verify와 drift 0을
+확인한 뒤 child DB를 제거했다. 같은 일회용 server에서 당시 product API migration lane을 다음과 같이
+실행했다.
+
+```bash
+MIGRATION_TEST_DATABASE_URL='postgresql://postgres:<disposable-password>@127.0.0.1:<port>/postgres' \
+  uv run pytest -q tests/migrations
+```
+
+결과는 `33 passed`, skip 0이었고 task-owned child DB와 container를 모두 제거했다. 당시 platform
+`056` 검증은 역사적 중간 상태이며 현재 platform 배포 head는
+`057_drop_stage_opening_columns`다.
+
+현재 cross-service acceptance는 source 위치를 명시하여 다음과 같이 재현한다.
+
+```bash
+uv run python scripts/run_control_plane_acceptance.py \
+  --runtime-repo /absolute/path/to/relationship-quest-chat \
+  --product-api-dir /absolute/path/to/api-svc
+```
+
+모든 2026-09-07 fixture는 localhost 전용으로 생성됐고 runner의 `finally` 또는 명시적인 exact-name
+cleanup으로 제거됐다. live RDS, remote activation, production seed, push, PR, 배포는 실행하지 않았다.
+default lane의 warning/환경 opt-in skip과 invalid-escape warning은 숨기지 않았으며, 이 문서 작업에서
+dependency upgrade나 warning suppression을 수행하지 않는다.
+
+> Historical record: 아래의 나머지 절은 2026-09-06 당시 결과와 rollout 전제를 그대로 보존한다.
+> 아래 `0004_authoring_workspace` 참조를 현재 운영 지침으로 사용하지 않고, 현재 두 owner head와
+> 선행 조건은 위 2026-09-07 절을 따른다.
+
 ## Audited revisions
 
 | Repository | Audited revision | Meaning |

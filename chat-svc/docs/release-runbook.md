@@ -23,6 +23,15 @@ export ALLOWED_HOSTS='chat-authoring.internal.example'
 `DEBUG=false`가 운영 계약이며 nonempty `ALLOWED_HOSTS`가 `TrustedHostMiddleware`를 설치한다.
 `DEBUG=true`는 명시적으로 격리된 일회용 local 개발에서만 허용한다.
 
+### Schema owner 선행 조건
+
+최종 owner head는 platform api-svc의 `057_drop_stage_opening_columns`와 chat-svc의
+`0007_authoring_workspace`다. backoffice는 chat schema consumer/writer이고 새 migration owner가
+아니다. 운영자는 각 live schema head와 구 `0004_authoring_workspace`의 미배포 전제를 migration
+직전에 확인한다. 전제가 다르면 renumber 기반 rollout을 중단한다. 이 로컬 검증은 live schema를
+조회하거나 인증하지 않았다. platform `057` downgrade는 opening column을 다시 만들지만 삭제된 값을
+복구하지 못하므로 데이터 복구 절차가 아니다.
+
 ### 최초 OWNER 기동 순서
 
 1. migration owner로 `alembic upgrade head`와 application-role grant를 먼저 적용하고 schema
@@ -49,7 +58,8 @@ export ALLOWED_HOSTS='chat-authoring.internal.example'
 ## Cutover 순서
 
 1. **migration** — 별도 migration owner로 Alembic upgrade.
-2. **schema fence** — chat/backoffice 모두 `0007_authoring_workspace` 확인.
+2. **schema fence** — platform `057_drop_stage_opening_columns`, chat/backoffice
+   `0007_authoring_workspace`를 각 owner 경계에서 확인.
 3. **git import dry-run** — 명시적 checkout, platform ID, ACTIVE+AUTHOR actor로 read-only Content 검증.
 4. **git import apply** — 동일 입력으로 Admin project/workspace/initial revision/modifier/audit를
    atomic 생성; exact replay는 audit를 중복하지 않음.

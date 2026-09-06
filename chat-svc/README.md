@@ -20,6 +20,10 @@ provides a guarded command-line import for onboarding already-published git cont
   packs.
 - A verified Content HEAD whose deterministic manifest is exactly the manifest compiled
   from that git directory.
+- The platform migration owner must be at `057_drop_stage_opening_columns`; the chat migration
+  owner must be at `0007_authoring_workspace`. Backoffice is a chat-schema consumer/writer, not
+  another migration owner. Confirm both live heads and the unshipped-old-authoring premise before
+  rollout; local tests do not certify a live RDS.
 
 See `.env.example` for the complete environment variable set. Run the command from
 `chat-svc/`; it never discovers or imports a source checkout implicitly.
@@ -90,3 +94,19 @@ DDL, the shared guard requires the explicit opt-in, verifies the configured `rqc
 queries `current_database()`, and requires the live identity to match. A missing opt-in, a common
 or production-like database name, or a URL/live-name mismatch refuses setup. Never point these
 tests at a shared or persistent environment.
+
+## Integrated acceptance
+
+Pass both source worktrees explicitly so the runner does not depend on a developer-specific default:
+
+```bash
+uv run python scripts/run_control_plane_acceptance.py \
+  --runtime-repo /absolute/path/to/relationship-quest-chat \
+  --product-api-dir /absolute/path/to/api-svc
+```
+
+The runner uses disposable local databases and synthetic evidence artifacts. Its product predicate,
+API state, authored opening, runtime owner, release lineage, and restart pin are actual process/runtime
+observations; it is not a live-system certification. The platform head is
+`057_drop_stage_opening_columns`, the chat head is `0007_authoring_workspace`, and a `057` downgrade
+cannot recover values deleted from the retired opening columns.
