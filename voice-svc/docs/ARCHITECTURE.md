@@ -55,6 +55,9 @@ Voice Lab Runner ── 잡 폴링·state push·후보 등록 ──▶ 8788 Bac
 | published Voice 원장 | 8787 | publish 로 받은 불변 버전과 그 번호, 서비스 상태(active/inactive) |
 | run·생성 잡 | 8788 | run 메타데이터·평가·산출물, 잡 우편함·청취 자산 |
 
+seed 성우(1-ai·3-ai)는 양쪽 seed 가 같은 UUID 로 각자 만든다(`pnpm db:seed-voices` ↔ voice-svc `seed-voices`) —
+한쪽만 돌리면 화면에 없거나 제품에 없는 반쪽 성우가 된다.
+
 접점은 셋이다 — 나가는 `PUT /api/v1/backoffice/voices/:id/publish`·`POST …/retire`(8788 → 8787),
 들어오는 `PUT /runs/:id/studio-session`(8787 → 8788, Studio 완료 outbox), 그리고 제품 API 경유 런의
 `audio_asset_id` 조회. Voice 생명주기 이벤트(`voice.*`)는 없다 — publish·retire 를 시작하는 쪽이 이 저장소라

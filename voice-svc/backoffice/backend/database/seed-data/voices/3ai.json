@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "voice_id": "8c714355-5555-471e-a565-b09c7c2edb50",
+  "name": "3-ai",
+  "baseline": {
+    "id": "b3f115ea-d777-472d-8013-919e0aa4f854",
+    "version": 1,
+    "provider": "fish",
+    "provider_reference_id": "53cafcc3f9d3474a8746c7d983948105",
+    "title": "중립 (3-ai-중립-1)"
+  },
+  "publication": {
+    "id": "0a7f3c52-6b1e-4d9a-8c3f-3a3a3a3a3a30",
+    "version": 1,
+    "voice_version_id": "7711ea50-e047-42e2-b2ca-3673f447a490"
+  },
+  "emotions": [
+    {
+      "id": "40abf020-c873-4786-b047-7098d966d3c0",
+      "emotion": "neutral",
+      "display_name": "중립 (3-ai-중립-1)",
+      "voice_description": "캐릭터의 기준 음색. 일상 대화와 감정 변화가 크지 않은 문장에 사용한다. 화자 임베딩 검증을 통과한 동일 성우 프로필이다.",
+      "labels": [
+        "neutral",
+        "calm"
+      ],
+      "best_for": [
+        "일상 대화",
+        "설명",
+        "차분한 독백"
+      ],
+      "avoid_for": [
+        "격한 분노",
+        "오열",
+        "비명"
+      ],
+      "default_cues": [
+        "calm"
+      ],
+      "model": {
+        "id": "c1578f6a-2e16-4f55-becc-794e3c11398e",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "53cafcc3f9d3474a8746c7d983948105",
+        "title": "중립 (3-ai-중립-1)"
+      }
+    },
+    {
+      "id": "d13973f4-206c-4d7d-bd5d-5cb0a7f91d42",
+      "emotion": "sad",
+      "display_name": "슬픔 (3-ai-슬픔-6)",
+      "voice_description": "슬픔, 외로움, 후회, 낮은 에너지 연기에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "sad",
+        "lonely"
+      ],
+      "best_for": [
+        "슬픔",
+        "외로움",
+        "후회",
+        "조용한 고백"
+      ],
+      "avoid_for": [
+        "활기찬 환호",
+        "강한 분노",
+        "장난"
+      ],
+      "default_cues": [
+        "sad"
+      ],
+      "model": {
+        "id": "1da5ebdd-3c7b-4c49-b5df-67dea60779c3",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "cb758ab6f2b5477194b4633c45e04cf6",
+        "title": "슬픔 (3-ai-슬픔-6)"
+      }
+    },
+    {
+      "id": "82748143-1ead-4bb9-84c5-e759016c4e1f",
+      "emotion": "happy",
+      "display_name": "기쁨 (3-ai-기쁨-1)",
+      "voice_description": "밝고 높은 에너지, 설렘, 장난기 있는 연기에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "happy",
+        "excited",
+        "playful",
+        "delighted"
+      ],
+      "best_for": [
+        "기쁨",
+        "설렘",
+        "장난",
+        "흥분"
+      ],
+      "avoid_for": [
+        "침울한 독백",
+        "위협",
+        "절망"
+      ],
+      "default_cues": [
+        "happy"
+      ],
+      "model": {
+        "id": "ae4f96aa-fce3-472f-b620-951f7fd54123",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "c847a61417104ba0994810c038e0e427",
+        "title": "기쁨 (3-ai-기쁨-1)"
+      }
+    },
+    {
+      "id": "e7df3212-7266-48b4-8f9f-cb914b35ccdf",
+      "emotion": "angry",
+      "display_name": "화남 (3-ai-화남-3)",
+      "voice_description": "분노, 답답함, 대립, 단호한 추궁 연기에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "angry",
+        "frustrated",
+        "sarcastic",
+        "determined"
+      ],
+      "best_for": [
+        "분노",
+        "짜증",
+        "대립",
+        "추궁"
+      ],
+      "avoid_for": [
+        "평온한 설명",
+        "다정한 위로"
+      ],
+      "default_cues": [
+        "angry"
+      ],
+      "model": {
+        "id": "38da54a7-12a8-44bf-9fb7-2e37d418c4b9",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "312c364ebdef41438ae2c4d78f0a287d",
+        "title": "화남 (3-ai-화남-3)"
+      }
+    },
+    {
+      "id": "3d17c4cd-f2f8-4722-8783-bd7be9300aba",
+      "emotion": "anxious",
+      "display_name": "걱정·불안 (3-ai-걱정불안-4)",
+      "voice_description": "긴장, 걱정, 불안, 두려움, 당황한 연기에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "nervous",
+        "scared",
+        "confused",
+        "embarrassed"
+      ],
+      "best_for": [
+        "걱정",
+        "불안",
+        "긴장",
+        "두려움",
+        "당황"
+      ],
+      "avoid_for": [
+        "자신만만한 선언",
+        "느긋한 잡담"
+      ],
+      "default_cues": [
+        "nervous"
+      ],
+      "model": {
+        "id": "34c9ece4-73b6-41d1-9a11-eb5c65a2e2ab",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "108df3a5f4204dffbdad55a092dcf517",
+        "title": "걱정·불안 (3-ai-걱정불안-4)"
+      }
+    },
+    {
+      "id": "9b8f4f51-1e75-45d5-bacd-e6ccd4d699a3",
+      "emotion": "affectionate",
+      "display_name": "애정 (3-ai-애정-5)",
+      "voice_description": "밝은 온기가 실린 애정 표현 성우 — 웃음기 있는 호감, 고백, 감사, 안도에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "affectionate",
+        "grateful",
+        "relieved"
+      ],
+      "best_for": [
+        "애정 표현",
+        "밝은 호감",
+        "친밀한 고백",
+        "따뜻한 감사",
+        "안도"
+      ],
+      "avoid_for": [
+        "격한 분노",
+        "사무적인 설명",
+        "비명"
+      ],
+      "default_cues": [
+        "empathetic",
+        "soft tone"
+      ],
+      "model": {
+        "id": "1f9ecfce-e775-4011-9d1b-5d3e03a0a4ce",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "647be68b5c1d476ebfda899778a84144",
+        "title": "애정 (3-ai-애정-5)"
+      }
+    },
+    {
+      "id": "dd84c0b3-0ce7-407e-9dfe-f5573a90fca8",
+      "emotion": "wistful",
+      "display_name": "아쉬움 (3-ai-아쉬움-1)",
+      "voice_description": "밝은 아쉬움 성우 — 무겁게 가라앉는 미련이 아니라, 밝은 기운이 남아 있는 아쉬움, 서운함, 한 끗 차이의 미련 연기에 강한 동일 성우 프로필이다. 깊은 슬픔·오열은 슬픔 프로필이 담당한다.",
+      "labels": [
+        "disappointed",
+        "regretful"
+      ],
+      "best_for": [
+        "밝은 아쉬움",
+        "가벼운 서운함",
+        "미련",
+        "머뭇거리는 고백"
+      ],
+      "avoid_for": [
+        "오열",
+        "환호",
+        "강한 분노"
+      ],
+      "default_cues": [
+        "disappointed"
+      ],
+      "model": {
+        "id": "2eb7e072-dfd2-4a5a-9489-535337b5345a",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "8f48b341763b4a02a9b0dd6d24532da9",
+        "title": "아쉬움 (3-ai-아쉬움-1)"
+      }
+    }
+  ]
+}

@@ -24,6 +24,7 @@ Copy-Item .env.example .env
 pnpm.cmd install --frozen-lockfile
 docker compose up -d postgres minio minio-init
 pnpm.cmd db:apply
+pnpm.cmd db:seed-voices
 pnpm.cmd serve
 pnpm.cmd dev
 ```
@@ -32,6 +33,7 @@ pnpm.cmd dev
 
 ```powershell
 docker compose run --rm backoffice-api node backoffice/backend/commands/apply-database.mjs
+docker compose run --rm backoffice-api node backoffice/backend/commands/seed-voices.mjs
 ```
 
 화면의 Runs·Blind·Scores·GenerationJobs·Voices 다섯은 백오피스 API(8788)만 필요하다. Studio(제작실)만 `VITE_EMOTION_VOICE_BASE`가 가리키는 외부 제품 API(8787)가 필요하다. 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.

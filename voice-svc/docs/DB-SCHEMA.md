@@ -220,6 +220,12 @@ publish 몸통의 id 로 upsert 한다. 정본이 둘이 되지 않는 이유는
 만든다. 분류 근거(설명·라벨·적합·부적합·cue)는 화면에서 채우고, 비어 있으면 제품 API 가 publish 를
 400 으로 거절한다 — 발행 뒤 분류가 터지는 것보다 낫다.
 
+**seed 가 voice-svc 와 같은 UUID 로 두 성우를 만든다.** `backoffice/backend/database/seed-data/voices/*.json` 을
+`pnpm db:seed-voices` 가 적재한다 — 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). voice-svc 의 seed v3 가
+발행본 원장에 만드는 1-ai·3-ai 와 voice_id·감정 id·모델 id·voice_version_id 가 같아서, 이 원장에서 후보를 붙여 v2 를
+발행할 수 있다. 두 seed 는 서로를 부르지 않고 각자 자기 DB 만 쓴다(`migrate → seed` 를 양쪽에서 각각).
+기존 행이 seed 와 다르면 덮어쓰지 않고 전체 롤백한다.
+
 **`active` 와 `review_status` 는 다른 축이다.** 검수는 사람이(승인/반려), 활성은 voice-lab 의 프루닝
 (`PATCH /voice-emotion-models/:id`)이 만진다. 발행에는 둘 다 필요하다(approved · active · retired 아님).
 

@@ -9,6 +9,7 @@
     "preview": "vite preview frontend",
     "serve": "node backend/bin/serve.mjs",
     "db:apply": "node backend/commands/apply-database.mjs",
+    "db:seed-voices": "node backend/commands/seed-voices.mjs",
     "storage:migrate": "node backend/commands/migrate-storage.mjs",
     "test": "node --test backend/tests/*.test.mjs"
   },
