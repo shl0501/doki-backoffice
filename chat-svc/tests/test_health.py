@@ -53,7 +53,7 @@ async def test_lifespan_checks_admin_schema_and_disposes_both_pools(
 
     connection.run_sync.assert_awaited_once()
     assert connection.run_sync.await_args.kwargs == {
-        "expected_revision": "0004_authoring_workspace"
+        "expected_revision": "0007_authoring_workspace"
     }
     bootstrap.assert_awaited_once_with(engines.admin, None)
     engines.dispose.assert_awaited_once_with()

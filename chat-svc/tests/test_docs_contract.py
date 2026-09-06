@@ -82,7 +82,7 @@ def test_release_runbook_pins_safe_cutover_recovery_and_rollback() -> None:
     positions = [text.index(value) for value in ordered]
     assert positions == sorted(positions)
     for phrase in (
-        "0004_authoring_workspace",
+        "0007_authoring_workspace",
         "CONTENT_ENVIRONMENT",
         "rqc_admin",
         "rqc_content",

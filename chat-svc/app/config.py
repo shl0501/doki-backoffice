@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     admin_database_url: str
     content_database_url: str
     content_environment: str
-    expected_alembic_revision: str = "0004_authoring_workspace"
+    expected_alembic_revision: str = "0007_authoring_workspace"
     api_svc_base_url: str
     api_svc_admin_token: str
     jwt_secret: str = DEV_JWT_SECRET

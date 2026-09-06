@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
-CHAT_SCHEMA_CONTRACT_REVISION = "0004_authoring_workspace"
+CHAT_SCHEMA_CONTRACT_REVISION = "0007_authoring_workspace"
 
 
 class ContentContractVersionMismatch(RuntimeError):

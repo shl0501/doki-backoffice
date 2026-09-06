@@ -53,7 +53,7 @@ DOCUMENTED_ERROR_CONTRACTS = (
         "CONTENT_CONTRACT_VERSION_MISMATCH",
         "콘텐츠 계약 버전이 일치하지 않습니다.",
         False,
-        {"expectedVersion": "0004_authoring_workspace", "currentVersion": "0003_previous"},
+        {"expectedVersion": "0007_authoring_workspace", "currentVersion": "0003_previous"},
         503,
     ),
     ("PLATFORM_SYNC_FAILED", "플랫폼 동기화에 실패했습니다.", True, {}, 503),

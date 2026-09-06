@@ -9,7 +9,7 @@ provides a guarded command-line import for onboarding already-published git cont
 - Python 3.12 and `uv`; install dependencies with `uv sync --group dev`.
 - Separate `ADMIN_DATABASE_URL` and `CONTENT_DATABASE_URL` PostgreSQL connections with the
   exact `rqc_admin` and `rqc_content` roles on one host, port, and database, with the current
-  service migrations applied (`EXPECTED_ALEMBIC_REVISION=0004_authoring_workspace`). Connection
+  service migrations applied (`EXPECTED_ALEMBIC_REVISION=0007_authoring_workspace`). Connection
   identity query parameters are rejected; the only supported URL option is `ssl` with
   `require`, `verify-ca`, or `verify-full`.
 - `API_SVC_BASE_URL` and `API_SVC_ADMIN_TOKEN` with access to the authoritative platform

@@ -198,7 +198,7 @@ def test_schema_fence_rejects_wrong_head():
     connection.execute.return_value = result
 
     with pytest.raises(ContentContractVersionMismatch):
-        assert_schema_contract(connection, expected_revision="0004_authoring_workspace")
+        assert_schema_contract(connection, expected_revision="0007_authoring_workspace")
 
 
 def test_schema_fence_rejects_multiple_heads_even_when_one_matches():

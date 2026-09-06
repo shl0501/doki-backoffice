@@ -26,7 +26,7 @@ export ALLOWED_HOSTS='chat-authoring.internal.example'
 ### 최초 OWNER 기동 순서
 
 1. migration owner로 `alembic upgrade head`와 application-role grant를 먼저 적용하고 schema
-   fence가 `0004_authoring_workspace`인지 확인한다. application role에는 schema CREATE/ownership을
+   fence가 `0007_authoring_workspace`인지 확인한다. application role에는 schema CREATE/ownership을
    주지 않는다.
 2. migration owner의 read-only query로 `admin.principals`가 정확히 비었는지 확인한다. 비었을 때만
    첫 기동 process에 `export RQC_ADMIN_BOOTSTRAP_OWNER_ID='bootstrap-owner'`를 추가한다.
@@ -49,7 +49,7 @@ export ALLOWED_HOSTS='chat-authoring.internal.example'
 ## Cutover 순서
 
 1. **migration** — 별도 migration owner로 Alembic upgrade.
-2. **schema fence** — chat/backoffice 모두 `0004_authoring_workspace` 확인.
+2. **schema fence** — chat/backoffice 모두 `0007_authoring_workspace` 확인.
 3. **git import dry-run** — 명시적 checkout, platform ID, ACTIVE+AUTHOR actor로 read-only Content 검증.
 4. **git import apply** — 동일 입력으로 Admin project/workspace/initial revision/modifier/audit를
    atomic 생성; exact replay는 audit를 중복하지 않음.
@@ -125,6 +125,6 @@ candidate selection 때문에 **이전 승인 revision**을 그대로 재발행�
 canonical validation/evidence/독립 review를 다시 거쳐 현재 head를 pin한 **새 release**로 promotion한다.
 
 application rollback, Content rollback, DB PITR은 별도다. PITR은 새 격리 target에 복원해 검증하고
-live DB를 덮어쓰지 않는다. 다음이면 즉시 중단한다: head가 `0004_authoring_workspace`가 아님,
+live DB를 덮어쓰지 않는다. 다음이면 즉시 중단한다: head가 `0007_authoring_workspace`가 아님,
 disposable safety 거부/시나리오 실패, old writer 미정지, writer secret 중복, importer drift,
 promotion successor 모호성.
