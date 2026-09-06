@@ -384,11 +384,15 @@ flat 제외 후 남는 클립이 2개 미만이어도 거절한다. 새 사이�
   (`stages/30-emotion-loop.mjs`의 게이트 통과 분기).
 - **안전장치 둘**:
   1. `protectedId` — 방금 등록한 모델은 절대 후보에 들지 않는다.
-  2. `protectedReferenceIds()` — 제품 API가 지금 serving 중이라고 밝힌 reference_id는
-     건드리지 않는다. **화면에 나가 있는 보이스가 자동으로 죽는 일은 없다.**
+  2. `protectedReferenceIds()` — 백오피스 원장이 "지금 발행돼 서비스 중" 이라고 밝힌
+     reference_id(`GET /voices/:id` 의 `published.emotions[]`)는 건드리지 않는다.
+     **화면에 나가 있는 보이스가 자동으로 죽는 일은 없다.**
 - **비활성화는 삭제가 아니다.** 레지스트리 행은 남고 `deleted_at`·사유만 붙는다.
   Fish 계정의 실제 모델 정리는 `tools/prune-registry.mjs`가 내는 후보 목록을 사람이
   확인한 뒤 별도로 한다. 즉 자동으로 일어나는 것은 **원장의 active 플래그뿐**이다.
+- **원장은 백오피스 API(8788)다.** `saveRegistry` 는 id 있는 모델의 `active·notes·gate·stress·battery·acceptance`
+  변화를 `PATCH /voice-emotion-models/:id` 로 되민다. 새 모델 행은 러너의 후보 등록(bulk)만 만든다 —
+  `addModel` 로 문서에 넣은 모델은 러너가 등록할 때까지 원장에 없다.
 - **왜 유지하는가**: 감정 하나에 활성 후보가 무한정 쌓이면 `bestActive` 선택이 흔들리고,
   화면의 버전 목록이 읽을 수 없게 된다. 상한은 선택의 문제를 유한하게 만든다.
 - **열린 질문**: 문서 쪽에 "자동 프루닝 폐지"라고 적힌 서술이 남아 있었다.

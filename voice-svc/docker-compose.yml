@@ -17,6 +17,12 @@ services:
       S3_SECRET_ACCESS_KEY: fish-backoffice-local-secret
       S3_FORCE_PATH_STYLE: "true"
       ALLOWED_ORIGINS: http://localhost:8080,http://localhost:5173
+      # Voice 제작 원장 → voice-svc(8787) publish/retire, 후보 청취용 Fish 키
+      FISH_AUDIO_API_KEY: ${FISH_AUDIO_API_KEY:-}
+      VOICE_SVC_BASE: ${VOICE_SVC_BASE:-http://host.docker.internal:8787}
+      VOICE_SVC_BACKOFFICE_TOKEN: ${VOICE_SVC_BACKOFFICE_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy

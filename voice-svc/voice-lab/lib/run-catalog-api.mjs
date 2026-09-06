@@ -79,12 +79,20 @@ export function createRunCatalogApi({
     saveGenerationJobState: (jobId, body) => sendJson(
       "PUT", `/generation-jobs/${encodeURIComponent(jobId)}/state`, body,
     ),
-    saveGenerationJobModelResults: (jobId, results) => sendJson(
-      "PUT", `/generation-jobs/${encodeURIComponent(jobId)}/model-results`, { results },
-    ),
     // 청취 자산 업로드. 화면은 반환된 object_key를 /objects로 재생한다.
     uploadGenerationJobAsset: (jobId, name, body, contentType) => putBinary(
       `/generation-jobs/${encodeURIComponent(jobId)}/assets/${encodeURIComponent(name)}`, body, contentType,
+    ),
+
+    // Voice 제작 원장 — 러너의 사전 점검·후보 등록, registry 의 읽기·프루닝 쓰기.
+    // 계약: backoffice/backend/docs/contract/v1.md §Voice 제작 원장
+    listVoices: async () => (await get("/voices")).json(),
+    voice: async (voiceId) => (await get(`/voices/${encodeURIComponent(voiceId)}`)).json(),
+    registerEmotionCandidates: (voiceId, body) => sendJson(
+      "POST", `/voices/${encodeURIComponent(voiceId)}/emotion-models/bulk`, body,
+    ),
+    updateEmotionModel: (modelId, patch) => sendJson(
+      "PATCH", `/voice-emotion-models/${encodeURIComponent(modelId)}`, patch,
     ),
   };
 }

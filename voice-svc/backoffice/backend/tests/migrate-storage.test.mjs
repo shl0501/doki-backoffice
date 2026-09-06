@@ -29,6 +29,9 @@ test("객체 매니페스트는 키를 중복 제거하고 크기 충돌을 막�
 test("이관 테이블 목록은 생성 잡 메일함을 포함한다", () => {
   assert.ok(TABLES.includes("generation_jobs"));
   assert.ok(TABLES.includes("generation_runners"));
+  // Voice 제작 원장 — 부모 → 자식 순서라야 FK 를 만족한다.
+  const ledger = ["voices", "voice_baselines", "voice_emotions", "voice_emotion_models", "voice_drafts", "voice_draft_emotions", "voice_publications"];
+  assert.deepEqual(TABLES.filter((table) => ledger.includes(table)), ledger);
   assert.equal(GENERATION_JOB_PREFIX, "generation-jobs/");
 });
 

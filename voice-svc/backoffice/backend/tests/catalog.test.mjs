@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createPgCatalog } from "../store/pg-catalog.mjs";
+import { createPgVoiceLedger } from "../store/pg-voices.mjs";
 import { assertStorageConfig, storageEngine } from "../store/catalog.mjs";
 
 // pg 풀도 S3 클라이언트도 첫 사용까지 미뤄지므로 DB 없이 만들어진다.
@@ -15,11 +16,22 @@ test("카탈로그가 run 읽기와 쓰기를 함께 소유한다", () => {
     "cancelGenerationJob", "claimGenerationJob", "enqueueGenerationJob", "getAnswerKey", "getBlind",
     "getCalls", "getGenerationJob", "getLines", "getOutputs", "getRun", "getScores",
     "listGenerationJobs", "listRuns", "saveBlindMappings", "saveCallAudio", "saveEvaluations", "saveGenerationJobAsset",
-    "saveGenerationJobModelResults", "saveGenerationJobState", "saveOutput", "saveProsodySegments", "saveSpeakerScores",
-    "saveStudioSession", "saveVoiceEvent", "streamObject",
+    "saveGenerationJobState", "saveOutput", "saveProsodySegments", "saveSpeakerScores",
+    "saveStudioSession", "streamObject",
     "upsertCall", "upsertRun",
-  ], "카탈로그가 노출하는 함수 목록");
+  ], "카탈로그가 노출하는 함수 목록 — voice-events·model-results 는 Voice 제작 원장(pg-voices)으로 갔다");
   assert.equal(pg.engine, "pg", "engine 문자열은 GET /health의 storage 필드로 나간다");
+});
+
+// Voice 제작 원장은 별도 모듈이다 — 풀도 첫 사용까지 미뤄지므로 DB 없이 만들어진다.
+test("Voice 원장이 제작·검수·draft·발행 이력의 읽기와 쓰기를 소유한다", () => {
+  const ledger = createPgVoiceLedger({});
+  const surface = Object.keys(ledger).filter((key) => typeof ledger[key] === "function").sort();
+  assert.deepEqual(surface, [
+    "addBaseline", "auditionTarget", "beginPublication", "completePublication", "createVoice", "failPublication",
+    "getBaseline", "getPublication", "getVoice", "listVoices", "markRetired", "publishedSnapshot",
+    "registerCandidates", "retryablePublication", "reviewModel", "saveDraft", "updateModel", "upsertEmotion",
+  ]);
 });
 
 test("저장 엔진은 pg 하나이고, 빠진 설정 이름을 담아 던진다", () => {

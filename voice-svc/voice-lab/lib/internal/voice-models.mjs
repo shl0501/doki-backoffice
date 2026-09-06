@@ -1,5 +1,7 @@
 export function toRegistryModel(row) {
   const model = {
+    // 원장 행의 id. 있어야 saveRegistry 가 그 행을 PATCH 한다 — 문서에서 새로 만든 모델은 null 이다.
+    id: row.id ?? null,
     version: row.version,
     reference_id: row.reference_id,
     title: row.title ?? null,
@@ -28,6 +30,7 @@ export function toModelRows(doc) {
     for (const model of list ?? []) {
       if (!model?.reference_id) throw new Error(`${emotion} v${model?.version}에 reference_id가 없습니다.`);
       rows.push({
+        id: model.id ?? null,
         emotion,
         version: model.version,
         reference_id: model.reference_id,

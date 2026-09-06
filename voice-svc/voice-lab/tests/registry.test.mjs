@@ -4,8 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  MAX_ACTIVE_PER_EMOTION, activeModels, addModel, bestActive, compositeScore,
-  markInactive, nextVersion, protectedReferenceIds, pruneCandidates, setNameFor,
+  MAX_ACTIVE_PER_EMOTION, activeModels, addModel, bestActive, compositeScore, createRunCatalogRegistryStore,
+  markInactive, nextVersion, protectedReferenceIds, pruneCandidates, setNameFor, updateBattery,
 } from "../lib/registry.mjs";
 
 const model = (version, referenceId, { gateMean = 0.9, active = true, battery = null } = {}) => ({
@@ -97,25 +97,66 @@ test("bestActive: 활성 중 최고 점수, 전부 비활성이면 null", () => 
   assert.equal(bestActive(registry, "sad"), null);
 });
 
-test("protectedReferenceIds: current Voice version의 모델 reference만 모은다", async () => {
+test("protectedReferenceIds: 발행돼 서비스 중인 모델의 reference 만 모은다 — 백오피스 원장의 published 스냅샷", async () => {
   const api = {
-    adminVoices: async () => ({ voices: [{ id: "v1", current_version_id: "published-1" }] }),
-    voice: async () => ({
-      versions: [{ id: "published-1", emotions: [{ emotion_model_id: "m1" }, { emotion_model_id: "m2" }] }],
-      emotion_models: [
-        { id: "m1", provider_reference_id: "ref-sad" },
-        { id: "m2", provider_reference_id: "ref-happy" },
-        { id: "draft-only", provider_reference_id: "not-protected" },
-      ],
-    }),
+    listVoices: async () => ({ voices: [{ id: "v1", published_version: 2 }, { id: "v2", published_version: null }] }),
+    voice: async (id) => {
+      assert.equal(id, "v1", "발행 안 된 Voice 는 상세를 읽지 않는다");
+      return {
+        published: { version: 2, emotions: [{ emotion: "sad", emotion_model_id: "m1", provider_reference_id: "ref-sad" }, { emotion: "happy", emotion_model_id: "m2", provider_reference_id: "ref-happy" }] },
+        emotion_models: [{ id: "draft-only", provider_reference_id: "not-protected" }],
+      };
+    },
   };
   const ids = await protectedReferenceIds({ api });
   assert.deepEqual([...ids].sort(), ["ref-happy", "ref-sad"]);
 });
 
 test("protectedReferenceIds: 진열 세트가 없으면 빈 집합", async () => {
-  const ids = await protectedReferenceIds({ api: { adminVoices: async () => ({ voices: [] }) } });
+  const ids = await protectedReferenceIds({ api: { listVoices: async () => ({ voices: [] }) } });
   assert.equal(ids.size, 0);
+});
+
+// ── 8788 저장 포트 — 잃어버렸던 프루닝·증거 쓰기가 원장에 닿는다 ───────────────────
+
+test("createRunCatalogRegistryStore: id 있는 모델의 변화만 PATCH 하고, id 없는 새 모델은 건너뛴다", async () => {
+  const patches = [];
+  const api = {
+    listVoices: async () => ({ voices: [{ id: "v-uuid", name: "1-ai" }] }),
+    voice: async () => ({
+      emotion_models: [
+        { id: "m-1", emotion: "sad", version: 1, provider_reference_id: "ref-1", active: true, notes: null, gate: { mean: 0.9 }, created_at: "2026-08-12T00:00:00Z" },
+        { id: "m-2", emotion: "sad", version: 2, provider_reference_id: "ref-2", active: true, notes: "메모", gate: { mean: 0.95 }, created_at: "2026-08-13T00:00:00Z" },
+      ],
+    }),
+    updateEmotionModel: async (id, patch) => { patches.push([id, patch]); return { id }; },
+  };
+  const store = createRunCatalogRegistryStore({ api });
+  const registry = await store.loadRegistry("1-ai");
+  assert.deepEqual(registry.emotions.sad.map((m) => [m.id, m.reference_id, m.version]), [["m-1", "ref-1", 1], ["m-2", "ref-2", 2]]);
+
+  markInactive(registry, "sad", "ref-1", "상한 초과");
+  updateBattery(registry, "sad", "ref-2", { speaker_mean: 0.8, judged: 10, prosody_violations: 1 });
+  addModel(registry, "sad", { version: 3, reference_id: "ref-new", title: "t3", gate: { mean: 0.99 } });
+  const saved = await store.saveRegistry("1-ai", registry);
+
+  assert.deepEqual(saved.patched, ["m-1", "m-2"], "id 없는 ref-new 는 러너의 bulk 등록이 만든다");
+  assert.equal(patches[0][0], "m-1");
+  assert.equal(patches[0][1].active, false);
+  assert.equal(patches[0][1].reason, "상한 초과");
+  assert.equal(patches[0][1].notes, "상한 초과");
+  assert.equal(patches[1][0], "m-2");
+  assert.equal(patches[1][1].battery.speaker_mean, 0.8);
+  assert.equal("active" in patches[1][1], false, "안 바뀐 필드는 싣지 않는다");
+
+  // 두 번째 저장 — 변화가 없으면 PATCH 도 없다.
+  const again = await store.saveRegistry("1-ai", registry);
+  assert.deepEqual(again.patched, []);
+});
+
+test("createRunCatalogRegistryStore: 이름 키는 목록에서 찾고, 원장에 없으면 던진다", async () => {
+  const api = { listVoices: async () => ({ voices: [] }), voice: async () => ({ emotion_models: [] }) };
+  await assert.rejects(createRunCatalogRegistryStore({ api }).loadRegistry("nobody"), /원장에 없는 Voice/);
 });
 
 // ── 세트 이름 ───────────────────────────────────────────────────────────────

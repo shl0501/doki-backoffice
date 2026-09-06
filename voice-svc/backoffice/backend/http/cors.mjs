@@ -19,7 +19,7 @@ export function createCors(allowedOrigins) {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("vary", "origin");
     res.setHeader("access-control-allow-headers", "authorization, content-type, idempotency-key");
-    res.setHeader("access-control-allow-methods", "GET, POST, PUT, OPTIONS");
+    res.setHeader("access-control-allow-methods", "GET, POST, PUT, PATCH, OPTIONS");
     res.setHeader("access-control-max-age", "600");
   }
 

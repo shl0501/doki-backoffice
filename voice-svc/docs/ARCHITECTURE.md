@@ -7,27 +7,30 @@
 | 구성 | 포트 | 책임 |
 |---|---:|---|
 | Backoffice Web | 8080/5173 | 운영·검수 UI |
-| Backoffice API | 8788 | run 메타데이터, 평가, run 산출물, 생성 잡 우편함 |
+| Backoffice API | 8788 | run 메타데이터, 평가, run 산출물, 생성 잡 우편함, **Voice 제작 원장**(UUID 발급·후보·검수·draft·publish), 후보 청취 |
 | Voice Lab | 없음 | 생성·A/B 평가·분석 CLI |
 | Voice Lab Runner | 없음 | 생성 잡 폴링·파이프라인 실행·state push CLI |
-| 외부 product API | 8787 | 분류, 레시피, 성우와 TTS asset, Studio·폴백 평가 TTS |
+| 외부 product API | 8787 | 분류, 레시피, **published Voice 원장**과 TTS asset, Studio·폴백 평가 TTS |
 | 외부 Fish API | 없음 | Voice Lab이 직접 부르는 TTS 합성 |
 
 브라우저와 Voice Lab은 제품 API(8787)·백오피스 API(8788)를 HTTP/WS로 호출한다. 이 저장소는 product server 코드나 패키지를 import하지 않는다.
 
 제품 API(8787)는 두 면이다 — 제품 면 `/api/v1/…`([product-api-v1.md](product-api-v1.md))과
-성우 제작·운영의 backoffice 면 `/api/v1/backoffice/…`([backoffice-api-v1.md](backoffice-api-v1.md)).
-이 저장소의 호출자는 화면(`backoffice/frontend/src/api/emotionVoice.js`)과
-Voice Lab(`voice-lab/lib/product-api.mjs`) 둘이고, 양쪽 다 두 면을 쓴다.
+publish·retire 를 받는 backoffice 면 `/api/v1/backoffice/…`([backoffice-api-v1.md](backoffice-api-v1.md)).
+제품 면의 호출자는 화면(`backoffice/frontend/src/api/emotionVoice.js`, Studio)과
+Voice Lab(`voice-lab/lib/product-api.mjs`)이고, backoffice 면은 **백오피스 API(8788)만** 부른다
+(`backoffice/backend/adapters/voice-svc.mjs`). 브라우저와 Voice Lab 은 제품 API 의 backoffice 면을 모른다.
 
 ```text
-browser ── 제품 기능 ───────────────▶ 8787 product API
+browser ── Studio·asset 재생 ───────▶ 8787 product API
 browser ── run 조회·평가 ──────────▶ 8788 Backoffice API ──▶ Backoffice DB/S3
 browser ── 생성 잡 등록·조회 ──────▶ 8788 Backoffice API
+browser ── Voice 제작·검수·publish ▶ 8788 Backoffice API ──publish/retire──▶ 8787 backoffice 면
+browser ── 후보 청취 ──────────────▶ 8788 Backoffice API ──▶ Fish Audio API (레시피는 8787)
 Voice Lab ── 분류·레시피·성우 조회 ─▶ 8787 product API
 Voice Lab ── 평가 TTS ──────────────▶ Fish Audio API
 Voice Lab ── run 기록·산출물 ─────▶ 8788 Backoffice API
-Voice Lab Runner ── 잡 폴링·state push ──▶ 8788 Backoffice API
+Voice Lab Runner ── 잡 폴링·state push·후보 등록 ──▶ 8788 Backoffice API
 ```
 
 제품 API(8787) 경유로 만든 오디오(과거 런·Studio 런)는 `audio_asset_id`로만 기록하고 제품 API(8787)에서 재생한다. Voice Lab이 직접 만든 줄별 오디오와 run 합본은 백오피스 API(8788)가 전용 S3의 `runs/*`에 두고 `object_key`로 기록한다.
@@ -35,15 +38,42 @@ Voice Lab Runner ── 잡 폴링·state push ──▶ 8788 Backoffice API
 평가 TTS는 Voice Lab 프로세스가 Fish를 직접 부른다. 요청 조립의 정본은 제품 API(8787)의
 `GET /tts/recipe`([product-api-v1.md](product-api-v1.md) §`GET /tts/recipe`)이고, 키는 이
 저장소 `.env`의 `FISH_AUDIO_API_KEY`다. 레시피가 없으면 평가를 돌리지 않는다 — 기본값을 지어내지 않는다.
-**백오피스 API(8788)는 어느 경로에서도 키를 갖지 않는다.**
 
-### 저장소는 분리돼 있다
+**백오피스 API(8788)도 같은 Fish 키를 갖는다 — 과금 경로는 후보 청취(`POST /voices/:id/audition`) 하나다.**
+발행 전 후보는 이 저장소의 원장에만 있어 제품 API 가 대신 들려줄 수 없기 때문이다. 요청 조립은 역시
+`GET /tts/recipe` 를 따르고(`backoffice/backend/adapters/fish-tts.mjs`), 아무것도 저장하지 않는다.
+키가 없으면 그 경로만 503 이고 나머지 면은 그대로 산다.
 
-백오피스 API(8788)는 **전용 PostgreSQL·S3**를 쓴다. 제품 서버(8787)의 저장소와는 물리적으로도 논리적으로도
-분리돼 있고, 두 백엔드는 HTTP로만 만난다 — 들어오는 `PUT /runs/:id/studio-session`,
-나가는 `audio_asset_id` 조회(제품 API(8787) 경유 런에 한한다. voice-lab이 직접 만든 줄별
-오디오는 `runs/*`의 `object_key`다). run 메타데이터와 run이 직접 만든 산출물의 읽기·쓰기는 백오피스
-API(8788)가 단독으로 소유한다(스키마 설계는 [DB-SCHEMA.md](DB-SCHEMA.md)).
+### 소유가 분리돼 있다 — 제작 원장은 여기, 발행본은 제품
+
+백오피스 API(8788)는 **전용 PostgreSQL·S3**를 쓴다. 제품 서버(8787)의 DB 와는 논리적으로 분리돼 있고
+(클라우드에서는 같은 RDS 인스턴스의 다른 논리 DB), 두 백엔드는 HTTP로만 만난다.
+
+| 원장 | 소유 | 무엇 |
+|---|---|---|
+| Voice 제작 원장 | **8788** (`voices`·`voice_baselines`·`voice_emotions`·`voice_emotion_models`·`voice_drafts`·`voice_publications`) | Voice UUID 발급, baseline, 감정 정의, 생성 잡 후보, 검수, draft, 발행 이력 |
+| published Voice 원장 | 8787 | publish 로 받은 불변 버전과 그 번호, 서비스 상태(active/inactive) |
+| run·생성 잡 | 8788 | run 메타데이터·평가·산출물, 잡 우편함·청취 자산 |
+
+접점은 셋이다 — 나가는 `PUT /api/v1/backoffice/voices/:id/publish`·`POST …/retire`(8788 → 8787),
+들어오는 `PUT /runs/:id/studio-session`(8787 → 8788, Studio 완료 outbox), 그리고 제품 API 경유 런의
+`audio_asset_id` 조회. Voice 생명주기 이벤트(`voice.*`)는 없다 — publish·retire 를 시작하는 쪽이 이 저장소라
+응답으로 결과를 안다. 스키마 설계는 [DB-SCHEMA.md](DB-SCHEMA.md) §8.
+
+### 발행은 2단계다
+
+publish 는 원격 쓰기라 실패가 반쯤 남을 수 있다. 그래서 `backoffice/backend/services/voice-publisher.mjs` 는
+
+1. 로컬 트랜잭션에서 draft 를 검증하고 `voice_publications(status='pending', payload)` 를 만든다 —
+   payload 는 보낼 몸통 그대로(발행본 스냅샷). 네트워크는 트랜잭션 밖이다.
+2. `PUT …/publish` 에 `Idempotency-Key = publication.id` 로 보낸다(몸통의 `source.publication_id` 와 같다).
+3. 2xx 면 응답의 `version`·`voice_version_id` 를 기록하고 draft 를 닫는다. 4xx 면 `failed` — draft 는 열린 채로
+   고쳐서 새 publication 으로 다시 보낸다. 5xx·연결 실패면 `pending` 그대로 두고 화면의 재시도가
+   같은 payload·키를 다시 보낸다(제품 API 가 같은 키를 같은 버전으로 답한다). 재시도는 먼저 제품 API 의
+   발행 이력에서 같은 `publication_id` 를 찾아, 응답만 유실됐던 경우는 로컬만 닫는다.
+
+원격을 먼저 부르면 200 뒤 크래시 때 제품에 기록 없는 버전이 남고, 트랜잭션 안에서 부르면 잠금이
+타임아웃 내내 걸린다. pending 행 하나가 "동시 발행 1건"(부분 유니크)·"보낸 바이트"·"재개 가능 상태" 를 준다.
 
 `DATABASE_URL`·`S3_BUCKET`이 없으면 이 노드는 뜨지 않는다. 빈 카탈로그를 조용히 내주는 것보다
 부팅 실패가 낫다.
@@ -71,19 +101,22 @@ import 그래프를 정적으로 훑어 `fish-audio-server`·`../server/…` 계
 붙기 위해서다. 브라우저에 박히는 것은 `VITE_API_TOKEN` 하나이고, 토큰을 둘로 나누면 빌드 인자·
 배포 시크릿·프론트 코드가 전부 두 벌이 된다.
 
-백오피스 API(8788) 자체는 과금하지 않는다(Fish·OpenAI를 부르지 않는다). 그래도 토큰을 거는 것은 런 기록·
-정답지·채점 결과가 사내 자료이고, 생성 잡을 넣는 **쓰기 면**이기도 하기 때문이다.
+백오피스 API(8788)의 과금 경로는 후보 청취 하나다. 토큰을 거는 것은 런 기록·정답지·채점 결과가 사내
+자료이고, 생성 잡과 Voice 발행을 넣는 **쓰기 면**이기도 하기 때문이다.
 
 `API_TOKEN`이 없으면 검사를 끄되 부팅 때 크게 경고한다 — 로컬에서 바로 돌려보는 흐름을 막지
 않으면서, 열린 상태를 모르고 지나치지 않게 한다.
 
 제품 API(8787)의 backoffice 면은 `BACKOFFICE_TOKEN`을 요구하되 그 값이 없으면 `API_TOKEN`으로
-연다. 이 저장소는 아직 폴백에 얹혀 한 토큰만 보내며, 분리는 [ROADMAP](ROADMAP.md) §2.6이다.
+연다. 그 면을 부르는 것은 이제 백오피스 API(8788)뿐이라 브라우저에는 `BACKOFFICE_TOKEN` 이 갈 일이 없다 —
+8788 은 `VOICE_SVC_BACKOFFICE_TOKEN` 으로 부르고, 비어 있으면 `API_TOKEN` 폴백에 얹혀 부팅 때 경고한다.
 
 ## 코드 경계
 
 - `backoffice/frontend`는 정적 브라우저 코드이며 DB·S3 드라이버를 import하지 않는다.
-- `backoffice/backend`는 화면 코드를 import하지 않고 run 스키마와 객체 저장소를 단독 소유한다.
+- `backoffice/backend`는 화면 코드도 `voice-lab` 도 import하지 않고 run·Voice 제작 스키마와 객체 저장소를 단독 소유한다.
+  Fish 호출은 `adapters/fish-tts.mjs` 의 fetch 하나다 — voice-lab 의 Fish 라이브러리는 디스크·ffprobe 의존이라
+  이 이미지에 들어올 수 없다.
   **API 프로세스는 정적 파일도 서빙하지 않는다** — 화면은 nginx가 따로 내주고 이 API를 URL로만
   안다. 그래서 이 프로세스와 화면 사이에도 코드 접점이 없다.
 - `voice-lab`은 8787(제품 API)과 8788(백오피스 API)의 API client만 사용하며 두 서비스의 디스크나 패키지를 참조하지 않는다.
@@ -185,9 +218,10 @@ Backoffice API와 Web은 별도 이미지다. Voice Lab과 그 러너는 운영 
 ### API 이미지 (`backoffice/backend/Dockerfile`)
 
 - **ffmpeg가 없다.** 이 프로세스는 오디오를 만들지 않고 S3에서 흘려보내기만 한다.
-- **키도 없다.** Fish·OpenAI를 부르지 않으므로 과금 경로가 아예 없다. 키가 없다는 사실이
-  "과금 0"의 물리적 보증이다. 평가 배치가 Fish를 직접 부르는 경우에도 마찬가지다 —
-  키는 이 저장소 `.env`를 읽는 CLI 프로세스(생성 파이프라인·러너·평가 배치)에만 있다.
+- **Fish 키는 있되 경로는 하나다.** `FISH_AUDIO_API_KEY` 는 후보 청취(`POST /voices/:id/audition`)만 쓴다.
+  OpenAI 는 부르지 않는다. 생성·평가 배치의 키는 여전히 이 저장소 `.env`를 읽는 CLI 프로세스
+  (생성 파이프라인·러너·평가 배치)에 있다.
+- `VOICE_SVC_BASE`·`VOICE_SVC_BACKOFFICE_TOKEN` 으로 제품 API(8787)에 publish·retire 를 보낸다.
 - 화면은 이 이미지에 들어가지 않는다 — nginx 이미지가 따로 짓는다.
 - 저장 설정(`DATABASE_URL`·`S3_*`)은 런타임 env로 받는다.
 

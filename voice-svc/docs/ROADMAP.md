@@ -22,6 +22,10 @@
   후보 목록을 사람이 확인한 뒤 별도로 한다
 - 남은 것: "폐지" 서술이 어디에서 왔는지 확인하고 그 문서를 고칠 것. 정책 자체를 되돌릴
   거라면 상한 값과 `compositeScore` 기준을 함께 다시 정할 것
+- **원장 이관 뒤(Voice 제작 원장 → 8788)**: 프루닝의 `active:false` 가 실제로 원장에 닿는다.
+  `voice-lab/lib/registry.mjs` 의 `saveRegistry` 가 id 있는 모델의 변화를
+  `PATCH /voice-emotion-models/:id` 로 되민다. 2026-09-02 컷오버 이후로는 메모리에만 남고 버려지던
+  쓰기였다
 
 ### 1.2 스키마 확장의 살아 있는 DB 적용 — 완료 (2026-08-20)
 
@@ -37,8 +41,9 @@
 
 - 제품 서버(8787)는 `voice_actor.status.changed`·`voice_actor.deleted` 이벤트를
   integration outbox로 내보내고 `POST /voice-actors/validate` 대조 창구를 열어 둠
-- 이 저장소가 만들 것: `POST /api/v1/voice-actor-events` 수신면과 매핑 재조정 잡
-- 수신면이 생기기 전까지 해당 이벤트는 제품 서버 outbox에서 재시도 대기함
+- **닫음** — Voice 제작 원장이 이 저장소로 오면서 생명주기 이벤트 자체가 사라졌다. publish·retire 를
+  시작하는 쪽이 8788 이라 응답으로 결과를 알고, 매핑 정리는 그 흐름에서 한다. `voice_events` 표와
+  `POST /voice-events` 수신면은 지웠다
 
 ### 2.2 배치 CLI 프로필 지정 개선 — **닫음 (2026-08-20)**
 
@@ -85,13 +90,10 @@ neutral→base 승격(`generation/promotion.mjs`), 사람 클립 검토(`generat
 - 경로는 옮겼다(2026-08-20) — 성우 제작·운영 호출이 `/api/v1/backoffice/…`로 나간다
   (`backoffice/frontend/src/api/emotionVoice.js`, `voice-lab/lib/product-api.mjs`).
   구 무접두 경로는 `404`다
-- 남은 것: 이 면의 인증을 `BACKOFFICE_TOKEN`으로 바꾼다. 지금은 제품 서버(8787)의
-  폴백(BACKOFFICE_TOKEN 미설정 시 `API_TOKEN` 허용)에 얹혀 있다.
-  계약: [`backoffice-api-v1.md`](backoffice-api-v1.md) §1
-- 미결: 화면은 토큰 하나(`VITE_API_TOKEN`)를 번들에 박아 두 백엔드에 쓴다. 계약은
-  `BACKOFFICE_TOKEN`을 브라우저에 배포하지 않는 것을 전제하므로, 성우 관리 화면이
-  이 면을 계속 직접 부를지 아니면 백오피스 API(8788)를 경유할지를 먼저 정해야 한다
-  (`docs/ARCHITECTURE.md` §`API_TOKEN`을 제품 API(8787)와 공유하는 이유)
+- **닫음** — 제품 API 의 backoffice 면을 부르는 것은 이제 백오피스 API(8788)뿐이다
+  (`backoffice/backend/adapters/voice-svc.mjs`, `VOICE_SVC_BACKOFFICE_TOKEN`). 브라우저와 Voice Lab 은
+  그 면을 모르므로 `BACKOFFICE_TOKEN` 이 번들에 들어갈 일이 없다. 남은 것은 배포에서 실제로 두 토큰을
+  다른 값으로 두는 것뿐이다(비어 있으면 `API_TOKEN` 폴백 + 부팅 경고)
 
 ### 2.7 평가 TTS 레시피 계약 — 완료 (2026-08-21)
 

@@ -187,10 +187,11 @@ pnpm.cmd fish-voice-router -- --classification-file=.\reviewed-classification.js
 
 백엔드 주소는 `--server` 또는 `EMOTION_VOICE_SERVER`, 기본 `http://127.0.0.1:8787`. 백엔드에 `API_TOKEN`이 설정돼 있으면 같은 값을 이쪽 `.env`에도 둔다.
 
-제품 API(8787)는 두 면이고 `voice-lab/lib/product-api.mjs`가 둘 다 부른다 — 분류·TTS·asset·`GET /voices`는
-제품 면(`/api/v1/…`, [`../docs/product-api-v1.md`](../docs/product-api-v1.md)), 성우 원장 조회·제작 이력
-저장·현역 지정·오디오 삭제 큐는 backoffice 면(`/api/v1/backoffice/…`,
-[`../docs/backoffice-api-v1.md`](../docs/backoffice-api-v1.md))이다. 구 무접두 경로는 `404`다.
+Voice 제작 원장(성우·baseline·후보 등록·프루닝)은 **백오피스 API(8788)** 이고 `voice-lab/lib/run-catalog-api.mjs`와
+`lib/registry.mjs`가 부른다([`../backoffice/backend/docs/contract/v1.md`](../backoffice/backend/docs/contract/v1.md)
+§Voice 제작 원장). 제품 API(8787)는 `voice-lab/lib/product-api.mjs`가 부른다 — 분류·TTS·asset·`GET /voices`는
+제품 면(`/api/v1/…`, [`../docs/product-api-v1.md`](../docs/product-api-v1.md)), 오디오 삭제 큐만 backoffice 면
+(`/api/v1/backoffice/operations/…`)이다. 구 무접두 경로는 `404`다.
 
 ##### 평가 TTS — Fish 직접 호출, 조립 정본은 레시피
 

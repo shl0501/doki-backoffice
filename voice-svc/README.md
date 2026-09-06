@@ -5,14 +5,15 @@
 ## 구성
 
 - `backoffice/frontend`: React+Vite 관리 화면
-- `backoffice/backend`: PostgreSQL+S3 기반 백오피스 API(8788) — run 카탈로그, 생성 잡 우편함, 잡 청취 자산
+- `backoffice/backend`: PostgreSQL+S3 기반 백오피스 API(8788) — run 카탈로그, 생성 잡 우편함, 잡 청취 자산, **Voice 제작 원장**
 - `voice-lab`: 8787 제품 API와 8788 백오피스 run 카탈로그를 사용하는 생성·평가 도구
 - `voice-lab/runner`: 화면에서 등록한 생성 잡을 운영자 머신에서 실행하는 러너(`pnpm.cmd voice-lab:runner`)
 - `api-tests`: Fish Audio TTS API 파라미터 탐침 CLI와 그 자동 테스트
 
-백오피스 API(8788)의 책임은 셋이다 — run 메타데이터·평가·산출물, **생성 잡 우편함**(잡을 저장·중계만 하고
-Fish·OpenAI를 부르지 않는다), **잡 청취 자산**(러너가 올린 후보 오디오·검토 클립을 S3의
-`generation-jobs/*`에 두고 `GET /objects`로 재생한다). 경계는
+백오피스 API(8788)의 책임은 넷이다 — run 메타데이터·평가·산출물, **생성 잡 우편함**(잡을 저장·중계만 한다),
+**잡 청취 자산**(러너가 올린 후보 오디오·검토 클립을 S3의 `generation-jobs/*`에 두고 `GET /objects`로
+재생한다), **Voice 제작 원장**(성우 UUID 발급·baseline·감정 정의·후보 검수·draft·publish/retire·후보 청취).
+제품 API(8787)에는 publish 로 넘긴 발행본만 있다. 8788 의 과금 경로는 후보 청취 하나다. 경계는
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 계약은
 [backoffice/backend/docs/contract/v1.md](backoffice/backend/docs/contract/v1.md)에 있다.
 
@@ -33,7 +34,7 @@ pnpm.cmd dev
 docker compose run --rm backoffice-api node backoffice/backend/commands/apply-database.mjs
 ```
 
-화면의 Runs·Blind·Scores·GenerationJobs 넷은 백오피스 API(8788)만 필요하다. Studio(제작실)·성우 관리는 `VITE_EMOTION_VOICE_BASE`가 가리키는 외부 제품 API(8787)가 필요하다. 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.
+화면의 Runs·Blind·Scores·GenerationJobs·Voices 다섯은 백오피스 API(8788)만 필요하다. Studio(제작실)만 `VITE_EMOTION_VOICE_BASE`가 가리키는 외부 제품 API(8787)가 필요하다. 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.
 
 ## Voice Lab CLI
 
@@ -43,7 +44,7 @@ pnpm.cmd voice-lab:runner     # 생성 잡 러너 — 잡을 폴링해 파이프
 pnpm.cmd fish-voice-router    # A/B 배치 실행 (voice-lab/tools/run-ab-batch.mjs)
 ```
 
-이 셋만 외부 API를 부른다(과금 있음). 백오피스 API(8788)는 부르지 않는다.
+이 셋과 백오피스 API(8788)의 후보 청취(`POST /voices/:id/audition`)가 외부 API를 부른다(과금 있음).
 
 ## 환경 변수
 
@@ -53,7 +54,8 @@ pnpm.cmd fish-voice-router    # A/B 배치 실행 (voice-lab/tools/run-ab-batch.
 |---|---|---|
 | `API_TOKEN` | 백오피스 API(8788) + 화면 (제품 API(8787)와 **같은 값**) | 인증을 끄고 경고 |
 | `DATABASE_URL` · `S3_*` | 백오피스 API(8788) | 백엔드가 뜨지 않는다 |
-| `FISH_AUDIO_API_KEY` | Voice Lab(생성 파이프라인·러너·평가 배치의 직접 모드) · api-tests | TTS 경로 실패 |
+| `VOICE_SVC_BASE` · `VOICE_SVC_BACKOFFICE_TOKEN` | 백오피스 API(8788) → voice-svc publish/retire/레시피 | 각각 `EMOTION_VOICE_SERVER`·`API_TOKEN`으로 폴백(부팅 경고) |
+| `FISH_AUDIO_API_KEY` | Voice Lab(생성 파이프라인·러너·평가 배치의 직접 모드) · api-tests · **백오피스 API(8788)의 후보 청취** | TTS 경로 실패, 청취는 503 |
 | `OPENAI_API_KEY` | Voice Lab (분류·임베딩) | 해당 경로 실패 |
 | `GEMINI_API_KEY` | Voice Lab의 Gemini 경로 — 축 검증 세트 생성(`tools/build-axis-validation-set.mjs`), 라벨 상한 프로브(`tools/probe-label-ceiling.mjs`), 분류 벤치(`tools/classify-latency-bench.mjs`·`classify-context-bench.mjs`), Gemini 텍스트 임베딩(`lib/text-embed-client.mjs`) | 그 도구들이 "GEMINI_API_KEY가 없습니다"로 중단 |
 

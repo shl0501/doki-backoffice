@@ -15,9 +15,9 @@
 
 ## 1. 왜 러너가 따로 있는가
 
-**키를 쥔 것은 이 프로세스뿐이다.** 8788(백오피스 백엔드)은 잡을 저장·중계만 하므로
-**과금 0**이고 Fish 키가 아예 필요 없다. Fish를 부르는 것은 러너가 띄운 자식이다.
-이 분리 덕분에 백엔드를 로컬 밖에 열어도 과금 사고가 나지 않는다.
+**생성을 돌리는 것은 이 프로세스뿐이다.** 8788(백오피스 백엔드)은 잡을 저장·중계만 하고, 생성·평가를
+위해 Fish 를 부르는 것은 러너가 띄운 자식이다. 8788 이 Fish 를 부르는 경로는 후보 청취(audition) 하나이고
+그것도 사람이 화면에서 누를 때뿐이다 — 백엔드를 로컬 밖에 열어도 생성 과금 사고는 나지 않는다.
 
 러너는 운영자 기계에 산다. 그 기계에만 Python venv·ffmpeg·Fish 키가 있고,
 생성 오디오도 그 디스크에만 쌓인다.
@@ -119,12 +119,11 @@ VOICE_LAB_RUNNER_ID=workstation-1   # 없으면 os.hostname()
 
 ### 원장 실존 제약
 
-`base_reference_id`만으로는 부족하다. 제작 이력은 PostgreSQL 원장의 **성우 행**에 달리므로
-`voice_actor_name`이 원장에 실제로 있어야 한다. 러너는 형식만 보고, 실존 검사는
-파이프라인 쪽 `lib/registry.mjs`가 레지스트리를 로드·저장할 때 한다
-(없는 성우면 `원장에 없는 성우입니다: <이름>`). 즉 **두 값은 짝으로만 의미가 있다** —
-`base_reference_id` 없이 `voice_actor_name`만 오면 파이프라인이 거절하고,
-`voice_actor_name`이 원장에 없으면 Stage 3의 첫 레지스트리 접근에서 멈춘다.
+잡은 `voice_id`·`baseline_version_id` 로 백오피스 원장(8788)의 성우·baseline 을 가리킨다. 러너는 실행 전에
+`GET /voices/:id` 로 둘을 대조하고, 거기서 `base_reference_id`(baseline 의 Fish 참조)와 `voice_actor_name`
+(성우 이름)을 **파생**해 파이프라인 argv 로 넘긴다. 파이프라인은 `VOICE_ID` 로 레지스트리를 읽고
+(`lib/registry.mjs`, 없는 성우면 `원장에 없는 Voice입니다: <키>`), 게이트를 통과한 모델은 러너가
+`POST /voices/:id/emotion-models/bulk` 로 등록한다 — 새 후보 행을 만드는 유일한 경로다.
 
 ---
 

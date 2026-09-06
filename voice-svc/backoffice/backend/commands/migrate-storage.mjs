@@ -14,6 +14,14 @@ export const TABLES = [
   "run_prosody_segments",
   "generation_jobs",
   "generation_runners",
+  // Voice 제작 원장 — FK 순서(voices → baselines·emotions → models → drafts → draft_emotions → publications).
+  "voices",
+  "voice_baselines",
+  "voice_emotions",
+  "voice_emotion_models",
+  "voice_drafts",
+  "voice_draft_emotions",
+  "voice_publications",
 ];
 
 // 잡 청취 자산의 키 접두. 이 접두로 버킷을 열거해 이전 대상에 더한다.
