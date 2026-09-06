@@ -127,6 +127,14 @@ def test_acceptance_pg_evidence_preserves_warning_counts_and_sources() -> None:
     assert report.count("Starlette/httpx TestClient deprecation") >= 2
 
 
+def test_repeatable_acceptance_invocation_names_both_source_paths() -> None:
+    report = ACCEPTANCE_REPORT.read_text(encoding="utf-8")
+    current_invocation = report.split("## Repeatable acceptance boundary", maxsplit=1)[1]
+
+    assert "--runtime-repo /path/to/relationship-quest-chat" in current_invocation
+    assert "--product-api-dir /path/to/api-svc" in current_invocation
+
+
 def test_api_contract_describes_real_auth_roles_and_partial_revision_scope() -> None:
     text = API_CONTRACT.read_text(encoding="utf-8")
     for phrase in (

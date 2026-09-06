@@ -21,8 +21,8 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--api-svc-dir", type=Path, default=Path(__file__).parents[2] / "api-svc")
     parser.add_argument(
         "--product-api-dir",
+        required=True,
         type=Path,
-        default=Path.home() / "projects/api-svc/.worktrees/chat-authoring-audit",
     )
     parser.add_argument("--postgres-image", default="postgres:16-alpine")
     return parser.parse_args()

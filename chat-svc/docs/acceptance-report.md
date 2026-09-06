@@ -159,11 +159,12 @@ removed. The named branches and worktrees are retained pending the user's integr
 
 ## Repeatable acceptance boundary
 
-Run from `backoffice/chat-svc`:
+Current invocation (not a historical execution record), run from `backoffice/chat-svc`:
 
 ```bash
 uv run python scripts/run_control_plane_acceptance.py \
-  --runtime-repo /path/to/relationship-quest-chat
+  --runtime-repo /path/to/relationship-quest-chat \
+  --product-api-dir /path/to/api-svc
 ```
 
 The runner creates a fresh `postgres:16-alpine` container bound only to `127.0.0.1`, a database named
