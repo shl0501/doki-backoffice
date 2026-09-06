@@ -30,8 +30,8 @@ migration의 미배포 전제를 확인해야 한다. `057` downgrade는 세 ope
 | Product API default | `572 passed, 20 skipped`, 기존 범주의 warning 273건 |
 | CHAT default | `2448 passed, 237 skipped`, 기존 warning 2건 |
 | BO role-separated PostgreSQL 16 | `432 passed, 1 skipped`; acceptance는 아래 별도 lane에서 실행됨 |
-| Product API PostgreSQL 16.14 migration | `29 passed`, skip 0; fresh head `057_drop_stage_opening_columns`, legacy opening column 0개 |
-| CHAT PostgreSQL 16.14 gate | `240 passed, 2445 deselected`, skip 0; publish/verify 5 characters, 20 chapters, head `0007_authoring_workspace` |
+| Product API PostgreSQL 16.14 migration | `29 passed, 34 warnings`, skip 0; 기존 Alembic `missing-path_separator` deprecation이며 fresh head `057_drop_stage_opening_columns`, legacy opening column 0개 |
+| CHAT PostgreSQL 16.14 gate | `240 passed, 2445 deselected, 1 warning`, skip 0; 기존 Starlette/httpx TestClient deprecation이며 publish/verify 5 characters, 20 chapters, head `0007_authoring_workspace` |
 | Cross-service control-plane acceptance | `1 passed`, skip 0; disposable platform SQLite와 runner-owned PostgreSQL 사용 |
 
 실제 product gate는 별도 Python process가 동일한 disposable platform DB를 열고 product api-svc의
@@ -61,7 +61,8 @@ RQC_PG_TEST_ADMIN_URL='postgresql://postgres:<disposable-password>@127.0.0.1:<po
   ./scripts/gate_postgres.sh
 ```
 
-결과는 `240 passed, 2445 deselected`, skip 0이었고 5 characters/20 chapters publish/verify와 drift 0을
+결과는 `240 passed, 2445 deselected, 1 warning`, skip 0이었고 warning은 기존
+Starlette/httpx TestClient deprecation이었다. 5 characters/20 chapters publish/verify와 drift 0을
 확인한 뒤 child DB를 제거했다. 같은 일회용 server에서 당시 product API migration lane을 다음과 같이
 실행했다.
 
@@ -70,8 +71,9 @@ MIGRATION_TEST_DATABASE_URL='postgresql://postgres:<disposable-password>@127.0.0
   uv run pytest -q tests/migrations
 ```
 
-결과는 `33 passed`, skip 0이었고 task-owned child DB와 container를 모두 제거했다. 당시 platform
-`056` 검증은 역사적 중간 상태이며 현재 platform 배포 head는
+결과는 `33 passed, 34 warnings`, skip 0이었고 모든 warning은 기존
+Alembic `missing-path_separator` deprecation이었다. task-owned child DB와 container를 모두 제거했다.
+당시 platform `056` 검증은 역사적 중간 상태이며 현재 platform 배포 head는
 `057_drop_stage_opening_columns`다.
 
 현재 cross-service acceptance는 source 위치를 명시하여 다음과 같이 재현한다.

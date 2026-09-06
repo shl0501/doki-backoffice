@@ -113,6 +113,20 @@ def test_acceptance_history_adds_current_actual_and_synthetic_evidence() -> None
         assert phrase in report
 
 
+def test_acceptance_pg_evidence_preserves_warning_counts_and_sources() -> None:
+    report = ACCEPTANCE_REPORT.read_text(encoding="utf-8")
+
+    for result in (
+        "29 passed, 34 warnings",
+        "33 passed, 34 warnings",
+        "240 passed, 2445 deselected, 1 warning",
+    ):
+        assert result in report
+    assert report.count("240 passed, 2445 deselected, 1 warning") >= 2
+    assert report.count("Alembic `missing-path_separator` deprecation") >= 2
+    assert report.count("Starlette/httpx TestClient deprecation") >= 2
+
+
 def test_api_contract_describes_real_auth_roles_and_partial_revision_scope() -> None:
     text = API_CONTRACT.read_text(encoding="utf-8")
     for phrase in (
