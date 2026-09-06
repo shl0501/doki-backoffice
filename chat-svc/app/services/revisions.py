@@ -605,10 +605,17 @@ def _ensure_requested_scope(intent: ChangeType, target_key: str | None, scope: C
 
 def _ensure_ledger_identity(project: AuthoringProject, ledger: AuthoringLedger) -> None:
     chapter_uids = [slot.chapter_uid for slot in ledger.chapter_slots]
+    expected_numbers = list(range(1, len(ledger.chapter_slots) + 1))
     if (
         ledger.platform_character_id != project.platform_character_id
         or ledger.character_uid != project.character_uid
+        or not ledger.chapter_slots
         or len(chapter_uids) != len(set(chapter_uids))
+        or [slot.number for slot in ledger.chapter_slots] != expected_numbers
+        or any(
+            slot.mode != ("CHAPTER" if slot.turn_limit is not None else "FREE_CHAT")
+            for slot in ledger.chapter_slots
+        )
     ):
         raise PlatformLedgerMismatch()
 

@@ -54,7 +54,12 @@ from scripts.import_git_authoring import (
     build_parser,
 )
 from tests.pg_safety import require_destructive_test_database
-from tests.test_pack_validation import ledger, revision, revision_documents
+from tests.test_pack_validation import (
+    documents_for_layout,
+    ledger,
+    revision,
+    revision_documents,
+)
 from tests.test_release_rehearsal_pg import (
     _initial_revision as _rehearsal_initial_revision,
 )
@@ -167,8 +172,8 @@ def _write_json(path: Path, body: object) -> None:
     )
 
 
-def _write_git_tree(root: Path) -> None:
-    documents = revision_documents()
+def _write_git_tree(root: Path, documents: tuple | None = None) -> None:
+    documents = revision_documents() if documents is None else documents
     by_key = {document.key: document.body for document in documents}
     quest = by_key[next(key for key in by_key if key.document_type == "QUEST")]
     persona = by_key[next(key for key in by_key if key.document_type == "PERSONA")]
@@ -308,6 +313,69 @@ def test_canonical_git_compiler_maps_exact_source_files_to_authoring_documents(
     assert actual == expected
     assert compiled.character_uid == CHARACTER_UID
     assert compiled.manifest_hash == FIXTURE_MANIFEST
+
+
+@pytest.mark.parametrize(
+    "slots_and_targets",
+    [
+        (
+            (
+                ChapterSlot(1, CHAPTER_UIDS[0], "FREE_CHAT", "STRANGER", None, None),
+                None,
+            ),
+        ),
+        (
+            (
+                ChapterSlot(1, CHAPTER_UIDS[0], "FREE_CHAT", "STRANGER", None, None),
+                "DATING",
+            ),
+            (
+                ChapterSlot(2, CHAPTER_UIDS[1], "CHAPTER", "DATING", 30, None),
+                "ACQUAINTANCE",
+            ),
+            (
+                ChapterSlot(3, CHAPTER_UIDS[2], "FREE_CHAT", "ACQUAINTANCE", None, None),
+                None,
+            ),
+        ),
+    ],
+    ids=("free-chat-only", "interleaved-multiple-free-chat"),
+)
+def test_canonical_git_compiler_accepts_variable_active_pack_layouts(
+    tmp_path: Path, slots_and_targets
+) -> None:
+    data_dir = tmp_path / "data"
+    documents = documents_for_layout(slots_and_targets)
+    flexible_ledger = replace(ledger(), chapter_slots=tuple(item[0] for item in slots_and_targets))
+    _write_git_tree(data_dir, documents)
+
+    compiled = CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, flexible_ledger)
+
+    compiled_quest = next(
+        item.body for item in compiled.documents if item.key.document_type == "QUEST"
+    )
+    assert tuple(item["chapterUid"] for item in compiled_quest["chapters"]) == tuple(
+        str(slot.chapter_uid) for slot, _target in slots_and_targets
+    )
+    assert {
+        item.key.document_key
+        for item in compiled.documents
+        if item.key.document_type == "CHAPTER_DEFINITION"
+    } == {str(slot.chapter_uid) for slot, _target in slots_and_targets}
+
+
+def test_canonical_git_compiler_rejects_null_target_before_a_following_chapter(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    definition_path = data_dir / "chapter_definitions" / "chapter-1-r1.json"
+    definition = json.loads(definition_path.read_text(encoding="utf-8"))
+    definition["runtime"]["targetStage"] = None
+    _write_json(definition_path, definition)
+
+    with pytest.raises(ValueError, match="stage chain breaks before chapter-2-r1"):
+        import_cli.validate_git_definition_tree(import_cli._GitSource(data_dir).definitions())
 
 
 def test_canonical_git_compiler_requires_an_active_quest_for_authoritative_uid(

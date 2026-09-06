@@ -15,7 +15,11 @@ from app.domain.authoring import (
     DocumentKey,
     PlatformLedgerMismatch,
 )
-from app.services.canonical_content import CanonicalContentError, validate_prompt_frame
+from app.services.canonical_content import (
+    CanonicalContentError,
+    validate_chapter_definition,
+    validate_prompt_frame,
+)
 from app.services.revisions import (
     AuthoringRevision,
     ChangeScope,
@@ -23,7 +27,7 @@ from app.services.revisions import (
     RevisionDocument,
     snapshot_digest,
 )
-from app.services.validation import ValidationService
+from app.services.validation import ValidationService, _validate_ledger_shape
 
 CHARACTER_UID = uuid.UUID("6db654b7-7f2f-4658-98a6-ff52af2dca57")
 CHAPTER_UIDS = (
@@ -284,6 +288,31 @@ def ledger() -> AuthoringLedger:
     )
 
 
+def test_ledger_shape_does_not_encode_editorial_positions():
+    slots = (
+        ChapterSlot(1, uuid.uuid4(), "CHAPTER", "DATING", 8, None),
+        ChapterSlot(2, uuid.uuid4(), "FREE_CHAT", "ACQUAINTANCE", None, None),
+    )
+    flexible_ledger = AuthoringLedger(1, uuid.uuid4(), False, False, slots)
+
+    _validate_ledger_shape(flexible_ledger)
+
+
+@pytest.mark.parametrize(
+    "slots",
+    [
+        (ChapterSlot(2, uuid.uuid4(), "CHAPTER", "STRANGER", 8, None),),
+        (ChapterSlot(1, uuid.uuid4(), "FREE_CHAT", "STRANGER", 8, None),),
+        (ChapterSlot(1, uuid.uuid4(), "CHAPTER", "STRANGER", None, None),),
+    ],
+)
+def test_ledger_shape_rejects_number_gaps_and_mode_turn_limit_disagreement(slots):
+    invalid = AuthoringLedger(1, uuid.uuid4(), False, False, slots)
+
+    with pytest.raises(PlatformLedgerMismatch):
+        _validate_ledger_shape(invalid)
+
+
 def revision_documents() -> tuple[RevisionDocument, ...]:
     docs = [
         document(
@@ -453,6 +482,79 @@ def revision_documents() -> tuple[RevisionDocument, ...]:
     return tuple(sorted(docs, key=lambda item: (item.key.document_type, item.key.document_key)))
 
 
+def documents_for_layout(
+    slots_and_targets: tuple[tuple[ChapterSlot, str | None], ...],
+) -> tuple[RevisionDocument, ...]:
+    base = {item.key: item.body for item in revision_documents()}
+    quest = json.loads(json.dumps(base[DocumentKey("QUEST", "main")]))
+    quest["chapters"] = []
+    docs = [
+        document(
+            "PERSONA",
+            "character",
+            json.loads(json.dumps(base[DocumentKey("PERSONA", "character")])),
+        ),
+        document("QUEST", "main", quest),
+    ]
+    for index, (slot, target_stage) in enumerate(slots_and_targets, 1):
+        free_chat = slot.turn_limit is None
+        source_uid = CHAPTER_UIDS[3] if free_chat else CHAPTER_UIDS[0]
+        chapter_revision = f"flex-chapter-{index}-r1"
+        chapter_id = f"flex-chapter-{index}"
+        profile_revision = f"flex-profile-{index}-r1"
+        bundle = split_bundle_body(index, free_chat=free_chat)
+        definition = json.loads(
+            json.dumps(base[DocumentKey("CHAPTER_DEFINITION", str(source_uid))])
+        )
+        definition["chapterRevision"] = chapter_revision
+        definition["chapterId"] = chapter_id
+        definition["splitPromptBundleRevision"] = bundle["splitPromptBundleRevision"]
+        definition["scene"]["sceneKey"] = f"flex-scene-{index}"
+        definition["scene"]["chapterAssetRevision"] = f"flex-asset-{index}-default"
+        definition["runtime"]["entryStage"] = slot.entry_stage
+        definition["runtime"]["targetStage"] = target_stage
+        if free_chat:
+            definition["scene"]["backgrounds"] = {
+                "CAFE": f"flex-asset-{index}-default",
+                "PARK": f"flex-asset-{index}-park",
+            }
+        profile = json.loads(json.dumps(base[DocumentKey("RELATIONSHIP_PROFILE", str(source_uid))]))
+        profile["profileId"] = f"flex-profile-{index}"
+        profile["revision"] = profile_revision
+        profile["chapterId"] = chapter_id
+        profile["appliesToStage"] = slot.entry_stage
+        quest["chapters"].append(
+            {
+                "chapterUid": str(slot.chapter_uid),
+                "chapterRevision": chapter_revision,
+                "profileRevision": profile_revision,
+            }
+        )
+        docs.extend(
+            (
+                document("CHAPTER_DEFINITION", str(slot.chapter_uid), definition),
+                document("RELATIONSHIP_PROFILE", str(slot.chapter_uid), profile),
+                document("SPLIT_PROMPT_BUNDLE", str(slot.chapter_uid), bundle),
+                document(
+                    "GENERATION_PROFILE",
+                    str(slot.chapter_uid),
+                    generation_profile_body(bundle),
+                ),
+            )
+        )
+        asset_names = ("default", "park") if free_chat else ("default",)
+        for asset_name in asset_names:
+            source_asset_name = "cafe" if free_chat else "default"
+            asset = json.loads(
+                json.dumps(base[DocumentKey("CHAPTER_ASSET", f"{source_uid}:{source_asset_name}")])
+            )
+            asset["chapterAssetId"] = f"flex-asset-{index}-{asset_name}"
+            asset["chapterId"] = chapter_id
+            docs.append(document("CHAPTER_ASSET", f"{slot.chapter_uid}:{asset_name}", asset))
+    docs[1] = document("QUEST", "main", quest)
+    return tuple(sorted(docs, key=lambda item: (item.key.document_type, item.key.document_key)))
+
+
 def revision(*, documents: tuple[RevisionDocument, ...] | None = None) -> AuthoringRevision:
     resolved_documents = documents or revision_documents()
     return AuthoringRevision(
@@ -551,6 +653,166 @@ async def test_validate_revision_uses_immutable_documents_and_refreshes_exact_le
     assert repository.saved is not None
     assert repository.saved[1] == "VALIDATED"
     assert repository.saved[2]["closureDigest"] == report.closure_digest
+
+
+def test_canonical_chapter_contract_accepts_known_runtime_enums_independent_of_position():
+    body = json.loads(
+        json.dumps(
+            next(
+                item.body
+                for item in revision_documents()
+                if item.key == DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+            )
+        )
+    )
+    body["runtime"]["entryStage"] = "DATING"
+    body["runtime"]["targetStage"] = "STRANGER"
+    body["runtime"]["terminalAction"]["type"] = "USER_CONFESS"
+    body["runtime"]["terminalAction"]["routerStrategy"] = "ACTIVITY_INVITATION"
+
+    validate_chapter_definition(
+        body,
+        expected_revision="chapter-1-r1",
+        expected_stage="DATING",
+        free_chat=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("field_path", "replacement", "expected_field"),
+    [
+        (("runtime", "entryStage"), "UNKNOWN_STAGE", "runtime.entryStage"),
+        (("runtime", "entryStage"), [], "runtime.entryStage"),
+        (("runtime", "targetStage"), "UNKNOWN_STAGE", "runtime.targetStage"),
+        (("runtime", "targetStage"), [], "runtime.targetStage"),
+        (
+            ("runtime", "terminalAction", "type"),
+            "UNKNOWN_TERMINAL_ACTION",
+            "runtime.terminalAction.type",
+        ),
+        (
+            ("runtime", "terminalAction", "routerStrategy"),
+            "UNKNOWN_ROUTER",
+            "runtime.terminalAction.routerStrategy",
+        ),
+    ],
+)
+def test_canonical_chapter_contract_rejects_unknown_runtime_enums_independent_of_position(
+    field_path, replacement, expected_field
+):
+    body = json.loads(
+        json.dumps(
+            next(
+                item.body
+                for item in revision_documents()
+                if item.key == DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+            )
+        )
+    )
+    cursor = body
+    for name in field_path[:-1]:
+        cursor = cursor[name]
+    cursor[field_path[-1]] = replacement
+
+    with pytest.raises(CanonicalContentError) as exc_info:
+        validate_chapter_definition(
+            body,
+            expected_revision="chapter-1-r1",
+            expected_stage=(replacement if field_path == ("runtime", "entryStage") else "STRANGER"),
+            free_chat=False,
+        )
+
+    assert exc_info.value.field == expected_field
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "slots_and_targets",
+    [
+        (
+            (
+                ChapterSlot(1, CHAPTER_UIDS[0], "CHAPTER", "DATING", 30, None),
+                None,
+            ),
+        ),
+        tuple(
+            (
+                ChapterSlot(number, uid, "CHAPTER", stage, 30, None),
+                target,
+            )
+            for number, uid, stage, target in zip(
+                range(1, 5),
+                CHAPTER_UIDS,
+                ("DATING", "STRANGER", "FLIRTING", "ACQUAINTANCE"),
+                ("STRANGER", "FLIRTING", "ACQUAINTANCE", None),
+                strict=True,
+            )
+        ),
+        (
+            (
+                ChapterSlot(1, CHAPTER_UIDS[0], "FREE_CHAT", "STRANGER", None, None),
+                "DATING",
+            ),
+            (
+                ChapterSlot(2, CHAPTER_UIDS[1], "CHAPTER", "DATING", 30, None),
+                "ACQUAINTANCE",
+            ),
+            (
+                ChapterSlot(3, CHAPTER_UIDS[2], "FREE_CHAT", "ACQUAINTANCE", None, None),
+                "FLIRTING",
+            ),
+            (
+                ChapterSlot(4, CHAPTER_UIDS[3], "FREE_CHAT", "FLIRTING", None, None),
+                None,
+            ),
+        ),
+        (
+            (
+                ChapterSlot(1, CHAPTER_UIDS[0], "FREE_CHAT", "STRANGER", None, None),
+                None,
+            ),
+        ),
+    ],
+    ids=("one-progression", "four-progression", "mixed-multiple-free-chat", "free-chat-only"),
+)
+async def test_validate_revision_accepts_variable_authoring_layouts(slots_and_targets):
+    flexible_ledger = replace(ledger(), chapter_slots=tuple(item[0] for item in slots_and_targets))
+    docs = documents_for_layout(slots_and_targets)
+    candidate = revision(documents=docs)
+    repository = FakeRepository(candidate)
+
+    report = await ValidationService(
+        repository, FakeLedgerClient(flexible_ledger)
+    ).validate_revision("revision-1")
+
+    expected_progression = tuple(
+        slot.chapter_uid for slot, _target in slots_and_targets if slot.turn_limit is not None
+    )
+    expected_free_chat = tuple(
+        slot.chapter_uid for slot, _target in slots_and_targets if slot.turn_limit is None
+    )
+    assert report.progression_chapter_uids == expected_progression
+    assert report.free_chat_chapter_uids == expected_free_chat
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first_target", ["DATING", None])
+async def test_validate_revision_rejects_broken_stage_chain_including_null_predecessor(
+    first_target,
+):
+    slots = (
+        ChapterSlot(1, CHAPTER_UIDS[0], "CHAPTER", "STRANGER", 30, None),
+        ChapterSlot(2, CHAPTER_UIDS[1], "CHAPTER", "ACQUAINTANCE", 30, None),
+    )
+    slots_and_targets = ((slots[0], first_target), (slots[1], None))
+
+    with pytest.raises(Exception) as exc_info:
+        await ValidationService(
+            FakeRepository(revision(documents=documents_for_layout(slots_and_targets))),
+            FakeLedgerClient(replace(ledger(), chapter_slots=slots)),
+        ).validate_revision("revision-1")
+
+    assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"
 
 
 @pytest.mark.asyncio
@@ -876,7 +1138,7 @@ async def test_validate_revision_rejects_foreign_chapter_document_uid():
         (
             DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0])),
             ("runtime", "terminalAction", "type"),
-            "USER_CONFESS",
+            "UNKNOWN_TERMINAL_ACTION",
         ),
         (
             DocumentKey("RELATIONSHIP_PROFILE", str(CHAPTER_UIDS[0])),

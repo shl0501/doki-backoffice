@@ -27,6 +27,7 @@ from app.services.validation import (
     EvidenceArtifactError,
     EvidenceRequirement,
     ValidationReport,
+    missing_evidence,
     required_evidence,
     validate_evidence_artifact,
 )
@@ -61,7 +62,9 @@ def evidence(
     *,
     target: uuid.UUID | None = None,
     background: str | None = None,
+    validation_report: ValidationReport | None = None,
 ) -> DraftEvidence:
+    resolved_report = validation_report or report()
     if scenario == "FULL_JOURNEY":
         transcript = [
             {
@@ -72,7 +75,7 @@ def evidence(
                     {"role": "ASSISTANT", "content": f"대화-{index}"},
                 ],
             }
-            for index, chapter_uid in enumerate(CHAPTER_UIDS[:3], 1)
+            for index, chapter_uid in enumerate(resolved_report.progression_chapter_uids, 1)
         ]
         checks = [
             {
@@ -82,7 +85,7 @@ def evidence(
                 "passed": True,
                 "evidence": [f"대화-{index}"],
             }
-            for index, chapter_uid in enumerate(CHAPTER_UIDS[:3], 1)
+            for index, chapter_uid in enumerate(resolved_report.progression_chapter_uids, 1)
             for check_id in ("ENTRY", "PROGRESS", "EXIT")
         ]
         checks += [
@@ -208,6 +211,150 @@ def test_initial_requirements_preserve_two_journey_slots_and_each_free_chat_back
     assert backgrounds == {(CHAPTER_UIDS[3], "CAFE"), (CHAPTER_UIDS[3], "PARK")}
 
 
+@pytest.mark.parametrize("progression_count", [1, 4])
+def test_initial_requirements_preserve_two_journeys_for_actual_progression_layout(
+    progression_count: int,
+):
+    variable_report = replace(
+        report(),
+        progression_chapter_uids=CHAPTER_UIDS[:progression_count],
+        free_chat_chapter_uids=(),
+        free_chat_backgrounds=(),
+    )
+
+    requirements = required_evidence(
+        ChangeScope(ChangeType.INITIAL_CHARACTER, True, CHAPTER_UIDS, True),
+        variable_report,
+    )
+
+    assert {(item.scenario, item.identity) for item in requirements} == {
+        ("FULL_JOURNEY", "journey-1"),
+        ("FULL_JOURNEY", "journey-2"),
+    }
+
+
+def test_initial_free_chat_only_requirements_use_actual_backgrounds_without_fictitious_journey():
+    free_only_report = replace(
+        report(),
+        progression_chapter_uids=(),
+        free_chat_chapter_uids=(CHAPTER_UIDS[3],),
+    )
+
+    requirements = required_evidence(
+        ChangeScope(ChangeType.INITIAL_CHARACTER, True, (CHAPTER_UIDS[3],), True),
+        free_only_report,
+    )
+
+    assert {(item.scenario, item.target_chapter_uid, item.identity) for item in requirements} == {
+        ("FREE_CHAT_BACKGROUND", CHAPTER_UIDS[3], "CAFE"),
+        ("FREE_CHAT_BACKGROUND", CHAPTER_UIDS[3], "PARK"),
+    }
+
+
+@pytest.mark.parametrize("progression_count", [1, 4])
+def test_validation_report_and_full_journey_artifact_follow_actual_progression_order(
+    progression_count: int,
+):
+    variable_report = replace(
+        report(),
+        progression_chapter_uids=CHAPTER_UIDS[:progression_count],
+        free_chat_chapter_uids=(),
+        free_chat_backgrounds=(),
+    )
+
+    restored = ValidationReport.from_dict(variable_report.to_dict())
+    artifact = evidence(
+        "journey",
+        "FULL_JOURNEY",
+        "run-variable",
+        validation_report=variable_report,
+    )
+
+    assert restored.progression_chapter_uids == CHAPTER_UIDS[:progression_count]
+    validate_evidence_artifact(artifact, variable_report)
+
+
+def test_full_journey_rejects_actual_progression_in_a_different_order():
+    variable_report = replace(
+        report(),
+        progression_chapter_uids=CHAPTER_UIDS,
+        free_chat_chapter_uids=(),
+        free_chat_backgrounds=(),
+    )
+    sample = evidence(
+        "journey",
+        "FULL_JOURNEY",
+        "run-variable",
+        validation_report=variable_report,
+    )
+    content = json.loads(json.dumps(sample.content))
+    content["transcript"].reverse()
+    invalid = replace(sample, content=content, content_sha256=canonical_digest(content))
+
+    with pytest.raises(EvidenceArtifactError, match="FULL_JOURNEY.scope"):
+        validate_evidence_artifact(invalid, variable_report)
+
+
+def test_validation_report_accepts_free_chat_only_catalog():
+    free_only_report = replace(
+        report(),
+        progression_chapter_uids=(),
+        free_chat_chapter_uids=(CHAPTER_UIDS[3],),
+    )
+
+    restored = ValidationReport.from_dict(free_only_report.to_dict())
+
+    assert restored.progression_chapter_uids == ()
+    assert restored.free_chat_chapter_uids == (CHAPTER_UIDS[3],)
+
+
+def test_validation_report_rejects_free_chat_background_order_different_from_uid_catalog():
+    variable_report = replace(
+        report(),
+        progression_chapter_uids=CHAPTER_UIDS[:2],
+        free_chat_chapter_uids=CHAPTER_UIDS[2:],
+        free_chat_backgrounds=(
+            (CHAPTER_UIDS[2], ("CAFE",)),
+            (CHAPTER_UIDS[3], ("PARK",)),
+        ),
+    )
+    payload = variable_report.to_dict()
+    payload["freeChatBackgrounds"].reverse()
+
+    with pytest.raises(ValueError, match="background closure is incomplete"):
+        ValidationReport.from_dict(payload)
+
+
+def test_free_chat_only_missing_evidence_names_only_uncovered_actual_background():
+    free_only_report = replace(
+        report(),
+        progression_chapter_uids=(),
+        free_chat_chapter_uids=(CHAPTER_UIDS[3],),
+    )
+    requirements = required_evidence(
+        ChangeScope(ChangeType.INITIAL_CHARACTER, True, (CHAPTER_UIDS[3],), True),
+        free_only_report,
+    )
+
+    missing = missing_evidence(
+        requirements,
+        (
+            evidence(
+                "free-cafe",
+                "FREE_CHAT_BACKGROUND",
+                "run-cafe",
+                target=CHAPTER_UIDS[3],
+                background="CAFE",
+            ),
+        ),
+        free_only_report,
+    )
+
+    assert missing == frozenset(
+        {EvidenceRequirement("FREE_CHAT_BACKGROUND", CHAPTER_UIDS[3], "PARK")}
+    )
+
+
 def test_canonical_evidence_excerpts_are_accepted_in_their_declared_transcript_scopes():
     journey = evidence("journey", "FULL_JOURNEY", "run-1")
     free_chat = evidence(
@@ -280,8 +427,6 @@ def test_one_full_journey_run_cannot_satisfy_both_required_scenarios():
             background="PARK",
         ),
     )
-
-    from app.services.validation import missing_evidence
 
     assert any(item.scenario == "FULL_JOURNEY" for item in missing_evidence(requirements, records))
 

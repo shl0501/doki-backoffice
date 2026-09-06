@@ -19,7 +19,6 @@ from app.services.canonical_content import (
     validate_split_bundle,
 )
 
-_STAGE_INDEX = {"STRANGER": 0, "ACQUAINTANCE": 1, "FLIRTING": 2}
 _QUEST_SCHEMAS = {
     "character-quest-v1",
     "character-quest-v2",
@@ -246,15 +245,8 @@ def validate_active_git_packs(
             bundle = bundle_bodies[chapter.bundle_revision]
             active_frames.add(bundle.get("frameRevision", "split-frame-r5-v1"))
 
-        if (
-            len(chapters) < 3
-            or any(chapter.free_chat for chapter in chapters[:3])
-            or any(not chapter.free_chat for chapter in chapters[3:])
-        ):
-            raise ValueError(
-                f"active quest {revision} must bind exactly 3 gated chapters, "
-                "optionally followed by FREE_CHAT chapters"
-            )
+        if not chapters:
+            raise ValueError(f"active quest {revision} must bind at least one chapter")
 
     if len(active_frames) > 1:
         raise ValueError(
@@ -271,17 +263,9 @@ def _validate_chapter(body: Mapping[str, Any], revision: str) -> _Chapter:
     normalized_body["runtime"] = normalized_runtime
     stage = _text(runtime.get("entryStage"), "runtime.entryStage")
     free_chat = runtime.get("mode", "CHAPTER") == "FREE_CHAT"
-    if free_chat:
-        slot_index = 3
-    else:
-        try:
-            slot_index = _STAGE_INDEX[stage]
-        except KeyError as exc:
-            raise ValueError("progression chapter entryStage is unsupported") from exc
     chapter_id, bundle_revision, default_asset, backgrounds = validate_chapter_definition(
         normalized_body,
         expected_revision=revision,
-        slot_index=slot_index,
         expected_stage=stage,
         free_chat=free_chat,
     )
@@ -374,6 +358,7 @@ def _validate_historical_quests(
                 f"{quest.persona_revision}"
             )
         persona_id, loop_ids = persona
+        has_predecessor = False
         previous_target: str | None = None
         for binding in quest.bindings:
             profile = profile_bodies.get(binding.profile_revision)
@@ -398,10 +383,11 @@ def _validate_historical_quests(
                 stage=_text(stage, "runtime.entryStage"),
                 loop_ids=loop_ids,
             )
-            if previous_target is not None and previous_target != stage:
+            if has_predecessor and previous_target != stage:
                 raise ValueError(
                     f"QUEST {quest.revision}: stage chain breaks before {binding.chapter_revision}"
                 )
+            has_predecessor = True
             previous_target = chapter.target_stage
             if quest.character_uid is not None and binding.chapter_uid is not None:
                 previous = owners.get(binding.chapter_uid)

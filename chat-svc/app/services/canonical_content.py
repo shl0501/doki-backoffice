@@ -25,7 +25,6 @@ ROUTER_STRATEGIES = (
     "MUTUAL_INTEREST_CONFIRMATION",
     "CONFESSION",
 )
-TARGET_STAGES = ("ACQUAINTANCE", "FLIRTING", "DATING")
 TOPIC_KINDS = frozenset(
     {
         "PREFERENCE_DISCLOSED",
@@ -293,7 +292,6 @@ def validate_chapter_definition(
     body: Mapping[str, Any],
     *,
     expected_revision: str,
-    slot_index: int,
     expected_stage: str,
     free_chat: bool,
 ) -> tuple[str, str, str, dict[str, str]]:
@@ -364,14 +362,18 @@ def validate_chapter_definition(
     _exact(runtime, runtime_fields, document, "runtime")
     mode = runtime.get("mode", "CHAPTER")
     expected_mode = "FREE_CHAT" if free_chat else "CHAPTER"
-    if mode != expected_mode or runtime["entryStage"] != expected_stage:
+    entry_stage = _text(runtime["entryStage"], document, "runtime.entryStage")
+    target_stage = _optional_text(runtime["targetStage"], document, "runtime.targetStage")
+    if mode != expected_mode:
         _fail(document, "runtime.mode")
+    if entry_stage != expected_stage or entry_stage not in STAGES:
+        _fail(document, "runtime.entryStage")
+    if target_stage is not None and target_stage not in STAGES:
+        _fail(document, "runtime.targetStage")
     if free_chat and "mode" not in runtime:
         _fail(document, "runtime.mode")
     _text(runtime["dialoguePolicyId"], document, "runtime.dialoguePolicyId")
     if free_chat:
-        if runtime["targetStage"] not in (None, "DATING"):
-            _fail(document, "runtime.targetStage")
         for name in (
             "initialState",
             "terminalAction",
@@ -387,8 +389,6 @@ def validate_chapter_definition(
         if not backgrounds or default_asset not in backgrounds.values():
             _fail(document, "scene.backgrounds")
         return chapter_id, bundle_revision, default_asset, backgrounds
-    if runtime["targetStage"] != TARGET_STAGES[slot_index]:
-        _fail(document, "runtime.targetStage")
     state = _object(runtime["initialState"], document, "runtime.initialState")
     _exact(
         state, {"familiarity", "trust", "comfort", "attraction"}, document, "runtime.initialState"
@@ -403,9 +403,9 @@ def validate_chapter_definition(
         document,
         "runtime.terminalAction",
     )
-    if terminal["type"] != TERMINAL_ACTIONS[slot_index]:
+    if terminal["type"] not in TERMINAL_ACTIONS:
         _fail(document, "runtime.terminalAction.type")
-    if terminal["routerStrategy"] != ROUTER_STRATEGIES[slot_index]:
+    if terminal["routerStrategy"] not in ROUTER_STRATEGIES:
         _fail(document, "runtime.terminalAction.routerStrategy")
     _text(terminal["routerVersion"], document, "runtime.terminalAction.routerVersion")
     _optional_text(

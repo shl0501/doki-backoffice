@@ -1038,6 +1038,32 @@ async def test_all_overlay_types_write_complete_snapshots_and_preserve_untouched
         assert after_chapters[EXISTING_CHAPTER_UID] != before_chapters[EXISTING_CHAPTER_UID]
 
 
+async def test_single_chapter_overlay_preserves_non_target_membership_in_variable_catalog(
+    pg_engine: AsyncEngine,
+) -> None:
+    await _add_second_and_other_character_to_head(pg_engine)
+    publisher = OverlayPublisher(pg_engine)
+    before_characters, before_chapters = await _memberships(pg_engine, HEAD)
+    revision = _existing_revision(ChangeType.CHAPTER_REVISION)
+
+    plan = await publisher.plan(revision, HEAD)
+    result = await publisher.publish(
+        revision,
+        HEAD,
+        "publisher",
+        planned_manifest_hash=plan.manifest_hash,
+    )
+    after_characters, after_chapters = await _memberships(pg_engine, result.release_id)
+    verification = await publisher.verify(result.release_id, result.manifest_hash)
+
+    assert verification.passed
+    assert verification.complete
+    assert after_characters == before_characters
+    assert after_chapters[EXISTING_CHAPTER_UID] != before_chapters[EXISTING_CHAPTER_UID]
+    assert after_chapters[SECOND_CHAPTER_UID] == before_chapters[SECOND_CHAPTER_UID]
+    assert after_chapters[OTHER_CHAPTER_UID] == before_chapters[OTHER_CHAPTER_UID]
+
+
 async def test_concurrent_writers_from_same_head_advance_exactly_once(
     pg_engine: AsyncEngine,
 ) -> None:

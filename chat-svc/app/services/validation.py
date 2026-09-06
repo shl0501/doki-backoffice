@@ -41,7 +41,6 @@ from app.services.revisions import (
 )
 
 QUEST_SCHEMA_VERSION = "character-quest-v4"
-PROGRESSION_STAGES = ("STRANGER", "ACQUAINTANCE", "FLIRTING")
 CHAPTER_DOCUMENT_TYPES = frozenset(
     {
         "CHAPTER_ASSET",
@@ -71,7 +70,7 @@ class ValidationFinding:
 class ValidationReport:
     closure_digest: str
     character_uid: uuid.UUID
-    progression_chapter_uids: tuple[uuid.UUID, uuid.UUID, uuid.UUID]
+    progression_chapter_uids: tuple[uuid.UUID, ...]
     free_chat_chapter_uids: tuple[uuid.UUID, ...]
     findings: tuple[ValidationFinding, ...]
     free_chat_backgrounds: tuple[tuple[uuid.UUID, tuple[str, ...]], ...] = ()
@@ -101,17 +100,19 @@ class ValidationReport:
             or any(character not in "0123456789abcdef" for character in closure_digest)
         ):
             raise ValueError("validation closure digest is invalid")
+        raw_progression = value.get("progressionChapterUids")
+        raw_free_chat = value.get("freeChatChapterUids")
+        if not isinstance(raw_progression, list) or not isinstance(raw_free_chat, list):
+            raise ValueError("validation report chapter UIDs must be lists")
         progression = tuple(
-            _uuid_from_wire(item, "validation.progressionChapterUids")
-            for item in value["progressionChapterUids"]
+            _uuid_from_wire(item, "validation.progressionChapterUids") for item in raw_progression
         )
-        if len(progression) != 3:
-            raise ValueError("validation report progression must contain three chapters")
         free_chat = tuple(
-            _uuid_from_wire(item, "validation.freeChatChapterUids")
-            for item in value["freeChatChapterUids"]
+            _uuid_from_wire(item, "validation.freeChatChapterUids") for item in raw_free_chat
         )
-        if not free_chat or len(set(progression + free_chat)) != len(progression) + len(free_chat):
+        if not progression + free_chat or len(set(progression + free_chat)) != len(
+            progression
+        ) + len(free_chat):
             raise ValueError("validation report chapter UIDs are invalid")
         background_items = value.get("freeChatBackgrounds")
         if not isinstance(background_items, list):
@@ -134,9 +135,7 @@ class ValidationReport:
                     tuple(names),
                 )
             )
-        if len(backgrounds) != len(free_chat) or {
-            chapter_uid for chapter_uid, _names in backgrounds
-        } != set(free_chat):
+        if tuple(chapter_uid for chapter_uid, _names in backgrounds) != free_chat:
             raise ValueError("validation free-chat background closure is incomplete")
         raw_findings = value.get("findings")
         if not isinstance(raw_findings, list):
@@ -144,7 +143,7 @@ class ValidationReport:
         return cls(
             closure_digest=closure_digest,
             character_uid=_uuid_from_wire(value["characterUid"], "validation.characterUid"),
-            progression_chapter_uids=(progression[0], progression[1], progression[2]),
+            progression_chapter_uids=progression,
             free_chat_chapter_uids=free_chat,
             findings=tuple(ValidationFinding.from_dict(item) for item in raw_findings),
             free_chat_backgrounds=tuple(backgrounds),
@@ -344,14 +343,13 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
     bindings = quest.get("chapters")
     if not isinstance(bindings, list) or len(bindings) != len(ledger.chapter_slots):
         raise PlatformLedgerMismatch()
-    if len(bindings) < 4:
-        raise _InvalidPack("QUEST", "chapters", "QUEST_SHAPE_INVALID")
-
     _validate_ledger_shape(ledger)
     bound_uids: list[uuid.UUID] = []
     backgrounds: list[tuple[uuid.UUID, tuple[str, ...]]] = []
     shared_frame_revision: str | None = None
     shared_frame_digest: str | None = None
+    has_predecessor = False
+    previous_target: str | None = None
     for index, (binding_value, slot) in enumerate(
         zip(bindings, ledger.chapter_slots, strict=True), 1
     ):
@@ -392,13 +390,12 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
         if profile.get("appliesToStage") not in (None, slot.entry_stage):
             raise _InvalidPack("RELATIONSHIP_PROFILE", "appliesToStage", "STAGE_MISMATCH")
 
-        free_chat = index > 3
+        free_chat = slot.turn_limit is None
         try:
             chapter_id, bundle_revision, canonical_default_asset, canonical_backgrounds = (
                 validate_chapter_definition(
                     definition,
                     expected_revision=expected_chapter_revision,
-                    slot_index=index - 1,
                     expected_stage=slot.entry_stage,
                     free_chat=free_chat,
                 )
@@ -438,7 +435,7 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
         if default_asset not in asset_revisions:
             raise _InvalidPack("CHAPTER_ASSET", "chapterAssetId", "REFERENCE_MISMATCH")
 
-        if index <= 3:
+        if not free_chat:
             if runtime.get("mode", "CHAPTER") != "CHAPTER":
                 raise _InvalidPack("CHAPTER_DEFINITION", "runtime.mode", "MODE_MISMATCH")
             if "turnLimit" in runtime and runtime["turnLimit"] is None:
@@ -466,6 +463,10 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
             backgrounds.append((uid, tuple(sorted(names))))
             if dict(canonical_backgrounds) != dict(raw_backgrounds):
                 raise _InvalidPack("CHAPTER_DEFINITION", "scene.backgrounds", "BACKGROUND_INVALID")
+        if has_predecessor and previous_target != runtime.get("entryStage"):
+            raise _InvalidPack("CHAPTER_DEFINITION", "runtime.entryStage", "STAGE_CHAIN_BROKEN")
+        has_predecessor = True
+        previous_target = runtime.get("targetStage")
         if canonical_default_asset != default_asset:
             raise _InvalidPack(
                 "CHAPTER_DEFINITION", "scene.chapterAssetRevision", "REFERENCE_MISMATCH"
@@ -517,12 +518,21 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
             )
         ],
     }
-    progression = (bound_uids[0], bound_uids[1], bound_uids[2])
+    progression = tuple(
+        uid
+        for uid, slot in zip(bound_uids, ledger.chapter_slots, strict=True)
+        if slot.turn_limit is not None
+    )
+    free_chat = tuple(
+        uid
+        for uid, slot in zip(bound_uids, ledger.chapter_slots, strict=True)
+        if slot.turn_limit is None
+    )
     return ValidationReport(
         closure_digest=canonical_digest(material),
         character_uid=character_uid,
         progression_chapter_uids=progression,
-        free_chat_chapter_uids=tuple(bound_uids[3:]),
+        free_chat_chapter_uids=free_chat,
         findings=(),
         free_chat_backgrounds=tuple(backgrounds),
     )
@@ -540,22 +550,17 @@ def _validate_ledger_identity(project: AuthoringProject, ledger: AuthoringLedger
 
 def _validate_ledger_shape(ledger: AuthoringLedger) -> None:
     slots = ledger.chapter_slots
-    if len(slots) < 4 or tuple(slot.number for slot in slots) != tuple(range(1, len(slots) + 1)):
+    if not slots or tuple(slot.number for slot in slots) != tuple(range(1, len(slots) + 1)):
         raise PlatformLedgerMismatch()
-    for index, expected_stage in enumerate(PROGRESSION_STAGES):
-        slot = slots[index]
-        if slot.mode != "CHAPTER" or slot.entry_stage != expected_stage or slot.turn_limit is None:
-            raise PlatformLedgerMismatch()
-    for slot in slots[3:]:
-        if slot.mode != "FREE_CHAT" or slot.entry_stage != "DATING" or slot.turn_limit is not None:
+    for slot in slots:
+        expected_mode = "CHAPTER" if slot.turn_limit is not None else "FREE_CHAT"
+        if slot.mode != expected_mode:
             raise PlatformLedgerMismatch()
 
 
 def _validate_free_chat(runtime: Mapping[str, Any], scene: Mapping[str, Any]) -> None:
-    if runtime.get("mode") != "FREE_CHAT" or runtime.get("entryStage") != "DATING":
+    if runtime.get("mode") != "FREE_CHAT":
         raise _InvalidPack("CHAPTER_DEFINITION", "runtime.mode", "FREE_CHAT_INVALID")
-    if runtime.get("targetStage") not in (None, "DATING"):
-        raise _InvalidPack("CHAPTER_DEFINITION", "runtime.targetStage", "FREE_CHAT_INVALID")
     if runtime.get("turnLimit") is not None:
         raise _InvalidPack("CHAPTER_DEFINITION", "runtime.turnLimit", "TURN_LIMIT_INVALID")
     for field in (
@@ -707,12 +712,13 @@ def required_evidence(
     free_chat_uids = frozenset() if report is None else frozenset(report.free_chat_chapter_uids)
     requirements: set[EvidenceRequirement] = set()
     if scope.kind is ChangeType.INITIAL_CHARACTER:
-        requirements.update(
-            {
-                EvidenceRequirement("FULL_JOURNEY", identity="journey-1"),
-                EvidenceRequirement("FULL_JOURNEY", identity="journey-2"),
-            }
-        )
+        if report is not None and report.progression_chapter_uids:
+            requirements.update(
+                {
+                    EvidenceRequirement("FULL_JOURNEY", identity="journey-1"),
+                    EvidenceRequirement("FULL_JOURNEY", identity="journey-2"),
+                }
+            )
         for chapter_uid, names in backgrounds.items():
             requirements.update(
                 EvidenceRequirement("FREE_CHAT_BACKGROUND", chapter_uid, name) for name in names
@@ -936,14 +942,20 @@ def validate_evidence_artifact(
     scenario = item.scenario
     transcript_uids = tuple(scope[0] for scope in transcript_scopes)
     if scenario == "FULL_JOURNEY":
-        if chapter_uid is not None or background is not None or len(transcript_uids) != 3:
+        expected_progression = (
+            report.progression_chapter_uids if report is not None else transcript_uids
+        )
+        if (
+            chapter_uid is not None
+            or background is not None
+            or not expected_progression
+            or transcript_uids != expected_progression
+        ):
             raise EvidenceArtifactError("FULL_JOURNEY.scope")
-        if len(set(transcript_uids)) != 3 or any(
+        if len(set(transcript_uids)) != len(transcript_uids) or any(
             value is not None for _, value in transcript_scopes
         ):
             raise EvidenceArtifactError("FULL_JOURNEY.transcript")
-        if report is not None and transcript_uids != report.progression_chapter_uids:
-            raise EvidenceArtifactError("FULL_JOURNEY.progression")
         for value in transcript_uids:
             for check_id in ("ENTRY", "PROGRESS", "EXIT"):
                 if (check_id, value, None) not in check_ids:

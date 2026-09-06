@@ -38,6 +38,7 @@ from app.services.revisions import (
 from app.services.validation import EvidenceRequirement, required_evidence, validate_snapshot
 from tests.test_pack_validation import CHAPTER_UIDS as VALID_CHAPTER_UIDS
 from tests.test_pack_validation import CHARACTER_UID as VALID_CHARACTER_UID
+from tests.test_pack_validation import documents_for_layout
 from tests.test_pack_validation import ledger as valid_ledger
 from tests.test_pack_validation import revision_documents as valid_revision_documents
 
@@ -351,6 +352,66 @@ async def test_revision_rejects_duplicate_uids_in_refreshed_platform_ledger():
         await service.create_revision(
             repository.project.id, ChangeType.INITIAL_CHARACTER, None, AUTHOR
         )
+
+
+@pytest.mark.parametrize(
+    "chapter_slots",
+    [
+        (),
+        (ChapterSlot(2, VALID_CHAPTER_UIDS[0], "CHAPTER", "STRANGER", 30, None),),
+        (ChapterSlot(1, VALID_CHAPTER_UIDS[0], "FREE_CHAT", "STRANGER", 30, None),),
+    ],
+)
+def test_build_revision_rejects_non_catalog_or_mode_budget_ledger_shapes(chapter_slots):
+    authoritative = replace(valid_ledger(), chapter_slots=chapter_slots)
+    documents = (
+        valid_revision_documents()
+        if not chapter_slots
+        else documents_for_layout(((chapter_slots[0], None),))
+    )
+
+    with pytest.raises(PlatformLedgerMismatch):
+        build_revision(
+            project=valid_project(),
+            documents=workspace_documents(documents),
+            previous_revision=None,
+            intent=ChangeType.INITIAL_CHARACTER,
+            target_key=None,
+            ledger=authoritative,
+            created_by=AUTHOR.actor_id,
+            revision_number=1,
+            revision_id="revision-invalid-ledger",
+        )
+
+
+def test_build_revision_accepts_variable_interleaved_catalog_shape():
+    slots_and_targets = (
+        (
+            ChapterSlot(1, VALID_CHAPTER_UIDS[0], "FREE_CHAT", "STRANGER", None, None),
+            "DATING",
+        ),
+        (
+            ChapterSlot(2, VALID_CHAPTER_UIDS[1], "CHAPTER", "DATING", 30, None),
+            None,
+        ),
+    )
+    authoritative = replace(
+        valid_ledger(), chapter_slots=tuple(slot for slot, _target in slots_and_targets)
+    )
+
+    candidate = build_revision(
+        project=valid_project(),
+        documents=workspace_documents(documents_for_layout(slots_and_targets)),
+        previous_revision=None,
+        intent=ChangeType.INITIAL_CHARACTER,
+        target_key=None,
+        ledger=authoritative,
+        created_by=AUTHOR.actor_id,
+        revision_number=1,
+        revision_id="revision-flexible-ledger",
+    )
+
+    assert candidate.scope.chapter_uids == tuple(sorted(VALID_CHAPTER_UIDS[:2], key=str))
 
 
 @pytest.mark.asyncio
