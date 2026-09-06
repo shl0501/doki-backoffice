@@ -17,7 +17,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.config import Settings
-from app.db.schema import content_releases
+from app.db.schema import content_release_head, content_releases
 from app.main import create_app
 from app.services.reviews import canonical_content_digest
 from tests.pg_safety import require_destructive_test_database
@@ -25,6 +25,7 @@ from tests.release_fixture_support import (
     BASE_HEAD,
     UNTOUCHED_CHARACTER_UID,
     memberships,
+    runtime_run_ownership,
     seed_untouched_head,
 )
 from tests.test_pack_validation import CHAPTER_UIDS as FIXTURE_CHAPTER_UIDS
@@ -123,6 +124,48 @@ def _expect(response: Response, status_code: int) -> dict[str, Any]:
     payload = response.json()
     assert isinstance(payload, dict)
     return payload
+
+
+def _product_chat_allowed(
+    *,
+    product_api_dir: Path,
+    probe_script: Path,
+    database: Path,
+    character_id: int,
+) -> bool:
+    result = subprocess.run(
+        [
+            str(product_api_dir / ".venv" / "bin" / "python"),
+            str(probe_script),
+            "probe-chat-allowed",
+            "--database",
+            str(database),
+            "--product-api-dir",
+            str(product_api_dir),
+            "--character-id",
+            str(character_id),
+        ],
+        cwd=product_api_dir,
+        env=os.environ.copy(),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    prefix = "PRODUCT_GATE_RESULT="
+    output = next(
+        (
+            line.removeprefix(prefix)
+            for line in result.stdout.splitlines()
+            if line.startswith(prefix)
+        ),
+        None,
+    )
+    assert output is not None, result.stdout + result.stderr
+    payload = json.loads(output)
+    assert payload["characterId"] == character_id
+    assert payload["implementation"] == "app.services.character.availability.chat_allowed"
+    assert Path(payload["database"]).resolve() == database.resolve()
+    return payload["chatAllowed"]
 
 
 def _headers(actor: str, key: str | None = None) -> dict[str, str]:
@@ -392,6 +435,8 @@ async def stage_platform_fixture(platform: httpx.AsyncClient) -> PlatformFixture
         ),
         201,
     )
+    assert created["isActive"] is False
+    assert created["chatEnabled"] is False
     character_id = created["id"]
     character_uid = created["characterUid"]
     ledger = _expect(
@@ -427,7 +472,9 @@ async def stage_initial_release(
         201,
     )
     assert project["characterUid"] == fixture.character_uid
-    assert project["ledgerSnapshot"] == fixture.ledger
+    assert project["ledgerSnapshot"] == {
+        key: value for key, value in fixture.ledger.items() if key != "chatEnabled"
+    }
     assert project["createdBy"] == AUTHOR
     assert project["updatedBy"] == AUTHOR
 
@@ -637,6 +684,7 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
     runtime_database_url = _required_environment("RQC_ACCEPTANCE_RUNTIME_DATABASE_URL")
     runtime_repo = Path(_required_environment("RQC_ACCEPTANCE_RUNTIME_REPO"))
     api_svc_dir = Path(_required_environment("RQC_ACCEPTANCE_API_SVC_DIR"))
+    product_api_dir = Path(_required_environment("RQC_ACCEPTANCE_PRODUCT_API_DIR"))
 
     owner_engine: AsyncEngine = create_async_engine(owner_url)
     await require_destructive_test_database(owner_url, owner_engine)
@@ -648,6 +696,8 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
     platform_origin = f"http://127.0.0.1:{platform_port}"
     runtime_log = tmp_path / "runtime.log"
     platform_log = tmp_path / "platform.log"
+    platform_database = tmp_path / "platform.sqlite3"
+    platform_server_script = api_svc_dir / "tests" / "acceptance_platform_server.py"
     runtime_environment = os.environ.copy()
     runtime_environment.update(
         {
@@ -673,9 +723,10 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
     ]
     platform_command = [
         str(api_svc_dir / ".venv" / "bin" / "python"),
-        str(api_svc_dir / "tests" / "acceptance_platform_server.py"),
+        str(platform_server_script),
+        "serve",
         "--database",
-        str(tmp_path / "platform.sqlite3"),
+        str(platform_database),
         "--port",
         str(platform_port),
         "--chat-svc-base-url",
@@ -761,6 +812,16 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                     )
                     assert synced_ledger["chatReady"] is True
                     assert synced_ledger["isActive"] is False
+                    assert synced_ledger["chatEnabled"] is False
+                    assert (
+                        _product_chat_allowed(
+                            product_api_dir=product_api_dir,
+                            probe_script=platform_server_script,
+                            database=platform_database,
+                            character_id=fixture.character_id,
+                        )
+                        is False
+                    )
 
                     async with httpx.AsyncClient(
                         base_url=runtime_origin, timeout=10, headers=_runtime_headers()
@@ -771,13 +832,17 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                                 json={
                                     "characterUid": character_uid,
                                     "chapterUid": chapter_uids[0],
-                                    "openingLine": "인수 오프닝",
                                 },
                             ),
                             200,
                         )
                     run_id = running["runId"]
                     assert running["chapter"]["title"] == "챕터 1"
+                    assert running["messages"][0] == {
+                        "turnNo": 0,
+                        "role": "character",
+                        "text": "챕터 1의 저작된 첫 인사예요.",
+                    }
 
                     before = await memberships(owner_engine, initial_release)
                     chapter = await stage_chapter_release(client, fixture, initial)
@@ -820,11 +885,21 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                             ),
                             {"run_id": run_id},
                         )
+                        new_head_release_id = await connection.scalar(
+                            sa.select(content_release_head.c.release_id).where(
+                                content_release_head.c.singleton == 1
+                            )
+                        )
+                    run_owner_and_pins = await runtime_run_ownership(owner_engine, run_id)
                     assert lineage == {
                         initial_release: BASE_HEAD,
                         chapter_release: initial_release,
                     }
                     assert pin_before_restart == initial_release
+                    assert run_owner_and_pins.user_id == USER_ID
+                    assert run_owner_and_pins.content_release_id == initial_release
+                    assert run_owner_and_pins.snapshot_release_id == initial_release
+                    assert new_head_release_id == chapter_release
 
                     _stop_process(runtime_process, runtime_stream)
                     runtime_process = None
@@ -867,11 +942,12 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                         await platform.patch(
                             f"/api/v1/admin/characters/{fixture.character_id}",
                             headers=fixture.headers,
-                            json={"isActive": True},
+                            json={"isActive": True, "chatEnabled": True},
                         ),
                         200,
                     )
                     assert activated["isActive"] is True
+                    assert activated["chatEnabled"] is True
                     assert activated["chatReady"] is True
                     active_ledger = _expect(
                         await platform.get(
@@ -881,7 +957,17 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                         200,
                     )
                     assert active_ledger["isActive"] is True
+                    assert active_ledger["chatEnabled"] is True
                     assert active_ledger["chatReady"] is True
+                    assert (
+                        _product_chat_allowed(
+                            product_api_dir=product_api_dir,
+                            probe_script=platform_server_script,
+                            database=platform_database,
+                            character_id=fixture.character_id,
+                        )
+                        is True
+                    )
 
                     audit = _expect(
                         await client.get("/admin/v1/audit?limit=100", headers=_headers(OWNER)),
@@ -898,6 +984,8 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                                 "auditEvents": len(audit["items"]),
                                 "initialRelease": initial_release,
                                 "nineStages": "PASSED",
+                                "productChatAllowedAfterActivation": True,
+                                "productChatAllowedBeforeActivation": False,
                                 "platformActiveOnlyAfterReady": True,
                                 "releaseLineage": [
                                     BASE_HEAD,
@@ -905,6 +993,7 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                                     chapter_release,
                                 ],
                                 "runtimePinAfterRestart": pin_after_restart,
+                                "runtimeRunOwner": run_owner_and_pins.user_id,
                                 "syntheticEvidenceCount": len(initial.evidence)
                                 + len(chapter.evidence),
                             },

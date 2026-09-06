@@ -75,7 +75,7 @@ SECOND_CHAPTER_UIDS = tuple(
 )
 MATCHING_MANIFEST = "a" * 64
 HEAD = "release-11111111111111111111111111111111"
-FIXTURE_MANIFEST = "1fc05d10ff1adf397bbbe8f30df3578ea81f623532129f0be7c4b189f832be77"
+FIXTURE_MANIFEST = "933085604387c69ee941709b4bf876d3b21f6b234dab84d7e66d85e917da9a0a"
 FIXTURE_MODELS = {
     "dialogue": "model-dialogue-r1",
     "assessor": "model-assessor-r1",
@@ -362,6 +362,31 @@ def test_canonical_git_compiler_accepts_variable_active_pack_layouts(
         for item in compiled.documents
         if item.key.document_type == "CHAPTER_DEFINITION"
     } == {str(slot.chapter_uid) for slot, _target in slots_and_targets}
+
+
+def test_historical_git_import_rejects_chapter_bundle_opening_override(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    bundle_path = data_dir / "split_prompt_bundles" / "bundle-1-r1.json"
+    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    bundle["dialogue"]["openingBlock"] = "{character_name}의 챕터 첫 말을 쓴다"
+    _write_json(bundle_path, bundle)
+
+    with pytest.raises(ValueError, match="turn block overrides are FREE_CHAT only"):
+        import_cli.validate_git_definition_tree(import_cli._GitSource(data_dir).definitions())
+
+
+def test_historical_git_import_requires_free_chat_bundle_overrides(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    bundle_path = data_dir / "split_prompt_bundles" / "bundle-4-r1.json"
+    bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    bundle["dialogue"].pop("turnBlock")
+    bundle["dialogue"].pop("openingBlock")
+    _write_json(bundle_path, bundle)
+
+    with pytest.raises(ValueError, match="needs dialogue.turnBlock and openingBlock"):
+        import_cli.validate_git_definition_tree(import_cli._GitSource(data_dir).definitions())
 
 
 def test_canonical_git_compiler_rejects_null_target_before_a_following_chapter(

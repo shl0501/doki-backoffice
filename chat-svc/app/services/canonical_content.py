@@ -635,7 +635,8 @@ def validate_split_bundle(
         _fail(document, "splitPromptBundleRevision")
     dialogue = _object(body["dialogue"], document, "dialogue")
     role_fields = {"promptVersion", "responseSchemaVersion", "modelConfigRevision", "contract"}
-    expected_dialogue = role_fields | ({"turnBlock", "openingBlock"} if free_chat else set())
+    optional_dialogue = {"turnBlock", "openingBlock"}
+    expected_dialogue = role_fields | {name for name in optional_dialogue if name in dialogue}
     _exact(dialogue, expected_dialogue, document, "dialogue")
     _role(dialogue, document, "dialogue")
     if free_chat:
@@ -645,9 +646,6 @@ def validate_split_bundle(
             or body["finalDialogue"] is not None
         ):
             _fail(document, "roles")
-        for name in ("turnBlock", "openingBlock"):
-            if "{character_name}" not in _text(dialogue[name], document, f"dialogue.{name}"):
-                _fail(document, f"dialogue.{name}")
     else:
         assessment = _object(body["assessment"], document, "assessment")
         final = _object(body["finalDialogue"], document, "finalDialogue")
@@ -659,6 +657,11 @@ def validate_split_bundle(
         _role(final, document, "finalDialogue")
         _optional_text(final["responseFocus"], document, "finalDialogue.responseFocus")
         _text_map(final["responseContexts"], document, "finalDialogue.responseContexts")
+    for name in optional_dialogue:
+        if name in dialogue and "{character_name}" not in _text(
+            dialogue[name], document, f"dialogue.{name}"
+        ):
+            _fail(document, f"dialogue.{name}")
     compiler = _object(body["compilerOptions"], document, "compilerOptions")
     _exact(compiler, {"writerRegister", "assessorVocabulary"}, document, "compilerOptions")
     if compiler["writerRegister"] not in {"v1", "v2"} or compiler["assessorVocabulary"] not in {

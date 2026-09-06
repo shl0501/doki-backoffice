@@ -429,6 +429,11 @@ def revision_documents() -> tuple[RevisionDocument, ...]:
             "runtime": runtime,
             "splitPromptBundleRevision": f"bundle-{index}-r1",
         }
+        if not free_chat:
+            definition["opening"] = {
+                "text": f"챕터 {index}의 저작된 첫 인사예요.",
+                "audioRef": None,
+            }
         bundle = split_bundle_body(index, free_chat=free_chat)
         docs.extend(
             (
@@ -833,6 +838,119 @@ async def test_validate_revision_accepts_canonical_authored_chapter_opening():
     assert result.character_uid == CHARACTER_UID
     assert repository.saved is not None
     assert repository.saved[1] == "VALIDATED"
+
+
+def _single_progression_documents_with_opening_source(
+    source: str,
+) -> tuple[RevisionDocument, ...]:
+    slot = ChapterSlot(1, CHAPTER_UIDS[0], "CHAPTER", "STRANGER", 30, None)
+    docs = list(documents_for_layout(((slot, None),)))
+    by_key = {item.key: index for index, item in enumerate(docs)}
+    definition_key = DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+    bundle_key = DocumentKey("SPLIT_PROMPT_BUNDLE", str(CHAPTER_UIDS[0]))
+    generation_key = DocumentKey("GENERATION_PROFILE", str(CHAPTER_UIDS[0]))
+
+    definition = json.loads(json.dumps(docs[by_key[definition_key]].body))
+    bundle = json.loads(json.dumps(docs[by_key[bundle_key]].body))
+    generation = json.loads(json.dumps(docs[by_key[generation_key]].body))
+    definition.pop("opening", None)
+    bundle["dialogue"].pop("openingBlock", None)
+
+    if source == "authored":
+        definition["opening"] = {"text": "저작된 첫 인사예요.", "audioRef": None}
+    elif source == "chapter":
+        bundle["dialogue"]["openingBlock"] = "{character_name}의 챕터 첫 말을 쓴다"
+    elif source == "shared":
+        bundle["frameRevision"] = "split-frame-r5-v12"
+        generation["promptFrame"] = prompt_frame_v2_body()
+    elif source != "absent":
+        raise AssertionError(f"unsupported opening source: {source}")
+
+    generation["promptRoles"]["dialogue"] = bundle["dialogue"]
+    docs[by_key[definition_key]] = document(
+        definition_key.document_type, definition_key.document_key, definition
+    )
+    docs[by_key[bundle_key]] = document(bundle_key.document_type, bundle_key.document_key, bundle)
+    docs[by_key[generation_key]] = document(
+        generation_key.document_type, generation_key.document_key, generation
+    )
+    return tuple(docs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ("authored", "chapter", "shared"))
+async def test_validate_revision_accepts_each_runtime_opening_source(source: str):
+    candidate = revision(documents=_single_progression_documents_with_opening_source(source))
+    repository = FakeRepository(candidate)
+    one_chapter_ledger = replace(
+        ledger(),
+        chapter_slots=(
+            ChapterSlot(1, CHAPTER_UIDS[0], "CHAPTER", "STRANGER", 30, None),
+        ),
+    )
+
+    report = await ValidationService(
+        repository, FakeLedgerClient(one_chapter_ledger)
+    ).validate_revision("revision-1")
+
+    assert report.progression_chapter_uids == (CHAPTER_UIDS[0],)
+    assert repository.saved is not None
+    assert repository.saved[1] == "VALIDATED"
+
+
+@pytest.mark.asyncio
+async def test_validate_revision_accepts_authored_free_chat_without_bundle_blocks():
+    slot = ChapterSlot(1, CHAPTER_UIDS[0], "FREE_CHAT", "STRANGER", None, None)
+    docs = list(documents_for_layout(((slot, None),)))
+    by_key = {item.key: index for index, item in enumerate(docs)}
+    definition_key = DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+    bundle_key = DocumentKey("SPLIT_PROMPT_BUNDLE", str(CHAPTER_UIDS[0]))
+    generation_key = DocumentKey("GENERATION_PROFILE", str(CHAPTER_UIDS[0]))
+    definition = json.loads(json.dumps(docs[by_key[definition_key]].body))
+    bundle = json.loads(json.dumps(docs[by_key[bundle_key]].body))
+    generation = json.loads(json.dumps(docs[by_key[generation_key]].body))
+    definition["opening"] = {"text": "저작된 자유 대화 첫 인사예요.", "audioRef": None}
+    bundle["dialogue"].pop("turnBlock", None)
+    bundle["dialogue"].pop("openingBlock", None)
+    generation["promptRoles"]["dialogue"] = bundle["dialogue"]
+    docs[by_key[definition_key]] = document(
+        definition_key.document_type, definition_key.document_key, definition
+    )
+    docs[by_key[bundle_key]] = document(bundle_key.document_type, bundle_key.document_key, bundle)
+    docs[by_key[generation_key]] = document(
+        generation_key.document_type, generation_key.document_key, generation
+    )
+    repository = FakeRepository(revision(documents=tuple(docs)))
+    free_chat_ledger = replace(ledger(), chapter_slots=(slot,))
+
+    result = await ValidationService(
+        repository, FakeLedgerClient(free_chat_ledger)
+    ).validate_revision("revision-1")
+
+    assert result.free_chat_chapter_uids == (CHAPTER_UIDS[0],)
+    assert repository.saved is not None
+    assert repository.saved[1] == "VALIDATED"
+
+
+@pytest.mark.asyncio
+async def test_validate_revision_rejects_when_all_runtime_opening_sources_are_absent():
+    candidate = revision(documents=_single_progression_documents_with_opening_source("absent"))
+    repository = FakeRepository(candidate)
+    one_chapter_ledger = replace(
+        ledger(),
+        chapter_slots=(
+            ChapterSlot(1, CHAPTER_UIDS[0], "CHAPTER", "STRANGER", 30, None),
+        ),
+    )
+
+    with pytest.raises(Exception) as exc_info:
+        await ValidationService(
+            repository, FakeLedgerClient(one_chapter_ledger)
+        ).validate_revision("revision-1")
+
+    assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"
+    assert repository.saved is not None
+    assert any(finding["field"] == "opening" for finding in repository.saved[2]["findings"])
 
 
 @pytest.mark.parametrize(

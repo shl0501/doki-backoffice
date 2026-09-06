@@ -492,6 +492,13 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
             raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
         if generation_frame_revision != frame_revision:
             raise _InvalidPack("GENERATION_PROFILE", "promptFrame", "REFERENCE_MISMATCH")
+        if (
+            definition.get("opening") is None
+            and bundle_document.body["dialogue"].get("openingBlock") is None
+            and generation_document.body["promptFrame"]["writer"].get("openingTurnBlock")
+            is None
+        ):
+            raise _InvalidPack("CHAPTER_DEFINITION", "opening", "OPENING_SOURCE_MISSING")
         if shared_frame_revision is None:
             shared_frame_revision = frame_revision
         elif shared_frame_revision != frame_revision:

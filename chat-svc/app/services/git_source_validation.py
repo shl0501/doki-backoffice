@@ -161,6 +161,17 @@ def validate_git_definition_tree(
                     expected_revision=revision,
                     free_chat=free_chat,
                 )
+                dialogue = _mapping(normalized_body.get("dialogue"), "dialogue")
+                turn_block = dialogue.get("turnBlock")
+                opening_block = dialogue.get("openingBlock")
+                if free_chat and (turn_block is None or opening_block is None):
+                    raise ValueError(
+                        f"FREE_CHAT bundle {revision} needs dialogue.turnBlock and openingBlock"
+                    )
+                if not free_chat and (turn_block is not None or opening_block is not None):
+                    raise ValueError(
+                        f"bundle {revision} turn block overrides are FREE_CHAT only"
+                    )
                 bundle_bodies[revision] = body
             elif kind == "model_config":
                 validate_model_config(body)

@@ -32,6 +32,13 @@ class Memberships:
     chapters: dict[uuid.UUID, tuple[uuid.UUID, int, int, int]]
 
 
+@dataclass(frozen=True, slots=True)
+class RuntimeRunOwnership:
+    user_id: str
+    content_release_id: str
+    snapshot_release_id: str
+
+
 async def memberships(engine: AsyncEngine, release_id: str) -> Memberships:
     async with engine.connect() as connection:
         character_rows = (
@@ -69,6 +76,23 @@ async def memberships(engine: AsyncEngine, release_id: str) -> Memberships:
             for row in chapter_rows
         },
     )
+
+
+async def runtime_run_ownership(engine: AsyncEngine, run_id: str) -> RuntimeRunOwnership:
+    async with engine.connect() as connection:
+        row = (
+            await connection.execute(
+                sa.text(
+                    "SELECT runs.user_id, runs.content_release_id, snapshots.release_id "
+                    "FROM runtime.chapter_runs AS runs "
+                    "JOIN runtime.run_content_snapshots AS snapshots "
+                    "ON snapshots.run_id = runs.id "
+                    "WHERE runs.id = :run_id"
+                ),
+                {"run_id": run_id},
+            )
+        ).one()
+    return RuntimeRunOwnership(row.user_id, row.content_release_id, row.release_id)
 
 
 async def seed_untouched_head(engine: AsyncEngine) -> None:
@@ -235,8 +259,10 @@ async def seed_untouched_head(engine: AsyncEngine) -> None:
 __all__ = [
     "BASE_HEAD",
     "Memberships",
+    "RuntimeRunOwnership",
     "UNTOUCHED_CHARACTER_UID",
     "UNTOUCHED_CHAPTER_UID",
     "memberships",
+    "runtime_run_ownership",
     "seed_untouched_head",
 ]

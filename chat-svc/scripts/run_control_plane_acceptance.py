@@ -8,9 +8,9 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
-DATABASE = "rqc_test_chat_authoring_acceptance"
 PASSWORD = "acceptance-only-password"
 ROLES = ("rqc_migration", "rqc_runtime", "rqc_content", "rqc_admin")
 
@@ -19,6 +19,11 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runtime-repo", required=True, type=Path)
     parser.add_argument("--api-svc-dir", type=Path, default=Path(__file__).parents[2] / "api-svc")
+    parser.add_argument(
+        "--product-api-dir",
+        type=Path,
+        default=Path.home() / "projects/api-svc/.worktrees/chat-authoring-audit",
+    )
     parser.add_argument("--postgres-image", default="postgres:16-alpine")
     return parser.parse_args()
 
@@ -52,8 +57,8 @@ def _wait_for_postgres(container: str) -> None:
     raise RuntimeError("disposable PostgreSQL did not become ready")
 
 
-def _url(driver: str, role: str, port: int) -> str:
-    return f"postgresql+{driver}://{role}:{PASSWORD}@127.0.0.1:{port}/{DATABASE}"
+def _url(driver: str, role: str, port: int, database: str) -> str:
+    return f"postgresql+{driver}://{role}:{PASSWORD}@127.0.0.1:{port}/{database}"
 
 
 def main() -> int:
@@ -61,12 +66,15 @@ def main() -> int:
     chat_svc_dir = Path(__file__).parents[1].resolve()
     runtime_repo = args.runtime_repo.resolve()
     api_svc_dir = args.api_svc_dir.resolve()
-    for directory in (runtime_repo, api_svc_dir):
+    product_api_dir = args.product_api_dir.resolve()
+    for directory in (runtime_repo, api_svc_dir, product_api_dir):
         if not (directory / ".venv" / "bin" / "python").is_file():
             raise SystemExit(f"missing synchronized virtual environment: {directory}")
 
     port = _free_port()
-    container = f"rqc-authoring-acceptance-{os.getpid()}"
+    resource_id = uuid.uuid4().hex[:16]
+    database = f"rqc_test_{resource_id}"
+    container = f"rqc-authoring-acceptance-{resource_id}"
     try:
         _run(
             [
@@ -113,7 +121,7 @@ def main() -> int:
                 "-U",
                 "postgres",
                 "-c",
-                f"CREATE DATABASE {DATABASE} OWNER rqc_migration;",
+                f"CREATE DATABASE {database} OWNER rqc_migration;",
             ],
             cwd=chat_svc_dir,
         )
@@ -122,10 +130,12 @@ def main() -> int:
         environment.update(
             {
                 "RQC_ENV": "test",
-                "RQC_DATABASE_URL": _url("psycopg", "rqc_runtime", port),
-                "RQC_MIGRATION_DATABASE_URL": _url("psycopg", "rqc_migration", port),
-                "RQC_CONTENT_DATABASE_URL": _url("psycopg", "rqc_content", port),
-                "RQC_ADMIN_DATABASE_URL": _url("psycopg", "rqc_admin", port),
+                "RQC_DATABASE_URL": _url("psycopg", "rqc_runtime", port, database),
+                "RQC_MIGRATION_DATABASE_URL": _url(
+                    "psycopg", "rqc_migration", port, database
+                ),
+                "RQC_CONTENT_DATABASE_URL": _url("psycopg", "rqc_content", port, database),
+                "RQC_ADMIN_DATABASE_URL": _url("psycopg", "rqc_admin", port, database),
             }
         )
         _run(
@@ -146,13 +156,22 @@ def main() -> int:
         test_environment = os.environ.copy()
         test_environment.update(
             {
-                "RQC_ACCEPTANCE_ADMIN_DATABASE_URL": _url("asyncpg", "rqc_admin", port),
+                "RQC_ACCEPTANCE_ADMIN_DATABASE_URL": _url(
+                    "asyncpg", "rqc_admin", port, database
+                ),
                 "RQC_ACCEPTANCE_API_SVC_DIR": str(api_svc_dir),
-                "RQC_ACCEPTANCE_CONTENT_DATABASE_URL": _url("asyncpg", "rqc_content", port),
-                "RQC_ACCEPTANCE_RUNTIME_DATABASE_URL": _url("psycopg", "rqc_runtime", port),
+                "RQC_ACCEPTANCE_CONTENT_DATABASE_URL": _url(
+                    "asyncpg", "rqc_content", port, database
+                ),
+                "RQC_ACCEPTANCE_PRODUCT_API_DIR": str(product_api_dir),
+                "RQC_ACCEPTANCE_RUNTIME_DATABASE_URL": _url(
+                    "psycopg", "rqc_runtime", port, database
+                ),
                 "RQC_ACCEPTANCE_RUNTIME_REPO": str(runtime_repo),
                 "RQC_ALLOW_DESTRUCTIVE_TEST_DB": "1",
-                "RQC_TEST_DATABASE_URL": _url("asyncpg", "rqc_migration", port),
+                "RQC_TEST_DATABASE_URL": _url(
+                    "asyncpg", "rqc_migration", port, database
+                ),
             }
         )
         _run(
