@@ -1,4 +1,5 @@
 """Character ledger CRUD and the UID-only chat-svc catalog boundary."""
+import asyncio
 from copy import deepcopy
 from types import SimpleNamespace
 from uuid import UUID
@@ -219,6 +220,94 @@ async def test_get_authoring_ledger_rejects_a_stale_remote_revision_without_writ
         (slot.title, slot.goal, slot.chat_chapter_revision, slot.synced_at)
         for slot in refreshed
     ] == before
+
+
+async def test_list_readiness_bounds_catalog_work_and_awaits_cancellation(
+    db, monkeypatch
+):
+    inputs = []
+    catalogs = {}
+    for number in range(12):
+        character = await ledger.create_character(
+            db,
+            name=f"목록 {number}",
+            handle=f"bounded-readiness-{number}",
+        )
+        slots = await chapter_sync.list_chapters(db, character.id)
+        catalog = {
+            "characterUid": str(character.character_uid),
+            "chapters": [
+                {
+                    "chapterUid": str(slot.chapter_uid),
+                    "chapterSlug": f"chapter-{slot.number}",
+                    "number": slot.number,
+                    "title": f"{slot.number}장",
+                    "goal": f"{slot.number}장의 목표",
+                    "turnLimit": slot.turn_limit,
+                    "entryStage": slot.entry_stage,
+                    "chapterRevision": f"chapter-{slot.number}-v1",
+                    "mode": slot.mode,
+                }
+                for slot in slots
+            ],
+        }
+        await chapter_sync.sync_character_chapters(db, character, catalog)
+        inputs.append((character, slots))
+        catalogs[character.character_uid] = catalog
+
+    successful_uid = inputs[0][0].character_uid
+    never_release = asyncio.Event()
+    started = set()
+    cancelled = set()
+    worker_tasks = set()
+    active = 0
+    max_active = 0
+
+    async def fetch_catalog(character_uid):
+        nonlocal active, max_active
+        started.add(character_uid)
+        worker_tasks.add(asyncio.current_task())
+        active += 1
+        max_active = max(max_active, active)
+        try:
+            if character_uid == successful_uid:
+                return catalogs[character_uid]
+            await never_release.wait()
+            raise AssertionError("the slow catalog gate must stay closed")
+        except asyncio.CancelledError:
+            cancelled.add(character_uid)
+            raise
+        finally:
+            active -= 1
+
+    monkeypatch.setattr(ledger, "fetch_catalog", fetch_catalog)
+    monkeypatch.setattr(
+        ledger,
+        "get_settings",
+        lambda: SimpleNamespace(chat_svc_timeout_seconds=0.01),
+    )
+
+    result = await ledger.current_chat_readiness_for_list(inputs)
+
+    assert result == [
+        True,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+    ]
+    assert 1 < len(started) < 12
+    assert max_active < 12
+    assert cancelled == started - {successful_uid}
+    assert active == 0
+    assert all(task.done() for task in worker_tasks)
 
 
 def _chat_settings(base: str = "http://chat-svc.test", token: str = "test-token"):

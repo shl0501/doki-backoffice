@@ -174,8 +174,25 @@ def admin_login(body: AdminLoginRequest):
 async def admin_list_characters(db: AsyncSession = Depends(get_db)):
     """원장 목록과 각 행의 파생 chat-ready 상태."""
     rows = await ledger_service.list_characters(db)
+    rows_with_slots = []
+    for row in rows:
+        slots = await chapter_sync_service.list_chapters(db, row.id)
+        rows_with_slots.append((row, slots))
+    readiness = await ledger_service.current_chat_readiness_for_list(
+        rows_with_slots
+    )
     return _AdminCharacterListResponse(
-        items=[await _admin_character_response(db, row) for row in rows]
+        items=[
+            await _admin_character_response(
+                db,
+                row,
+                slots=slots,
+                verified_chat_ready=chat_ready,
+            )
+            for ((row, slots), chat_ready) in zip(
+                rows_with_slots, readiness, strict=True
+            )
+        ]
     )
 
 
@@ -197,9 +214,11 @@ async def _admin_character_response(
     db: AsyncSession,
     row,
     *,
+    slots=None,
     verified_chat_ready: bool | None = None,
 ) -> _AdminCharacterResponse:
-    slots = await chapter_sync_service.list_chapters(db, row.id)
+    if slots is None:
+        slots = await chapter_sync_service.list_chapters(db, row.id)
     response = _AdminCharacterResponse.model_validate(row)
     chat_ready = (
         await ledger_service.current_chat_ready(row, slots)

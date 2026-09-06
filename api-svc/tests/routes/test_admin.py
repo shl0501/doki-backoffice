@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from sqlalchemy import select
 
@@ -338,6 +340,105 @@ async def test_list_and_ledger_do_not_report_stale_catalog_ready_or_mutate_slots
     await db.refresh(character)
     assert character.is_active is False
     assert character.chat_enabled is False
+
+
+async def test_character_list_bounds_slow_catalogs_preserves_rows_and_does_not_write(
+    client, db, admin_pw, monkeypatch
+):
+    from app.models.character.character import Character
+    from app.services.character import chapter_sync, ledger
+
+    characters = []
+    catalogs = {}
+    for number in range(20):
+        character = await ledger.create_character(
+            db,
+            name=f"대기 제한 {number}",
+            handle=f"bounded-list-route-{number}",
+        )
+        catalog = await _catalog_payload(db, character.id)
+        await chapter_sync.sync_character_chapters(db, character, catalog)
+        characters.append(character)
+        catalogs[character.character_uid] = catalog
+    await db.commit()
+    before = {
+        character.id: await _stored_chapter_state(db, character.id)
+        for character in characters
+    }
+
+    real_list_chapters = chapter_sync.list_chapters
+    active_db_calls = 0
+    max_active_db_calls = 0
+
+    async def guarded_list_chapters(session, character_id):
+        nonlocal active_db_calls, max_active_db_calls
+        active_db_calls += 1
+        max_active_db_calls = max(max_active_db_calls, active_db_calls)
+        try:
+            await asyncio.sleep(0)
+            return await real_list_chapters(session, character_id)
+        finally:
+            active_db_calls -= 1
+
+    monkeypatch.setattr(chapter_sync, "list_chapters", guarded_list_chapters)
+    monkeypatch.setattr(
+        get_settings(), "chat_svc_timeout_seconds", 0.05, raising=False
+    )
+
+    successful_uid = characters[0].character_uid
+    never_release = asyncio.Event()
+    started = set()
+    cancelled = set()
+    worker_tasks = set()
+    active_catalog_calls = 0
+    max_active_catalog_calls = 0
+
+    async def fetch_catalog(character_uid):
+        nonlocal active_catalog_calls, max_active_catalog_calls
+        started.add(character_uid)
+        worker_tasks.add(asyncio.current_task())
+        active_catalog_calls += 1
+        max_active_catalog_calls = max(
+            max_active_catalog_calls, active_catalog_calls
+        )
+        try:
+            if character_uid == successful_uid:
+                return catalogs[character_uid]
+            await never_release.wait()
+            raise AssertionError("the slow catalog gate must stay closed")
+        except asyncio.CancelledError:
+            cancelled.add(character_uid)
+            raise
+        finally:
+            active_catalog_calls -= 1
+
+    monkeypatch.setattr(ledger, "fetch_catalog", fetch_catalog)
+    token = await _token(client)
+
+    response = await asyncio.wait_for(
+        client.get("/api/v1/admin/characters", headers=_auth(token)),
+        timeout=1.0,
+    )
+
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [item["id"] for item in items] == [
+        character.id for character in characters
+    ]
+    assert [item["chatReady"] for item in items] == [True] + [False] * 19
+    assert 1 < len(started) < 20
+    assert max_active_catalog_calls <= 8
+    assert cancelled == started - {successful_uid}
+    assert active_catalog_calls == 0
+    assert all(task.done() for task in worker_tasks)
+    assert max_active_db_calls == 1
+    assert active_db_calls == 0
+    for character in characters:
+        assert await _stored_chapter_state(db, character.id) == before[character.id]
+        persisted = await db.get(Character, character.id)
+        await db.refresh(persisted)
+        assert persisted.is_active is False
+        assert persisted.chat_enabled is False
 
 
 async def test_character_patch_explicitly_enables_ready_discovery_and_chat(
