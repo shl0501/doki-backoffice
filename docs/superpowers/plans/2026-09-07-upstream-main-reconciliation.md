@@ -370,3 +370,24 @@ uv run ruff check .
 - 최신 원격 코드와 불일치하는 문서는 Task 6에서 추적한다. schema.sql/erd.html의 오래된 009 기준 설명을 최신 migration보다 우선하지 않는다.
 - 실행 시작 시 원격 SHA가 달라졌거나 미배포 전제가 깨지면 계획을 재검토한다. 운영 DB를 조사하지 않았으므로 실제 적용 revision은 이 문서가 보증하지 않는다.
 - 이번 분석에는 실제 merged-tree 전체 테스트나 운영 검증 결과가 없다. 가상 병합과 명시된 read-only 진단 결과만 확정 사실이다.
+
+## Execution Amendment: Upstream Opening Retirement
+
+위 분석 시점의 기준과 완료 이력은 그대로 보존한다. Task 4 검토 중 원격 `main`을 다시 조회한 결과, 세 저장소에 오프닝의 옛 저장 위치를 제거하는 커밋이 각각 하나씩 추가되었다. 사용자가 승인한 최신 원격 통합 및 원격 스키마 우선 원칙에 따라, Task 5 시작 시 아래 변경을 추가 통합한 뒤 인수 검증을 실행한다. 새 제품 정책이나 운영 DB 작업을 추가하는 변경은 아니다.
+
+| 저장소 | 새 원격 기준 | 추가 변경 |
+| --- | --- | --- |
+| API | `e82a2bf1b3f5f5800d3a33b8b780ea4877fb2ae2` | `057_drop_stage_opening_columns`를 추가하고 CharacterStage의 옛 opening 컬럼, 카탈로그 필드, seed 재호스팅 경로를 제거한다. |
+| BO | `365f4a071a7bc56b406fa6efc75232a54c462dc6` | API의 CharacterStage 모델 변경을 그대로 반영한다. |
+| CHAT | `db0a32f93f5117dbf6e43828893660d8c510cfef` | 사용하지 않던 요청·서비스 인자 `openingLine`/`opening_line`을 제거한다. 첫 대사의 정본은 계속 챕터 콘텐츠다. |
+
+세 변경은 현재 통합 브랜치에 대한 `git merge-tree --write-tree`에서 모두 충돌 없이 병합되었다. 이 가상 병합 결과를 실제 동작 검증으로 간주하지 않는다.
+
+### Task 5 Additional Steps
+
+- [ ] 기존 Task 5 작업 전에 각 저장소의 현재 HEAD를 별도 BASE로 기록하고, 위 커밋을 `git merge --no-commit --no-ff <SHA>`로 병합한다. 기존 로컬 admin 추출, 검수·부분 발행, 가변 편성, 활성화 변경을 보존한다.
+- [ ] 신규 공유 모델 회귀를 먼저 실패시키고, 병합 후 두 CharacterStage 모델에 `opening_line`, `opening_audio_url`, `opening_audio_line`이 없음을 확인한다. API의 057과 기존 migration 이력은 수정하지 않는다.
+- [ ] 실제 API migration으로 만든 PostgreSQL 16에서 최종 head가 `057_drop_stage_opening_columns`이며 세 컬럼이 제거되었음을 확인한다. 이전 056 기반 검증은 역사 기록으로 보존하고 최종 검증을 대신하지 않게 한다.
+- [ ] 인수 요청에서 폐기된 `openingLine`을 보내지 않는다. 오프닝은 새 authored 콘텐츠에 포함하고 세 가지 오프닝 공급 경로의 검증을 유지한다. 구 HTTP 호출자 필드 무시 호환은 원격 코드 그대로 보존한다.
+- [ ] Task 5 전체 테스트, 제품 gate, PostgreSQL 및 정책 검증은 이 추가 통합 뒤의 코드로 실행한다. 리뷰 패키지는 BO뿐 아니라 API·CHAT의 각 BASE부터 최종 HEAD까지 모두 포함한다.
+- [ ] Task 6 운영 문서는 플랫폼 head를 `057_drop_stage_opening_columns`, CHAT head를 `0007_authoring_workspace`로 기록한다. 057 downgrade는 컬럼만 복구하며 삭제된 값을 복구하지 못한다는 원격 계약을 명시하고, 실제 운영 migration·seed·서비스 활성화는 계속 별도 승인 대상으로 둔다.
