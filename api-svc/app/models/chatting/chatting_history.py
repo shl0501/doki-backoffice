@@ -29,6 +29,12 @@ class ChattingHistory(Base):
     __tablename__ = "chatting_history"
     __table_args__ = (
         Index("ix_chatting_history_room_created", "chatting_room_id", "created_at"),
+        Index(
+            "ix_chatting_history_room_occurred_id",
+            "chatting_room_id",
+            "occurred_at",
+            "id",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -51,6 +57,10 @@ class ChattingHistory(Base):
         server_default=func.now(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
+    )
+    occurred_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     chatting_room: Mapped["ChattingRoom"] = relationship(

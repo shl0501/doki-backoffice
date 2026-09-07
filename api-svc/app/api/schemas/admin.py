@@ -106,6 +106,7 @@ class AdminCharacterCreate(AdminCharacterBase):
     #: voice-svc Voice UUID(FK 없음). null 이면 통화는 자막만.
     voice_id: uuid.UUID | None = Field(default=None, alias="voiceId")
     is_active: bool = Field(default=False, alias="isActive")
+    chat_enabled: bool = Field(default=False, alias="chatEnabled")
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -113,6 +114,7 @@ class AdminCharacterUpdate(AdminCharacterBase):
     # UNSET 구분: 요청에 없던 필드는 model_fields_set에 없다. `voiceId: null` 은 음성 해제다.
     voice_id: uuid.UUID | None = Field(default=None, alias="voiceId")
     is_active: bool | None = Field(default=None, alias="isActive")
+    chat_enabled: bool | None = Field(default=None, alias="chatEnabled")
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -124,6 +126,18 @@ class AdminChapterSlotResponse(BaseModel):
     entry_stage: str = Field(serialization_alias="entryStage")
     turn_limit: int | None = Field(serialization_alias="turnLimit")
     model_config = ConfigDict(from_attributes=True)
+
+
+class AuthoringLedgerResponse(BaseModel):
+    platform_character_id: int = Field(serialization_alias="platformCharacterId")
+    character_uid: uuid.UUID = Field(serialization_alias="characterUid")
+    is_active: bool = Field(serialization_alias="isActive")
+    chat_enabled: bool = Field(serialization_alias="chatEnabled")
+    chat_ready: bool = Field(serialization_alias="chatReady")
+    chapter_slots: list[AdminChapterSlotResponse] = Field(
+        serialization_alias="chapterSlots"
+    )
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class AdminCharacterResponse(BaseModel):
@@ -140,6 +154,7 @@ class AdminCharacterResponse(BaseModel):
     tmi: str | None
     voice_id: uuid.UUID | None = Field(serialization_alias="voiceId")
     is_active: bool = Field(serialization_alias="isActive")
+    chat_enabled: bool = Field(serialization_alias="chatEnabled")
     chapter_slots: list[AdminChapterSlotResponse] = Field(
         default_factory=list, serialization_alias="chapterSlots"
     )

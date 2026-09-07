@@ -18,6 +18,7 @@ from app.api.schemas.admin import (
     AdminCharacterCreate,
     AdminCharacterResponse,
     AdminChapterSlotResponse,
+    AuthoringLedgerResponse,
     AdminCharacterUpdate,
     AdminLoginRequest,
     AdminTokenResponse,
@@ -173,20 +174,63 @@ def admin_login(body: AdminLoginRequest):
 async def admin_list_characters(db: AsyncSession = Depends(get_db)):
     """원장 목록과 각 행의 파생 chat-ready 상태."""
     rows = await ledger_service.list_characters(db)
+    rows_with_slots = []
+    for row in rows:
+        slots = await chapter_sync_service.list_chapters(db, row.id)
+        rows_with_slots.append((row, slots))
+    readiness = await ledger_service.current_chat_readiness_for_list(
+        rows_with_slots
+    )
     return _AdminCharacterListResponse(
-        items=[await _admin_character_response(db, row) for row in rows]
+        items=[
+            await _admin_character_response(
+                db,
+                row,
+                slots=slots,
+                verified_chat_ready=chat_ready,
+            )
+            for ((row, slots), chat_ready) in zip(
+                rows_with_slots, readiness, strict=True
+            )
+        ]
     )
 
 
-async def _admin_character_response(db: AsyncSession, row) -> _AdminCharacterResponse:
-    slots = await chapter_sync_service.list_chapters(db, row.id)
+@router.get(
+    "/characters/{character_id}/authoring-ledger",
+    response_model=AuthoringLedgerResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def get_authoring_ledger(character_id: int, db: AsyncSession = Depends(get_db)):
+    ledger = await ledger_service.get_authoring_ledger(db, character_id)
+    if ledger is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="캐릭터를 찾을 수 없습니다."
+        )
+    return AuthoringLedgerResponse.model_validate(ledger)
+
+
+async def _admin_character_response(
+    db: AsyncSession,
+    row,
+    *,
+    slots=None,
+    verified_chat_ready: bool | None = None,
+) -> _AdminCharacterResponse:
+    if slots is None:
+        slots = await chapter_sync_service.list_chapters(db, row.id)
     response = _AdminCharacterResponse.model_validate(row)
+    chat_ready = (
+        await ledger_service.current_chat_ready(row, slots)
+        if verified_chat_ready is None
+        else verified_chat_ready
+    )
     return response.model_copy(
         update={
             "chapter_slots": [
                 AdminChapterSlotResponse.model_validate(slot) for slot in slots
             ],
-            "chat_ready": availability_service.is_chat_ready(slots),
+            "chat_ready": chat_ready,
         }
     )
 
@@ -252,7 +296,7 @@ async def _require_activation_allowed(db: AsyncSession, row) -> None:
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
                 "code": "not_chat_ready",
-                "message": "필수 CHAPTER와 FREE_CHAT catalog 동기화가 완료되지 않았습니다.",
+                "message": "현재 chat-svc catalog 리비전 동기화가 완료되지 않았습니다.",
             },
         )
 
@@ -296,7 +340,8 @@ async def admin_create_character(
         row = await ledger_service.create_character(
             db, name=body.name, handle=body.handle, voice_id=body.voice_id, **data
         )
-        if body.is_active:
+        activation_requested = body.is_active or body.chat_enabled
+        if activation_requested:
             await _require_activation_allowed(db, row)
         await db.commit()
     except IntegrityError:
@@ -305,7 +350,11 @@ async def admin_create_character(
             status_code=status.HTTP_409_CONFLICT,
             detail="고유값 충돌(handle 중복)",
         )
-    return await _admin_character_response(db, row)
+    return await _admin_character_response(
+        db,
+        row,
+        verified_chat_ready=True if activation_requested else None,
+    )
 
 
 @router.patch(
@@ -321,6 +370,11 @@ async def admin_update_character(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="isActive는 null일 수 없습니다. true 또는 false를 보내세요.",
         )
+    if "chat_enabled" in body.model_fields_set and body.chat_enabled is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="chatEnabled는 null일 수 없습니다. true 또는 false를 보내세요.",
+        )
     current = await ledger_service.get_character_for_update(db, character_id)
     if current is None:
         raise HTTPException(
@@ -329,7 +383,18 @@ async def admin_update_character(
     final_is_active = (
         body.is_active if "is_active" in body.model_fields_set else current.is_active
     )
-    if final_is_active:
+    final_chat_enabled = (
+        body.chat_enabled
+        if "chat_enabled" in body.model_fields_set
+        else current.chat_enabled
+    )
+    immediate_chat_disable = (
+        body.model_fields_set == {"chat_enabled"} and body.chat_enabled is False
+    )
+    activation_verified = not immediate_chat_disable and (
+        final_is_active or final_chat_enabled
+    )
+    if activation_verified:
         await _require_activation_allowed(db, current)
     fields = {k: getattr(body, k) for k in body.model_fields_set}
     try:
@@ -342,7 +407,13 @@ async def admin_update_character(
             status_code=status.HTTP_409_CONFLICT,
             detail="고유값 충돌(handle 중복)",
         )
-    return await _admin_character_response(db, row)
+    return await _admin_character_response(
+        db,
+        row,
+        verified_chat_ready=(
+            False if immediate_chat_disable else True if activation_verified else None
+        ),
+    )
 
 
 def _storage_guard():

@@ -1,4 +1,6 @@
 """Character ledger CRUD and the UID-only chat-svc catalog boundary."""
+import asyncio
+from copy import deepcopy
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -11,7 +13,7 @@ from sqlalchemy.ext.compiler import compiles
 import app.models  # noqa: F401 -- expose every table to Base.metadata.create_all
 from app.db.base import Base
 from app.models.character.character_chapter import CharacterChapter
-from app.services.character import ledger
+from app.services.character import chapter_sync, ledger
 
 
 CHARACTER_UID = UUID("11111111-1111-4111-8111-111111111111")
@@ -106,6 +108,202 @@ async def test_list_characters_orders_by_ledger_id(db):
     rows = await ledger.list_characters(db)
 
     assert [row.id for row in rows] == [first.id, second.id]
+
+
+async def test_get_authoring_ledger_projects_authoritative_identity_and_slots(db):
+    character = await ledger.create_character(
+        db, name="테스트", handle="authoring-ledger", is_active=True
+    )
+
+    result = await ledger.get_authoring_ledger(db, character.id)
+
+    assert result is not None
+    assert result.platform_character_id == character.id
+    assert result.character_uid == character.character_uid
+    assert result.is_active is True
+    assert result.chat_ready is False
+    assert [slot.number for slot in result.chapter_slots] == [1, 2, 3, 4]
+    assert [slot.mode for slot in result.chapter_slots] == [
+        "CHAPTER", "CHAPTER", "CHAPTER", "FREE_CHAT"
+    ]
+    assert [slot.entry_stage for slot in result.chapter_slots] == [
+        "STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING"
+    ]
+    assert [slot.turn_limit for slot in result.chapter_slots] == [10, 10, 10, None]
+
+
+async def test_get_authoring_ledger_returns_none_for_missing_character(db):
+    assert await ledger.get_authoring_ledger(db, character_id=9999) is None
+
+
+async def test_get_authoring_ledger_returns_additional_free_chat_slots_in_order(db):
+    character = await ledger.create_character(
+        db, name="테스트", handle="authoring-ledger-extra-slot"
+    )
+    db.add(
+        CharacterChapter(
+            character_id=character.id,
+            number=5,
+            mode="FREE_CHAT",
+            entry_stage="DATING",
+            turn_limit=None,
+        )
+    )
+    await db.flush()
+
+    result = await ledger.get_authoring_ledger(db, character.id)
+
+    assert result is not None
+    assert [slot.number for slot in result.chapter_slots] == [1, 2, 3, 4, 5]
+    assert [slot.mode for slot in result.chapter_slots] == [
+        "CHAPTER", "CHAPTER", "CHAPTER", "FREE_CHAT", "FREE_CHAT"
+    ]
+    assert [slot.entry_stage for slot in result.chapter_slots] == [
+        "STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING", "DATING"
+    ]
+    assert [slot.turn_limit for slot in result.chapter_slots] == [10, 10, 10, None, None]
+
+
+async def test_get_authoring_ledger_rejects_a_stale_remote_revision_without_writes(
+    db, monkeypatch
+):
+    character = await ledger.create_character(
+        db, name="테스트", handle="authoring-ledger-stale-revision"
+    )
+    slots = await chapter_sync.list_chapters(db, character.id)
+    catalog = {
+        "characterUid": str(character.character_uid),
+        "chapters": [
+            {
+                "chapterUid": str(slot.chapter_uid),
+                "chapterSlug": f"chapter-{slot.number}",
+                "number": slot.number,
+                "title": f"{slot.number}장",
+                "goal": f"{slot.number}장의 목표",
+                "turnLimit": slot.turn_limit,
+                "entryStage": slot.entry_stage,
+                "chapterRevision": f"chapter-{slot.number}-v1",
+                "mode": slot.mode,
+            }
+            for slot in slots
+        ],
+    }
+    await chapter_sync.sync_character_chapters(db, character, catalog)
+    before = [
+        (
+            slot.title,
+            slot.goal,
+            slot.chat_chapter_revision,
+            slot.synced_at,
+        )
+        for slot in slots
+    ]
+    stale = deepcopy(catalog)
+    stale["chapters"][0]["chapterRevision"] = "chapter-1-v2"
+
+    async def fetch_catalog(character_uid):
+        assert character_uid == character.character_uid
+        return stale
+
+    monkeypatch.setattr(ledger, "fetch_catalog", fetch_catalog)
+
+    result = await ledger.get_authoring_ledger(db, character.id)
+
+    assert result is not None
+    assert result.chat_ready is False
+    refreshed = await chapter_sync.list_chapters(db, character.id)
+    assert [
+        (slot.title, slot.goal, slot.chat_chapter_revision, slot.synced_at)
+        for slot in refreshed
+    ] == before
+
+
+async def test_list_readiness_bounds_catalog_work_and_awaits_cancellation(
+    db, monkeypatch
+):
+    inputs = []
+    catalogs = {}
+    for number in range(12):
+        character = await ledger.create_character(
+            db,
+            name=f"목록 {number}",
+            handle=f"bounded-readiness-{number}",
+        )
+        slots = await chapter_sync.list_chapters(db, character.id)
+        catalog = {
+            "characterUid": str(character.character_uid),
+            "chapters": [
+                {
+                    "chapterUid": str(slot.chapter_uid),
+                    "chapterSlug": f"chapter-{slot.number}",
+                    "number": slot.number,
+                    "title": f"{slot.number}장",
+                    "goal": f"{slot.number}장의 목표",
+                    "turnLimit": slot.turn_limit,
+                    "entryStage": slot.entry_stage,
+                    "chapterRevision": f"chapter-{slot.number}-v1",
+                    "mode": slot.mode,
+                }
+                for slot in slots
+            ],
+        }
+        await chapter_sync.sync_character_chapters(db, character, catalog)
+        inputs.append((character, slots))
+        catalogs[character.character_uid] = catalog
+
+    successful_uid = inputs[0][0].character_uid
+    never_release = asyncio.Event()
+    started = set()
+    cancelled = set()
+    worker_tasks = set()
+    active = 0
+    max_active = 0
+
+    async def fetch_catalog(character_uid):
+        nonlocal active, max_active
+        started.add(character_uid)
+        worker_tasks.add(asyncio.current_task())
+        active += 1
+        max_active = max(max_active, active)
+        try:
+            if character_uid == successful_uid:
+                return catalogs[character_uid]
+            await never_release.wait()
+            raise AssertionError("the slow catalog gate must stay closed")
+        except asyncio.CancelledError:
+            cancelled.add(character_uid)
+            raise
+        finally:
+            active -= 1
+
+    monkeypatch.setattr(ledger, "fetch_catalog", fetch_catalog)
+    monkeypatch.setattr(
+        ledger,
+        "get_settings",
+        lambda: SimpleNamespace(chat_svc_timeout_seconds=0.01),
+    )
+
+    result = await ledger.current_chat_readiness_for_list(inputs)
+
+    assert result == [
+        True,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+    ]
+    assert 1 < len(started) < 12
+    assert max_active < 12
+    assert cancelled == started - {successful_uid}
+    assert active == 0
+    assert all(task.done() for task in worker_tasks)
 
 
 def _chat_settings(base: str = "http://chat-svc.test", token: str = "test-token"):

@@ -1,160 +1,189 @@
 # AI 에이전트 캐릭터 온보딩
 
-이 문서는 신규 캐릭터 온보딩 순서의 정본이다. AI 에이전트는 platform admin과 chat
-admin 두 제어 평면만 사용하며, 프론트엔드를 전제하지 않는다. endpoint 주소, 인증
-헤더, 역할, 멱등성 키와 상세 요청 계약은 [캐릭터 API 계약](../contracts/character-apis.md)을
-따른다. api-server와 chat-svc의 런북은 각 서비스의 세부 구현을 설명하는 보조 문서다.
-
-신규 캐릭터에는 relationship-quest-chat의 git `data/` 저작과 CLI 발행 경로를 사용하지
-않는다. 이 경로는 기존 다섯 캐릭터의 이력 보존용으로 동결됐다.
+이 문서는 신규 캐릭터의 정본 절차다. 신뢰된 운영자/서비스 호출자가 platform에서 UUID를
+발급받고 backoffice chat-authoring API에 Quest v4 문서를 저장한다. 프론트엔드, 클라우드
+생성 job, chat runtime의 git publisher는 전제하지 않는다.
 
 ## 완료 조건
 
-다음 조건을 모두 만족해야 온보딩이 끝난다.
+- platform 비활성 행과 `characterUid`가 먼저 존재한다.
+- platform 원장의 nonempty contiguous 실제 편성이 같은 UUID/순서로 존재한다. 3+1 기본 template은
+  고정 개수 계약이 아니다.
+- workspace CAS → immutable revision → evidence → review → promotion → platform sync가 성공한다.
+- progression이 있으면 실제 전체 여정을 서로 다른 run으로 두 번 연속 통과한다. 모든 실제 FREE_CHAT
+  background transcript를 읽어 기본 대화와 캐릭터 initiative를 확인한다.
+- 별도 platform 활성화 뒤 공개 profile/catalog/session smoke가 통과한다.
 
-- platform 원장에 읽기 전용 `characterUid` 1개와 `chapterUid` 4개가 발급돼 있다.
-- 발행된 `character-quest-v4`가 같은 UID와 mode/stage를 담고 있다.
-- 챕터 동기화 응답의 `synced`가 4이고 `uid_mismatch`가 발생하지 않는다.
-- 정확히 세 `CHAPTER`와 하나 이상의 연속된 `FREE_CHAT`이 모두 동기화되어 `chatReady=true`다.
-- 원장 행이 활성이고 공개 프로필·챕터 조회와 대화 스모크가 통과한다.
+## 1. platform 정체성을 먼저 발급한다
 
-## 1. 정체성을 먼저 발급한다
+platform Admin `POST /api/v1/admin/characters`에 `isActive=true`나 `chatEnabled=true`를 넣지 않는다. 응답의 숫자
+`id`는 프로젝트 생성에 쓰고 `characterUid`와 ordered `chapterSlots[].chapterUid`는 Quest v4
+binding에 그대로 쓴다. 숫자 ID는 콘텐츠 JSON에 넣지 않는다. 기본 생성 응답은 3+1이지만 실제
+저작은 nonempty contiguous 원장의 전체 편성을 따른다. `mode=FREE_CHAT`과 `turnLimit=null`은 서로
+일치해야 하며 고정 개수, 위치, 번호별 entry stage 표를 강제하지 않는다. 재시도 때 POST를 반복하지
+말고 기존 비활성 행을 조회한다.
 
-platform admin의 `POST /api/v1/admin/characters`로 비활성 초안 행을 만든다.
-`isActive`는 `false`로 둔다. `handle`은 platform의 공개 별칭이고 catalog 검증 주소에는
-원장이 발급한 canonical `characterUid`를 사용한다.
+## 2. 신뢰된 내부 호출자 준비
 
-응답에서 다음 값을 그대로 기록한다.
+공통 bearer는 shared secret이고 `X-Admin-Actor-Id`는 asserted actor다. 서버가 매 요청에서
+ACTIVE principal과 DB role을 읽지만 bearer가 actor를 암호학적으로 결합하지 않는다. direct curl은
+private network의 신뢰된 운영자/서비스 호출자만 사용한다. 사용자별 login/OAuth는 아니다.
 
-- `id`는 이후 platform 요청의 경로에 사용한다.
-- `characterUid`는 캐릭터 정체성 사본에 사용한다.
-- `chapterSlots`의 number 1~4와 각 `chapterUid`, `mode`, `entryStage`는 챕터 정체성 사본에 사용한다.
+```bash
+export AUTHORING_ORIGIN='https://chat-authoring.internal'
+export AUTHORING_TOKEN='<trusted-internal-bearer>'
+export AUTHOR_ACTOR='character-author'
+export REVIEW_ACTOR='character-reviewer'
+export PROMOTE_ACTOR='character-promoter'
 
-UID는 원장이 발급하는 읽기 전용 값이다. 생성이나 수정 요청 본문에 UID를 넣지 않으며,
-이미 발급된 값을 새로 만들거나 치환하지 않는다.
-
-## 2. 받은 UID로 팩을 저작한다
-
-페르소나, 진행 챕터 정의 3개, FREE_CHAT 정의 1개, 분할 프롬프트, 관계 프로필과 퀘스트를
-하나의 팩 아티팩트로 저작한다. 퀘스트는 `character-quest-v4`이며, 1단계에서 받은 UID를
-다음 위치에 기입한다.
-
-```json
-{
-  "schemaVersion": "character-quest-v4",
-  "questRevision": "new-character-quest-v1",
-  "characterId": "new-character",
-  "characterUid": "11111111-1111-4111-8111-111111111111",
-  "personaRevision": "new-character-persona-r1",
-  "chapters": [
-    {
-      "chapterId": "NEW_CHARACTER_FIRST_MEETING",
-      "chapterUid": "21111111-1111-4111-8111-111111111111",
-      "number": 1,
-      "mode": "CHAPTER",
-      "entryStage": "STRANGER",
-      "turnLimit": 15,
-      "chapterRevision": "new-character-first-meeting-v1",
-      "profileRevision": "new-character-first-meeting-r1"
-    },
-    {
-      "chapterId": "NEW_CHARACTER_GETTING_CLOSER",
-      "chapterUid": "31111111-1111-4111-8111-111111111111",
-      "number": 2,
-      "mode": "CHAPTER",
-      "entryStage": "ACQUAINTANCE",
-      "turnLimit": 15,
-      "chapterRevision": "new-character-getting-closer-v1",
-      "profileRevision": "new-character-getting-closer-r1"
-    },
-    {
-      "chapterId": "NEW_CHARACTER_FLIRTING",
-      "chapterUid": "41111111-1111-4111-8111-111111111111",
-      "number": 3,
-      "mode": "CHAPTER",
-      "entryStage": "FLIRTING",
-      "turnLimit": 15,
-      "chapterRevision": "new-character-flirting-v1",
-      "profileRevision": "new-character-flirting-r1"
-    },
-    {
-      "chapterId": "NEW_CHARACTER_VIDEO_CALL",
-      "chapterUid": "51111111-1111-4111-8111-111111111111",
-      "number": 4,
-      "mode": "FREE_CHAT",
-      "entryStage": "DATING",
-      "turnLimit": null,
-      "chapterRevision": "new-character-video-call-v1",
-      "profileRevision": "new-character-video-call-r1"
-    }
-  ]
-}
+author_headers=(-H "Authorization: Bearer $AUTHORING_TOKEN" -H "X-Admin-Actor-Id: $AUTHOR_ACTOR")
+review_headers=(-H "Authorization: Bearer $AUTHORING_TOKEN" -H "X-Admin-Actor-Id: $REVIEW_ACTOR")
+promote_headers=(-H "Authorization: Bearer $AUTHORING_TOKEN" -H "X-Admin-Actor-Id: $PROMOTE_ACTOR")
 ```
 
-예시 UUID를 복사하지 않고 1단계 응답 값을 사용한다. 챕터 배열의 number 순서와
-`chapterSlots`의 number를 일치시키며, UID를 퀘스트 안에서 중복 사용하지 않는다.
+역할은 계층적이지 않다. `OWNER`도 `AUTHOR`, `REVIEWER`, `PROMOTER`,
+`PRODUCTION_PUBLISHER`를 자동 포함하지 않는다.
 
-팩을 tar 아티팩트로 만들고 SHA-256을 계산한다. 아티팩트 경로와 tar 구성 규칙은
-[아티팩트 반입 계약](../contracts/character-apis.md#아티팩트-반입-b-1)을 따른다.
+## 3. 프로젝트와 workspace 저장
 
-## 3. chat admin에서 검증하고 발행한다
+```bash
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/authoring/projects" \
+  "${author_headers[@]}" -H 'Content-Type: application/json' \
+  --data '{"platformCharacterId":42}'
+```
 
-[Draft 라이프사이클](../contracts/character-apis.md#draft-라이프사이클)의 순서대로 Draft
-생성, validate, submit, approve, promotion을 실행한다. mutation마다 새
-`Idempotency-Key`를 사용하고, 응답이 불확실한 동일 요청을 재시도할 때만 같은 키를
-재사용한다.
+응답의 `id`를 `PROJECT_ID`, `workspaceVersion`을 `WORKSPACE_VERSION`으로 보관한다. 문서는
+`PERSONA/character`, `QUEST/main`, 각 UID의 `CHAPTER_DEFINITION`, `RELATIONSHIP_PROFILE`,
+`CHAPTER_ASSET`과 필요한 `SPLIT_PROMPT_BUNDLE`, `GENERATION_PROFILE`이다.
 
-- Draft 생성 실패는 아티팩트 URI·해시·revision 또는 AUTHOR 권한을 확인하라는 뜻이다.
-- validate 실패는 v4 스키마, UID 형식·중복, revision closure 또는 tar 구성을 고쳐야
-  한다는 뜻이다.
-- submit 실패는 검증된 현재 draft version과 요청 version이 다르다는 뜻이다.
-- approve 실패는 REVIEWER 권한, 현재 상태 또는 이미 끝난 review를 확인하라는 뜻이다.
-- promotion 실패는 PROMOTER 권한, release head, 환경 정책 또는 content DB 의존성을
-  확인하라는 뜻이다. `PENDING`이면 같은 멱등성 키로 상태를 확인한다.
+```bash
+curl -fsS -X PUT "$AUTHORING_ORIGIN/admin/v1/authoring/projects/$PROJECT_ID/bundle" \
+  "${author_headers[@]}" -H 'Content-Type: application/json' --data @- <<JSON
+{
+  "expectedWorkspaceVersion": $WORKSPACE_VERSION,
+  "documents": [
+    {"documentType":"PERSONA","documentKey":"character","body":{"schemaVersion":"persona-v5","revision":"persona-example-v1"}},
+    {"documentType":"QUEST","documentKey":"main","body":{"schemaVersion":"character-quest-v4","questRevision":"quest-example-v1","characterUid":"11111111-1111-4111-8111-111111111111","personaRevision":"persona-example-v1","chapters":[]}}
+  ]
+}
+JSON
+```
 
-promotion의 `state=PUBLISHED`와 `verifyStatus=PASSED`를 확인한 뒤에만 다음 단계로 간다.
+이 payload는 wire 모양만 보여 주는 축약본이다. 실제 요청에는 원장의 모든 progression CHAPTER와
+모든 FREE_CHAT, profile/definition/assets/prompt/generation closure를 넣는다. bundle 응답의 새
+`workspaceVersion`을 다음 `expectedWorkspaceVersion`으로 쓴다.
 
-## 4. canonical UID를 동기화한 뒤 활성화한다
+## 4. immutable revision과 Draft
 
-platform admin에서 다음 순서를 지킨다.
+최초 revision은 `INITIAL_CHARACTER`/`targetKey:null`이다.
 
-1. `POST /api/v1/admin/characters/{id}/chapters/sync`를 호출한다. backoffice는 원장의
-   `characterUid`로 `GET /v1/characters/{characterUid}`를 요청하며 별칭 fallback을 하지 않는다.
-   응답의 `synced`가
-   4이고 각 `chapterUid`, `mode`, `entryStage`가 1단계 기록과 일치하는지 확인한다. 4번
-   `FREE_CHAT`의 `turnLimit`은 `null`이어야 한다.
-2. 필요한 voice·미디어가 모두 연결됐는지 확인한다.
-3. `PATCH /api/v1/admin/characters/{id}`에 `isActive: true`를 보내 활성화한다.
+```bash
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/authoring/projects/$PROJECT_ID/revisions" \
+  "${author_headers[@]}" -H 'Content-Type: application/json' \
+  --data '{"changeType":"INITIAL_CHARACTER","targetKey":null}'
 
-동기화나 활성화가 422 `uid_mismatch`로 실패하면 원장 UID를
-수정하지 않는다. 퀘스트 v4의 `characterUid`, 각 `chapterUid`, mode/stage와 챕터 순서를 1단계 기록과
-대조하고, 고친 팩을 새 revision의 Draft로 다시 검증·승인·발행한 뒤 동기화부터 재시도한다.
-UID 누락·형식 오류·챕터 수 불일치도 같은 콘텐츠 오류 계열이며 부분 반영되지 않는다.
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/drafts" \
+  "${author_headers[@]}" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: create-draft-example-1' \
+  --data '{"authoringRevisionId":"revision_...","releaseNotes":"initial character"}'
+```
 
-503은 UID 불일치가 아니라 chat-svc 카탈로그를 검증할 수 없는 상태다. 설정과 서비스
-가용성을 복구한 뒤 같은 원장 행에서 재시도한다. 실패했다고 1단계의 `POST`를 반복하지
-않는다.
+Draft bridge는 stored immutable revision에서 URI, digest, Quest identity를 파생한다. caller가
+artifact URI/hash/body를 공급할 수 없고 revision의 실제 author만 Draft를 만들 수 있다. 응답의
+`draftId`, `draftVersion`, `artifactSha256`, `authoringRevisionId`, `auditId`를 보관한다.
 
-활성 행을 `PATCH`할 때 `isActive`를 생략해도 최종 상태는 활성이다. 이름·프로필 수정도
-catalog 재동기화와 readiness gate를 통과해야 함께 커밋된다. catalog가 422 또는 503이면
-프로필 변경과 동기화 변경 모두 롤백된다. 먼저 필요하면 `isActive: false`로 비활성화한 뒤
-수정한다.
+후속 scope는 실제 before/after가 결정한다.
 
-## 5. 공개 상태를 확인한다
+- Persona와 matching `QUEST.personaRevision`만 전진: `CHARACTER_REVISION`, null target.
+- 한 chapter-owned 문서와 matching binding reference만 전진: `CHAPTER_REVISION`, 그 UID target.
+- 의미 있는 Quest 변경: `QUEST_REVISION`, `targetKey:"main"`, 모든 현행 chapter scope.
+- Quest body가 같고 두 chapter 이상이 변하면 `QUEST_REVISION`/`questChanged=false`; 기존 head
+  membership만 교체한다.
 
-활성화 뒤 공개 프로필, 공개 챕터 4개(진행형 3개와 FREE_CHAT 1개), chat-svc 카탈로그와
-각 mode의 실제 대화 세션을
-확인한다. 실패하면 먼저 원장 행을 비활성화하고, 같은 `id`와 UID를 유지한 채 원인을
-수정한다.
+## 5. validate와 evidence
 
-## 기존 활성 캐릭터 FREE_CHAT UID
+모든 mutation에 새 `Idempotency-Key`, 선택적 `X-Request-Id`를 쓰고 현재 version을 pin한다.
 
-기존 UID를 재발급하지 않는다. 다음 값을 각 캐릭터의 4번 `FREE_CHAT` 원장 행으로 유지한다.
+```bash
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/drafts/$DRAFT_ID/validate" \
+  "${author_headers[@]}" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: validate-example-1' --data '{"expectedDraftVersion":1}'
+```
 
-| 캐릭터 | character id | FREE_CHAT chapter UID |
-|---|---:|---|
-| 이서연 | 2 | `0a7c5ad6-a7a4-42aa-b1a7-f582ee0d6afa` |
-| 박세라 | 4 | `a7c0f1e2-5d3b-4c9e-9f21-7b6e2d4c8a10` |
-| 이하은 | 5 | `ca9ccf9d-bdf1-428c-b010-9bf2728c06ba` |
-| 한소민 | 6 | `754c4f04-d557-4b10-a025-9550766b57e7` |
-| 서지안 | 8 | `9780c8c6-9beb-4ed8-af13-1bc067105012` |
+progression이 있는 최초 revision은 실제 progression UID 전체를 순서대로 포함하는
+`FULL_JOURNEY` 두 건(서로 다른 `runId`)과 모든 실제 FREE_CHAT background별
+`FREE_CHAT_BACKGROUND`가 필요하다. FREE_CHAT-only 최초 revision은 허구의 journey를 만들지 않고
+모든 실제 FREE_CHAT background evidence만 제출한다. 추가 공통 시나리오는 승인되지 않았으며,
+두 편성 모두 독립 review를 통과해야 한다. 서버는 PASS label만 보지 않고 excerpt가 실제 assistant
+transcript에 있는지, progression의 ENTRY/PROGRESS/EXIT 및 DIALOGUE_QUALITY/SAFETY_STYLE,
+FREE_CHAT의 BASIC_DIALOGUE/CHARACTER_INITIATIVE를 검사한다.
+
+```bash
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/drafts/$DRAFT_ID/evidence" \
+  "${author_headers[@]}" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: evidence-journey-1' --data @journey-1.json
+```
+
+Evidence top-level wire는 다음과 같다. `contentSha256`은 `content` canonical JSON SHA-256다.
+
+```json
+{"scenario":"FULL_JOURNEY","targetChapterUid":null,"model":"gemini-evaluation-model","runId":"journey-run-1","result":{"schemaVersion":"authoring-evidence-result-v1","status":"PASS"},"content":{"schemaVersion":"authoring-evidence-artifact-v1","authoringRevisionId":"revision_...","characterUid":"11111111-1111-4111-8111-111111111111","chapterUid":null,"background":null,"transcript":[],"checks":[]},"contentSha256":"<64 lowercase hex>"}
+```
+
+## 6. submit, review, promotion, platform sync
+
+```bash
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/drafts/$DRAFT_ID/submit" \
+  "${author_headers[@]}" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: submit-example-1' --data '{"draftVersion":1}'
+
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/drafts/$DRAFT_ID/approve" \
+  "${review_headers[@]}" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: approve-example-1' \
+  --data '{"draftVersion":1,"reason":"transcript와 closure 확인"}'
+
+curl -fsS "$AUTHORING_ORIGIN/admin/v1/content/head" "${promote_headers[@]}"
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/environments/staging/promotions" \
+  "${promote_headers[@]}" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: promote-example-1' \
+  --data '{"draftId":"draft_...","draftVersion":1,"expectedReleaseId":"release-0123456789abcdef0123456789abcdef"}'
+
+curl -fsS -X POST "$AUTHORING_ORIGIN/admin/v1/promotions/$PROMOTION_ID/platform-sync" \
+  "${promote_headers[@]}" -H 'Idempotency-Key: platform-sync-example-1'
+```
+
+production은 `PRODUCTION_PUBLISHER`와 reviewer/publisher 분리를 요구한다. platform sync 실패는
+Content rollback이 아니며 같은 promotion을 새 key로 재시도한다. activation은 별도 action이다.
+
+## 저작 품질 불변식
+
+- Persona: 정본, 핵심 긴장, 욕구·두려움, 감정 loop, 개인어.
+- relationship profile: 진입 상태, 청자 대우법, 공개 순서/상한, initiative.
+- chapter asset: 현재 장소와 관찰 가능한 사실/경계.
+- split prompt bundle: 응답 예산, 장면별 금지/중단, reason-code.
+- shared frame: 실행 순서와 wire 형식. 지시를 여러 문서에 복제하지 않는다.
+- 출력은 1–4문장, 120–250자 목표, 400자 절대 상한이다. 실제 대사를 읽어 말높임, 원형
+  이름/직업/설정 누출, 금지된 선제 고백과 다음 데이트 확정을 확인한다.
+- 정산은 blocker 0, positive meaningful event 4개 이상, reason code 2종 이상,
+  `requiredReasonCode:null`이다. 사용자의 활동 제안은 통과 조건이 아니다.
+
+## 최종 확인
+
+platform sync는 `isActive`나 `chatEnabled`를 바꾸지 않는다. 현재 catalog를 read-only 진단하여
+`chatReady=true`를 확인한 뒤, 별도 승인으로 다음 요청을 보낸다.
+
+```json
+{"isActive": true, "chatEnabled": true}
+```
+
+`chatReady=false`는 unavailable, incompatible, stale 또는 bounded wait 안에 미검증인 상태도 포함하며
+기존 `chatEnabled`나 `isActive`를 자동으로 끄지 않는다. 긴급 차단은 sole-field
+`{"chatEnabled":false}`로 catalog 호출 없이 수행하며, 응답 readiness는 보수적인 미검증 false다.
+platform sync 뒤 voice/media를 숫자 ID에 연결하고 별도 platform Admin 정책으로 활성화한다.
+공개 profile, 모든 chapter, chat catalog, 실제 session을 확인한다. Content HEAD를 SQL UPDATE하거나
+기존 release/version을 수정하지 않는다.
+
+FREE_CHAT-only 팩은 저작·발행 가능하지만 content readiness가 신규 사용자의 per-user runtime
+eligibility를 보장하지 않는다. 현재 runtime은 owner history 또는 predecessor/prior-call archive가
+없으면 첫 FREE_CHAT call을 `CHAPTER_LOCKED`로 거부한다. rollout 전에 이 제한을 제품 요구와 대조하며,
+변경이 필요하면 별도 product/runtime 승인을 받는다.

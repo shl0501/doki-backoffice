@@ -1,0 +1,41 @@
+name: backoffice-chat-authoring
+
+services:
+  chat-authoring-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${CHAT_AUTHORING_IMAGE:-backoffice-chat-svc:local}
+    environment:
+      DEBUG: "false"
+      ADMIN_DATABASE_URL: "${ADMIN_DATABASE_URL:?ADMIN_DATABASE_URL is required}"
+      RQC_ADMIN_BOOTSTRAP_OWNER_ID: "${RQC_ADMIN_BOOTSTRAP_OWNER_ID:-}"
+      CONTENT_DATABASE_URL: "${CONTENT_DATABASE_URL:?CONTENT_DATABASE_URL is required}"
+      CONTENT_ENVIRONMENT: "${CONTENT_ENVIRONMENT:?CONTENT_ENVIRONMENT is required}"
+      EXPECTED_ALEMBIC_REVISION: "0007_authoring_workspace"
+      API_SVC_BASE_URL: "${API_SVC_BASE_URL:?API_SVC_BASE_URL is required}"
+      API_SVC_ADMIN_TOKEN: "${API_SVC_ADMIN_TOKEN:?API_SVC_ADMIN_TOKEN is required}"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:?ALLOWED_HOSTS is required}"
+    ports:
+      - "${CHAT_AUTHORING_PORT:-8081}:8000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s

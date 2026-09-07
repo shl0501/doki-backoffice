@@ -75,6 +75,15 @@ publish 는 원격 쓰기라 실패가 반쯤 남을 수 있다. 그래서 `back
    같은 payload·키를 다시 보낸다(제품 API 가 같은 키를 같은 버전으로 답한다). 재시도는 먼저 제품 API 의
    발행 이력에서 같은 `publication_id` 를 찾아, 응답만 유실됐던 경우는 로컬만 닫는다.
 
+같은 Voice의 publish·retry·retire 전체는 PostgreSQL 세션 advisory lock으로 직렬화하고, 잠금 경합은 기다리지
+않고 `409`로 닫는다. 잠금 세션에서 짧은 로컬 트랜잭션은 같은 client를 재사용하지만 원격 호출 중에는
+트랜잭션을 열어 두지 않는다. retire는 원격 호출 전에 durable pending 행이 없는지 다시 확인하므로, 크래시 뒤
+pending은 먼저 retry로 복구해야 한다. retry가 같은 원격 버전을 찾았는데 현재 원격 상태가 `inactive`이면 로컬도
+그 발행을 `retired`/`inactive`로 맞추며, 알 수 없는 상태는 pending을 유지한 채 실패한다.
+이 잠금 경로의 DB 연결은 같은 PostgreSQL backend session에 고정돼야 하므로 transaction-pooling 프록시와
+호환되지 않는다. 이전 버전 인스턴스는 이 잠금을 잡지 않으므로 배포 때 publish/retire 트래픽을 멈추고 전부
+교체한 뒤 다시 열어야 한다.
+
 원격을 먼저 부르면 200 뒤 크래시 때 제품에 기록 없는 버전이 남고, 트랜잭션 안에서 부르면 잠금이
 타임아웃 내내 걸린다. pending 행 하나가 "동시 발행 1건"(부분 유니크)·"보낸 바이트"·"재개 가능 상태" 를 준다.
 

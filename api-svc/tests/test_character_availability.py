@@ -1,3 +1,4 @@
+from copy import deepcopy
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -29,27 +30,40 @@ def _chapter(number: int, **overrides):
     return SimpleNamespace(**values)
 
 
-def test_chat_ready_requires_three_chapters_and_free_chat():
-    chapters = [_chapter(4), _chapter(3), _chapter(1), _chapter(2)]
+def _catalog(character_uid, chapters):
+    return {
+        "characterUid": str(character_uid),
+        "chapters": [
+            {
+                "chapterUid": str(chapter.chapter_uid),
+                "chapterSlug": chapter.chapter_slug,
+                "number": chapter.number,
+                "title": chapter.title,
+                "goal": chapter.goal,
+                "turnLimit": chapter.turn_limit,
+                "entryStage": chapter.entry_stage,
+                "chapterRevision": chapter.chat_chapter_revision,
+                "mode": chapter.mode,
+            }
+            for chapter in chapters
+        ],
+    }
 
-    assert availability.is_chat_ready(chapters) is True
+
+def test_chat_ready_uses_synced_catalog_content_not_a_fixed_layout():
+    three_authored_chapters = [
+        _chapter(3, entry_stage="DATING"),
+        _chapter(1),
+        _chapter(2, entry_stage="STRANGER"),
+    ]
+    five_authored_chapters = [_chapter(number) for number in range(1, 6)]
+
+    assert availability.is_chat_ready(three_authored_chapters) is True
+    assert availability.is_chat_ready(five_authored_chapters) is True
 
 
-@pytest.mark.parametrize(
-    "chapters",
-    [
-        [_chapter(1), _chapter(2), _chapter(3)],
-        [_chapter(1), _chapter(2), _chapter(2)],
-        [_chapter(1), _chapter(2), _chapter(4)],
-        [_chapter(1), _chapter(2), _chapter(3), _chapter(5)],
-        [_chapter(1), _chapter(2, turn_limit=None), _chapter(3), _chapter(4)],
-        [_chapter(1), _chapter(2), _chapter(3), _chapter(4, mode="CHAPTER")],
-        [_chapter(1), _chapter(2), _chapter(3), _chapter(4, entry_stage="FLIRTING")],
-        [_chapter(1), _chapter(2), _chapter(3), _chapter(4, turn_limit=10)],
-    ],
-)
-def test_chat_ready_rejects_missing_duplicate_or_extra_slots(chapters):
-    assert availability.is_chat_ready(chapters) is False
+def test_chat_ready_rejects_an_empty_catalog_copy():
+    assert availability.is_chat_ready([]) is False
 
 
 @pytest.mark.parametrize(
@@ -79,18 +93,6 @@ def test_chat_ready_rejects_blank_synced_text(field, value):
     assert availability.is_chat_ready(chapters) is False
 
 
-@pytest.mark.parametrize("turn_limit", [0, -1, True])
-def test_chat_ready_requires_positive_integer_chapter_turn_limit(turn_limit):
-    chapters = [
-        _chapter(1),
-        _chapter(2, turn_limit=turn_limit),
-        _chapter(3),
-        _chapter(4),
-    ]
-
-    assert availability.is_chat_ready(chapters) is False
-
-
 def test_chat_ready_ignores_missing_duplicate_and_changed_slug_aliases():
     missing = [_chapter(1), _chapter(2), _chapter(3), _chapter(4)]
     duplicate = [
@@ -115,3 +117,56 @@ def test_chat_ready_accepts_multiple_consecutive_free_chats():
     chapters = [_chapter(number) for number in range(1, 6)]
 
     assert availability.is_chat_ready(chapters) is True
+
+
+@pytest.mark.parametrize(
+    "mismatch", ["character_uid", "chapter_uid", "layout", "revision", "content"]
+)
+def test_current_catalog_readiness_requires_matching_identity_layout_and_revision(
+    mismatch,
+):
+    character_uid = uuid4()
+    chapters = [_chapter(number) for number in range(1, 5)]
+    catalog = deepcopy(_catalog(character_uid, chapters))
+    if mismatch == "character_uid":
+        catalog["characterUid"] = str(uuid4())
+    elif mismatch == "chapter_uid":
+        catalog["chapters"][0]["chapterUid"] = str(uuid4())
+    elif mismatch == "layout":
+        catalog["chapters"].pop()
+    elif mismatch == "revision":
+        catalog["chapters"][0]["chapterRevision"] = "chapter-1-v2"
+    else:
+        catalog["chapters"][0]["title"] = "같은 리비전의 다른 내용"
+
+    assert (
+        availability.is_current_catalog_ready(character_uid, chapters, catalog)
+        is False
+    )
+
+
+def test_current_catalog_readiness_accepts_matching_variable_layout():
+    character_uid = uuid4()
+    chapters = [
+        _chapter(1),
+        _chapter(2, entry_stage="DATING"),
+        _chapter(3, mode="FREE_CHAT", entry_stage="DATING", turn_limit=None),
+    ]
+
+    assert availability.is_current_catalog_ready(
+        character_uid, chapters, _catalog(character_uid, chapters)
+    ) is True
+
+
+async def test_chat_allowed_reads_the_explicit_platform_flag(db):
+    from app.services.character import ledger
+
+    character = await ledger.create_character(
+        db, name="채팅 플래그", handle="chat-allowed-flag"
+    )
+
+    assert await availability.chat_allowed(db, character.id) is False
+    character.chat_enabled = True
+    await db.flush()
+    assert await availability.chat_allowed(db, character.id) is True
+    assert await availability.chat_allowed(db, character.id + 9999) is False

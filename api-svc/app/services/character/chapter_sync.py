@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID
@@ -179,12 +180,12 @@ async def list_chapters(
     return list(rows)
 
 
-async def apply_chapters(
-    db: AsyncSession,
-    character_id: int,
+def validate_catalog_slots(
     character_uid: str | UUID,
+    slots: Sequence[CharacterChapter],
     parsed: ParsedCatalog,
-) -> SyncResult:
+) -> dict[UUID, CharacterChapter]:
+    """Validate current catalog identity/layout without mutating ledger slots."""
     ledger_character_uid = (
         character_uid if isinstance(character_uid, UUID) else UUID(character_uid)
     )
@@ -193,7 +194,6 @@ async def apply_chapters(
             "uid_mismatch",
             "카탈로그 characterUid가 원장 characterUid와 일치하지 않습니다.",
         )
-    slots = await list_chapters(db, character_id)
     expected_numbers = list(range(1, len(slots) + 1))
     if [slot.number for slot in slots] != expected_numbers:
         raise ChapterSyncError(
@@ -223,6 +223,17 @@ async def apply_chapters(
                 "uid_mismatch",
                 "원장 챕터 정체성이 일치하지 않습니다.",
             )
+    return by_uid
+
+
+async def apply_chapters(
+    db: AsyncSession,
+    character_id: int,
+    character_uid: str | UUID,
+    parsed: ParsedCatalog,
+) -> SyncResult:
+    slots = await list_chapters(db, character_id)
+    by_uid = validate_catalog_slots(character_uid, slots, parsed)
 
     synced_at = datetime.now(timezone.utc)
     for chapter in parsed.chapters:

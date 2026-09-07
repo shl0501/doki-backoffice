@@ -1,0 +1,2 @@
+# Process artifacts are local scratch and must never be part of deliverables.
+.superpowers/
