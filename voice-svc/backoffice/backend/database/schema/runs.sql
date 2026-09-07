@@ -25,7 +25,7 @@ create table if not exists runs (
   metrics             jsonb,                   -- realtime 런의 계측
   timeline            jsonb,                   -- realtime 런의 이벤트 타임라인
 
-  voice_matching      jsonb                    -- 이 런의 성우가 어느 매핑으로 정해졌나 (등장인물 ID 포함)
+  voice_matching      jsonb                    -- 옛 Studio 런에만 값이 있다. 2026-09 이후 8787 은 매핑 경위를 보내지 않는다
 );
 
 alter table runs add column if not exists voice_snapshot jsonb;

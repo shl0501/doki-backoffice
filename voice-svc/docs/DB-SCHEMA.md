@@ -82,13 +82,13 @@ null로 밀어내지 않게 하려는 것이다.
 
 ## 2. `character_id`는 이 저장소에서 두 뜻으로 산다
 
-- `runs.character_id` — 실체는 **성우(프로필) 세트 이름**이다. `1-ai`, `3-ai` 같은 값이 들어간다.
-  `pg-catalog.mjs`의 `upsertRun`은 `run.character_id ?? run.voice_set`을 여기에 넣고,
-  Studio 세션 수집(`saveStudioSession`)은 `routing.voice_set`을 넣는다. 즉 이 컬럼은
-  **voice set 컬럼**이다.
-- `runs.voice_matching`(jsonb) 안의 `character_id` — 상위 노드가 소유하는 **등장인물 ID**다.
-  이 런의 성우가 어느 매핑을 거쳐 정해졌는지의 감사 추적이며, 등장인물 ↔ 성우 매핑의 정의처는
-  제품 API(8787)다.
+- `runs.character_id` — 실체는 **목소리 식별자**다. voice-lab 배치 런은 세트 이름(`1-ai`, `3-ai`)을,
+  Studio 세션 수집(`saveStudioSession`)은 8787 이 보내는 `routing.voice_id`(Voice UUID)를 넣는다
+  (`pg-catalog.mjs`의 `upsertRun`은 `run.character_id ?? run.voice_set`). 즉 이 컬럼은
+  **voice 컬럼**이지 등장인물 컬럼이 아니다.
+- `runs.voice_matching`(jsonb) — 옛 Studio 런에만 값이 있다. 2026-09 이후 8787 은 `voice_id` 직접
+  지정만 받아 매핑 경위를 남기지 않으므로 이 컬럼은 더 채워지지 않는다. 등장인물 ↔ Voice 매핑의
+  정의처는 플랫폼 api-svc(캐릭터의 `voice_id` 컬럼)다.
 
 한 런에 둘이 나란히 실릴 수 있으므로 질의할 때 `runs.character_id`와
 `runs.voice_matching->>'character_id'`를 헷갈리지 않는다.
