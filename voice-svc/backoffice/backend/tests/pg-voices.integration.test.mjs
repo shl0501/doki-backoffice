@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { closePool } from "../store/pg-catalog.mjs";
 import { createPgVoiceLedger } from "../store/pg-voices.mjs";
+import { createVoicePublisher } from "../services/voice-publisher.mjs";
 
 const { default: pg } = await import("pg");
 
@@ -121,6 +122,27 @@ async function expectStatus(status, work) {
   });
 }
 
+async function readyPublication(name) {
+  const { voice, baseline } = await makeVoice(name);
+  const model = await registerApproved({ voiceId: voice.id, baselineId: baseline.id });
+  const draft = await ledger.saveDraft(voice.id, {
+    baseline_id: baseline.id,
+    emotion_model_ids: [model.id],
+    expected_revision: null,
+  });
+  return { voice, baseline, model, draft };
+}
+
+async function assertNoOpenTransaction() {
+  const { rows: [row] } = await ownerClient.query(
+    `select count(*)::int as count
+       from pg_stat_activity
+      where datname=current_database() and usename=current_user
+        and pid<>pg_backend_pid() and xact_start is not null`,
+  );
+  assert.equal(row.count, 0, "remote call must not run while a PostgreSQL transaction is open");
+}
+
 pgTest("saveDraft enforces compare-and-swap when publication has closed the observed draft", async () => {
   const { voice, baseline } = await makeVoice("Draft CAS");
   const model = await registerApproved({ voiceId: voice.id, baselineId: baseline.id });
@@ -146,7 +168,7 @@ pgTest("saveDraft enforces compare-and-swap when publication has closed the obse
   assert.deepEqual(stillOpen.draft.emotions.map((entry) => entry.emotion_model_id), [model.id]);
 
   const begun = await ledger.beginPublication(voice.id, { expected_revision: matching.revision, published_by: "integration-test" });
-  await ledger.completePublication(begun.publication.id, { version: 1, voice_version_id: randomUUID() });
+  await ledger.completePublication(begun.publication.id, { version: 1, voice_version_id: randomUUID(), publication_status: "active" });
   await expectStatus(409, () => ledger.saveDraft(voice.id, {
     baseline_id: baseline.id,
     emotion_model_ids: [model.id],
@@ -335,7 +357,7 @@ pgTest("publication begin, retry, fail, and complete transitions preserve retry 
 
   const second = await ledger.beginPublication(voice.id, { expected_revision: draft.revision, published_by: "publisher" });
   assert.notEqual(second.publication.id, first.publication.id);
-  const completed = await ledger.completePublication(second.publication.id, { version: 7, voice_version_id: randomUUID() });
+  const completed = await ledger.completePublication(second.publication.id, { version: 7, voice_version_id: randomUUID(), publication_status: "active" });
   assert.equal(completed.publication.status, "published");
   assert.equal(completed.voice.publication_status, "active");
   assert.equal(completed.voice.published_version, 7);
@@ -363,7 +385,7 @@ pgTest("a pending publication freezes its draft until completion", async () => {
   assert.deepEqual(whilePending.draft.emotions.map((entry) => entry.emotion_model_id), [model.id]);
   assert.deepEqual((await ledger.getPublication(voice.id, begun.publication.id)).payload, payload);
 
-  const completed = await ledger.completePublication(begun.publication.id, { version: 1, voice_version_id: randomUUID() });
+  const completed = await ledger.completePublication(begun.publication.id, { version: 1, voice_version_id: randomUUID(), publication_status: "active" });
   assert.equal(completed.publication.status, "published");
 });
 
@@ -376,7 +398,7 @@ pgTest("delayed failure updates cannot mutate published, failed, or retired publ
     expected_revision: null,
   });
   const publishedBegin = await ledger.beginPublication(publishedVoice.voice.id, { expected_revision: publishedDraft.revision });
-  await ledger.completePublication(publishedBegin.publication.id, { version: 1, voice_version_id: randomUUID() });
+  await ledger.completePublication(publishedBegin.publication.id, { version: 1, voice_version_id: randomUUID(), publication_status: "active" });
   await expectStatus(409, () => ledger.failPublication(publishedBegin.publication.id, { error: "delayed 4xx" }));
   await expectStatus(409, () => ledger.retryablePublication(publishedBegin.publication.id, { error: "delayed timeout" }));
   let terminal = await ledger.getPublication(publishedVoice.voice.id, publishedBegin.publication.id);
@@ -407,4 +429,248 @@ pgTest("delayed failure updates cannot mutate published, failed, or retired publ
   assert.equal(terminal.status, "failed");
   assert.equal(terminal.attempts, 1);
   assert.equal(terminal.last_error, "initial rejection");
+});
+
+pgTest("same-voice retire fails before its remote side effect while publish completion is in flight", async () => {
+  const prepared = await readyPublication("Publish Retire Race");
+  const first = await ledger.beginPublication(prepared.voice.id, { expected_revision: prepared.draft.revision });
+  const firstVersionId = randomUUID();
+  await ledger.completePublication(first.publication.id, {
+    version: 1,
+    voice_version_id: firstVersionId,
+    publication_status: "active",
+  });
+  const nextDraft = await ledger.saveDraft(prepared.voice.id, {
+    baseline_id: prepared.baseline.id,
+    emotion_model_ids: [prepared.model.id],
+    expected_revision: null,
+  });
+
+  let releasePublish;
+  let remotePublished;
+  const publishReachedRemote = new Promise((resolve) => { remotePublished = resolve; });
+  const publishMayComplete = new Promise((resolve) => { releasePublish = resolve; });
+  const remote = {
+    publication_status: "active",
+    versions: [{ id: firstVersionId, version: 1, source: { publication_id: first.publication.id } }],
+    retireCalls: 0,
+  };
+  const voiceSvc = {
+    async publish(_voiceId, payload) {
+      await assertNoOpenTransaction();
+      const version = { id: randomUUID(), version: 2, source: payload.source };
+      remote.versions.unshift(version);
+      remote.publication_status = "active";
+      remotePublished();
+      await publishMayComplete;
+      return { voice_version_id: version.id, version: version.version, publication_status: "active" };
+    },
+    async retire() {
+      await assertNoOpenTransaction();
+      remote.retireCalls += 1;
+      remote.publication_status = "inactive";
+      return { publication_status: "inactive" };
+    },
+  };
+  const publishing = createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc })
+    .publish(prepared.voice.id, { expected_revision: nextDraft.revision });
+  await publishReachedRemote;
+  try {
+    await expectStatus(409, () => createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc }).retire(prepared.voice.id));
+    assert.equal(remote.retireCalls, 0, "contending retire must not reach the remote service");
+  } finally {
+    releasePublish();
+    await publishing;
+  }
+  assert.equal(remote.publication_status, "active");
+  assert.equal((await ledger.getVoice(prepared.voice.id)).publication_status, "active");
+
+  await createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc }).retire(prepared.voice.id);
+  assert.equal(remote.retireCalls, 1);
+  assert.equal(remote.publication_status, "inactive");
+  assert.equal((await ledger.getVoice(prepared.voice.id)).publication_status, "inactive");
+});
+
+pgTest("fresh instances block retire on crash-left pending, recover it, then retire coherently", async () => {
+  const prepared = await readyPublication("Crash Retry Retire");
+  const pending = await ledger.beginPublication(prepared.voice.id, { expected_revision: prepared.draft.revision });
+  const remoteVersion = { id: randomUUID(), version: 1, source: pending.payload.source };
+  const remote = { publication_status: "active", versions: [remoteVersion], publishCalls: 0, retireCalls: 0 };
+  const voiceSvc = {
+    async published() {
+      await assertNoOpenTransaction();
+      return remote;
+    },
+    async publish() {
+      await assertNoOpenTransaction();
+      remote.publishCalls += 1;
+      throw new Error("matching remote version should be recovered without republish");
+    },
+    async retire() {
+      await assertNoOpenTransaction();
+      remote.retireCalls += 1;
+      remote.publication_status = "inactive";
+      return { publication_status: "inactive" };
+    },
+  };
+
+  await expectStatus(409, () => createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc }).retire(prepared.voice.id));
+  assert.equal(remote.retireCalls, 0, "unresolved durable pending state must block remote retire");
+
+  const recovered = await createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc })
+    .retry(prepared.voice.id, pending.publication.id);
+  assert.equal(recovered.voice.publication_status, "active");
+  assert.equal(remote.publishCalls, 0);
+
+  await createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc }).retire(prepared.voice.id);
+  const finalLocal = await ledger.getVoice(prepared.voice.id);
+  assert.equal(remote.publication_status, "inactive");
+  assert.equal(finalLocal.publication_status, "inactive");
+  assert.equal(finalLocal.publications[0].status, "retired");
+});
+
+pgTest("retry reconciles a matching remotely inactive publication without reactivating it", async () => {
+  const prepared = await readyPublication("Inactive Recovery");
+  const pending = await ledger.beginPublication(prepared.voice.id, { expected_revision: prepared.draft.revision });
+  const version = { id: randomUUID(), version: 1, source: pending.payload.source };
+  let publishCalls = 0;
+  const recovered = await createVoicePublisher({
+    ledger: createPgVoiceLedger(env),
+    voiceSvc: {
+      published: async () => ({ publication_status: "inactive", versions: [version] }),
+      publish: async () => { publishCalls += 1; throw new Error("must not republish"); },
+    },
+  }).retry(prepared.voice.id, pending.publication.id);
+
+  assert.equal(publishCalls, 0);
+  assert.equal(recovered.voice.publication_status, "inactive");
+  const local = await ledger.getVoice(prepared.voice.id);
+  assert.equal(local.publication_status, "inactive");
+  assert.equal(local.publications[0].status, "retired");
+  assert.equal(local.draft, null);
+});
+
+pgTest("retry fails closed on an unknown remote publication status", async () => {
+  const prepared = await readyPublication("Unknown Recovery");
+  const pending = await ledger.beginPublication(prepared.voice.id, { expected_revision: prepared.draft.revision });
+  let publishCalls = 0;
+  await expectStatus(502, () => createVoicePublisher({
+    ledger: createPgVoiceLedger(env),
+    voiceSvc: {
+      published: async () => ({ publication_status: "paused", versions: [] }),
+      publish: async () => {
+        publishCalls += 1;
+        return { voice_version_id: randomUUID(), version: 1, publication_status: "active" };
+      },
+    },
+  }).retry(prepared.voice.id, pending.publication.id));
+
+  assert.equal(publishCalls, 0);
+  const local = await ledger.getVoice(prepared.voice.id);
+  assert.equal(local.publication_status, "created");
+  assert.equal(local.publications[0].status, "pending");
+  assert.equal(local.draft.revision, prepared.draft.revision);
+});
+
+pgTest("different voices can publish concurrently with a two-connection pool", async () => {
+  const one = await readyPublication("Concurrent Voice One");
+  const two = await readyPublication("Concurrent Voice Two");
+  let remoteCount = 0;
+  let releaseBoth;
+  const bothReachedRemote = new Promise((resolve) => { releaseBoth = resolve; });
+  const voiceSvc = {
+    async publish() {
+      await assertNoOpenTransaction();
+      remoteCount += 1;
+      if (remoteCount === 2) releaseBoth();
+      await bothReachedRemote;
+      return { voice_version_id: randomUUID(), version: 1, publication_status: "active" };
+    },
+  };
+  let timeout;
+  try {
+    await Promise.race([
+      Promise.all([
+        createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc })
+          .publish(one.voice.id, { expected_revision: one.draft.revision }),
+        createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc })
+          .publish(two.voice.id, { expected_revision: two.draft.revision }),
+      ]),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("pool starvation")), 2_000); }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+  assert.equal(remoteCount, 2);
+  assert.equal((await ledger.getVoice(one.voice.id)).publication_status, "active");
+  assert.equal((await ledger.getVoice(two.voice.id)).publication_status, "active");
+});
+
+pgTest("a failed remote send releases same-voice coordination for a fresh retry", async () => {
+  const prepared = await readyPublication("Release After Error");
+  const unavailable = Object.assign(new Error("temporarily unavailable"), { upstream_status: 503 });
+  await expectStatus(502, () => createVoicePublisher({
+    ledger: createPgVoiceLedger(env),
+    voiceSvc: {
+      async publish() {
+        await assertNoOpenTransaction();
+        throw unavailable;
+      },
+    },
+  }).publish(prepared.voice.id, { expected_revision: prepared.draft.revision }));
+  const pending = (await ledger.getVoice(prepared.voice.id)).publications[0];
+  assert.equal(pending.status, "pending");
+
+  const recovered = await createVoicePublisher({
+    ledger: createPgVoiceLedger(env),
+    voiceSvc: {
+      published: async () => { throw Object.assign(new Error("not found"), { upstream_status: 404 }); },
+      async publish() {
+        await assertNoOpenTransaction();
+        return { voice_version_id: randomUUID(), version: 1, publication_status: "active" };
+      },
+    },
+  }).retry(prepared.voice.id, pending.id);
+  assert.equal(recovered.voice.publication_status, "active");
+});
+
+pgTest("losing the advisory-lock session after remote success leaves pending for fresh recovery", async () => {
+  const prepared = await readyPublication("Lost Lock Recovery");
+  let remoteStarted;
+  let releaseRemote;
+  const reachedRemote = new Promise((resolve) => { remoteStarted = resolve; });
+  const mayReturn = new Promise((resolve) => { releaseRemote = resolve; });
+  const remote = { publication_status: "active", versions: [] };
+  const voiceSvc = {
+    async publish(_voiceId, payload) {
+      await assertNoOpenTransaction();
+      const version = { id: randomUUID(), version: 1, source: payload.source };
+      remote.versions.push(version);
+      remoteStarted();
+      await mayReturn;
+      return { voice_version_id: version.id, version: 1, publication_status: "active" };
+    },
+    published: async () => remote,
+  };
+  const publishing = createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc })
+    .publish(prepared.voice.id, { expected_revision: prepared.draft.revision });
+  await reachedRemote;
+  const { rows: locks } = await ownerClient.query(
+    `select l.pid
+       from pg_locks l
+       join pg_stat_activity a on a.pid=l.pid
+      where l.locktype='advisory' and l.granted and a.datname=current_database()
+        and l.pid<>pg_backend_pid()`,
+  );
+  assert.equal(locks.length, 1, "one publication advisory lock must be held during the remote call");
+  const { rows: [terminated] } = await ownerClient.query("select pg_terminate_backend($1) as terminated", [locks[0].pid]);
+  assert.equal(terminated.terminated, true);
+  releaseRemote();
+  await assert.rejects(publishing, /terminating connection|Connection terminated|not queryable/i);
+
+  const pending = (await ledger.getVoice(prepared.voice.id)).publications[0];
+  assert.equal(pending.status, "pending");
+  const recovered = await createVoicePublisher({ ledger: createPgVoiceLedger(env), voiceSvc })
+    .retry(prepared.voice.id, pending.id);
+  assert.equal(recovered.voice.publication_status, "active");
 });

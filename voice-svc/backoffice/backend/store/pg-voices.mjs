@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
-import { query, transaction } from "./pg-catalog.mjs";
+import { query, transaction, withSessionAdvisoryLock } from "./pg-catalog.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REVIEW_STATUSES = new Set(["pending", "approved", "rejected"]);
@@ -68,8 +68,9 @@ function buildPayload({ voice, baseline, emotions, publicationId, draft, publish
   };
 }
 
-export function createPgVoiceLedger(env = process.env) {
-  const q = (text, params = []) => query(text, params, env);
+export function createPgVoiceLedger(env = process.env, executor = null) {
+  const q = executor?.query ?? ((text, params = []) => query(text, params, env));
+  const transact = executor?.transaction ?? ((work) => transaction(work, env));
 
   async function lockVoice(tx, voiceId) {
     const { rows } = await tx("select * from voices where id=$1 for update", [voiceId]);
@@ -78,13 +79,24 @@ export function createPgVoiceLedger(env = process.env) {
   }
 
   return {
+    async withPublicationLock(rawVoiceId, work) {
+      const voiceId = uuid(rawVoiceId, "voice_id");
+      const result = await withSessionAdvisoryLock(
+        `voice-publication:${voiceId}`,
+        (scoped) => work(createPgVoiceLedger(env, scoped)),
+        env,
+      );
+      if (!result.locked) throw fail(409, "another publication operation is in progress for this voice");
+      return result.value;
+    },
+
     async createVoice({ name, baseline, provenance = null, created_by: createdBy = null } = {}) {
       const voiceName = requiredText(name, "name", 64);
       if (!baseline || typeof baseline !== "object") throw fail(400, "baseline is required");
       const referenceId = requiredText(baseline.provider_reference_id, "baseline.provider_reference_id", 128);
       const id = randomUUID();
       try {
-        return await transaction(async (tx) => {
+        return await transact(async (tx) => {
           const { rows: voices } = await tx(
             `insert into voices (id,name,publication_status,provenance,created_by) values ($1,$2,'created',$3,$4) returning *`,
             [id, voiceName, json(provenance), createdBy],
@@ -95,7 +107,7 @@ export function createPgVoiceLedger(env = process.env) {
             [id, baseline.provider ?? "fish", referenceId, baseline.title ?? null, json(baseline.provenance ?? {}) ?? "{}", createdBy],
           );
           return { voice: voices[0], baseline: baselines[0] };
-        }, env);
+        });
       } catch (error) {
         if (error?.code === "23505") throw fail(409, `voice name already exists: ${voiceName}`);
         throw error;
@@ -182,7 +194,7 @@ export function createPgVoiceLedger(env = process.env) {
     async addBaseline(rawVoiceId, { provider = "fish", provider_reference_id: providerReferenceId, title = null, provenance = null, registered_by: registeredBy = null } = {}) {
       const voiceId = uuid(rawVoiceId, "voice_id");
       const referenceId = requiredText(providerReferenceId, "provider_reference_id", 128);
-      return transaction(async (tx) => {
+      return transact(async (tx) => {
         await lockVoice(tx, voiceId);
         const { rows } = await tx(
           `insert into voice_baselines (voice_id,version,provider,provider_reference_id,title,provenance,registered_by)
@@ -190,7 +202,7 @@ export function createPgVoiceLedger(env = process.env) {
           [voiceId, provider, referenceId, title, json(provenance ?? {}), registeredBy],
         );
         return rows[0];
-      }, env);
+      });
     },
 
     async upsertEmotion(rawVoiceId, rawEmotion, body = {}) {
@@ -242,7 +254,7 @@ export function createPgVoiceLedger(env = process.env) {
           acceptance: normalizedJson(candidate.acceptance), provenance: normalizedJson(candidate.provenance ?? {}),
         };
       });
-      return transaction(async (tx) => {
+      return transact(async (tx) => {
         await lockVoice(tx, voiceId);
         const { rows: baseline } = await tx("select id from voice_baselines where id=$1 and voice_id=$2", [baselineId, voiceId]);
         if (!baseline.length) throw fail(400, "baseline_id does not belong to voice_id");
@@ -294,7 +306,7 @@ export function createPgVoiceLedger(env = process.env) {
           saved.push({ ...rows[0], emotion: candidate.emotion });
         }
         return saved;
-      }, env);
+      });
     },
 
     async reviewModel(rawModelId, { review_status: reviewStatus, reviewed_by: reviewedBy = null, rejection_reason: rejectionReason = null } = {}) {
@@ -332,7 +344,7 @@ export function createPgVoiceLedger(env = process.env) {
       const baselineId = uuid(rawBaselineId, "baseline_id");
       if (!Array.isArray(modelIds)) throw fail(400, "emotion_model_ids must be an array");
       const emotionModelIds = modelIds.map((id) => uuid(id, "emotion_model_ids"));
-      return transaction(async (tx) => {
+      return transact(async (tx) => {
         await lockVoice(tx, voiceId);
         const { rows: pending } = await tx("select id from voice_publications where voice_id=$1 and status='pending'", [voiceId]);
         if (pending.length) {
@@ -369,7 +381,7 @@ export function createPgVoiceLedger(env = process.env) {
           );
         }
         return { ...draft, emotion_model_ids: emotionModelIds };
-      }, env);
+      });
     },
 
     /**
@@ -378,7 +390,7 @@ export function createPgVoiceLedger(env = process.env) {
      */
     async beginPublication(rawVoiceId, { expected_revision: expectedRevision = null, published_by: publishedBy = null } = {}) {
       const voiceId = uuid(rawVoiceId, "voice_id");
-      return transaction(async (tx) => {
+      return transact(async (tx) => {
         const voice = await lockVoice(tx, voiceId);
         const { rows: drafts } = await tx("select * from voice_drafts where voice_id=$1 and status='open' for update", [voiceId]);
         const draft = drafts[0];
@@ -412,7 +424,7 @@ export function createPgVoiceLedger(env = process.env) {
           [publicationId, voiceId, draft.id, draft.baseline_id, json(payload), publishedBy],
         );
         return { publication: rows[0], payload };
-      }, env);
+      });
     },
 
     async getPublication(rawVoiceId, rawPublicationId) {
@@ -425,23 +437,33 @@ export function createPgVoiceLedger(env = process.env) {
 
     /** publish 3단계(성공) — 응답의 version 을 기록하고 voice 미러·draft 를 닫는다. */
     async completePublication(publicationId, response) {
-      return transaction(async (tx) => {
+      if (!new Set(["active", "inactive"]).has(response?.publication_status)) {
+        throw fail(502, "voice-svc returned an unknown publication status");
+      }
+      const remotelyInactive = response.publication_status === "inactive";
+      return transact(async (tx) => {
         const { rows } = await tx(
-          `update voice_publications set status='published', version=$2, voice_version_id=$3, response=$4,
-             published_at=now(), last_error=null
+          `update voice_publications set status=$5, version=$2, voice_version_id=$3, response=$4,
+             published_at=now(), retired_at=case when $5='retired' then now() else null end, last_error=null
             where id=$1 and status='pending' returning *`,
-          [publicationId, response.version, response.voice_version_id, json(response)],
+          [publicationId, response.version, response.voice_version_id, json(response), remotelyInactive ? "retired" : "published"],
         );
         const publication = rows[0];
         if (!publication) throw fail(409, "publication is not pending");
+        if (remotelyInactive) {
+          await tx(
+            "update voice_publications set status='retired', retired_at=coalesce(retired_at,now()) where voice_id=$1 and status='published'",
+            [publication.voice_id],
+          );
+        }
         const { rows: voices } = await tx(
-          `update voices set published_version=$2, published_voice_version_id=$3, publication_status='active',
+          `update voices set published_version=$2, published_voice_version_id=$3, publication_status=$4,
              published_at=now(), updated_at=now() where id=$1 returning *`,
-          [publication.voice_id, response.version, response.voice_version_id],
+          [publication.voice_id, response.version, response.voice_version_id, remotelyInactive ? "inactive" : "active"],
         );
         if (publication.draft_id) await tx("update voice_drafts set status='published', updated_at=now() where id=$1 and status='open'", [publication.draft_id]);
         return { publication, voice: voices[0] };
-      }, env);
+      });
     },
 
     /** 4xx — 이 발행본은 끝. draft 는 열린 채로 남아 고쳐서 다시 publish 한다(새 publication_id). */
@@ -466,15 +488,33 @@ export function createPgVoiceLedger(env = process.env) {
       return rows[0];
     },
 
+    async prepareRetirement(rawVoiceId) {
+      const voiceId = uuid(rawVoiceId, "voice_id");
+      return transact(async (tx) => {
+        const voice = await lockVoice(tx, voiceId);
+        const { rows: pending } = await tx(
+          "select id from voice_publications where voice_id=$1 and status='pending'",
+          [voiceId],
+        );
+        if (pending.length) {
+          throw fail(409, "pending publication must be retried before retirement", { publication_id: pending[0].id });
+        }
+        if (!voice.published_version) throw fail(409, "voice has never been published");
+        return voice;
+      });
+    },
+
     async markRetired(rawVoiceId) {
       const voiceId = uuid(rawVoiceId, "voice_id");
-      return transaction(async (tx) => {
+      return transact(async (tx) => {
         const voice = await lockVoice(tx, voiceId);
         if (!voice.published_version) throw fail(409, "voice has never been published");
+        const { rows: pending } = await tx("select id from voice_publications where voice_id=$1 and status='pending'", [voiceId]);
+        if (pending.length) throw fail(409, "pending publication must be retried before retirement", { publication_id: pending[0].id });
         await tx("update voice_publications set status='retired', retired_at=now() where voice_id=$1 and status='published'", [voiceId]);
         const { rows } = await tx("update voices set publication_status='inactive', updated_at=now() where id=$1 returning *", [voiceId]);
         return rows[0];
-      }, env);
+      });
     },
 
     /** 최근 발행본(서비스 중인 것)의 payload. retire 됐거나 발행 전이면 null. */

@@ -52,6 +52,70 @@ export async function transaction(work, env = process.env) {
   }
 }
 
+/**
+ * 세션 advisory lock 하나를 잡고 같은 client에서 짧은 트랜잭션들을 실행한다.
+ * lock 대기 대신 즉시 false를 돌려 호출자가 409로 닫게 한다. 세션 잠금 해제가
+ * 확인되지 않으면 잠긴 client를 풀에 되돌리지 않고 폐기한다.
+ */
+export async function withSessionAdvisoryLock(lockKey, work, env = process.env) {
+  const db = await pool(env);
+  const client = await db.connect();
+  let locked = false;
+  let discard = false;
+  let rejectSessionLoss;
+  const sessionLost = new Promise((_, reject) => { rejectSessionLoss = reject; });
+  sessionLost.catch(() => {});
+  const onClientError = (error) => {
+    discard = true;
+    rejectSessionLoss(error);
+  };
+  client.on("error", onClientError);
+  const scopedQuery = (text, params = []) => client.query(text, params);
+  const scopedTransaction = async (transactionWork) => {
+    try {
+      await client.query("begin");
+      const result = await transactionWork(scopedQuery);
+      await client.query("commit");
+      return result;
+    } catch (error) {
+      try {
+        await client.query("rollback");
+      } catch {
+        discard = true;
+      }
+      throw error;
+    }
+  };
+
+  try {
+    const { rows: [row] } = await client.query(
+      "select pg_try_advisory_lock(hashtextextended($1, 0)) as locked",
+      [lockKey],
+    );
+    if (!row?.locked) return { locked: false };
+    locked = true;
+    const value = await Promise.race([
+      Promise.resolve().then(() => work({ query: scopedQuery, transaction: scopedTransaction })),
+      sessionLost,
+    ]);
+    return { locked: true, value };
+  } finally {
+    if (locked) {
+      try {
+        const { rows: [row] } = await client.query(
+          "select pg_advisory_unlock(hashtextextended($1, 0)) as unlocked",
+          [lockKey],
+        );
+        if (!row?.unlocked) discard = true;
+      } catch {
+        discard = true;
+      }
+    }
+    client.removeListener("error", onClientError);
+    client.release(discard);
+  }
+}
+
 /** 테스트·도구와 정상 종료에서 공유하는 풀 정리. */
 export async function closePool() {
   if (!poolPromise) return;

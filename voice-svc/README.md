@@ -50,7 +50,7 @@ pnpm.cmd fish-voice-router    # A/B 배치 실행 (voice-lab/tools/run-ab-batch.
 
 ## 환경 변수
 
-`.env.example`을 복사해 채운다. 키가 필요한 것은 Voice Lab 쪽뿐이다.
+`.env.example`을 복사해 채운다. 외부 키는 Voice Lab과 백오피스 후보 청취 경로에 필요하며, 정확한 범위는 아래 표를 따른다.
 
 | 변수 | 누가 쓰나 | 없으면 |
 |---|---|---|

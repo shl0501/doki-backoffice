@@ -29,8 +29,9 @@ test("Voice 원장이 제작·검수·draft·발행 이력의 읽기와 쓰기�
   const surface = Object.keys(ledger).filter((key) => typeof ledger[key] === "function").sort();
   assert.deepEqual(surface, [
     "addBaseline", "auditionTarget", "beginPublication", "completePublication", "createVoice", "failPublication",
-    "getBaseline", "getPublication", "getVoice", "listVoices", "markRetired", "publishedSnapshot",
+    "getBaseline", "getPublication", "getVoice", "listVoices", "markRetired", "prepareRetirement", "publishedSnapshot",
     "registerCandidates", "retryablePublication", "reviewModel", "saveDraft", "updateModel", "upsertEmotion",
+    "withPublicationLock",
   ]);
 });
 

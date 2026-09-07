@@ -212,3 +212,94 @@ test("an open draft baseline wins over the previous or first baseline", async ()
     await rendered.close();
   }
 });
+
+test("unsaved model or baseline selection requires Save before Publish and saved revision is published", async () => {
+  const b1 = { id: "baseline-1", version: 1, provider_reference_id: "one" };
+  const b2 = { id: "baseline-2", version: 2, provider_reference_id: "two" };
+  const m1 = {
+    id: "model-1", baseline_id: b1.id, voice_emotion_id: "emotion-1", emotion: "happy",
+    version: 1, candidate_index: 0, review_status: "approved", active: true, retired_at: null,
+    provider_reference_id: "candidate-one",
+  };
+  const m2 = {
+    id: "model-2", baseline_id: b1.id, voice_emotion_id: "emotion-2", emotion: "calm",
+    version: 1, candidate_index: 0, review_status: "approved", active: true, retired_at: null,
+    provider_reference_id: "candidate-two",
+  };
+  const m3 = {
+    id: "model-3", baseline_id: b2.id, voice_emotion_id: "emotion-1", emotion: "happy",
+    version: 2, candidate_index: 0, review_status: "approved", active: true, retired_at: null,
+    provider_reference_id: "candidate-three",
+  };
+  let detail = voiceDetail({
+    baselines: [b1, b2],
+    models: [m1, m2, m3],
+    draft: {
+      id: "draft-1", baseline_id: b1.id, revision: 4,
+      emotions: [{ emotion_model_id: m1.id }, { emotion_model_id: m2.id }],
+    },
+  });
+  const calls = [];
+  const rendered = await renderWithFetch(async (input, init = {}) => {
+    const url = new URL(input);
+    const method = init.method ?? "GET";
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ path: url.pathname, method, body });
+    if (url.pathname === "/api/v1/voices") return jsonResponse({ voices: [{ id: detail.id, name: detail.name }] });
+    if (url.pathname === `/api/v1/voices/${detail.id}` && method === "GET") return jsonResponse(detail);
+    if (url.pathname === `/api/v1/voices/${detail.id}/draft` && method === "PUT") {
+      detail = voiceDetail({
+        baselines: [b1, b2],
+        models: [m1, m2, m3],
+        draft: { id: "draft-1", baseline_id: body.baseline_id, revision: 5, emotions: body.emotion_model_ids.map((id) => ({ emotion_model_id: id })) },
+      });
+      return jsonResponse(detail.draft);
+    }
+    if (url.pathname === `/api/v1/voices/${detail.id}/publish` && method === "POST") {
+      return jsonResponse({ publication: { version: 1 }, voice: detail });
+    }
+    throw new Error(`unexpected request: ${method} ${url.pathname}`);
+  });
+
+  try {
+    const { document } = rendered.dom.window;
+    const row = await waitFor(() => document.querySelector("tr.row-link"), "voice list row did not render");
+    await act(async () => row.dispatchEvent(new rendered.dom.window.MouseEvent("click", { bubbles: true })));
+    await waitFor(() => document.body.textContent.includes("candidate-two"), "draft candidates did not render");
+    const publish = buttonByText(document, "Publish");
+    assert.equal(publish.disabled, false);
+
+    const modelOne = [...document.querySelectorAll('input[type="checkbox"]')]
+      .find((input) => input.closest("tr")?.textContent.includes("candidate-one"));
+    await act(async () => modelOne.dispatchEvent(new rendered.dom.window.MouseEvent("click", { bubbles: true })));
+    assert.equal(publish.disabled, true, "changed model set must disable Publish");
+    assert.match(document.body.textContent, /초안 저장.*Publish|Publish.*초안 저장/);
+    await act(async () => publish.click());
+    assert.equal(calls.some((call) => call.path.endsWith("/publish")), false);
+
+    await act(async () => modelOne.dispatchEvent(new rendered.dom.window.MouseEvent("click", { bubbles: true })));
+    assert.equal(publish.disabled, false, "reverting to the persisted model set in a different order must restore Publish");
+
+    const select = document.querySelector("select");
+    select.value = b2.id;
+    await act(async () => select.dispatchEvent(new rendered.dom.window.Event("change", { bubbles: true })));
+    const modelThree = [...document.querySelectorAll('input[type="checkbox"]')]
+      .find((input) => input.closest("tr")?.textContent.includes("candidate-three"));
+    await act(async () => modelThree.dispatchEvent(new rendered.dom.window.MouseEvent("click", { bubbles: true })));
+    assert.equal(publish.disabled, true, "changed baseline and selection must disable Publish");
+    await act(async () => publish.click());
+    assert.equal(calls.some((call) => call.path.endsWith("/publish")), false);
+
+    await act(async () => buttonByText(document, "초안 저장").dispatchEvent(new rendered.dom.window.MouseEvent("click", { bubbles: true })));
+    await waitFor(() => buttonByText(document, "Publish")?.disabled === false, "saved selection did not become publishable");
+    const save = calls.find((call) => call.method === "PUT" && call.path.endsWith("/draft"));
+    assert.deepEqual(save.body, { baseline_id: b2.id, emotion_model_ids: [m3.id], expected_revision: 4 });
+
+    await act(async () => buttonByText(document, "Publish").dispatchEvent(new rendered.dom.window.MouseEvent("click", { bubbles: true })));
+    await waitFor(() => calls.some((call) => call.path.endsWith("/publish")), "publish request was not sent after save");
+    const publishCall = calls.find((call) => call.path.endsWith("/publish"));
+    assert.deepEqual(publishCall.body, { expected_revision: 5 });
+  } finally {
+    await rendered.close();
+  }
+});

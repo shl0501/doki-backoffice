@@ -9,6 +9,11 @@ const publicationStatusLabel = { pending: "전송 대기", published: "발행됨
 const fmtDate = (value) => (value ? String(value).replace("T", " ").slice(0, 19) : "—");
 const csv = (list) => (list ?? []).join(", ");
 const parseCsv = (text) => String(text ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+function sameSet(left, right) {
+  const leftSet = new Set(left);
+  const rightSet = new Set(right);
+  return leftSet.size === rightSet.size && [...leftSet].every((value) => rightSet.has(value));
+}
 
 function baselineAfterReload(next, current) {
   if (next.draft?.baseline_id) return next.draft.baseline_id;
@@ -91,6 +96,9 @@ function VoiceDetail({ voiceId, onBack }) {
   const draft = voice?.draft ?? null;
   const pending = useMemo(() => (voice?.publications ?? []).find((entry) => entry.status === "pending") ?? null, [voice]);
   const models = useMemo(() => (voice?.emotion_models ?? []).filter((model) => model.baseline_id === baselineId), [voice, baselineId]);
+  const persistedModels = draft?.emotions?.map((entry) => entry.emotion_model_id) ?? [];
+  const selectionDirty = Boolean(draft)
+    && (baselineId !== draft.baseline_id || !sameSet(selectedModels, persistedModels));
 
   async function act(work, message) {
     try { await work(); setNote(message); setError(null); await reload(); }
@@ -228,10 +236,14 @@ function VoiceDetail({ voiceId, onBack }) {
           () => runCatalog.saveVoiceDraft(voiceId, { baselineId, emotionModelIds: selectedModels, expectedRevision: draft?.revision ?? null }),
           "초안을 저장했습니다.",
         )}>초안 저장</button>
-        <button className="primary-button small" disabled={!draft || !selectedModels.length || Boolean(pending)} onClick={() => act(
+        <button className="primary-button small" disabled={!draft || !selectedModels.length || Boolean(pending) || selectionDirty} onClick={() => act(
           () => runCatalog.publishVoice(voiceId, draft.revision), "새 Voice 버전을 발행했습니다.",
         )}>Publish</button>
-        <span className="assist">Publish 는 발행본을 제품 API 로 넘깁니다. 버전 번호는 제품 API 가 매기고 발행본은 불변입니다.</span>
+        <span className={selectionDirty ? "error-note" : "assist"}>
+          {selectionDirty
+            ? "현재 선택이 저장된 초안과 다릅니다. 먼저 초안 저장 후 Publish 하세요."
+            : "Publish 는 발행본을 제품 API 로 넘깁니다. 버전 번호는 제품 API 가 매기고 발행본은 불변입니다."}
+        </span>
       </div>
 
       <section className="model-history">
