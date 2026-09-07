@@ -17,7 +17,12 @@ from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.config import Settings
-from app.db.schema import content_release_head, content_releases
+from app.db.schema import (
+    content_release_head,
+    content_releases,
+    generation_profile_versions,
+    release_chapters,
+)
 from app.main import create_app
 from app.services.reviews import canonical_content_digest
 from tests.pg_safety import require_destructive_test_database
@@ -206,11 +211,30 @@ def _bundle_documents(character_uid: str, chapter_uids: list[str]) -> list[dict[
         prefix, separator, suffix = key.partition(":")
         if prefix in replacements:
             key = replacements[prefix] + (f":{suffix}" if separator else "")
+        body = _replace_uids(copy.deepcopy(item.body), replacements)
+        if item.key.document_type == "SPLIT_PROMPT_BUNDLE":
+            body["compilerOptions"]["writerRegister"] = "v3"
+        elif item.key.document_type == "GENERATION_PROFILE":
+            body["promptRoles"]["compilerOptions"]["writerRegister"] = "v3"
+            frame = body["promptFrame"]
+            frame["schemaVersion"] = "prompt-frame-v2"
+            frame["writer"].update(
+                {
+                    "openingTurnBlock": "{character_name}의 첫 말을 쓴다",
+                    "currentHistoryStatusBlocks": {
+                        "EMPTY": "현재 이력이 없다",
+                        "PRESENT": "현재 이력을 따른다",
+                    },
+                    "currentResponsePriority": (
+                        "{character_name}의 {character_voice}를 현재 응답에 우선한다"
+                    ),
+                }
+            )
         documents.append(
             {
                 "documentType": item.key.document_type,
                 "documentKey": key,
-                "body": _replace_uids(copy.deepcopy(item.body), replacements),
+                "body": body,
             }
         )
     return documents
@@ -784,6 +808,44 @@ async def test_nine_stage_real_service_acceptance(tmp_path: Path) -> None:
                     initial = await stage_initial_release(client, fixture)
                     initial_promotion = initial.promotion
                     initial_release = initial.release_id
+
+                    async with owner_engine.connect() as connection:
+                        persisted_profiles = (
+                            (
+                                await connection.execute(
+                                    sa.select(generation_profile_versions.c.payload)
+                                    .select_from(
+                                        release_chapters.join(
+                                            generation_profile_versions,
+                                            generation_profile_versions.c.id
+                                            == release_chapters.c.generation_profile_version_id,
+                                        )
+                                    )
+                                    .where(
+                                        release_chapters.c.release_id == initial_release,
+                                        release_chapters.c.character_uid
+                                        == uuid.UUID(fixture.character_uid),
+                                    )
+                                )
+                            )
+                            .scalars()
+                            .all()
+                        )
+                    assert persisted_profiles
+                    assert all(
+                        payload["promptRoles"]["compilerOptions"]["writerRegister"] == "v3"
+                        for payload in persisted_profiles
+                    )
+                    assert all(
+                        payload["promptFrame"]["writer"]["currentHistoryStatusBlocks"]
+                        == {"EMPTY": "현재 이력이 없다", "PRESENT": "현재 이력을 따른다"}
+                        for payload in persisted_profiles
+                    )
+                    assert all(
+                        payload["promptFrame"]["writer"]["currentResponsePriority"]
+                        == "{character_name}의 {character_voice}를 현재 응답에 우선한다"
+                        for payload in persisted_profiles
+                    )
 
                     initial_sync = _expect(
                         await client.post(

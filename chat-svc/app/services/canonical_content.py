@@ -664,7 +664,9 @@ def validate_split_bundle(
             _fail(document, f"dialogue.{name}")
     compiler = _object(body["compilerOptions"], document, "compilerOptions")
     _exact(compiler, {"writerRegister", "assessorVocabulary"}, document, "compilerOptions")
-    if compiler["writerRegister"] not in {"v1", "v2"} or compiler["assessorVocabulary"] not in {
+    if compiler["writerRegister"] not in {"v1", "v2", "v3"} or compiler[
+        "assessorVocabulary"
+    ] not in {
         "v2",
         "v3",
     }:
@@ -827,7 +829,15 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
     }
     if schema == "prompt-frame-v2":
         writer_fields.add("openingTurnBlock")
-    _exact(writer, writer_fields, document, "promptFrame.writer")
+        _fields(
+            writer,
+            writer_fields,
+            {"currentHistoryStatusBlocks", "currentResponsePriority", "speechEdit"},
+            document,
+            "promptFrame.writer",
+        )
+    else:
+        _exact(writer, writer_fields, document, "promptFrame.writer")
     acceptance = _object(writer["acceptance"], document, "promptFrame.writer.acceptance")
     _exact(acceptance, {"author", "service", "output"}, document, "promptFrame.writer.acceptance")
     for name in acceptance:
@@ -844,6 +854,36 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
         templates["openingTurnBlock"] = ({"character_name"}, {"character_name"})
     for name, (required, allowed) in templates.items():
         _template(writer[name], required, allowed, document, f"promptFrame.writer.{name}")
+    if "currentHistoryStatusBlocks" in writer:
+        history = _object(
+            writer["currentHistoryStatusBlocks"],
+            document,
+            "promptFrame.writer.currentHistoryStatusBlocks",
+        )
+        _exact(
+            history,
+            {"EMPTY", "PRESENT"},
+            document,
+            "promptFrame.writer.currentHistoryStatusBlocks",
+        )
+        for status in ("EMPTY", "PRESENT"):
+            _template(
+                history[status],
+                set(),
+                set(),
+                document,
+                f"promptFrame.writer.currentHistoryStatusBlocks.{status}",
+            )
+    if "currentResponsePriority" in writer:
+        _template(
+            writer["currentResponsePriority"],
+            set(),
+            {"character_name", "character_voice"},
+            document,
+            "promptFrame.writer.currentResponsePriority",
+        )
+    if "speechEdit" in writer:
+        _validate_speech_edit_policy(writer["speechEdit"])
     context = _object(body["context"], document, "promptFrame.context")
     _fields(context, {"pastToCurrentRules"}, {"characterContext"}, document, "promptFrame.context")
     _template(
@@ -943,6 +983,41 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
             f"promptFrame.userFinalMessage.actionInstructions.{name}",
         )
     return revision
+
+
+def _validate_speech_edit_policy(value: object) -> None:
+    document = "GENERATION_PROFILE"
+    field = "promptFrame.writer.speechEdit"
+    policy = _object(value, document, field)
+    _exact(
+        policy,
+        {
+            "instruction",
+            "targetSentenceCount",
+            "targetCharacters",
+            "maxSentenceCount",
+            "maxCharacters",
+        },
+        document,
+        field,
+    )
+    _text(policy["instruction"], document, f"{field}.instruction")
+    for name in (
+        "targetSentenceCount",
+        "targetCharacters",
+        "maxSentenceCount",
+        "maxCharacters",
+    ):
+        if type(policy[name]) is not int or policy[name] <= 0:
+            _fail(document, f"{field}.{name}")
+    if policy["targetSentenceCount"] > policy["maxSentenceCount"]:
+        _fail(document, f"{field}.targetSentenceCount")
+    if policy["targetCharacters"] > policy["maxCharacters"]:
+        _fail(document, f"{field}.targetCharacters")
+    if policy["maxSentenceCount"] > 4:
+        _fail(document, f"{field}.maxSentenceCount")
+    if policy["maxCharacters"] > 400:
+        _fail(document, f"{field}.maxCharacters")
 
 
 def _validate_character_context(value: object) -> None:

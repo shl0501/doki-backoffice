@@ -315,6 +315,69 @@ def test_canonical_git_compiler_maps_exact_source_files_to_authoring_documents(
     assert compiled.manifest_hash == FIXTURE_MANIFEST
 
 
+def test_canonical_git_compiler_imports_current_writer_contract_and_historical_speech_edit(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    frame_path = data_dir / "prompt_frames" / "frame-r1.json"
+    frame = json.loads(frame_path.read_text(encoding="utf-8"))
+    frame["schemaVersion"] = "prompt-frame-v2"
+    frame["writer"].update(
+        {
+            "openingTurnBlock": "{character_name}의 첫 말을 쓴다",
+            "currentHistoryStatusBlocks": {
+                "EMPTY": "현재 이력이 없다",
+                "PRESENT": "현재 이력을 따른다",
+            },
+            "currentResponsePriority": "{character_name}의 {character_voice}를 우선한다",
+        }
+    )
+    _write_json(frame_path, frame)
+    historical_frame = copy.deepcopy(frame)
+    historical_frame["promptFrameRevision"] = "split-frame-r5-v25"
+    historical_frame["writer"].pop("currentHistoryStatusBlocks")
+    historical_frame["writer"].pop("currentResponsePriority")
+    historical_frame["writer"]["speechEdit"] = {
+        "instruction": "{draft}의 의미를 유지하며 짧은 문장을 고른다",
+        "targetSentenceCount": 2,
+        "targetCharacters": 120,
+        "maxSentenceCount": 4,
+        "maxCharacters": 400,
+    }
+    _write_json(
+        data_dir / "prompt_frames" / "split-frame-r5-v25.json",
+        historical_frame,
+    )
+    for bundle_path in sorted((data_dir / "split_prompt_bundles").glob("*.json")):
+        bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+        bundle["compilerOptions"]["writerRegister"] = "v3"
+        _write_json(bundle_path, bundle)
+
+    compiled = CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+    profiles = [
+        item.body
+        for item in compiled.documents
+        if item.key.document_type == "GENERATION_PROFILE"
+    ]
+    assert profiles
+    assert all(
+        profile["promptRoles"]["compilerOptions"]["writerRegister"] == "v3"
+        for profile in profiles
+    )
+    assert all(
+        profile["promptFrame"]["writer"]["currentHistoryStatusBlocks"]
+        == {"EMPTY": "현재 이력이 없다", "PRESENT": "현재 이력을 따른다"}
+        for profile in profiles
+    )
+    assert all(
+        profile["promptFrame"]["writer"]["currentResponsePriority"]
+        == "{character_name}의 {character_voice}를 우선한다"
+        for profile in profiles
+    )
+
+
 @pytest.mark.parametrize(
     "slots_and_targets",
     [
