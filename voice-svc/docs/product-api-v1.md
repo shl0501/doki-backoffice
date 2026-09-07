@@ -384,6 +384,12 @@ X-TTS-Model-Version-Id: 9f3c…                  // 그 제작 버전의 uuid �
 
 ## 4. 성우 원장
 
+> **2026-09 이관.** 제품 API 에는 이제 **publish 로 받은 발행본만** 있다. 성우 UUID 발급·baseline·후보·검수·draft 는
+> 백오피스 API(8788)의 Voice 제작 원장([`backoffice/backend/docs/contract/v1.md`](../backoffice/backend/docs/contract/v1.md)
+> §Voice 제작 원장)이고, 제품 API 의 backoffice 면(publish·retire·조회)은 [backoffice-api-v1.md](backoffice-api-v1.md)다.
+> 아래 `/voice-actors` 서술은 2026-09-02 이전 스냅샷이다 — 현행 경로는 `GET /voices`·`POST /voices/validate` 이고
+> 생명주기 이벤트(`voice_actor.*`·`voice.*`)는 없다.
+
 이 노드는 성우 원장을 소유하고 TTS를 제공한다. 사용자×캐릭터×성우 매핑의 정본은
 외부 노드에 있다. 외부 노드가 이 원장의 `id`(uuid)를 보관하고, 합성·분류 요청에는
 해석을 끝낸 `set`(성우 이름)을 실어 보낸다. 이 노드는 성우 선택을 대신 판단하지 않는다.
@@ -469,9 +475,10 @@ X-TTS-Model-Version-Id: 9f3c…                  // 그 제작 버전의 uuid �
 
 ## 5. 성우 제작 상태와 이력
 
-이 면 전부가 backoffice 면(`/api/v1/backoffice/…`)으로 갔다 — 정본은
-[backoffice-api-v1.md](./backoffice-api-v1.md)다. 성우 생성·상세·삭제, 제작 이력,
-현역 지정, 단계·가용성, 삭제 셋이 그 문서에 있다. 구 무접두 경로는 별칭 없이 `404`다.
+제품 API 에는 없다. 성우 생성·baseline·감정 정의·후보 검수·draft·후보 청취는 **백오피스 API(8788)**
+([`backoffice/backend/docs/contract/v1.md`](../backoffice/backend/docs/contract/v1.md) §Voice 제작 원장)이고,
+제품 API 의 backoffice 면에는 `PUT /voices/:id/publish`·`POST /voices/:id/retire`·조회만 남았다
+([backoffice-api-v1.md](./backoffice-api-v1.md)). 구 무접두 경로와 옛 제작 경로는 별칭 없이 `404`다.
 
 ## 6. WebSocket /api/v1/tts/studio (스튜디오)
 

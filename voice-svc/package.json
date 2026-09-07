@@ -9,6 +9,7 @@
     "dev": "pnpm --dir backoffice dev",
     "serve": "pnpm --dir backoffice serve",
     "db:apply": "pnpm --dir backoffice db:apply",
+    "db:seed-voices": "pnpm --dir backoffice db:seed-voices",
     "storage:migrate": "pnpm --dir backoffice storage:migrate",
     "voice-lab": "node voice-lab/run-pipeline.mjs",
     "voice-lab:runner": "node voice-lab/runner/serve-runner.mjs",

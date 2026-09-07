@@ -24,8 +24,8 @@ backoffice 면(`/api/v1/backoffice/…`, `docs/backoffice-api-v1.md`)이다. 구
 `RUN_VIEWS` 배열로 묶여 탭 하나를 공유한다 — 블라인드와 채점은 목록에서 들어가는 자리라
 독립 탭이 아니다.
 
-**탭 넷 중 하나(생성 잡)만 백오피스 API(8788) 전용이다.** Runs·Blind·Scores도 백오피스 API(8788)만 있으면 되고,
-제작실(Studio)과 성우 관리(VoiceActors)는 제품 API(8787)가 있어야 뜬다.
+**탭 넷 중 셋(Voice 관리·런 기록·생성 잡)은 백오피스 API(8788)만 있으면 뜬다.** 제작실(Studio)만
+제품 API(8787)가 있어야 한다. Voice 관리가 8788 로 간 것은 제작 원장이 그쪽으로 옮겨 갔기 때문이다(§5).
 
 ### API 클라이언트가 둘인 이유
 
@@ -154,30 +154,37 @@ React 렌더 안에서 정하면 밝은 화면이 한 프레임 번쩍인 뒤 �
 첫 소리까지의 기준점은 **[만들기]를 누른 시각**이다(`playStartRef`). 소켓 연결 시각으로 재면
 분류 대기 시간이 함께 들어가 값의 뜻이 달라진다.
 
-## 5. VoiceActors · VoiceModelHistory — 규칙은 서버가 갖는다
+## 5. Voices — 초안·발행·청취, 규칙은 서버가 갖는다
 
-`backoffice/frontend/src/views/VoiceActors.jsx`는 갈 수 있는 단계를 서버의 `allowed_stages`로 받고, 막히는 요청
-(현역 삭제·건너뛰는 전이)은 **서버가 돌려준 문장을 그대로 띄운다.** 화면이 규칙을 복사하면
-한쪽만 고쳐졌을 때 "버튼은 있는데 눌리지 않는" 상태가 된다. `STAGE_LABEL`·`STATUS_LABEL`에
-있는 것은 값의 **화면 표기**뿐이고, 모르는 값이 오면 값 그대로 보여준다.
+`backoffice/frontend/src/views/Voices.jsx` 는 백오피스 API(8788)의 Voice 제작 원장만 부른다
+(`runCatalog.js` 의 "Voice 제작 원장" 절). 제품 API(8787)는 Studio 가 발행된 성우를 진열할 때만 본다.
+막히는 요청(미승인 후보 발행·baseline 혼용·revision 충돌)은 **서버가 돌려준 문장을 그대로 띄운다.**
+화면이 규칙을 복사하면 한쪽만 고쳐졌을 때 "버튼은 있는데 눌리지 않는" 상태가 된다.
+`publicationLabel`·`publicationStatusLabel` 에 있는 것은 값의 **화면 표기**뿐이고, 모르는 값은 값 그대로 보여준다.
 
-`backoffice/frontend/src/views/VoiceModelHistory.jsx`는 **반려된 버전까지 보여준다.** "왜 내려갔나"가 검수의 핵심이라
-요약만으로는 판단할 수 없다. 이력은 `GET /api/v1/backoffice/voice-actors/:id/model-versions`로 읽고,
-삭제 셋은 `DELETE /api/v1/backoffice/voice-model-versions/:id`(·`/remote`·`/audio`)로 건다.
+화면의 순서가 곧 제작 순서다.
 
-### 삭제 셋을 한 버튼으로 묶지 않는 이유
+1. **성우 등록** — 이름과 baseline reference. UUID 는 8788 이 채번한다. 제품 API 에는 아직 없다.
+2. **Baseline 이력** — 버전 추가, 듣기. 초안은 baseline 하나에 묶이므로 바꾸면 선택이 비워진다.
+3. **감정 정의** — 러너가 후보를 등록하면 감정 이름만으로 생기고, 분류 근거(설명·라벨·적합·부적합·cue)는
+   여기서 채운다. 비어 있으면 Publish 가 제품 API 에서 400 으로 거절된다 — 발행 뒤 분류가 터지는 것보다 낫다.
+4. **후보 검수** — 승인/반려(사유 필수)/활성 토글/듣기. 체크박스는 approved 이고 active 인 후보만 열린다.
+5. **초안 저장 → Publish** — 초안은 `expected_revision` 으로 낙관 잠금. Publish 는 2단계 발행이라
+   제품 API 가 답하지 않으면 502 와 함께 `pending` 이 남고, 상단의 재시도가 같은 payload 를 다시 보낸다.
+   pending 이 있는 동안은 초안 저장·Publish 가 잠긴다.
+6. **발행 이력** — 상태·버전·시도·오류. 서비스 중지(retire)는 헤더에 있고, 되돌리려면 Publish 를 한 번 더 한다.
 
-`TARGETS` 셋은 대상도 되돌릴 수 있는 정도도 다르다.
+### 듣기는 과금이다
 
-| 대상 | 무엇을 지우나 | 되돌릴 수 있나 |
-|---|---|---|
-| 기록 | 이 저장소의 모델 행 + 검증 결과 | 재생성 가능 |
-| Fish 모델 | Fish 계정의 원격 모델 (`/remote`, 외부 1회 호출) | **불가 — 같은 목소리는 다시 못 만든다** |
-| 음원 | 오디오 자산 (요청만 남고 voice-lab이 나중에 집행) | 지연 집행 |
+"Baseline 듣기"·"듣기" 는 8788 의 `POST /voices/:id/audition` 이고 Fish 1회다. 발행 전 후보는 8788 의
+원장에만 있어 제품 API 가 대신 들려줄 수 없다. 응답은 MP3 blob 이고 저장하지 않는다. 8788 에 Fish 키가
+없으면 503 이 그대로 뜬다.
 
-한 버튼으로 묶으면 "기록만 지우려다 목소리를 잃는" 사고가 가능해진다. 셋을 독립 버튼으로 두고
-확인 줄에서 각각 무엇이 사라지는지 풀어 말한다. 되돌릴 수 없는 자리는 `.danger-zone`으로
-화면에서도 따로 선다 — 실수로 스치듯 누르지 않게 한다.
+### 삭제가 없는 이유
+
+옛 화면의 삭제 셋(기록·Fish 원격 모델·음원)은 제품 API 의 옛 원장에 붙어 있었고 원장이 옮겨 오면서
+같이 사라졌다. 후보는 지우지 않고 `active` 를 끄거나 반려한다 — 되돌릴 수 있다. Fish 계정의 원격 모델
+정리는 `voice-lab/tools/prune-registry.mjs` 의 후보 목록을 보고 사람이 따로 한다.
 
 ## 6. Scores — 게이트 두 개를 나란히
 
@@ -265,6 +272,6 @@ calibration·design 상태에 기록하고, 화면은 채점 차트의 기준선
   주장이 아니라 검사다 — `backoffice/backend/tests/api-boundary.test.mjs`가 import 그래프를
   정적으로 훑는다.
 - 화면은 서버 규칙을 복사하지 않는다. 어휘(감정·cue 허용값)는 `GET /voices`·`GET /tones` 응답에서
-  받고, 전이 규칙은 `allowed_stages`로 받는다.
+  받고, 발행 가능 여부는 서버의 400/409 문장으로 받는다.
 - 판정(`primary_emotion`·`intensity`·`reason`)은 생성 요청에 실어 보내지 않는다 — 서버 보관본이
   진실이다.

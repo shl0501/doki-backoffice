@@ -51,6 +51,26 @@ export function createClient({ base }) {
     return body;
   }
 
+  /** 몸통을 싣고 바이너리(오디오)를 받는 요청. 실패는 `{ error }` JSON 이거나 본문 없는 상태코드다. */
+  async function fetchBlob(path, payload) {
+    let response;
+    try {
+      response = await fetch(apiUrl(path), {
+        method: "POST",
+        headers: { "content-type": "application/json", ...authHeaders() },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      throw new Error("서버에 연결하지 못했습니다.");
+    }
+    if (!response.ok) {
+      let body = null;
+      try { body = await response.json(); } catch { /* 오디오/빈 본문 */ }
+      throw new Error(body?.error ?? body?.message ?? `HTTP ${response.status}`);
+    }
+    return response.blob();
+  }
+
   /** WebSocket 주소. BASE가 비어 있으면 같은 오리진(개발 프록시)을 쓴다. */
   function socketUrl(path) {
     if (BASE) {
@@ -66,6 +86,7 @@ export function createClient({ base }) {
     apiUrl,
     getJson,
     sendJson,
+    fetchBlob,
     socketUrl,
     postJson: (path, payload) => sendJson("POST", path, payload),
   };

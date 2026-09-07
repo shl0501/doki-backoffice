@@ -17,7 +17,6 @@ import { statePath } from "../generation/run-state.mjs";
 import { GENERATION_CONFIG_ROOT, PIPELINE_ROOT } from "../lib/paths.mjs";
 import { loadPipelineConfig } from "../lib/pipeline-config.mjs";
 import { createRunCatalogApi } from "../lib/run-catalog-api.mjs";
-import { createProductApi } from "../lib/product-api.mjs";
 import {
   buildPipelineArgs, buildSnapshot, mapResultToStatus, pendingCandidateUploads,
   pendingClipReviewUploads, validateBaseOverrideFlags, validateConfigSet,
@@ -41,11 +40,8 @@ const SECRETS = () => [process.env.FISH_AUDIO_API_KEY, process.env.OPENAI_API_KE
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
+// 잡 우편함과 Voice 제작 원장은 같은 백오피스 API(8788)다 — 사전 점검·후보 등록도 이 클라이언트로 간다.
 const api = createRunCatalogApi();
-const voiceApi = createProductApi({
-  base: process.env.EMOTION_VOICE_SERVER || "http://127.0.0.1:8787",
-  token: process.env.BACKOFFICE_TOKEN || process.env.API_TOKEN || null,
-});
 let stopping = false;
 let active = null; // 지금 도는 잡 하나 (동시 실행은 하나) — { job, runId, child, exited, cancel() }
 
@@ -98,7 +94,7 @@ async function runJob(job, configSets) {
   try {
     validateConfigSet(job.config_set, configSets);
     if (!job.voice_id || !job.baseline_version_id) throw new Error("voice_id와 baseline_version_id가 없는 legacy job은 실행할 수 없습니다.");
-    const voice = await voiceApi.voice(job.voice_id);
+    const voice = await api.voice(job.voice_id);
     const baseline = voice.baselines.find((entry) => entry.id === job.baseline_version_id);
     if (!baseline) throw new Error("선택한 baseline_version_id가 Voice에 속하지 않습니다.");
     effectiveJob = {
@@ -250,25 +246,26 @@ async function runJob(job, configSets) {
 
   const status = mapResultToStatus(finalState, result.code ?? 1);
   if (status === "done") {
+    // 게이트를 통과한 감정 모델을 백오피스 원장에 후보로 등록한다 — 새 모델 행을 만드는 유일한 경로다.
+    // 파이프라인이 모은 증거(gate·stress·acceptance)를 함께 싣는다. 검수·draft·publish 는 화면의 일이다.
     const candidates = Object.entries(finalState?.emotions ?? {})
       .filter(([, record]) => record?.reference_id && record?.final_gate?.passed)
       .map(([emotion, record], candidateIndex) => ({
         emotion, candidate_index: candidateIndex,
         provider: "fish", provider_reference_id: record.reference_id,
         title: `${job.id}-${emotion}-${candidateIndex}`,
+        gate: record.final_gate ?? null,
+        stress: record.stress ?? null,
+        acceptance: record.acceptance_evidence ?? null,
         provenance: { run_id: runId, final_gate: record.final_gate },
       }));
     if (candidates.length) {
-      const registered = await voiceApi.registerEmotionCandidates(job.voice_id, {
-        baseline_version_id: job.baseline_version_id,
+      const registered = await api.registerEmotionCandidates(job.voice_id, {
+        baseline_id: job.baseline_version_id,
         generation_job_id: job.id,
         candidates,
       });
-      await api.saveGenerationJobModelResults(job.id, registered.models.map((model) => ({
-        emotion: candidates.find((candidate) => candidate.candidate_index === model.candidate_index)?.emotion,
-        candidate_index: model.candidate_index,
-        emotion_model_id: model.id,
-      })));
+      console.log(`잡 ${job.id} 후보 ${registered.models.length}개 등록 → 원장 (검수·발행은 화면에서)`);
     }
   }
   await report(job.id, {

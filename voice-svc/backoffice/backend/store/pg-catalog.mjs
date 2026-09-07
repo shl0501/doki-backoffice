@@ -1,5 +1,5 @@
-// 런 카탈로그·생성 잡의 PostgreSQL 읽기·쓰기와 S3 산출물 저장. 서빙 경로의 SQL은
-// 전부 이 모듈에 있고, 스키마 정본은 backoffice/backend/database/schema다.
+// 런 카탈로그·생성 잡의 PostgreSQL 읽기·쓰기와 S3 산출물 저장. 런·잡 서빙 경로의 SQL은
+// 전부 이 모듈에 있고(Voice 제작 원장은 pg-voices.mjs), 스키마 정본은 backoffice/backend/database/schema다.
 // 설계: docs/DB-SCHEMA.md
 
 import { createHash } from "node:crypto";
@@ -35,6 +35,23 @@ export async function query(text, params, env = process.env) {
   return db.query(text, params);
 }
 
+/** 트랜잭션 하나. work(tx) 의 tx 는 같은 연결에서 도는 query 다. 던지면 rollback. */
+export async function transaction(work, env = process.env) {
+  const db = await pool(env);
+  const client = await db.connect();
+  try {
+    await client.query("begin");
+    const result = await work((text, params = []) => client.query(text, params));
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 /** 테스트·도구와 정상 종료에서 공유하는 풀 정리. */
 export async function closePool() {
   if (!poolPromise) return;
@@ -49,19 +66,6 @@ export function createPgCatalog(env = process.env) {
 
   return {
     engine: "pg",
-
-    async saveVoiceEvent(event) {
-      const voiceId = event?.payload?.voice_id;
-      if (!voiceId) {
-        const error = new Error("voice_id is required"); error.status = 400; throw error;
-      }
-      await query(
-        `insert into voice_events (id,topic,voice_id,payload) values ($1,$2,$3,$4)
-         on conflict (id) do nothing`,
-        [event.id, event.topic, voiceId, json(event.payload)], env,
-      );
-      return { accepted: true };
-    },
 
     async listRuns({ kind, limit = 50 } = {}) {
       const { rows } = await query(
@@ -342,23 +346,6 @@ export function createPgCatalog(env = process.env) {
     async getGenerationJob(id) {
       const { rows } = await query("select * from generation_jobs where id = $1", [id], env);
       return rows[0] ?? null;
-    },
-
-    async saveGenerationJobModelResults(jobId, results) {
-      const saved = [];
-      for (const result of results) {
-        const { rows } = await query(
-          `insert into generation_job_model_results
-             (job_id,emotion,candidate_index,emotion_model_id)
-           values ($1,$2,$3,$4)
-           on conflict (job_id,emotion,candidate_index) do update set
-             emotion_model_id=excluded.emotion_model_id,registered_at=now()
-           returning *`,
-          [jobId, result.emotion, result.candidate_index, result.emotion_model_id], env,
-        );
-        saved.push(rows[0]);
-      }
-      return saved;
     },
 
     /**

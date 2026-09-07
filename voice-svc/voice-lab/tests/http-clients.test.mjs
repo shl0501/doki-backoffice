@@ -24,7 +24,7 @@ test("product client는 run 쓰기를 노출하지 않고 제품 명령만 제�
   assert.equal(api.saveRun, undefined);
 });
 
-test("Voice 제작 호출은 새 backoffice 면으로, 제품 조회는 제품 면으로 나간다", async () => {
+test("product client 는 제품 조회와 운영 작업 큐만 안다 — Voice 제작 원장은 8788 의 일이다", async () => {
   const seen = [];
   const api = createProductApi({
     base: "http://product:8787",
@@ -34,21 +34,40 @@ test("Voice 제작 호출은 새 backoffice 면으로, 제품 조회는 제품 �
 
   await api.voices();
   await api.voiceCapabilities();
-  await api.adminVoices();
-  await api.voice("v-1");
-  await api.registerEmotionCandidates("v-1", {
-    baseline_version_id: "b-1", generation_job_id: "j-1", candidates: [],
-  });
   await api.pendingAssetDeletions();
 
   assert.deepEqual(seen, [
     ["GET", "http://product:8787/api/v1/voices"],
     ["GET", "http://product:8787/api/v1/voice-capabilities"],
-    ["GET", "http://product:8787/api/v1/backoffice/voices"],
-    ["GET", "http://product:8787/api/v1/backoffice/voices/v-1"],
-    ["POST", "http://product:8787/api/v1/backoffice/voices/v-1/emotion-models/bulk"],
     ["GET", "http://product:8787/api/v1/backoffice/operations/asset-deletions"],
   ]);
+  for (const gone of ["adminVoices", "voice", "registerEmotionCandidates"]) assert.equal(api[gone], undefined, gone);
+});
+
+test("catalog client 가 Voice 제작 원장의 네 경로를 백오피스 API(8788)로 보낸다", async () => {
+  const seen = [];
+  const api = createRunCatalogApi({
+    base: "http://catalog:8788",
+    token: "secret",
+    fetchImpl: async (url, init = {}) => {
+      seen.push([init.method ?? "GET", url, init.body]);
+      if (url.endsWith("/voices")) return jsonResponse({ voices: [] });
+      if (url.endsWith("/bulk")) return jsonResponse({ models: [{ id: "m-1" }] });
+      return jsonResponse({ id: "x" });
+    },
+  });
+  await api.listVoices();
+  await api.voice("v-1");
+  await api.registerEmotionCandidates("v-1", { baseline_id: "b-1", generation_job_id: "j-1", candidates: [] });
+  await api.updateEmotionModel("m-1", { active: false, reason: "상한 초과" });
+  assert.deepEqual(seen.map(([method, url]) => [method, url]), [
+    ["GET", "http://catalog:8788/api/v1/voices"],
+    ["GET", "http://catalog:8788/api/v1/voices/v-1"],
+    ["POST", "http://catalog:8788/api/v1/voices/v-1/emotion-models/bulk"],
+    ["PATCH", "http://catalog:8788/api/v1/voice-emotion-models/m-1"],
+  ]);
+  assert.deepEqual(JSON.parse(seen[3][2]), { active: false, reason: "상한 초과" });
+  assert.equal(api.saveGenerationJobModelResults, undefined, "후보 행이 잡 id 를 직접 가지므로 model-results 는 없다");
 });
 
 test("catalog client가 run 바이너리와 메타데이터를 백오피스 API(8788)에 쓴다", async () => {

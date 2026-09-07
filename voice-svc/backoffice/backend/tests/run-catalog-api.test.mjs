@@ -328,7 +328,7 @@ test("preflight는 204로 끝나고 허용 오리진에만 헤더가 붙는다",
   });
   assert.equal(allowed.status, 204);
   assert.equal(allowed.headers["access-control-allow-origin"], "http://localhost:5173");
-  assert.equal(allowed.headers["access-control-allow-methods"], "GET, POST, PUT, OPTIONS");
+  assert.equal(allowed.headers["access-control-allow-methods"], "GET, POST, PUT, PATCH, OPTIONS");
 
   const stranger = await call(handler, {
     method: "OPTIONS", url: "/api/v1/runs", headers: { origin: "http://evil.example" },

@@ -84,8 +84,10 @@ test("백엔드는 화면 의존성도 화면 코드도 import하지 않는다",
     || specifier === "recharts"
     || specifier === "vite"
     || specifier.includes("/frontend/")
-    || specifier.includes("../frontend"));
-  assert.deepEqual(bad, [], "backend에는 react·recharts·vite도 frontend/ 경로도 없다");
+    || specifier.includes("../frontend")
+    // voice-lab 은 다른 패키지다 — 이미지가 backend/ 만 담으므로 import 하면 컨테이너에서 깨진다.
+    || specifier.includes("voice-lab"));
+  assert.deepEqual(bad, [], "backend에는 react·recharts·vite도 frontend/·voice-lab 경로도 없다");
 });
 
 // 제품 저장소(fish-audio-server)와의 코드 접점 0.

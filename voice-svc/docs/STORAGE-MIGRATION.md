@@ -30,10 +30,14 @@
 runs · run_lines · run_blind_mappings · run_calls · run_outputs
 run_evaluations · run_speaker_scores · run_prosody_segments
 generation_jobs · generation_runners
+voices · voice_baselines · voice_emotions · voice_emotion_models
+voice_drafts · voice_draft_emotions · voice_publications
 ```
 
 생성 잡 메일함(`generation_jobs`)과 러너 하트비트(`generation_runners`)도 포함된다 —
 잡 이력과 스냅샷이 화면의 "지난 생성" 목록이라 빠지면 이전 후에 이력이 사라진다.
+Voice 제작 원장(`voices`·`voice_*`, `docs/DB-SCHEMA.md` §8)도 포함된다 — 성우 UUID 와 후보·발행 이력의
+정본이 이 DB 라 빠지면 제품 API 의 발행본이 가리키는 id 가 고아가 된다. 순서는 부모 → 자식이다.
 복사는 부모 → 자식 순서(`TABLES` 배열 순서)로 돌아 FK를 만족한다.
 
 > ⚠ **`TABLES`는 손으로 관리하는 목록이다.** `database/schema/`에 SQL 파일을 더해도 자동으로

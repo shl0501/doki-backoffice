@@ -4,7 +4,6 @@
 // 설계: docs/BACKOFFICE-UI.md §7
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { runCatalog } from "../api/runCatalog.js";
-import { emotionVoice } from "../api/emotionVoice.js";
 
 const POLL_MS = 5000;
 /** 마지막 하트비트가 이보다 오래되면 러너를 오프라인으로 표시한다. */
@@ -83,8 +82,9 @@ export default function GenerationJobs() {
     return () => clearInterval(timer);
   }, [reload]);
 
+  // 성우·baseline 피커는 백오피스 원장(8788)에서 읽는다 — 발행 전 성우도 잡을 돌릴 수 있어야 한다.
   useEffect(() => {
-    emotionVoice.listVoices().then(({ voices }) => {
+    runCatalog.listVoices().then(({ voices }) => {
       setVoiceOptions(voices);
       if (voices.length) setVoiceId((current) => current || voices[0].id);
     }).catch((err) => setActionError(err.message));
@@ -92,7 +92,7 @@ export default function GenerationJobs() {
 
   useEffect(() => {
     if (!voiceId) { setVoiceDetail(null); setBaselineVersionId(""); return; }
-    emotionVoice.getVoice(voiceId).then((detail) => {
+    runCatalog.getVoice(voiceId).then((detail) => {
       setVoiceDetail(detail);
       setBaselineVersionId(detail.baselines[0]?.id ?? "");
     }).catch((err) => setActionError(err.message));

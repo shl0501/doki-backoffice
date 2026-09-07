@@ -1,12 +1,19 @@
 // 감정 보이스 모델 레지스트리 — 버전 채번, 종합 점수, 감정별 활성 상한 프루닝.
-// 원장은 제품 API가 들고 있고, 이 모듈의 순수 함수는 레지스트리 문서 형태를 다룬다.
+// 원장은 백오피스 API(8788)의 Voice 제작 원장이고, 이 모듈의 순수 함수는 레지스트리 문서 형태를 다룬다.
 // 프루닝 정책: voice-lab/docs/generation/pipeline-design.md §9
+//
+// 쓰기 규칙: 새 모델 행을 만드는 것은 러너의 후보 등록(bulk)뿐이다. saveRegistry 는 이미 id 가 있는
+// 모델의 {active, notes, gate, stress, battery, acceptance} 변화만 PATCH 한다 — id 없는 모델(addModel 로
+// 방금 넣은 것)은 건너뛴다. 그 증거(gate·stress·acceptance)는 러너가 등록할 때 함께 싣는다.
 
 import { toRegistryDoc } from "#shared/voice-models";
-import { createProductApi } from "./product-api.mjs";
+import { createRunCatalogApi } from "./run-catalog-api.mjs";
 
 /** 감정 하나가 동시에 가질 수 있는 활성 모델 수의 상한. */
 export const MAX_ACTIVE_PER_EMOTION = 5;
+
+/** saveRegistry 가 원장으로 되미는 필드. 이 밖의 변화(version·title·reference_id)는 여기서 쓰지 않는다. */
+const PATCHABLE = ["active", "notes", "gate", "stress", "battery", "acceptance"];
 
 /** 제작 이력이 달릴 원장의 성우 이름. config.voice_actor_name만 읽는다. */
 export function voiceActorNameFor(config) {
@@ -26,43 +33,66 @@ export function setNameFor(config) {
   return name;
 }
 
+const clone = (value) => JSON.parse(JSON.stringify(value ?? null));
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
 /**
- * 저장 포트 주입점. 기본 구현은 제품 HTTP API(`createHttpRegistryStore`)이고,
- * 테스트는 `setRegistryStore`로 메모리 구현을 넣는다.
+ * 백오피스 API(8788)를 원장으로 쓰는 저장 포트. 키는 Voice UUID 또는 이름이다.
+ * 테스트가 `api` 를 스텁으로 넣는다.
  */
-let store = null;
-export function setRegistryStore(next) { store = next; }
-function createHttpRegistryStore() {
-  const api = createProductApi({
-    base: process.env.EMOTION_VOICE_SERVER || "http://127.0.0.1:8787",
-    token: process.env.API_TOKEN || null,
-  });
-  const cache = new Map();
+export function createRunCatalogRegistryStore({ api = createRunCatalogApi() } = {}) {
+  const cache = new Map();     // key → 살아 있는 문서
+  const snapshots = new Map(); // key → 마지막으로 원장과 맞춘 사본 (diff 의 기준)
   async function voiceFor(key) {
     if (/^[0-9a-f-]{36}$/i.test(key)) return api.voice(key);
-    const listed = (await api.adminVoices()).voices;
+    const listed = (await api.listVoices()).voices;
     const voice = listed.find((entry) => entry.name === key);
-    if (!voice) throw new Error(`등록되지 않은 Voice입니다: ${key}`);
+    if (!voice) throw new Error(`원장에 없는 Voice입니다: ${key}`);
     return api.voice(voice.id);
   }
   return {
     async loadRegistry(key) {
       if (cache.has(key)) return cache.get(key);
       const voice = await voiceFor(key);
-      const rows = voice.emotion_models.map((model) => ({
-        ...model, reference_id: model.provider_reference_id,
-      }));
+      const rows = (voice.emotion_models ?? []).map((model) => ({ ...model, reference_id: model.provider_reference_id }));
       const registry = toRegistryDoc(rows);
       cache.set(key, registry);
+      snapshots.set(key, clone(registry));
       return registry;
     },
     async saveRegistry(key, registry) {
+      const before = snapshots.get(key) ?? { emotions: {} };
+      const patched = [];
+      for (const [emotion, list] of Object.entries(registry.emotions ?? {})) {
+        const previous = before.emotions?.[emotion] ?? [];
+        for (const model of list ?? []) {
+          if (!model.id) continue; // 러너의 bulk 등록이 만든다
+          const old = previous.find((entry) => entry.id === model.id) ?? {};
+          const patch = {};
+          for (const field of PATCHABLE) {
+            if (!same(old[field], model[field])) patch[field] = model[field] ?? null;
+          }
+          if (!Object.keys(patch).length) continue;
+          // active 가 꺼진 이유는 notes 의 마지막 조각이다(markInactive 가 " | " 로 덧붙인다).
+          if (patch.active === false && typeof model.notes === "string") patch.reason = model.notes.split(" | ").at(-1);
+          await api.updateEmotionModel(model.id, patch);
+          patched.push(model.id);
+        }
+      }
       cache.set(key, registry);
-      return registry;
+      snapshots.set(key, clone(registry));
+      return { registry, patched };
     },
   };
 }
-function registryStore() { return store ??= createHttpRegistryStore(); }
+
+/**
+ * 저장 포트 주입점. 기본 구현은 백오피스 API(`createRunCatalogRegistryStore`)이고,
+ * 테스트는 `setRegistryStore`로 메모리 구현을 넣는다.
+ */
+let store = null;
+export function setRegistryStore(next) { store = next; }
+function registryStore() { return store ??= createRunCatalogRegistryStore(); }
 
 /** 저장 포트가 close를 제공하면 호출한다. 기본 HTTP 구현에는 없다. */
 export async function closeRegistry() {
@@ -74,7 +104,7 @@ export async function loadRegistry(config) {
   return registryStore().loadRegistry(process.env.VOICE_ID || voiceActorNameFor(config));
 }
 
-/** 문서를 통째로 올린다. 문서에서 빠진 버전을 원장에서 지우지는 않는다. */
+/** 문서의 변화를 원장에 되민다. id 있는 모델의 active·notes·증거만 — 새 행은 러너가 만든다. */
 export async function saveRegistry(registry, config) {
   return registryStore().saveRegistry(process.env.VOICE_ID || voiceActorNameFor(config), registry);
 }
@@ -147,22 +177,15 @@ export function bestActive(registry, emotionId) {
   return [...active].sort((a, b) => compositeScore(b) - compositeScore(a))[0];
 }
 
-/** 제품 API의 `GET /voices`가 serving 중이라고 밝힌 reference_id 집합. */
-export async function protectedReferenceIds({
-  api = createProductApi({
-    base: process.env.EMOTION_VOICE_SERVER || "http://127.0.0.1:8787",
-    token: process.env.API_TOKEN || null,
-  }),
-} = {}) {
+/** 백오피스 원장이 "지금 발행돼 서비스 중" 이라고 밝힌 모델의 reference_id 집합. 프루닝이 건드리지 않는다. */
+export async function protectedReferenceIds({ api = createRunCatalogApi() } = {}) {
   const ids = new Set();
-  const response = await api.adminVoices();
+  const response = await api.listVoices();
   for (const listed of response.voices ?? []) {
-    if (!listed.current_version_id) continue;
+    if (!listed.published_version) continue;
     const voice = await api.voice(listed.id);
-    const published = voice.versions.find((version) => version.id === listed.current_version_id);
-    const selected = new Set((published?.emotions ?? []).map((entry) => entry.emotion_model_id));
-    for (const model of voice.emotion_models ?? []) {
-      if (selected.has(model.id) && model.provider_reference_id) ids.add(model.provider_reference_id);
+    for (const entry of voice.published?.emotions ?? []) {
+      if (entry.provider_reference_id) ids.add(entry.provider_reference_id);
     }
   }
   return ids;

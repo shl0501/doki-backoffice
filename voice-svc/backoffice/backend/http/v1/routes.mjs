@@ -1,44 +1,16 @@
-// 런 카탈로그·생성 잡 HTTP 라우트 v1. 주입받은 catalog를 부르는 얇은 어댑터이며
+// 런 카탈로그·생성 잡·Voice 제작 원장 HTTP 라우트 v1. 주입받은 catalog/ledger 를 부르는 얇은 어댑터이며
 // `/api/v1/…` 밖의 경로는 전부 404다(정적 파일을 서빙하지 않는다).
 // 계약: backoffice/backend/docs/contract/v1.md
 
 import { serializeError } from "../../lib/runtime.mjs";
+import { readBinary, readBody, sendJson } from "./respond.mjs";
+import { createVoiceRoutes } from "./voice-routes.mjs";
 
 export const API_VERSION = "v1";
 const PREFIX = `/api/${API_VERSION}`;
 
-function sendJson(res, status, payload) {
-  const body = JSON.stringify(payload);
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(body) });
-  res.end(body);
-}
-
-async function readBody(req, limit = 1024 * 1024) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > limit) throw new Error("요청 본문이 너무 큽니다.");
-    chunks.push(chunk);
-  }
-  if (!chunks.length) return {};
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-}
-
-async function readBinary(req, limit = 64 * 1024 * 1024) {
-  const declared = Number(req.headers["content-length"]);
-  if (!Number.isFinite(declared) || declared < 1 || declared > limit) throw new Error("올바른 Content-Length가 필요합니다.");
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > limit) throw new Error("업로드는 64MiB를 넘을 수 없습니다.");
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
-export function createHttpHandler({ cors, auth, catalog }) {
+export function createHttpHandler({ cors, auth, catalog, ledger = null, publisher = null, audition = null }) {
+  const voiceRoutes = createVoiceRoutes({ ledger, publisher, audition });
   return async function handle(req, res) {
     const url = new URL(req.url, "http://localhost");
     const path = url.pathname;
@@ -52,7 +24,10 @@ export function createHttpHandler({ cors, auth, catalog }) {
 
       // health는 인증 게이트 앞에 선다.
       if (req.method === "GET" && path === `${PREFIX}/health`) {
-        return sendJson(res, 200, { status: "ok", api: API_VERSION, auth: auth.enabled, storage: catalog.engine });
+        return sendJson(res, 200, {
+          status: "ok", api: API_VERSION, auth: auth.enabled, storage: catalog.engine,
+          voice_svc: publisher ? "wired" : null, fish_key: Boolean(audition?.enabled),
+        });
       }
 
       // objects는 공통 게이트보다 위에 서고, 헤더 토큰과 `?token=` 쿼리 토큰을 모두 받는다.
@@ -69,13 +44,8 @@ export function createHttpHandler({ cors, auth, catalog }) {
       const denied = auth.checkRequest(req);
       if (denied) return sendJson(res, 401, { error: denied });
 
-      if (req.method === "POST" && path === `${PREFIX}/voice-events`) {
-        const body = await readBody(req);
-        if (!body?.id || !body?.topic || !body?.payload) {
-          return sendJson(res, 400, { error: "id, topic, payload가 필요합니다." });
-        }
-        return sendJson(res, 202, await catalog.saveVoiceEvent(body));
-      }
+      // Voice 제작 원장 — 별도 모듈. 처리했으면 여기서 끝난다.
+      if (await voiceRoutes(req, res, url, path)) return;
 
       // run 쓰기는 전부 멱등 PUT이다.
       const runWrite = path.match(new RegExp(`^${PREFIX}/runs/([\\w-]+)$`));
@@ -199,6 +169,11 @@ export function createHttpHandler({ cors, auth, catalog }) {
           if (!body?.config_set) return sendJson(res, 400, { error: "config_set이 필요합니다." });
           if (!body?.voice_id) return sendJson(res, 400, { error: "voice_id가 필요합니다." });
           if (!body?.baseline_version_id) return sendJson(res, 400, { error: "baseline_version_id가 필요합니다." });
+          // voice_id·baseline_version_id 는 이 DB 의 원장 행이다. FK 대신 여기서 대조한다 — 우편함 행이
+          // 원장 삭제를 막지 않게 하려는 것이고, 없는 id 로 잡을 넣는 실수는 400 으로 잡는다.
+          if (ledger && !(await ledger.getBaseline(body.voice_id, body.baseline_version_id))) {
+            return sendJson(res, 400, { error: "voice_id/baseline_version_id가 원장에 없습니다." });
+          }
           return sendJson(res, 200, await catalog.enqueueGenerationJob(jobId, {
             // flags·review는 해석 없이 그대로 넘긴다.
             config_set: body.config_set, voice_id: body.voice_id,
@@ -225,17 +200,6 @@ export function createHttpHandler({ cors, auth, catalog }) {
           if (!result.cancelled) return sendJson(res, 404, { error: "generation job not found" });
           return sendJson(res, 200, result);
         }
-      }
-
-      const jobResults = path.match(new RegExp(`^${PREFIX}/generation-jobs/([\\w-]+)/model-results$`));
-      if (jobResults && req.method === "PUT") {
-        const body = await readBody(req);
-        if (!Array.isArray(body?.results) || !body.results.length) {
-          return sendJson(res, 400, { error: "results 배열이 필요합니다." });
-        }
-        return sendJson(res, 200, {
-          results: await catalog.saveGenerationJobModelResults(jobResults[1], body.results),
-        });
       }
 
       return sendJson(res, 404, { error: "not found" });

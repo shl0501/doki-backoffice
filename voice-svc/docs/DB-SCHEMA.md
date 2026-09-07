@@ -24,6 +24,12 @@
 | `run_prosody_segments` | 억양 판정 (세그먼트 1 = 행 1) | `(run_id, clip_id)` |
 | `generation_jobs` | 생성 파이프라인 잡 메일함 | `id` |
 | `generation_runners` | 러너 하트비트 | `id` |
+| `voices` | Voice 제작 원장의 성우 한 명 — **UUID 를 여기서 채번** | `id` |
+| `voice_baselines` | 성우의 원본 모델 버전 | `id` · `(voice_id, version)` |
+| `voice_emotions` | 감정 정의(분류 근거 메타데이터) | `id` · `(voice_id, emotion)` |
+| `voice_emotion_models` | 생성 잡이 만든 감정 모델 후보와 검수 상태 | `id` · `(voice_emotion_id, version)` |
+| `voice_drafts` · `voice_draft_emotions` | 열린 초안(성우당 하나)과 그 감정 선택 | `id` · `(draft_id, voice_emotion_id)` |
+| `voice_publications` | publish 이력 — 보낸 payload 와 제품 API 가 준 version | `id` · `(voice_id, version)` |
 | `runs_blind` (뷰) | 평가자용 — 정답 컬럼이 없는 `run_calls` | — |
 
 `run_*` 테이블은 전부 `runs(id)`로 `on delete cascade` FK를 건다. 런을 지우면 딸린 것이 함께 사라진다.
@@ -169,6 +175,10 @@ where id = (select id from generation_jobs where status='queued'
 
 - `flags`: `resume`, `select_candidate`, `auto_select`, `rebuild_axis`, `rebuild_mode`,
   `base_reference_id`, `voice_actor_name`
+- `voice_id`·`baseline_version_id`: 이 DB 의 `voices.id`·`voice_baselines.id` 다. **FK 는 아니다** — 우편함 행이
+  원장 삭제를 막으면 안 되기 때문이고, 없는 id 로 잡을 넣는 실수는 `PUT /generation-jobs/:id` 가 원장을
+  대조해 400 으로 잡는다. 잡이 만든 후보는 `voice_emotion_models.generation_job_id` 로 잡을 가리키므로
+  잡→후보 미러 표(`generation_job_model_results`)는 없다
 - `review`: `{ decisions: { <축>: { approved, rejected, resample } } }` — 클립 검토 결정.
   화면이 넣고 러너가 claim에서 받아 파일로 파이프라인에 전달한다.
 
@@ -179,6 +189,45 @@ where id = (select id from generation_jobs where status='queued'
 `generation_runners`는 러너 하트비트다. 잡을 집어 갈 때마다 `last_seen_at`이 갱신되므로
 "러너가 살아 있나"를 화면이 물어볼 자리가 된다. `config_sets`는 그 러너가 돌릴 수 있는 config
 세트 목록이며, 화면의 세트 드롭다운은 이 값만 보여준다 — 목록을 지어내지 않는다.
+
+## 8. Voice 제작 원장 — 제작은 여기, 발행본은 제품
+
+스키마 파일은 `backoffice/backend/database/schema/voice-ledger.sql`. 제품 API(8787)의 옛 원장
+(`voices`·`voice_baseline_versions`·`voice_emotions`·`voice_emotion_models`·`voice_versions`)을 이식했고,
+제품 API 에는 이제 publish 로 넘긴 발행본(`voices`·`voice_versions`·`voice_version_emotions`)만 남았다.
+
+**Voice UUID 는 이 백엔드가 채번한다.** `POST /voices` 가 `crypto.randomUUID()` 로 만들고, 제품 API 는
+publish 몸통의 id 로 upsert 한다. 정본이 둘이 되지 않는 이유는 제품 쪽 행이 publish 의 **결과**이지 독립된
+원장이 아니기 때문이다 — 제품 API 는 이 id 를 만들지도 고치지도 않는다.
+
+**`voice_versions` 를 둘로 나눴다.** 옛 제품 원장은 draft 와 published 를 한 표의 `status` 로 갈랐다.
+여기서는 가변인 것(`voice_drafts` — 성우당 열린 초안 하나, 낙관 잠금 `revision`)과 불변 이력
+(`voice_publications` — 보낸 payload 와 응답 version)을 나눈다. 버전 번호를 제품 API 가 매기므로
+이 표의 `version` 은 응답이 오기 전엔 null 이다.
+
+**`payload` 는 보낸 몸통 그대로다.** 재시도가 같은 바이트를 보내야 제품 API 의 멱등 키
+(`source.publication_id`)가 뜻을 갖고, 화면의 "발행본"(`published`)도 이 스냅샷에서 파생된다 —
+후보·감정 정의를 나중에 고쳐도 무엇이 나갔는지 남는다.
+
+**pending 은 하나.** `voice_publications_one_pending` 부분 유니크가 성우당 동시 발행을 한 건으로
+묶는다. 발행 흐름(2단계)은 `docs/ARCHITECTURE.md` §발행은 2단계다.
+
+**같은 baseline 강제는 FK 다.** `voice_draft_emotions` 가 `(voice_id, baseline_id, voice_emotion_id, emotion_model_id)`
+복합 FK 로 `voice_emotion_models` 를 가리키므로 다른 baseline 의 모델을 초안에 넣을 수 없다 — 옛 제품
+원장과 같은 불변식이다. 초안의 baseline 을 바꾸면 감정 선택은 비워진다(FK 가 먼저 막는다).
+
+**후보 등록은 감정 정의를 만든다.** 러너의 bulk 등록에 없는 감정이 오면 이름만으로 `voice_emotions` 행을
+만든다. 분류 근거(설명·라벨·적합·부적합·cue)는 화면에서 채우고, 비어 있으면 제품 API 가 publish 를
+400 으로 거절한다 — 발행 뒤 분류가 터지는 것보다 낫다.
+
+**seed 가 voice-svc 와 같은 UUID 로 두 성우를 만든다.** `backoffice/backend/database/seed-data/voices/*.json` 을
+`pnpm db:seed-voices` 가 적재한다 — 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). voice-svc 의 seed v3 가
+발행본 원장에 만드는 1-ai·3-ai 와 voice_id·감정 id·모델 id·voice_version_id 가 같아서, 이 원장에서 후보를 붙여 v2 를
+발행할 수 있다. 두 seed 는 서로를 부르지 않고 각자 자기 DB 만 쓴다(`migrate → seed` 를 양쪽에서 각각).
+기존 행이 seed 와 다르면 덮어쓰지 않고 전체 롤백한다.
+
+**`active` 와 `review_status` 는 다른 축이다.** 검수는 사람이(승인/반려), 활성은 voice-lab 의 프루닝
+(`PATCH /voice-emotion-models/:id`)이 만진다. 발행에는 둘 다 필요하다(approved · active · retired 아님).
 
 ## 6. 살아 있는 DB에 손으로 적용해야 하는 ALTER
 

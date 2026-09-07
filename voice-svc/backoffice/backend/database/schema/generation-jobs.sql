@@ -7,8 +7,8 @@ create table if not exists generation_jobs (
   status           text not null default 'queued',
                                             -- queued|running|awaiting_user|needs_attention|failed|cancelled|done
   config_set       text not null,           -- 어느 생성 config 세트로 돌릴까
-  voice_id         uuid,                    -- 8787 voices.id (cross-database opaque ID)
-  baseline_version_id uuid,                 -- 8787 voice_baseline_versions.id
+  voice_id         uuid,                    -- 이 DB 의 voices.id (FK 아님 — 우편함 행이 원장 삭제를 막지 않는다; enqueue 가 대조)
+  baseline_version_id uuid,                 -- 이 DB 의 voice_baselines.id (컬럼 이름은 러너·화면 계약 유지)
   flags            jsonb,                   -- resume, select_candidate, auto_select, rebuild_axis, rebuild_mode,
                                            -- base_reference_id, voice_actor_name (러너·파이프라인만 해석)
   run_id           text,                    -- 러너가 만든 파이프라인 런 ID (runs FK 아님)
@@ -29,15 +29,9 @@ create index if not exists generation_jobs_status_idx on generation_jobs (status
 alter table generation_jobs add column if not exists voice_id uuid;
 alter table generation_jobs add column if not exists baseline_version_id uuid;
 
-create table if not exists generation_job_model_results (
-  job_id            text not null references generation_jobs(id) on delete cascade,
-  emotion           text not null,
-  candidate_index   int not null check (candidate_index >= 0),
-  emotion_model_id  uuid not null,
-  registered_at     timestamptz not null default now(),
-  primary key (job_id, emotion, candidate_index),
-  unique (emotion_model_id)
-);
+-- 잡 → 후보 결과 표는 없다. 후보(voice_emotion_models, voice-ledger.sql)가 generation_job_id·candidate_index 를
+-- 직접 가진다. 옛 미러 표는 지운다.
+drop table if exists generation_job_model_results;
 
 -- 클립 검토 결정 {decisions: {<축>: {approved, rejected, resample}}} — 러너·파이프라인만 해석한다.
 alter table generation_jobs add column if not exists review jsonb;
