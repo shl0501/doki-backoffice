@@ -72,6 +72,15 @@ test("5xx·연결 실패: pending 유지(retryable) 로 남기고 502 + outcome=
   }
 });
 
+test("원격 오류 뒤 원장이 이미 terminal 이면 fail/retry 409를 그대로 전달한다", async () => {
+  for (const [thrown, method] of [[upstreamError(400), "failPublication"], [upstreamError(503), "retryablePublication"]]) {
+    const conflict = Object.assign(new Error("publication is not pending"), { status: 409 });
+    const ledger = ledgerStub({ [method]: async () => { throw conflict; } });
+    const voiceSvc = { publish: async () => { throw thrown; } };
+    await assert.rejects(createVoicePublisher({ ledger, voiceSvc }).publish(VOICE_ID), (error) => error === conflict);
+  }
+});
+
 test("retry: voice-svc 이력에 같은 publication_id 가 있으면 원격을 다시 부르지 않고 로컬만 닫는다", async () => {
   const ledger = ledgerStub();
   let published = 0;

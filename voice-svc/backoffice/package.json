@@ -11,7 +11,7 @@
     "db:apply": "node backend/commands/apply-database.mjs",
     "db:seed-voices": "node backend/commands/seed-voices.mjs",
     "storage:migrate": "node backend/commands/migrate-storage.mjs",
-    "test": "node --test backend/tests/*.test.mjs"
+    "test": "node --test backend/tests/*.test.mjs tests/*.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",
@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.0.4",
+    "jsdom": "30.0.1",
     "vite": "^7.1.9"
   }
 }

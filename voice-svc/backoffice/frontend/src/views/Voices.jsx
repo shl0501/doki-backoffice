@@ -10,6 +10,12 @@ const fmtDate = (value) => (value ? String(value).replace("T", " ").slice(0, 19)
 const csv = (list) => (list ?? []).join(", ");
 const parseCsv = (text) => String(text ?? "").split(",").map((item) => item.trim()).filter(Boolean);
 
+function baselineAfterReload(next, current) {
+  if (next.draft?.baseline_id) return next.draft.baseline_id;
+  if (current && next.baselines.some((baseline) => baseline.id === current)) return current;
+  return next.baselines[0]?.id ?? "";
+}
+
 export default function Voices() {
   const [voices, setVoices] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
@@ -75,7 +81,7 @@ function VoiceDetail({ voiceId, onBack }) {
     try {
       const next = await runCatalog.getVoice(voiceId);
       setVoice(next);
-      setBaselineId((current) => next.draft?.baseline_id ?? current ?? next.baselines[0]?.id ?? "");
+      setBaselineId((current) => baselineAfterReload(next, current));
       setSelectedModels(next.draft?.emotions?.map((entry) => entry.emotion_model_id) ?? []);
       setError(null);
     } catch (err) { setError(err.message); }
