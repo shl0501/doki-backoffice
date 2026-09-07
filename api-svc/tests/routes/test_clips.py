@@ -9,7 +9,7 @@ from app.models.media.media import Media
 
 
 async def _seed_character(db, cid=1):
-    db.add(Character(id=cid, voice_id=1, name="Minji"))
+    db.add(Character(id=cid, name="Minji"))
     await db.flush()
     return cid
 

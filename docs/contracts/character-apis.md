@@ -96,7 +96,7 @@ Content-Type: application/json
 | `name` | 필수 | 생략 가능 | string 또는 null | |
 | `handle` | 필수 | 생략 가능 | string 또는 null | unique |
 | `gender` `age` `job` `description` `hobby` `likes` `tmi` | 생략 가능 | 생략 가능 | string 또는 null | |
-| `voiceId` | 생략 시 placeholder Voice 생성 | 생략=유지 | int (NOT NULL) | 잘못된 FK는 409 |
+| `voiceId` | 생략 가능(null=음성 없음) | 생략=유지, `null`=해제 | UUID string 또는 null | voice-svc Voice UUID. FK 없음(api-svc 060) — 존재 검증은 voice-svc `POST /voices/validate` 몫. null 이면 통화는 자막만 |
 | `isActive` | 생략 → `false` | 생략=유지, `null`=422 | bool (NOT NULL) | 공개 노출 여부. 최종 상태가 활성이면 전체 catalog를 재검증·동기화한다 |
 
 `height`는 Character 모델·ledger에 있으나 **이 API 스키마에 없다**. 읽고 쓸 수 없다. [^1]
@@ -116,7 +116,7 @@ Content-Type: application/json
   "hobby": "사진",
   "likes": "커피",
   "tmi": null,
-  "voiceId": 4,
+  "voiceId": "61a12029-bc92-4753-97b5-1eb3c71b962c",
   "isActive": false,
   "chapterSlots": [
     {"number": 1, "chapterUid": "21111111-1111-4111-8111-111111111111", "chapterSlug": null, "mode": "CHAPTER", "entryStage": "STRANGER", "turnLimit": 10},
@@ -127,7 +127,7 @@ Content-Type: application/json
 }
 ```
 
-`voiceId` 생략 생성 시 Voice.description 은 `"{handle} default voice"` (예: `han-seoyun default voice`).
+`voiceId` 를 생략하면 `null` 로 저장되고 그 캐릭터의 통화는 음성 없이(자막만) 돈다. 옛 placeholder `voice` 행은 더 만들지 않는다(api-svc 060 에서 `voice` 표 삭제).
 
 ### `GET /characters`
 

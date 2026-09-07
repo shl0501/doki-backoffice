@@ -15,7 +15,6 @@ from app.models.character.character_chapter import (
     ChapterMode,
     CharacterChapter,
 )
-from app.models.media.voice import Voice
 
 logger = logging.getLogger("dokilabs.admin")
 
@@ -59,14 +58,13 @@ async def get_character_for_update(
 
 
 async def create_character(
-    db: AsyncSession, *, name: str, handle: str, voice_id: int | None = None, **fields
+    db: AsyncSession, *, name: str, handle: str, voice_id: UUID | None = None, **fields
 ) -> Character:
-    """원장에 행을 만든다. voice가 없으면 placeholder를 같이 만든다(시드 SQL과 같은 패턴)."""
-    if voice_id is None:
-        voice = Voice(description=f"{handle} default voice")
-        db.add(voice)
-        await db.flush()
-        voice_id = voice.id
+    """원장에 행을 만든다.
+
+    `voice_id` 는 voice-svc 의 Voice UUID(FK 없음, 060). None 이면 그 캐릭터의 통화는
+    음성 없이(자막만) 돈다 — 옛 placeholder `voice` 행은 더 만들지 않는다.
+    """
     row = Character(name=name, handle=handle, voice_id=voice_id, **fields)
     db.add(row)
     await db.flush()

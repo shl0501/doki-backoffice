@@ -22,7 +22,6 @@ from app.models.media.media import Media
 from app.models.media.file_store import FileStore
 from app.models.media.tag import Tag
 from app.models.media.media_tag import MediaTag
-from app.models.media.voice import Voice
 from app.models.member.auth_session import AuthSession
 from app.models.member.member import Member
 from app.models.member.member_auth import MemberAuth
@@ -89,5 +88,4 @@ __all__ = [
     "Tag",
     "UserCredit",
     "VideoChatting",
-    "Voice",
 ]

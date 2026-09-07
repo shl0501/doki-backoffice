@@ -149,9 +149,7 @@ async def test_media_503_when_storage_disabled(client, admin_pw, monkeypatch):
 # ---------------- catalog(chat/call) 영상 + 설명(DB 연동) ----------------
 async def _seed_character(db):
     from app.models.character.character import Character
-    from app.models.media.voice import Voice
-    voice = Voice(); db.add(voice); await db.flush()
-    char = Character(voice_id=voice.id, name="테스트캐릭터"); db.add(char); await db.flush()
+    char = Character(name="테스트캐릭터"); db.add(char); await db.flush()
     return char.id
 
 

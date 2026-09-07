@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, String, Text, Uuid, text
+from sqlalchemy import BigInteger, Boolean, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -22,7 +22,6 @@ if TYPE_CHECKING:
     from app.models.character.character_action import CharacterAction
     from app.models.character.character_photo import CharacterPhoto
     from app.models.character.character_clip import CharacterClip
-    from app.models.media.voice import Voice
 
 
 class Character(Base):
@@ -32,12 +31,11 @@ class Character(Base):
     character_uid: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), nullable=False, unique=True, default=uuid.uuid4
     )
-    voice_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("voice.id"),
-        nullable=False,
-        index=True,
-    )
+    #: voice-svc 의 영구 Voice UUID — 캐릭터→성우 매핑의 정본. 통화 세션을 열 때 chat-svc 에
+    #: `voiceId` 로 실려 run 에 pin 되고, chat-svc 가 발화 접수의 voice_id 로 나른다.
+    #: NULL 이면 그 캐릭터의 통화는 음성 없이(자막만) 돈다. voice-svc 는 다른 DB 라 FK 는
+    #: 없다(060). 값의 정본은 시드 번들(data/seed/content.json)이다.
+    voice_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid(as_uuid=True), nullable=True)
     name: Mapped[Optional[str]] = mapped_column(String(255))
     handle: Mapped[Optional[str]] = mapped_column(String(100), unique=True)
     gender: Mapped[Optional[str]] = mapped_column(String(50))
@@ -53,12 +51,20 @@ class Character(Base):
     call_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true"), default=True
     )
+    #: 채팅을 chat-svc 에 맡길지(ADR-0017). 편성을 매번 계산하지 않고 값으로 둔다 —
+    #: `call_enabled` 와 같은 이유다. 끄면 채팅이 열리지 않고, 켜면 대사와 관계 판정을
+    #: 전부 chat-svc 가 한다(로컬 폴백 없음).
+    #:
+    #: **새 캐릭터는 꺼진 채로 시작한다.** chat-svc 에 콘텐츠가 발행되지 않았는데 켜져
+    #: 있으면 위임이 저쪽 404 로 떨어져 사용자에게 502 가 간다 — `is_active` 와 같은 이유다.
+    chat_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false"), default=False
+    )
     #: 서비스에 내보낼지. 새로 만든 캐릭터는 비활성으로 시작한다 — chat-svc 에
     #: 콘텐츠가 발행됐는지 확인한 뒤에 열어야 한다. 기존 행은 활성으로 백필된다.
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true"), default=False
     )
-    voice: Mapped["Voice"] = relationship(back_populates="characters")
     media_links: Mapped[list["CharacterMedia"]] = relationship(
         back_populates="character",
         cascade="all, delete-orphan",

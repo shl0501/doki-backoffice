@@ -11,7 +11,6 @@ from sqlalchemy.ext.compiler import compiles
 import app.models  # noqa: F401 -- expose every table to Base.metadata.create_all
 from app.db.base import Base
 from app.models.character.character_chapter import CharacterChapter
-from app.models.media.voice import Voice
 from app.services.character import ledger
 
 
@@ -57,7 +56,7 @@ async def db():
     await engine.dispose()
 
 
-async def test_create_character_makes_placeholder_voice_and_uid_slots(db):
+async def test_create_character_issues_uid_and_slots_without_a_voice(db):
     row = await ledger.create_character(db, name="테스트", handle="test-char")
     slots = list(
         await db.scalars(
@@ -67,9 +66,8 @@ async def test_create_character_makes_placeholder_voice_and_uid_slots(db):
         )
     )
 
-    voice = await db.get(Voice, row.voice_id)
-    assert voice is not None
-    assert voice.description == "test-char default voice"
+    # voice 표는 060 에서 사라졌다 — 지정하지 않으면 NULL(통화는 자막만), placeholder 를 만들지 않는다.
+    assert row.voice_id is None
     assert row.character_uid is not None
     assert [(slot.number, slot.mode, slot.entry_stage) for slot in slots] == [
         (1, "CHAPTER", "STRANGER"),
@@ -81,12 +79,10 @@ async def test_create_character_makes_placeholder_voice_and_uid_slots(db):
     assert [slot.turn_limit for slot in slots] == [10, 10, 10, None]
 
 
-async def test_create_character_reuses_given_voice(db):
-    first = await ledger.create_character(db, name="A", handle="a-char")
-    row = await ledger.create_character(
-        db, name="B", handle="b-char", voice_id=first.voice_id
-    )
-    assert row.voice_id == first.voice_id
+async def test_create_character_pins_the_given_voice_uuid(db):
+    voice_id = UUID("61a12029-bc92-4753-97b5-1eb3c71b962c")
+    row = await ledger.create_character(db, name="B", handle="b-char", voice_id=voice_id)
+    assert row.voice_id == voice_id
 
 
 async def test_update_character_changes_mutable_metadata(db):

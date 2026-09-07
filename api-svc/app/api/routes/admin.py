@@ -303,7 +303,7 @@ async def admin_create_character(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="고유값 충돌 또는 참조 무결성 위반(handle 중복 또는 잘못된 voiceId)",
+            detail="고유값 충돌(handle 중복)",
         )
     return await _admin_character_response(db, row)
 
@@ -340,7 +340,7 @@ async def admin_update_character(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="고유값 충돌 또는 참조 무결성 위반(handle 중복 또는 잘못된 voiceId)",
+            detail="고유값 충돌(handle 중복)",
         )
     return await _admin_character_response(db, row)
 

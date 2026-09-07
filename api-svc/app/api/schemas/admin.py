@@ -103,14 +103,15 @@ class AdminCharacterBase(BaseModel):
 class AdminCharacterCreate(AdminCharacterBase):
     name: str
     handle: str
-    voice_id: int | None = Field(default=None, alias="voiceId")
+    #: voice-svc Voice UUID(FK 없음). null 이면 통화는 자막만.
+    voice_id: uuid.UUID | None = Field(default=None, alias="voiceId")
     is_active: bool = Field(default=False, alias="isActive")
     model_config = ConfigDict(populate_by_name=True)
 
 
 class AdminCharacterUpdate(AdminCharacterBase):
-    # UNSET 구분: 요청에 없던 필드는 model_fields_set에 없다.
-    voice_id: int | None = Field(default=None, alias="voiceId")
+    # UNSET 구분: 요청에 없던 필드는 model_fields_set에 없다. `voiceId: null` 은 음성 해제다.
+    voice_id: uuid.UUID | None = Field(default=None, alias="voiceId")
     is_active: bool | None = Field(default=None, alias="isActive")
     model_config = ConfigDict(populate_by_name=True)
 
@@ -137,7 +138,7 @@ class AdminCharacterResponse(BaseModel):
     hobby: str | None
     likes: str | None
     tmi: str | None
-    voice_id: int = Field(serialization_alias="voiceId")
+    voice_id: uuid.UUID | None = Field(serialization_alias="voiceId")
     is_active: bool = Field(serialization_alias="isActive")
     chapter_slots: list[AdminChapterSlotResponse] = Field(
         default_factory=list, serialization_alias="chapterSlots"
