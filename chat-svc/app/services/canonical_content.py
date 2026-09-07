@@ -11,6 +11,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlparse
+from uuid import UUID
 
 STAGES = frozenset({"STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING"})
 MEETING_CONTEXTS = frozenset({"ARRANGED_INTRODUCTION", "CHANCE_ENCOUNTER"})
@@ -322,7 +323,12 @@ def validate_chapter_definition(
         _text(opening["text"], document, "opening.text")
         audio_ref = _optional_text(opening["audioRef"], document, "opening.audioRef")
         if audio_ref is not None:
-            _media_key(audio_ref, document, "opening.audioRef")
+            try:
+                asset_id = UUID(audio_ref)
+            except ValueError:
+                _fail(document, "opening.audioRef")
+            if str(asset_id) != audio_ref:
+                _fail(document, "opening.audioRef")
     bundle_revision = _text(
         body["splitPromptBundleRevision"], document, "splitPromptBundleRevision"
     )

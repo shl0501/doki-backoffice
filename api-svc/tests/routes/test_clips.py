@@ -52,7 +52,7 @@ async def test_clip_upload_carries_metadata_and_clip_key_in_key(client, db, admi
     assert r.status_code == 201, r.text
     body = r.json()
 
-    assert body["key"] == f"characters/{cid}/calls/bow/original"  # 경로만 봐도 무슨 클립인지 안다
+    assert body["key"] == f"api-svc/characters/{cid}/calls/bow/original"  # 경로만 봐도 무슨 클립인지 안다
     assert body["clip_key"] == "bow"
     assert body["generation"] == "v1"
     assert body["status"] == "draft"          # 검수 전이라 기본은 draft

@@ -179,7 +179,7 @@ class _GitSource:
 
     def active_quests(self) -> tuple[dict[str, Any], ...]:
         manifest_path = self.data_dir / "pointers" / "content-pointers-v1.json"
-        manifest = self._read_json(manifest_path)
+        manifest = self._read_json(manifest_path, allow_crlf=True)
         if set(manifest) != {"schemaVersion", "pointers"}:
             raise ImportSourceInvalid("pointer manifest fields differ")
         if manifest.get("schemaVersion") != "content-pointer-manifest-v1":
@@ -274,11 +274,14 @@ class _GitSource:
         return inventory
 
     @staticmethod
-    def _read_json(path: Path) -> dict[str, Any]:
+    def _read_json(path: Path, *, allow_crlf: bool = False) -> dict[str, Any]:
         try:
             raw = path.read_bytes()
         except OSError as exc:
             raise ImportSourceInvalid(f"missing source file: {path}") from exc
+        if allow_crlf:
+            # CHAT accepts universal newlines in its mutable pointer manifest only.
+            raw = raw.replace(b"\r\n", b"\n")
         if raw.startswith(b"\xef\xbb\xbf") or b"\r" in raw or b"\x00" in raw:
             raise ImportSourceInvalid(f"source file encoding is not canonical: {path.name}")
         try:

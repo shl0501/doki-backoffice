@@ -20,7 +20,7 @@ provides a guarded command-line import for onboarding already-published git cont
   packs.
 - A verified Content HEAD whose deterministic manifest is exactly the manifest compiled
   from that git directory.
-- The platform migration owner must be at `057_drop_stage_opening_columns`; the chat migration
+- The platform migration owner must be at `058_file_store_service_prefix`; the chat migration
   owner must be at `0007_authoring_workspace`. Backoffice is a chat-schema consumer/writer, not
   another migration owner. Confirm both live heads and the unshipped-old-authoring premise before
   rollout; local tests do not certify a live RDS.
@@ -108,5 +108,5 @@ uv run python scripts/run_control_plane_acceptance.py \
 The runner uses disposable local databases and synthetic evidence artifacts. Its product predicate,
 API state, authored opening, runtime owner, release lineage, and restart pin are actual process/runtime
 observations; it is not a live-system certification. The platform head is
-`057_drop_stage_opening_columns`, the chat head is `0007_authoring_workspace`, and a `057` downgrade
-cannot recover values deleted from the retired opening columns.
+`058_file_store_service_prefix`, the chat head is `0007_authoring_workspace`, and downgrading the
+preceding `057_drop_stage_opening_columns` cannot recover values deleted from the retired columns.

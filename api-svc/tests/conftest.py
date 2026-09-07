@@ -40,7 +40,7 @@ def s3_on(monkeypatch):
 
     def _upload(*, character_id, category, content, filename, content_type=None, asset_id=None):
         asset_id = asset_id or f"asset{len(store)}"
-        key = f"characters/{character_id}/{category}/{asset_id}/original"
+        key = f"api-svc/characters/{character_id}/{category}/{asset_id}/original"
         store[asset_id] = {
             "character_id": character_id, "category": category, "asset_id": asset_id,
             "url": f"https://cdn.test/{key}",

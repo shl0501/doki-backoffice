@@ -15,18 +15,25 @@ CATEGORIES = ("shorts", "gallery", "profile", "reactions", "chat", "calls", "act
 # 매번 "아직 유효한가"를 되묻는 왕복이 생긴다.
 CACHE_CONTROL = "public, max-age=31536000, immutable"
 
+#: 이 자산들의 메타데이터(file_store)를 소유하는 서비스 = api-svc. 백오피스는 그 이름으로 쓴다.
+#: 환경의 미디어 버킷은 하나이고 서비스는 최상위 접두사로 갈린다(infra v3/006, ADR-0007).
+#: 상수인 이유는 api-svc `storage/s3.py` 와 같다 — 설정으로 두면 어긋난 값이 다른 배치를 만든다.
+SERVICE_PREFIX = "api-svc"
+
 
 class StorageError(Exception):
     """S3 미설정·업로드·삭제 실패 등 스토리지 계층 오류."""
 
 
+def service_key(*parts: str) -> str:
+    """소유 서비스 접두사 아래의 객체 키를 만든다."""
+    tail = "/".join(p.strip("/") for p in parts if p)
+    return f"{SERVICE_PREFIX}/{tail}"
+
+
 def s3_enabled() -> bool:
-    s = get_settings()
-    return bool(
-        s.aws_access_key_id.strip()
-        and s.aws_secret_access_key.strip()
-        and s.aws_s3_bucket.strip()
-    )
+    """버킷 이름만 있으면 켜진다. 자격은 정적 키(.env)거나 실행 환경의 기본 자격 체인이다."""
+    return bool(get_settings().aws_s3_bucket.strip())
 
 
 def _client():
@@ -36,11 +43,11 @@ def _client():
         raise StorageError("boto3가 설치되어 있지 않습니다. `uv sync`를 실행하세요.") from exc
 
     s = get_settings()
-    kwargs = {
-        "region_name": s.aws_s3_region,
-        "aws_access_key_id": s.aws_access_key_id,
-        "aws_secret_access_key": s.aws_secret_access_key,
-    }
+    kwargs: dict[str, str] = {"region_name": s.aws_s3_region}
+    # 정적 키가 있으면 그것을, 없으면 boto3 기본 자격 체인(프로필·역할)을 쓴다.
+    if s.aws_access_key_id.strip() and s.aws_secret_access_key.strip():
+        kwargs["aws_access_key_id"] = s.aws_access_key_id.strip()
+        kwargs["aws_secret_access_key"] = s.aws_secret_access_key.strip()
     # 엔드포인트를 주면 S3 호환 스토리지(R2·MinIO 등)로 붙는다. put/list/delete 는
     # 전부 S3 API 그대로라 호출부는 바뀌지 않는다.
     if s.aws_s3_endpoint_url.strip():
@@ -74,7 +81,10 @@ def _guess_type(filename: str, fallback: str | None) -> str:
 
 
 def _parse_key(key: str) -> dict | None:
-    """characters/{cid}/{category}/{assetId}/{variant}.{ext} 를 파싱. 규약 밖이면 None."""
+    """api-svc/characters/{cid}/{category}/{assetId}/{variant}.{ext} 를 파싱. 규약 밖이면 None.
+
+    `characters` 세그먼트 위치를 찾아 읽으므로 서비스 접두사 유무에 무관하다.
+    """
     parts = key.split("/")
     try:
         i = parts.index("characters")
@@ -95,10 +105,10 @@ def asset_id_from_key(key: str) -> str | None:
 def asset_prefix(character_id: int, category: str, asset_id: str) -> str:
     """asset 폴더의 S3 key prefix (DB file_store.key 매칭·S3 삭제 공용).
 
-    전역 접두어는 없다 — 버킷 루트가 곧 `characters/`다. DB `file_store.key`와 시드가 전부
-    그 형태라, 여기 붙이는 접두어는 LIKE 매칭과 S3 삭제를 동시에 어긋나게 만든다.
+    DB `file_store.key` 와 시드가 전부 `api-svc/characters/...` 형태다 — 여기와 `upload` 가
+    같은 `service_key` 로 만들어야 LIKE 매칭과 S3 삭제가 어긋나지 않는다.
     """
-    return f"characters/{character_id}/{category}/{asset_id}/"
+    return service_key("characters", str(character_id), category, asset_id) + "/"
 
 
 def upload(
@@ -125,7 +135,7 @@ def upload(
 
     asset_id = asset_id or uuid4().hex
     ext = os.path.splitext(filename)[1].lower()
-    key = f"characters/{character_id}/{category}/{asset_id}/{variant}{ext}"
+    key = service_key("characters", str(character_id), category, asset_id, f"{variant}{ext}")
 
     try:
         _client().put_object(
@@ -192,7 +202,7 @@ def list_assets(character_id: int, category: str | None = None) -> list[dict]:
 
     from botocore.exceptions import BotoCoreError, ClientError
 
-    prefix = f"characters/{character_id}/" + (f"{category}/" if category else "")
+    prefix = service_key("characters", str(character_id)) + "/" + (f"{category}/" if category else "")
 
     try:
         resp = _client().list_objects_v2(Bucket=get_settings().aws_s3_bucket, Prefix=prefix)
@@ -236,7 +246,7 @@ def delete_asset(character_id: int, category: str, asset_id: str) -> int:
 
     from botocore.exceptions import BotoCoreError, ClientError
 
-    prefix = f"characters/{character_id}/{category}/{asset_id}/"
+    prefix = asset_prefix(character_id, category, asset_id)
     bucket = get_settings().aws_s3_bucket
 
     try:

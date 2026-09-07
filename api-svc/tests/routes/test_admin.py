@@ -22,7 +22,7 @@ def s3_on(monkeypatch):
 
     def _upload(*, character_id, category, content, filename, content_type=None):
         asset_id = f"asset{len(store)}"
-        key = f"characters/{character_id}/{category}/{asset_id}/original"
+        key = f"api-svc/characters/{character_id}/{category}/{asset_id}/original"
         store[asset_id] = {
             "character_id": character_id, "category": category, "asset_id": asset_id,
             "url": f"https://cdn.test/{key}",
@@ -656,7 +656,7 @@ async def test_upload_list_delete_scoped_to_character_and_category(client, admin
     body = up.json()
     assert body["character_id"] == 42 and body["category"] == "shorts"
     asset_id = body["asset_id"]
-    assert body["key"].startswith("characters/42/shorts/")
+    assert body["key"].startswith("api-svc/characters/42/shorts/")
 
     # 캐릭터+카테고리 필터 목록
     lst = await client.get("/api/v1/admin/characters/42/media?category=shorts", headers=_auth(tok))

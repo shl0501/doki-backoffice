@@ -315,6 +315,76 @@ def test_canonical_git_compiler_maps_exact_source_files_to_authoring_documents(
     assert compiled.manifest_hash == FIXTURE_MANIFEST
 
 
+def test_canonical_git_compiler_accepts_pointer_crlf_without_rewriting_source(tmp_path: Path):
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    pointer_path = data_dir / "pointers" / "content-pointers-v1.json"
+    original_bytes = pointer_path.read_bytes().replace(b"\n", b"\r\n")
+    pointer_path.write_bytes(original_bytes)
+
+    compiled = CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+    assert compiled.manifest_hash == FIXTURE_MANIFEST
+    assert pointer_path.read_bytes() == original_bytes
+
+
+def test_canonical_git_compiler_still_rejects_definition_crlf(tmp_path: Path):
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    definition_path = next((data_dir / "chapter_definitions").glob("*.json"))
+    definition_path.write_bytes(definition_path.read_bytes().replace(b"\n", b"\r\n"))
+
+    with pytest.raises(ImportSourceInvalid, match="encoding is not canonical"):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
+@pytest.mark.parametrize(
+    "audio_ref",
+    [
+        None,
+        "d9c24e85-e626-4623-a812-3b378e30f99a",
+        "api-svc/characters/42/openings/stage-1.mp3",
+        "characters/42/openings/stage-1.mp3",
+        "D9C24E85-E626-4623-A812-3B378E30F99A",
+    ],
+)
+def test_canonical_git_compiler_reads_historical_opening_without_rewriting_source(
+    tmp_path: Path, audio_ref: str | None
+):
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    definition_path = next((data_dir / "chapter_definitions").glob("*.json"))
+    historical = json.loads(definition_path.read_text(encoding="utf-8"))
+    historical["chapterRevision"] = "historical-chapter-r1"
+    historical["opening"] = {"text": "안녕하세요", "audioRef": audio_ref}
+    historical_path = data_dir / "chapter_definitions" / "historical-chapter-r1.json"
+    _write_json(historical_path, historical)
+    original_bytes = historical_path.read_bytes()
+
+    compiled = CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+    assert compiled.manifest_hash == FIXTURE_MANIFEST
+    assert historical_path.read_bytes() == original_bytes
+
+
+@pytest.mark.parametrize(
+    "audio_ref", ["https://cdn.test/opening.mp3", "/opening.mp3", "../opening.mp3", "a//b", "a\\b"]
+)
+def test_canonical_git_compiler_rejects_unsafe_historical_opening(
+    tmp_path: Path, audio_ref: str
+):
+    data_dir = tmp_path / "data"
+    _write_git_tree(data_dir)
+    definition_path = next((data_dir / "chapter_definitions").glob("*.json"))
+    historical = json.loads(definition_path.read_text(encoding="utf-8"))
+    historical["chapterRevision"] = "historical-chapter-r1"
+    historical["opening"] = {"text": "안녕하세요", "audioRef": audio_ref}
+    _write_json(data_dir / "chapter_definitions" / "historical-chapter-r1.json", historical)
+
+    with pytest.raises(ImportSourceInvalid, match="opening.audioRef"):
+        CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
+
+
 def test_canonical_git_compiler_imports_current_writer_contract_and_historical_speech_edit(
     tmp_path: Path,
 ) -> None:

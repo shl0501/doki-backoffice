@@ -821,14 +821,15 @@ async def test_validate_revision_rejects_broken_stage_chain_including_null_prede
 
 
 @pytest.mark.asyncio
-async def test_validate_revision_accepts_canonical_authored_chapter_opening():
+@pytest.mark.parametrize("audio_ref", [None, "d9c24e85-e626-4623-a812-3b378e30f99a"])
+async def test_validate_revision_accepts_canonical_authored_chapter_opening(audio_ref):
     docs = list(revision_documents())
     target = DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
     index = next(i for i, item in enumerate(docs) if item.key == target)
     body = json.loads(json.dumps(docs[index].body))
     body["opening"] = {
         "text": "어… 혹시 오늘 만나기로 한 분 맞죠?",
-        "audioRef": "characters/nari/chapter-1/opening.mp3",
+        "audioRef": audio_ref,
     }
     docs[index] = document(target.document_type, target.document_key, body)
     repository = FakeRepository(revision(documents=tuple(docs)))
@@ -838,6 +839,38 @@ async def test_validate_revision_accepts_canonical_authored_chapter_opening():
     assert result.character_uid == CHARACTER_UID
     assert repository.saved is not None
     assert repository.saved[1] == "VALIDATED"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "audio_ref",
+    [
+        "characters/nari/chapter-1/opening.mp3",
+        "api-svc/characters/42/openings/stage-1.mp3",
+        "d9c24e85-e626-4623-a812-3b378e30f99a".upper(),
+        "{d9c24e85-e626-4623-a812-3b378e30f99a}",
+        "d9c24e85e6264623a8123b378e30f99a",
+        "urn:uuid:d9c24e85-e626-4623-a812-3b378e30f99a",
+        "opening-asset-id",
+    ],
+)
+async def test_validate_revision_rejects_opening_audio_that_runtime_would_discard(audio_ref):
+    docs = list(revision_documents())
+    target = DocumentKey("CHAPTER_DEFINITION", str(CHAPTER_UIDS[0]))
+    index = next(i for i, item in enumerate(docs) if item.key == target)
+    body = json.loads(json.dumps(docs[index].body))
+    body["opening"] = {"text": "안녕하세요", "audioRef": audio_ref}
+    docs[index] = document(target.document_type, target.document_key, body)
+    repository = FakeRepository(revision(documents=tuple(docs)))
+
+    with pytest.raises(Exception) as exc_info:
+        await ValidationService(repository, FakeLedgerClient()).validate_revision("revision-1")
+
+    assert getattr(exc_info.value, "code", None) == "CHARACTER_PACK_INVALID"
+    assert repository.saved is not None
+    assert any(
+        finding["field"] == "opening.audioRef" for finding in repository.saved[2]["findings"]
+    )
 
 
 def _single_progression_documents_with_opening_source(

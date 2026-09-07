@@ -265,9 +265,32 @@ def validate_active_git_packs(
         )
 
 
+def _historical_opening_audio_ref(value: str) -> str | None:
+    try:
+        if str(UUID(value)) == value:
+            return value
+    except ValueError:
+        pass
+    # Match the runtime's read-only handling of retired opening object keys.
+    if (
+        value != value.strip()
+        or "://" in value
+        or value.startswith("/")
+        or "\\" in value
+        or any(part in {"", ".", ".."} for part in value.split("/"))
+    ):
+        raise CanonicalContentError("CHAPTER_DEFINITION", "opening.audioRef")
+    return None
+
+
 def _validate_chapter(body: Mapping[str, Any], revision: str) -> _Chapter:
     runtime = _mapping(body.get("runtime"), "runtime")
     normalized_body = dict(body)
+    if isinstance(body.get("opening"), dict):
+        opening = dict(body["opening"])
+        if isinstance(opening.get("audioRef"), str):
+            opening["audioRef"] = _historical_opening_audio_ref(opening["audioRef"])
+        normalized_body["opening"] = opening
     normalized_runtime = dict(runtime)
     normalized_runtime.pop("beats", None)
     normalized_runtime.pop("turnLimit", None)
