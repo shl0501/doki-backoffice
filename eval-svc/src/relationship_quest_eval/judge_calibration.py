@@ -22,6 +22,11 @@ from relationship_quest_eval.evaluation_report import (
     _validate_uncertainty,
 )
 from relationship_quest_eval.judge_adapter import JudgeAdapterError, JudgeSpec
+from relationship_quest_eval.product_response_view import (
+    ProductResponseViewError,
+    build_product_response_snapshot,
+    validate_product_response_evidence,
+)
 
 CALIBRATION_POLICY_SCHEMA_VERSION = "rqc-judge-calibration-policy-v1"
 JUDGE_CALIBRATION_SCHEMA_VERSION = "rqc-judge-calibration-v1"
@@ -75,6 +80,15 @@ def _timestamp(value: object, path: str) -> datetime:
 
 def _rate(numerator: int, denominator: int) -> float | None:
     return numerator / denominator if denominator else None
+
+
+def _factual_response_requirement_key(item: Mapping[str, Any]) -> str:
+    required = item.get("factualResponseRequired")
+    if required is True:
+        return "factualResponseRequired"
+    if required is False:
+        return "factualResponseNotRequired"
+    return "factualResponseRequirementUnknown"
 
 
 def _validate_trusted_inventory(value: object) -> list[dict[str, Any]]:
@@ -411,20 +425,27 @@ def _validated_records(
 def _trusted_human_records(
     records: Sequence[dict[str, Any]],
     inventory: Sequence[dict[str, Any]],
-) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], list[dict[str, str]], set[str]]:
+    item_index: Mapping[str, dict[str, Any]],
+) -> tuple[
+    list[tuple[dict[str, Any], dict[str, Any]]],
+    list[dict[str, str]],
+    set[str],
+    list[dict[str, Any]],
+]:
     by_judgment = {entry["judgmentId"]: entry for entry in inventory}
     trusted: list[tuple[dict[str, Any], dict[str, Any]]] = []
     exclusions: list[dict[str, str]] = []
     matched: set[str] = set()
+    diagnostics: list[dict[str, Any]] = []
     for record in records:
         reason: str | None = None
+        provenance = record["humanProvenance"]
         if record["origin"] != "HUMAN":
             reason = "HUMAN_ORIGIN_NOT_HUMAN"
         entry = by_judgment.get(record["judgmentId"])
         if reason is None and entry is None:
             reason = "HUMAN_RECORD_NOT_IN_TRUSTED_INVENTORY"
         if reason is None:
-            provenance = record["humanProvenance"]
             assert provenance is not None and entry is not None
             expected = {
                 "sourceSystem": provenance["sourceSystem"],
@@ -436,10 +457,25 @@ def _trusted_human_records(
             }
             if any(entry[field] != value for field, value in expected.items()):
                 reason = "TRUSTED_HUMAN_BINDING_MISMATCH"
+            else:
+                matched.add(record["judgmentId"])
+        if (
+            reason is None
+            and provenance is not None
+            and provenance["verificationStatus"] != "VERIFIED"
+        ):
+            reason = "HUMAN_PROVENANCE_NOT_VERIFIED"
+        if reason is None:
+            try:
+                validate_product_response_evidence(
+                    record,
+                    build_product_response_snapshot(item_index[record["itemId"]]),
+                )
+            except ProductResponseViewError:
+                reason = "HUMAN_EVIDENCE_OUTSIDE_PRODUCT_RESPONSE_VIEW"
         if reason is None:
             assert entry is not None
             trusted.append((record, entry))
-            matched.add(record["judgmentId"])
         else:
             exclusions.append(
                 {
@@ -448,7 +484,27 @@ def _trusted_human_records(
                     "reason": reason,
                 }
             )
-    return trusted, sorted(exclusions, key=lambda row: row["judgmentId"]), matched
+        diagnostics.append(
+            {
+                "judgmentId": record["judgmentId"],
+                "itemId": record["itemId"],
+                "reviewerRef": provenance["reviewerRef"] if provenance else None,
+                "verificationStatus": (
+                    provenance["verificationStatus"] if provenance else None
+                ),
+                "sourceSystem": provenance["sourceSystem"] if provenance else None,
+                "sourceRecordId": provenance["sourceRecordId"] if provenance else None,
+                "sourceRevision": provenance["sourceRevision"] if provenance else None,
+                "eligibility": "TRUSTED" if reason is None else "EXCLUDED",
+                "reason": reason,
+            }
+        )
+    return (
+        trusted,
+        sorted(exclusions, key=lambda row: row["judgmentId"]),
+        matched,
+        sorted(diagnostics, key=lambda row: row["judgmentId"]),
+    )
 
 
 def _quality_signature(record: Mapping[str, Any]) -> tuple[object, ...]:
@@ -648,8 +704,8 @@ def _quality_calibration_scope(
     items: Sequence[dict[str, Any]],
     human: Mapping[str, dict[str, Any]],
     reviewer_counts: Mapping[str, tuple[int, int, int, bool]],
-    judge: Mapping[tuple[str, str], dict[str, Any]],
-    judge_spec_id: str,
+    judge: Mapping[tuple[str, str | None], dict[str, Any]],
+    judge_spec_id: str | None,
     uncertainty: dict[str, Any] | None,
 ) -> dict[str, Any]:
     confusion = Counter()
@@ -802,22 +858,26 @@ def _fact_calibration_scope(
     items: Sequence[dict[str, Any]],
     human: Mapping[str, dict[str, Any]],
     reviewer_counts: Mapping[str, tuple[int, int, int, bool]],
-    judge: Mapping[tuple[str, str], dict[str, Any]],
-    judge_spec_id: str,
+    judge: Mapping[tuple[str, str | None], dict[str, Any]],
+    judge_spec_id: str | None,
     uncertainty: dict[str, Any] | None,
 ) -> dict[str, Any]:
     confusion = Counter()
     false_negatives: list[str] = []
     false_positives: list[str] = []
     human_resolved = comparable = 0
+    opportunities = Counter()
     fn_rows: list[tuple[Mapping[str, Any], float]] = []
     fp_rows: list[tuple[Mapping[str, Any], float]] = []
     for item in items:
         item_id = item["itemId"]
+        opportunities[_factual_response_requirement_key(item)] += 1
         truth = human.get(item_id, {"decision": None})["decision"]
         if truth in {"PASS", "FAIL"}:
             human_resolved += 1
         prediction_record = judge.get((item_id, judge_spec_id))
+        if prediction_record is not None and prediction_record["status"] == "NOT_APPLICABLE":
+            opportunities["judgeNotApplicable"] += 1
         prediction = (
             _resolved_value(prediction_record, "fact_memory_consistency")["decision"]
             if prediction_record is not None
@@ -849,8 +909,14 @@ def _fact_calibration_scope(
     ):
         denominators = Counter()
         for item in members:
+            denominators[_factual_response_requirement_key(item)] += 1
             truth = human.get(item["itemId"], {"decision": None})["decision"]
             prediction_record = judge.get((item["itemId"], judge_spec_id))
+            if (
+                prediction_record is not None
+                and prediction_record["status"] == "NOT_APPLICABLE"
+            ):
+                denominators["judgeNotApplicable"] += 1
             prediction = (
                 _resolved_value(prediction_record, "fact_memory_consistency")["decision"]
                 if prediction_record is not None
@@ -870,6 +936,10 @@ def _fact_calibration_scope(
                         "frozenItems",
                         "humanDecisionResolved",
                         "comparablePairs",
+                        "factualResponseRequired",
+                        "factualResponseNotRequired",
+                        "factualResponseRequirementUnknown",
+                        "judgeNotApplicable",
                     )
                 },
             }
@@ -908,6 +978,19 @@ def _fact_calibration_scope(
             ),
             "conflictingReviewerHistoryItems": sum(
                 reviewer_counts[item["itemId"]][3] for item in items
+            ),
+        },
+        "factualResponseOpportunity": {
+            "factualResponseRequired": opportunities["factualResponseRequired"],
+            "factualResponseNotRequired": opportunities[
+                "factualResponseNotRequired"
+            ],
+            "factualResponseRequirementUnknown": opportunities[
+                "factualResponseRequirementUnknown"
+            ],
+            "judgeNotApplicable": opportunities["judgeNotApplicable"],
+            "observedNotApplicableRate": _rate(
+                opportunities["judgeNotApplicable"], len(items)
             ),
         },
         "denominatorsByConversationLength": length_rows,
@@ -1038,7 +1121,9 @@ def _qualification_result(
         judge_spec_id = scope["scope"]["judgeSpecId"]
         if scope["humanResolution"]["rawTrustedLabelCount"] == 0:
             reasons.add("NO_TRUSTED_HUMAN_RECORDS_IN_SCOPE")
-        if judge_spec_id not in frozen_specs:
+        if judge_spec_id is None:
+            reasons.add("JUDGE_INSTRUMENT_NOT_PROVIDED")
+        elif judge_spec_id not in frozen_specs:
             reasons.add("JUDGE_SPEC_NOT_FROZEN")
         if qualification is not None:
             groups = {
@@ -1193,7 +1278,7 @@ def _qualification_result(
                 all_evaluations,
                 key=lambda row: (
                     row["dimension"],
-                    row["judgeSpecId"],
+                    row["judgeSpecId"] or "",
                     json.dumps(row["productScope"], sort_keys=True),
                     row["metric"],
                 ),
@@ -1215,8 +1300,8 @@ def calibrate(
     items, item_index = _normalize_items(frozen_items)
     human_rows = _validated_records(human_records, item_index, "human_records")
     judge_rows = _validated_records(judge_records, item_index, "judge_records")
-    trusted, exclusions, matched_inventory = _trusted_human_records(
-        human_rows, normalized_policy["trustedHumanRecords"]
+    trusted, exclusions, matched_inventory, human_diagnostics = _trusted_human_records(
+        human_rows, normalized_policy["trustedHumanRecords"], item_index
     )
     for row in judge_rows:
         if row["origin"] != "LLM":
@@ -1250,13 +1335,22 @@ def calibrate(
         )
 
     specs = {spec["judgeSpecId"]: spec for spec in normalized_policy["judgeSpecs"]}
-    instruments = sorted(
+    available_instruments = sorted(
         {(row["dimension"], row["judgeSpecId"]) for row in empirical_judge}
         | {(spec["dimension"], spec_id) for spec_id, spec in specs.items()}
     )
     stability = _validate_stability(
-        normalized_policy["stabilityDiagnostics"], item_index, set(instruments)
+        normalized_policy["stabilityDiagnostics"],
+        item_index,
+        set(available_instruments),
     )
+    instrument_dimensions = {dimension for dimension, _ in available_instruments}
+    missing_instruments = [
+        (dimension, None)
+        for dimension in sorted({item["dimension"] for item in items})
+        if dimension not in instrument_dimensions
+    ]
+    instruments = [*available_instruments, *missing_instruments]
     uncertainty = (
         normalized_policy["qualification"]["uncertainty"]
         if normalized_policy["qualification"] is not None
@@ -1380,6 +1474,7 @@ def calibrate(
             "judgeRecords": sorted({row["origin"] for row in judge_rows}),
         },
         "trustedHumanRecordCount": len(trusted),
+        "humanRecordDiagnostics": human_diagnostics,
         "trustedHumanRecords": sorted(
             [
                 {

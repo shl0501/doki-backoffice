@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Any, Never
 
 EVALUATION_ITEM_SCHEMA_VERSION = "rqc-turn-evaluation-item-v1"
+EVALUATION_ITEM_SCHEMA_VERSION_V2 = "rqc-turn-evaluation-item-v2"
 EVALUATION_JUDGMENT_SCHEMA_VERSION = "rqc-turn-judgment-v1"
 TURN_RUBRIC_VERSION = "rqc-turn-evaluation-rubric-v1"
 SUPPORTED_DIMENSIONS = frozenset({"fact_memory_consistency", "sequential_fit"})
@@ -44,6 +45,7 @@ _ITEM_KEYS = {
     "subjectRefs",
     "snapshot",
 }
+_ITEM_V2_KEYS = _ITEM_KEYS | {"factualResponseRequired"}
 _JUDGMENT_KEYS = {
     "schemaVersion",
     "judgmentId",
@@ -621,9 +623,20 @@ def validate_evaluation_item(document: object) -> dict[str, Any]:
     """Validate and return a detached normalized TURN evaluation item."""
 
     item = copy.deepcopy(_mapping(document, "item"))
-    _closed(item, _ITEM_KEYS, "item")
-    if item["schemaVersion"] != EVALUATION_ITEM_SCHEMA_VERSION:
-        _fail(f"item.schemaVersion must be {EVALUATION_ITEM_SCHEMA_VERSION}")
+    schema_version = item.get("schemaVersion")
+    if schema_version == EVALUATION_ITEM_SCHEMA_VERSION:
+        _closed(item, _ITEM_KEYS, "item")
+    elif schema_version == EVALUATION_ITEM_SCHEMA_VERSION_V2:
+        _closed(item, _ITEM_V2_KEYS, "item")
+        if item["factualResponseRequired"] is not None and not isinstance(
+            item["factualResponseRequired"], bool
+        ):
+            _fail("item.factualResponseRequired must be boolean or null")
+    else:
+        _fail(
+            "item.schemaVersion must be one of "
+            f"{[EVALUATION_ITEM_SCHEMA_VERSION, EVALUATION_ITEM_SCHEMA_VERSION_V2]}"
+        )
     _verify_identity(item, "itemId", "item")
     _enum(item["origin"], {"SYNTHETIC", "ASSISTANT_PROPOSED", "RUNTIME_CAPTURE"}, "item.origin")
     if item["unit"] != "TURN":
@@ -1039,6 +1052,7 @@ def validate_judgment(document: object, item: object) -> dict[str, Any]:
 
 __all__ = [
     "EVALUATION_ITEM_SCHEMA_VERSION",
+    "EVALUATION_ITEM_SCHEMA_VERSION_V2",
     "EVALUATION_JUDGMENT_SCHEMA_VERSION",
     "EVIDENCE_REFERENCE_ALLOWLIST",
     "EvaluationContractError",

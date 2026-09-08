@@ -8,13 +8,26 @@ consumer, online sampling policy, annotation UI, product release gate, or deploy
 
 ## What is evaluated
 
-The unit is one committed `TURN` response viewed as `PRODUCT_RESPONSE`. The immutable
-item schema is `rqc-turn-evaluation-item-v1`; a complete synthetic example is packaged as
+The unit is one committed `TURN` response viewed as `PRODUCT_RESPONSE`. Existing
+`rqc-turn-evaluation-item-v1` artifacts remain valid and retain their original identities;
+their factual-response opportunity is unknown. The additive
+`rqc-turn-evaluation-item-v2` adds the identity-bound caller observation
+`factualResponseRequired`, whose value is `true`, `false`, or `null`. It is never inferred
+from claims, NA, HUMAN labels, or semantic text. These two explicit synthetic fragments
+show known and unknown v2 observations:
+
+```json
+{"schemaVersion":"rqc-turn-evaluation-item-v2","factualResponseRequired":true}
+{"schemaVersion":"rqc-turn-evaluation-item-v2","factualResponseRequired":null}
+```
+
+A complete synthetic v1 example is packaged as
 `resources/examples/synthetic-turn-item-v1.json`. Its content-derived `itemId` binds the
 item metadata and its `snapshotId` binds the source records, current input, committed
 output, facts, corrections, coverage, and generation-context diagnosis. Source records
 must be committed, ordered, timestamped, and content-hashed. A future user response is
-not valid evidence.
+not valid evidence. `factualResponseRequired` is reporting metadata and is omitted from
+the Judge payload.
 
 The two supported dimensions are:
 
@@ -48,10 +61,15 @@ BAD rate is `B/A`. The missing-label sensitivity range is `[B/E, (B + E - A)/E]`
 means and GOOD rates use `G`; grade coverage is `G/A`. An ACCEPTABLE 2↔3 disagreement adds
 to `A` while remaining outside `G`.
 
-For fact memory, NOT_APPLICABLE is outside the eligible denominator. ABSTAIN, ERROR,
-PENDING, and a missing result stay in the eligible but unresolved denominator. Report and
-calibration artifacts retain the complete frozen universe so missing outcomes cannot
-disappear from rates.
+For fact memory, NOT_APPLICABLE is outside the eligible decision denominator. ABSTAIN,
+ERROR, PENDING, and a missing result stay in the eligible but unresolved denominator.
+`observedNotApplicableRate` is the observed NOT_APPLICABLE count divided by all frozen
+fact items, including pending outcomes; it is null only for an empty fact scope. Reports
+separately count `factualResponseRequired`, `factualResponseNotRequired`, and
+`factualResponseRequirementUnknown`, including by conversation length. A required
+opportunity with a NOT_APPLICABLE output remains an observed evasive/NA case; the system
+does not infer FAIL or BAD from that pairing. Report and calibration artifacts retain the
+complete frozen universe so missing outcomes cannot disappear from rates.
 
 The packaged calculation example has 10 eligible items, 8 resolved acceptability labels,
 2 BAD labels, 2 unresolved acceptability outcomes, 6 resolved grades, and 2 partial
@@ -248,10 +266,22 @@ or errors.
 
 ## HUMAN boundary and calibration
 
-`origin=HUMAN` and `verificationStatus=VERIFIED` inside a judgment do not make it trusted.
-Calibration accepts a label only when the caller separately supplies the exact judgment and
-source revision in `trustedHumanRecords`. The caller owns that trust decision; the CLI does
-not authenticate an annotation system or turn synthetic/model labels into HUMAN labels.
+`origin=HUMAN` alone does not make a judgment trusted. Calibration accepts a label only
+when its HUMAN provenance says `verificationStatus=VERIFIED` and the caller separately
+supplies the exact judgment and source revision in `trustedHumanRecords`. `UNVERIFIED` and
+`REJECTED` rows remain visible in `humanRecordDiagnostics` and `evidenceExclusions` but
+cannot satisfy trusted-label or qualification counts. The caller owns the inventory trust
+decision; the CLI does not authenticate an annotation system or turn synthetic/model
+labels into HUMAN labels.
+
+Judge and HUMAN comparisons use the same frozen PRODUCT_RESPONSE evidence graph. It
+contains only sources and structured records available by the committed output time.
+Trusted HUMAN citations to hidden/post-output sources, structured record IDs, or
+correction IDs are excluded from comparable truth and remain visible in raw HUMAN
+diagnostics. `build_product_response_snapshot` provides this exact view to an external
+human-review workflow without adding an annotation UI or claiming what a reviewer saw.
+Graph membership proves compatibility with the frozen comparison context, not source or
+annotation authenticity.
 
 The packaged calibration policy deliberately has empty `trustedHumanRecords`, empty
 `judgeSpecs`, no stability diagnostics, `qualification=null`, and `policyApproval=null`.
@@ -265,6 +295,12 @@ clustered uncertainty settings, full JudgeSpecs, trusted HUMAN revisions, and sc
 stability diagnostics. The separate approval must hash the exact qualification policy and
 predate every supplied held-out LLM attempt. Thresholds must come from that approved policy;
 this repository provides no product defaults.
+
+Calibration derives expected product/dimension scopes from the complete frozen population.
+If a dimension has no frozen JudgeSpec or observed Judge instrument, it still appears with
+`judgeSpecId=null`, `JUDGE_INSTRUMENT_NOT_PROVIDED`, and an insufficient scope. Top-level
+`VALIDATED` requires every frozen population scope to validate; an absent dimension can
+never disappear from the rollup.
 
 The supported uncertainty method is deterministic stratified cluster bootstrap. It samples
 whole scenario families within declared strata and describes the TURN-weighted resolved-row

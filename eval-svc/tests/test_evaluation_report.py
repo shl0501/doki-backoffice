@@ -179,11 +179,48 @@ def test_fact_report_keeps_not_applicable_and_zero_denominators_explicit() -> No
         "error": 0,
         "abstain": 1,
         "notApplicable": 1,
+        "factualResponseRequired": 0,
+        "factualResponseNotRequired": 0,
+        "factualResponseRequirementUnknown": 3,
     }
     assert scope["metrics"] == {
         "observedFailureRate": None,
+        "observedNotApplicableRate": pytest.approx(1 / 3),
         "missingLabelSensitivity": [0.0, 1.0],
     }
+
+
+def test_fact_report_separates_declared_opportunities_from_observed_na() -> None:
+    legacy = frozen_item(0, dimension="fact_memory_consistency")
+    required = frozen_item(1, dimension="fact_memory_consistency")
+    required["schemaVersion"] = "rqc-turn-evaluation-item-v2"
+    required["factualResponseRequired"] = True
+    required = identify_evaluation_item(required)
+    not_required = frozen_item(2, dimension="fact_memory_consistency")
+    not_required["schemaVersion"] = "rqc-turn-evaluation-item-v2"
+    not_required["factualResponseRequired"] = False
+    not_required = identify_evaluation_item(not_required)
+
+    scope = build_evaluation_report(
+        {
+            "frozenItems": [legacy, required, not_required],
+            "judgments": [
+                not_applicable_fact_judgment(required, attempt_id="attempt-1")
+            ],
+        },
+        _policy(),
+    )["scopes"][0]
+
+    assert scope["counts"]["factualResponseRequired"] == 1
+    assert scope["counts"]["factualResponseNotRequired"] == 1
+    assert scope["counts"]["factualResponseRequirementUnknown"] == 1
+    assert scope["metrics"]["observedNotApplicableRate"] == pytest.approx(1 / 3)
+    by_length = {
+        row["conversationLengthTurns"]: row
+        for row in scope["denominatorsByConversationLength"]
+    }
+    assert by_length[2]["factualResponseRequired"] == 1
+    assert by_length[1]["factualResponseRequirementUnknown"] == 1
 
 
 def test_error_outcome_remains_in_eligible_unresolved_denominator() -> None:

@@ -63,6 +63,18 @@ def _rate(numerator: int, denominator: int) -> float | None:
     return numerator / denominator if denominator else None
 
 
+def _count_factual_response_requirement(
+    counts: Counter[str], item: Mapping[str, Any]
+) -> None:
+    required = item.get("factualResponseRequired")
+    if required is True:
+        counts["factualResponseRequired"] += 1
+    elif required is False:
+        counts["factualResponseNotRequired"] += 1
+    else:
+        counts["factualResponseRequirementUnknown"] += 1
+
+
 def _canonical(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -314,6 +326,7 @@ def _fact_length_breakdown(
         counts = Counter()
         for item in members:
             counts["frozenItems"] += 1
+            _count_factual_response_requirement(counts, item)
             record = selected.get(item["itemId"])
             if record is None or record["status"] in {"ERROR", "PENDING"}:
                 counts.update({"eligible": 1, "decisionUnresolved": 1})
@@ -334,6 +347,9 @@ def _fact_length_breakdown(
                         "decisionResolved",
                         "decisionUnresolved",
                         "notApplicable",
+                        "factualResponseRequired",
+                        "factualResponseNotRequired",
+                        "factualResponseRequirementUnknown",
                     )
                 },
             }
@@ -540,6 +556,7 @@ def _fact_scope(
     outcomes: list[dict[str, Any]] = []
     for item in items:
         counts["frozenItems"] += 1
+        _count_factual_response_requirement(counts, item)
         record = selected.get(item["itemId"])
         if record is None:
             counts.update({"eligible": 1, "decisionUnresolved": 1, "pending": 1})
@@ -579,6 +596,9 @@ def _fact_scope(
             "error",
             "abstain",
             "notApplicable",
+            "factualResponseRequired",
+            "factualResponseNotRequired",
+            "factualResponseRequirementUnknown",
         )
     }
     eligible = ordered["eligible"]
@@ -599,6 +619,9 @@ def _fact_scope(
         "counts": ordered,
         "metrics": {
             "observedFailureRate": _rate(ordered["fail"], resolved),
+            "observedNotApplicableRate": _rate(
+                ordered["notApplicable"], ordered["frozenItems"]
+            ),
             "missingLabelSensitivity": (
                 [ordered["fail"] / eligible, (ordered["fail"] + unresolved) / eligible]
                 if eligible

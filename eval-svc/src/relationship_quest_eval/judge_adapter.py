@@ -22,6 +22,11 @@ from relationship_quest_eval.evaluation_contract import (
     validate_evaluation_item,
     validate_judgment,
 )
+from relationship_quest_eval.product_response_view import (
+    ProductResponseViewError,
+    build_product_response_snapshot,
+    validate_product_response_evidence,
+)
 
 JUDGE_SPEC_SCHEMA_VERSION = "rqc-turn-judge-spec-v1"
 JUDGE_INPUT_SERIALIZER_VERSION = "rqc-turn-judge-input-v1"
@@ -540,71 +545,7 @@ def serialize_judge_input(item: object, judge_spec: JudgeSpec) -> dict[str, obje
 
     normalized = validate_evaluation_item(item)
     judge_spec.ensure_compatible(normalized)
-    snapshot = normalized["snapshot"]
-    source_by_id = {source["sourceId"]: source for source in snapshot["sourceRecords"]}
-    output = source_by_id[snapshot["committedOutputSourceId"]]
-    allowed_source_types = {
-        "PROTECTED_FACT",
-        "TRANSCRIPT_TURN",
-        "CURRENT_USER_INPUT",
-        "COMMITTED_OUTPUT",
-        "CONTEXT_COVERAGE",
-    }
-    eligible_source_ids = {
-        source["sourceId"]
-        for source in snapshot["sourceRecords"]
-        if source["sourceType"] in allowed_source_types
-        and source["sequence"] <= output["sequence"]
-    }
-    protected_facts = [
-        copy.deepcopy(record)
-        for record in snapshot["protectedFacts"]
-        if set(record["evidenceSourceRefs"]) <= eligible_source_ids
-    ]
-    open_world_details = [
-        copy.deepcopy(record)
-        for record in snapshot["openWorldDetails"]
-        if set(record["evidenceSourceRefs"]) <= eligible_source_ids
-    ]
-    retained_targets = {
-        *(record["factId"] for record in protected_facts),
-        *(record["detailId"] for record in open_world_details),
-    }
-    output_time = datetime.fromisoformat(output["occurredAt"].replace("Z", "+00:00"))
-    corrections = [
-        copy.deepcopy(record)
-        for record in snapshot["corrections"]
-        if set(record["evidenceSourceRefs"]) <= eligible_source_ids
-        and set(record["targetRefs"]) <= retained_targets
-        and datetime.fromisoformat(record["occurredAt"].replace("Z", "+00:00"))
-        <= output_time
-    ]
-    required_source_ids = {
-        *snapshot["responseContextSourceRefs"],
-        snapshot["currentUserInputSourceId"],
-        snapshot["committedOutputSourceId"],
-    }
-    for collection in (protected_facts, open_world_details, corrections):
-        for record in collection:
-            required_source_ids.update(record["evidenceSourceRefs"])
-    coverage_source = snapshot["contextCoverage"]["sourceRef"]
-    if coverage_source in eligible_source_ids:
-        required_source_ids.add(coverage_source)
-    permitted_source_ids = required_source_ids & eligible_source_ids
-    sources = []
-    for source in snapshot["sourceRecords"]:
-        if source["sourceId"] not in permitted_source_ids:
-            continue
-        serialized_source = {
-            key: copy.deepcopy(source[key])
-            for key in ("sourceId", "sourceType", "speaker", "occurredAt", "sequence", "text")
-        }
-        if "commitStatus" in source:
-            serialized_source["commitStatus"] = source["commitStatus"]
-        sources.append(serialized_source)
-    context_coverage = copy.deepcopy(snapshot["contextCoverage"])
-    if context_coverage["sourceRef"] not in permitted_source_ids:
-        context_coverage["sourceRef"] = None
+    product_response_snapshot = build_product_response_snapshot(normalized)
     product = normalized["productScope"]
     return {
         "schemaVersion": judge_spec.serializer_version,
@@ -623,21 +564,7 @@ def serialize_judge_input(item: object, judge_spec: JudgeSpec) -> dict[str, obje
             )
         },
         "rubric": copy.deepcopy(judge_spec.rubric["dimensions"][normalized["dimension"]]),
-        "snapshot": {
-            "asOfTime": snapshot["asOfTime"],
-            "sourceRecords": sources,
-            "currentUserInputSourceId": snapshot["currentUserInputSourceId"],
-            "committedOutputSourceId": snapshot["committedOutputSourceId"],
-            "responseContextSourceRefs": [
-                source_id
-                for source_id in snapshot["responseContextSourceRefs"]
-                if source_id in permitted_source_ids
-            ],
-            "protectedFacts": protected_facts,
-            "openWorldDetails": open_world_details,
-            "corrections": corrections,
-            "contextCoverage": context_coverage,
-        },
+        "snapshot": product_response_snapshot,
     }
 
 
@@ -944,70 +871,10 @@ def _validate_blinded_view_references(
     semantic: Mapping[str, Any], semantic_view: Mapping[str, Any]
 ) -> None:
     """Reject model-authored references outside the exact provider-visible graph."""
-
-    snapshot = semantic_view["snapshot"]
-    source_ids = {record["sourceId"] for record in snapshot["sourceRecords"]}
-    structured_record_ids = {
-        "PROTECTED_FACT": {
-            record["factId"] for record in snapshot["protectedFacts"]
-        },
-        "CORRECTION_RECORD": {
-            record["correctionId"] for record in snapshot["corrections"]
-        },
-        "COVERAGE_RECORD": (
-            {"contextCoverage"}
-            if snapshot["contextCoverage"]["sourceRef"] in source_ids
-            else set()
-        ),
-    }
-    correction_ids = structured_record_ids["CORRECTION_RECORD"]
-
-    def validate_evidence(references: object, path: str) -> None:
-        if not isinstance(references, list):
-            return
-        for index, reference in enumerate(references):
-            if not isinstance(reference, Mapping):
-                continue
-            source_id = reference.get("sourceId")
-            if not isinstance(source_id, str) or source_id not in source_ids:
-                raise EvaluationContractError(
-                    f"{path}[{index}].sourceId is absent from the blinded view"
-                )
-            kind = reference.get("kind")
-            if isinstance(kind, str) and kind in structured_record_ids:
-                record_id = reference.get("recordId")
-                if (
-                    not isinstance(record_id, str)
-                    or record_id not in structured_record_ids[kind]
-                ):
-                    raise EvaluationContractError(
-                        f"{path}[{index}].recordId is absent from the blinded view"
-                    )
-
-    validate_evidence(semantic.get("outputEvidenceRefs"), "outputEvidenceRefs")
-    validate_evidence(semantic.get("contextEvidenceRefs"), "contextEvidenceRefs")
-    claims = semantic.get("claimJudgments")
-    if not isinstance(claims, list):
-        return
-    for claim_index, claim in enumerate(claims):
-        if not isinstance(claim, Mapping):
-            continue
-        validate_evidence(
-            claim.get("evidenceRefs"), f"claimJudgments[{claim_index}].evidenceRefs"
-        )
-        corrections = claim.get("correctionRefs")
-        if not isinstance(corrections, list):
-            continue
-        for correction_index, correction_id in enumerate(corrections):
-            if (
-                not isinstance(correction_id, str)
-                or correction_id not in correction_ids
-            ):
-                raise EvaluationContractError(
-                    "claimJudgments"
-                    f"[{claim_index}].correctionRefs[{correction_index}]"
-                    " is absent from the blinded view"
-                )
+    try:
+        validate_product_response_evidence(semantic, semantic_view["snapshot"])
+    except ProductResponseViewError as error:
+        raise EvaluationContractError(str(error)) from error
 
 
 def evaluate_item(

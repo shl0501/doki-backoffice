@@ -316,6 +316,17 @@ def test_serializer_blinds_outer_provenance_and_nested_generation_receipt() -> N
     assert "서윤은 땅콩 알레르기가 있다." in encoded
 
 
+def test_serializer_does_not_send_v2_reporting_opportunity_to_judge() -> None:
+    document = _item()
+    document["schemaVersion"] = "rqc-turn-evaluation-item-v2"
+    document["factualResponseRequired"] = True
+    item = identify_evaluation_item(document)
+
+    serialized = serialize_judge_input(item, _spec())
+
+    assert "factualResponseRequired" not in json.dumps(serialized, sort_keys=True)
+
+
 def test_serializer_excludes_future_character_turns_and_dangling_structured_records() -> None:
     document = _item()
     document["snapshot"]["sourceRecords"].extend(

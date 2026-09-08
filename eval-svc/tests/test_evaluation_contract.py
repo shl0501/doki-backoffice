@@ -10,6 +10,7 @@ import pytest
 
 from relationship_quest_eval.evaluation_contract import (
     EVALUATION_ITEM_SCHEMA_VERSION,
+    EVALUATION_ITEM_SCHEMA_VERSION_V2,
     EVALUATION_JUDGMENT_SCHEMA_VERSION,
     EVIDENCE_REFERENCE_ALLOWLIST,
     EvaluationContractError,
@@ -184,6 +185,43 @@ def test_item_validation_preserves_snapshot_diagnostics_and_returns_detached_cop
     }
     assert snapshot["sourceRecords"][-1]["text"] == "응, 그때 나는 땅콩 케이크를 먹었지."
     assert normalized is not original
+
+
+@pytest.mark.parametrize("required", [True, False, None])
+def test_v2_item_binds_declared_factual_response_opportunity(
+    required: bool | None,
+) -> None:
+    original_v1 = _item()
+    assert original_v1["itemId"] == (
+        "sha256:20ae13603addc912fa9233faa314d2d852a4d66954c74a897c91d2b07360c588"
+    )
+    assert original_v1["snapshot"]["snapshotId"] == (
+        "sha256:8003a0aa83d7be9b712f3e6ecda3803977c37ebe6d2d95a6c22e233ea397770b"
+    )
+    v2 = copy.deepcopy(original_v1)
+    v2["schemaVersion"] = EVALUATION_ITEM_SCHEMA_VERSION_V2
+    v2["factualResponseRequired"] = required
+    v2 = identify_evaluation_item(v2)
+
+    normalized = validate_evaluation_item(v2)
+
+    assert normalized["factualResponseRequired"] is required
+    assert normalized["itemId"] != original_v1["itemId"]
+    assert "factualResponseRequired" not in validate_evaluation_item(original_v1)
+
+
+def test_v1_rejects_backfilled_factual_response_opportunity() -> None:
+    item = _item()
+    item["factualResponseRequired"] = True
+
+    with pytest.raises(EvaluationContractError, match="unknown fields"):
+        validate_evaluation_item(identify_evaluation_item(item))
+
+    v2 = _item()
+    v2["schemaVersion"] = EVALUATION_ITEM_SCHEMA_VERSION_V2
+    v2["factualResponseRequired"] = 1
+    with pytest.raises(EvaluationContractError, match="boolean or null"):
+        validate_evaluation_item(identify_evaluation_item(v2))
 
 
 def test_reporting_strata_are_explicit_nullable_preserved_and_identity_bound() -> None:

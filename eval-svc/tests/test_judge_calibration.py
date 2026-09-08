@@ -17,6 +17,7 @@ from relationship_quest_eval.evaluation_contract import (
     canonical_sha256,
     identify_evaluation_item,
     identify_judgment,
+    sha256_text,
 )
 from relationship_quest_eval.judge_adapter import (
     JUDGE_INPUT_SERIALIZER_VERSION,
@@ -90,6 +91,97 @@ def _family_split_manifest(
         {key: value for key, value in manifest.items() if key != "manifestSha256"}
     )
     return manifest
+
+
+def _complete_qualification_case() -> tuple[
+    list[dict[str, object]],
+    list[dict[str, object]],
+    list[dict[str, object]],
+    dict[str, object],
+]:
+    items = [
+        frozen_item(index, origin="RUNTIME_CAPTURE", group_id=f"family-{index}")
+        for index in range(4)
+    ]
+    human = [
+        judgment(
+            item,
+            attempt_id=f"human-{index}",
+            origin="HUMAN",
+            acceptability="BAD",
+            score=1,
+            reviewer=f"reviewer-{index}",
+            source_record_id=f"source-{index}",
+        )
+        for index, item in enumerate(items)
+    ]
+    spec = _judge_spec()
+    judge = []
+    for index, item in enumerate(items):
+        accepted = index % 2 == 0
+        row = judgment(
+            item,
+            attempt_id=f"judge-{index}",
+            origin="LLM",
+            acceptability="ACCEPTABLE" if accepted else "BAD",
+            score=2 if accepted else 1,
+        )
+        row["judgeSpecId"] = spec.judge_spec_id
+        judge.append(identify_judgment(row))
+    qualification = {
+        "useCase": "REVIEW_TRIAGE",
+        "evaluationPopulation": {
+            "populationId": "population-1",
+            "populationVersion": "1",
+            "purpose": "EMPIRICAL_CALIBRATION",
+            "sourceSystem": "dataset-registry",
+            "sourceRecordId": "population-record-1",
+            "sourceRevision": "1",
+            "itemIdsSha256": canonical_sha256(sorted(item["itemId"] for item in items)),
+        },
+        "familySplitManifest": _family_split_manifest(items),
+        "heldOutSplit": {
+            "name": "TEST",
+            "assignmentVersion": "synthetic-v1",
+            "samplingPolicyId": "sampling-v1",
+            "samplingPolicyVersion": "1",
+        },
+        "minimumIndependentFamilies": 2,
+        "metricLimits": {
+            "badFalseNegativeRate": {"direction": "MAXIMUM", "value": 1.0},
+            "badJudgeCoverage": {"direction": "MINIMUM", "value": 1.0},
+        },
+        "uncertainty": {
+            "method": "STRATIFIED_CLUSTER_BOOTSTRAP",
+            "samples": 1000,
+            "confidence": 0.95,
+            "seed": 3,
+        },
+    }
+    stability = [
+        {
+            "diagnosticId": "stability-1",
+            "kind": "SEMANTIC_STABILITY",
+            "status": "CONSISTENT",
+            "itemRefs": [item["itemId"] for item in items],
+            "judgeSpecId": spec.judge_spec_id,
+            "unit": "TURN",
+            "dimension": "sequential_fit",
+            "rubricVersion": items[0]["rubricVersion"],
+            "evidenceView": "PRODUCT_RESPONSE",
+        }
+    ]
+    policy = _policy(human, stability=stability, qualification=qualification)
+    policy["judgeSpecs"] = [spec.as_dict()]
+    policy["policyApproval"] = {
+        "sourceSystem": "governance-store",
+        "sourceRecordId": "approval-1",
+        "sourceRevision": "1",
+        "approvedBy": "quality-owner",
+        "approvedAt": "2026-09-08T00:00:00Z",
+        "qualificationSha256": qualification_digest(qualification),
+    }
+    return items, human, judge, policy
 
 
 def test_calibration_computes_bad_and_ordinal_confusion_with_distinct_denominators() -> None:
@@ -319,7 +411,11 @@ def test_synthetic_records_are_calculation_data_not_empirical_calibration_labels
     )
 
     assert result["trustedHumanRecordCount"] == 0
-    assert result["scopes"] == []
+    assert len(result["scopes"]) == 1
+    assert result["scopes"][0]["scope"]["judgeSpecId"] is None
+    assert "JUDGE_INSTRUMENT_NOT_PROVIDED" in result["scopes"][0][
+        "qualificationReasons"
+    ]
     assert {row["reason"] for row in result["evidenceExclusions"]} == {
         "HUMAN_ORIGIN_NOT_HUMAN",
         "JUDGE_ORIGIN_NOT_LLM",
@@ -458,6 +554,17 @@ def test_fact_calibration_uses_a_separate_fail_pass_confusion_matrix() -> None:
     assert scope["factDecisions"]["recall"] == 0.5
     assert scope["factDecisions"]["falseNegativeItemRefs"] == [items[0]["itemId"]]
     assert scope["factDecisions"]["falsePositiveItemRefs"] == [items[2]["itemId"]]
+    assert scope["factualResponseOpportunity"] == {
+        "factualResponseRequired": 0,
+        "factualResponseNotRequired": 0,
+        "factualResponseRequirementUnknown": 4,
+        "judgeNotApplicable": 0,
+        "observedNotApplicableRate": 0.0,
+    }
+    assert all(
+        row["factualResponseRequirementUnknown"] == 1
+        for row in scope["denominatorsByConversationLength"]
+    )
     assert "badDetection" not in scope
 
 
@@ -956,88 +1063,7 @@ def test_stability_failures_remain_local_to_the_matching_product_scope() -> None
 
 
 def test_complete_scope_can_validate_without_granting_product_approval() -> None:
-    items = [
-        frozen_item(index, origin="RUNTIME_CAPTURE", group_id=f"family-{index}")
-        for index in range(4)
-    ]
-    human = [
-        judgment(
-            item,
-            attempt_id=f"human-{index}",
-            origin="HUMAN",
-            acceptability="BAD",
-            score=1,
-            reviewer=f"reviewer-{index}",
-            source_record_id=f"source-{index}",
-        )
-        for index, item in enumerate(items)
-    ]
-    spec = _judge_spec()
-    judge = []
-    for index, item in enumerate(items):
-        accepted = index % 2 == 0
-        row = judgment(
-            item,
-            attempt_id=f"judge-{index}",
-            origin="LLM",
-            acceptability="ACCEPTABLE" if accepted else "BAD",
-            score=2 if accepted else 1,
-        )
-        row["judgeSpecId"] = spec.judge_spec_id
-        judge.append(identify_judgment(row))
-    qualification = {
-        "useCase": "REVIEW_TRIAGE",
-        "evaluationPopulation": {
-            "populationId": "population-1",
-            "populationVersion": "1",
-            "purpose": "EMPIRICAL_CALIBRATION",
-            "sourceSystem": "dataset-registry",
-            "sourceRecordId": "population-record-1",
-            "sourceRevision": "1",
-            "itemIdsSha256": canonical_sha256(sorted(item["itemId"] for item in items)),
-        },
-        "familySplitManifest": _family_split_manifest(items),
-        "heldOutSplit": {
-            "name": "TEST",
-            "assignmentVersion": "synthetic-v1",
-            "samplingPolicyId": "sampling-v1",
-            "samplingPolicyVersion": "1",
-        },
-        "minimumIndependentFamilies": 2,
-        "metricLimits": {
-            "badFalseNegativeRate": {"direction": "MAXIMUM", "value": 1.0},
-            "badJudgeCoverage": {"direction": "MINIMUM", "value": 1.0},
-        },
-        "uncertainty": {
-            "method": "STRATIFIED_CLUSTER_BOOTSTRAP",
-            "samples": 1000,
-            "confidence": 0.95,
-            "seed": 3,
-        },
-    }
-    stability = [
-        {
-            "diagnosticId": "stability-1",
-            "kind": "SEMANTIC_STABILITY",
-            "status": "CONSISTENT",
-            "itemRefs": [item["itemId"] for item in items],
-            "judgeSpecId": spec.judge_spec_id,
-            "unit": "TURN",
-            "dimension": "sequential_fit",
-            "rubricVersion": items[0]["rubricVersion"],
-            "evidenceView": "PRODUCT_RESPONSE",
-        }
-    ]
-    policy = _policy(human, stability=stability, qualification=qualification)
-    policy["judgeSpecs"] = [spec.as_dict()]
-    policy["policyApproval"] = {
-        "sourceSystem": "governance-store",
-        "sourceRecordId": "approval-1",
-        "sourceRevision": "1",
-        "approvedBy": "quality-owner",
-        "approvedAt": "2026-09-08T00:00:00Z",
-        "qualificationSha256": qualification_digest(qualification),
-    }
+    items, human, judge, policy = _complete_qualification_case()
 
     result = calibrate(items, human, judge, policy)
 
@@ -1053,6 +1079,158 @@ def test_complete_scope_can_validate_without_granting_product_approval() -> None
     assert metric_rows["badFalseNegativeRate"]["uncertaintyStatus"] == "DESCRIPTIVE"
     assert metric_rows["badFalseNegativeRate"]["passed"] is True
     assert metric_rows["badJudgeCoverage"]["passed"] is True
+
+
+@pytest.mark.parametrize("verification_status", ["UNVERIFIED", "REJECTED"])
+def test_nonverified_human_rows_cannot_qualify_even_when_in_trusted_inventory(
+    verification_status: str,
+) -> None:
+    items, human, judge, policy = _complete_qualification_case()
+    changed_human = []
+    for row in human:
+        row = copy.deepcopy(row)
+        row["humanProvenance"]["verificationStatus"] = verification_status
+        changed_human.append(identify_judgment(row))
+    policy["trustedHumanRecords"] = [trusted_entry(row) for row in changed_human]
+
+    result = calibrate(items, changed_human, judge, policy)
+
+    assert result["calibrationStatus"] == "INSUFFICIENT"
+    assert result["trustedHumanRecordCount"] == 0
+    assert "NO_TRUSTED_HUMAN_RECORDS" in result["qualificationReasons"]
+    assert {row["reason"] for row in result["evidenceExclusions"]} == {
+        "HUMAN_PROVENANCE_NOT_VERIFIED"
+    }
+    assert {
+        row["verificationStatus"] for row in result["humanRecordDiagnostics"]
+    } == {verification_status}
+
+
+def test_absent_population_dimension_gets_a_missing_instrument_scope() -> None:
+    items, human, judge, policy = _complete_qualification_case()
+    fact_item = frozen_item(
+        4,
+        dimension="fact_memory_consistency",
+        origin="RUNTIME_CAPTURE",
+        group_id="fact-family",
+    )
+    items.append(fact_item)
+    qualification = policy["qualification"]
+    qualification["evaluationPopulation"]["itemIdsSha256"] = canonical_sha256(
+        sorted(item["itemId"] for item in items)
+    )
+    qualification["familySplitManifest"] = _family_split_manifest(items)
+    policy["policyApproval"]["qualificationSha256"] = qualification_digest(qualification)
+
+    result = calibrate(items, human, judge, policy)
+    fact_scope = next(
+        scope
+        for scope in result["scopes"]
+        if scope["scope"]["dimension"] == "fact_memory_consistency"
+    )
+
+    assert result["calibrationStatus"] == "INSUFFICIENT"
+    assert result["evaluatedDimensions"] == [
+        "fact_memory_consistency",
+        "sequential_fit",
+    ]
+    assert fact_scope["scope"]["judgeSpecId"] is None
+    assert fact_scope["calibrationStatus"] == "INSUFFICIENT"
+    assert "JUDGE_INSTRUMENT_NOT_PROVIDED" in fact_scope["qualificationReasons"]
+    assert "JUDGE_INSTRUMENT_NOT_PROVIDED" in result["qualificationReasons"]
+
+
+@pytest.mark.parametrize(
+    "hidden_reference",
+    ["source", "structured_record", "correction_reference"],
+)
+def test_human_evidence_must_match_the_product_response_view(
+    hidden_reference: str,
+) -> None:
+    item = frozen_item(
+        0,
+        dimension="fact_memory_consistency",
+        origin="RUNTIME_CAPTURE",
+    )
+    hidden_text = "미래에 추가된 캐릭터 발화"
+    item["snapshot"]["sourceRecords"].append(
+        {
+            "sourceId": "future-character",
+            "sourceType": "TRANSCRIPT_TURN",
+            "speaker": "CHARACTER",
+            "occurredAt": "2026-09-09T00:00:04Z",
+            "sequence": 4,
+            "text": hidden_text,
+            "contentSha256": sha256_text(hidden_text),
+        }
+    )
+    item["snapshot"]["corrections"].append(
+        {
+            "correctionId": "future-correction",
+            "targetRefs": ["detail-1"],
+            "authority": "USER_SELF_REPORT",
+            "occurredAt": "2026-09-09T00:00:04Z",
+            "text": "A correction recorded after the committed output.",
+            "evidenceSourceRefs": ["user-1"],
+        }
+    )
+    item["snapshot"]["asOfTime"] = "2026-09-09T00:00:04Z"
+    item["snapshot"]["contextCoverage"]["endTime"] = "2026-09-09T00:00:04Z"
+    item["snapshot"]["contextCoverage"]["asOfTime"] = "2026-09-09T00:00:04Z"
+    item = identify_evaluation_item(item)
+    human = fact_judgment(
+        item,
+        attempt_id="human-1",
+        origin="HUMAN",
+        verdict="FAIL",
+        reviewer="reviewer-a",
+        source_record_id="source-a",
+    )
+    source_by_id = {
+        source["sourceId"]: source for source in item["snapshot"]["sourceRecords"]
+    }
+    if hidden_reference == "source":
+        human["contextEvidenceRefs"].append(
+            {
+                "kind": "CONTEXT_QUOTE",
+                "snapshotId": item["snapshot"]["snapshotId"],
+                "sourceId": "future-character",
+                "recordId": None,
+                "quote": hidden_text,
+                "start": 0,
+                "end": len(hidden_text),
+            }
+        )
+    elif hidden_reference == "structured_record":
+        user_text = source_by_id["user-1"]["text"]
+        human["contextEvidenceRefs"].append(
+            {
+                "kind": "CORRECTION_RECORD",
+                "snapshotId": item["snapshot"]["snapshotId"],
+                "sourceId": "user-1",
+                "recordId": "future-correction",
+                "quote": user_text,
+                "start": 0,
+                "end": len(user_text),
+            }
+        )
+    else:
+        human["claimJudgments"][0]["correctionRefs"].append("future-correction")
+    human = identify_judgment(human)
+
+    result = calibrate([item], [human], [], _policy([human]))
+
+    assert result["trustedHumanRecordCount"] == 0
+    assert result["evidenceExclusions"] == [
+        {
+            "judgmentId": human["judgmentId"],
+            "itemId": item["itemId"],
+            "reason": "HUMAN_EVIDENCE_OUTSIDE_PRODUCT_RESPONSE_VIEW",
+        }
+    ]
+    diagnostic = result["humanRecordDiagnostics"][0]
+    assert diagnostic["sourceRecordId"] == "source-a"
+    assert diagnostic["eligibility"] == "EXCLUDED"
 
 
 def test_calibration_retains_conversation_length_denominators_and_exact_raw_rows() -> None:
