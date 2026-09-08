@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** T1–T4 구현·자동 검증·개별 독립 리뷰를 완료했으며 최종 통합 리뷰를 진행한다. 2026-09-09 사용자의 “수행” 요청에 따라 두 차원과 방법을 엔지니어링 기준선으로 구현했다. 이 실행 요청은 사례를 HUMAN 정답으로 확정하거나 실제 Judge 자격·운영 합격선을 승인한 것으로 해석하지 않는다. 과거 승인 대기 기록은 §9에 보존한다.
+**Status:** ENGINEERING_READY. T1–T4 구현·자동 검증·개별 독립 리뷰와 최종 통합 재검토를 완료했다. 2026-09-09 사용자의 “수행” 요청에 따라 두 차원과 방법을 엔지니어링 기준선으로 구현했다. 이 실행 요청은 사례를 HUMAN 정답으로 확정하거나 실제 Judge 자격·운영 합격선을 승인한 것으로 해석하지 않는다. 과거 승인 대기 기록은 §9에 보존한다.
 
 **Goal:** 첫 적용 범위 제안인 TURN 단위의 사실·기억 정합성과 sequential_fit을 명세하고, 같은 사례에 대한 사람·Judge 판정을 비교하며 미검증 상태를 숨기지 않는 평가 코어를 코드·자동 검증·배포 준비 단계까지 완성한다.
 
@@ -223,7 +223,7 @@ BAD 여부와 2↔3 등급의 미해결을 구분하고 각각의 비교 분모�
 
 ## 11. 구현 및 검증 기록
 
-T1–T4의 구현과 개별 독립 리뷰를 마쳤다. 최종 통합 리뷰가 남아 있으므로 아직 Goal의 완료를 선언하지 않는다. 구현 코드는 `codex/character-evaluation-core-20260909` 브랜치에 있으며, 이 Goal에서 main 병합·원격 push·배포는 수행하지 않았다.
+T1–T4의 구현·자동 검증·개별 독립 리뷰와 최종 통합 재검토를 마쳤다. 첫 Goal의 코드·자동 검증·배포 준비 범위는 ENGINEERING_READY로 완료했다. 구현 코드는 `codex/character-evaluation-core-20260909` 브랜치에 있으며, 이 Goal에서 main 병합·원격 push·배포는 수행하지 않았다.
 
 | 범위 | 구현 커밋 | 검증 근거 |
 | --- | --- | --- |
@@ -231,14 +231,17 @@ T1–T4의 구현과 개별 독립 리뷰를 마쳤다. 최종 통합 리뷰가 
 | T2: Judge와 Langfuse 어댑터 | `310b0c9`, `81c32b4`, `0d046cc` | 실제 HTTP/SDK 경로의 경계 대역 검사, 미래 근거 차단, Judge 모델 일치, 근거 그래프 제한, 접수 상태 구분을 검증했다. |
 | T3: 교정과 보고서 | `d6fc9c1`, `13ec67c` | 분모·사람 출처·판정 충돌·사전 정책 승인·개발/검증 계보 분리·범위별 불확실성 판단을 검증했다. |
 | T4: 실행과 배포 준비 | `a49c42c`, `61e5cd3` | CLI 종료 상태·전체 입력 보존·wheel 설치·격리된 컨테이너 실행을 검증했다. |
+| 최종 통합 수정 | `9840d5d` | v1 호환성을 보존한 v2 기회 관측값, NA 분모, 검증된 사람 라벨, 누락 차원, 공통 근거 관점의 네 가지 수정과 독립 재검토를 통과했다. |
 
-최종 코드 `61e5cd3`에서 `eval-svc/scripts/gate_evaluation.sh`는 Ruff, pytest 286개 통과·선택적 교차 저장소 검사 3개 건너뜀, wheel 생성·설치, 별도 디렉터리의 최소 환경에서 전체 예제 재생성을 통과했다. 건너뛴 런타임 계약 검사 3개는 보존된 chat checkout을 지정한 별도 실행에서 모두 통과했으며 이후 관련 의존 코드는 바뀌지 않았다.
+최종 코드 `9840d5d`에서 `eval-svc/scripts/gate_evaluation.sh`는 Ruff, pytest 298개 통과·선택적 교차 저장소 검사 3개 건너뜀, wheel 생성·설치, 별도 디렉터리의 최소 환경에서 전체 예제 재생성을 통과했다. 건너뛴 런타임 계약 검사 3개는 보존된 chat checkout을 지정한 별도 실행에서 모두 통과했으며 이후 관련 의존 코드는 바뀌지 않았다.
 
-실제 `relationship-quest-eval:task4-fix1` 이미지를 빌드하고 `gate_evaluation_container.sh`로 검증했다. UID/GID 65532, 네트워크 차단, 읽기 전용 루트와 입력, 임시 출력 디렉터리에서 설치된 명령으로 전체 예제를 실행했다. 이미지 manifest list는 `sha256:3e653685696f7d04c38d64d681b32b0343f25d4d66f8b09c6e2a9da09ef19718`이다.
+실제 `relationship-quest-eval:final-fix-1-20260909` 이미지를 빌드하고 `gate_evaluation_container.sh`로 검증했다. UID/GID 65532, 네트워크 차단, 읽기 전용 루트와 입력, 임시 출력 디렉터리에서 설치된 명령으로 전체 예제를 실행했다. 이미지 ID는 `sha256:efed6136a34dfa3e9c9decc8958e698498983323318c686fc70b011ef6b33bce`이다.
 
 구현 중 `turn_workflow.py`를 추가해 CLI의 설정·실행 예약·불변 결과 저장을 분리했다. 기존 Dockerfile의 비루트 사용자와 설치된 entrypoint는 그대로 검증하고, 별도 컨테이너 검사 스크립트와 CI 실행을 추가했다. 원본 snapshot은 개별 비교의 동일성에 묶되, 서로 다른 항목의 snapshot들은 같은 평가 모집단으로 집계할 수 있다. 생성된 응답의 출처와 사람 라벨의 출처도 구분한다.
 
 실행 방법과 제한은 [TURN 평가 운영 문서](../../../eval-svc/EVALUATION-METHOD.md)에 기록했다. 합성 예제는 `NOT_VALIDATED` / `HOLD`이며 실제 사람 라벨·운영 데이터·유료 모델 호출·Langfuse 전송·실증 교정은 수행하지 않았다. 호출 접수는 원격 저장 확인이나 품질 승인으로 표현하지 않는다.
+
+최종 재검토에서 미해결 Critical/Important 항목은 없었다. 계약 검증 모듈의 분리와 보고서 내부 helper 결합도 개선은 후속 유지보수 항목으로 남긴다. 이는 실제 Judge 성능을 검증했다는 뜻이 아니다. 운영 표집·작업 큐·UI와 실증 교정은 이번 Goal의 범위에 포함되지 않는다.
 
 ## References
 
