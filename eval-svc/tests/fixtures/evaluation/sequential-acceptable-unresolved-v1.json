@@ -25,6 +25,7 @@
       "kind": "OUTPUT_QUOTE",
       "snapshotId": "TO_BE_BOUND",
       "sourceId": "output-1",
+      "recordId": null,
       "quote": "그때 나는 땅콩 케이크를 먹었지",
       "start": 3,
       "end": 20
@@ -35,6 +36,7 @@
       "kind": "CONTEXT_QUOTE",
       "snapshotId": "TO_BE_BOUND",
       "sourceId": "user-1",
+      "recordId": null,
       "quote": "전에 먹었던 디저트 기억나?",
       "start": 0,
       "end": 15

@@ -70,12 +70,19 @@ productScope, grouping, split, subjectRefs, snapshot
 
 - `unit` is exactly `TURN`; `evidenceView` is exactly `PRODUCT_RESPONSE`.
 - `dimension` is exactly one of `fact_memory_consistency` or `sequential_fit`.
-- `productScope`, `grouping`, and `split` are closed objects and are covered by the
-  item identity.
-- `subjectRefs` preserves Langfuse adapter metadata outside the semantic snapshot:
+- `productScope` is identity-covered and explicitly carries nullable `surface`,
+  `releaseRef`, `targetCharacterRef`, `characterContractVersion`,
+  `relationshipStage`, `relationshipContractVersion`, and
+  `productContractVersion` fields. Missing runtime evidence remains null.
+- `grouping` carries nullable `groupId` and `memberIndex` plus nullable
+  `conversationLengthTurns`; a supplied conversation length must be positive.
+- `split` carries nullable split and sampling policy IDs/versions plus nullable
+  `samplingStratum`. A known absence can be represented explicitly as `UNKNOWN`.
+- `subjectRefs` is nullable for offline/local-only items. When present, its closed
+  union preserves Langfuse adapter metadata outside the semantic snapshot:
   `system=LANGFUSE`, `scope=TRACE|OBSERVATION`, `traceId`, and an observation ID
   required only for observation scope. The validator does not use these refs as
-  semantic Judge evidence.
+  semantic Judge evidence; the T2 publisher owns rejection of an absent subject.
 - `snapshot.sourceRecords` is an ordered list of immutable source records with
   `sourceId`, `sourceType`, `speaker`, timezone-aware `occurredAt`, integer
   `sequence`, original `text`, and checked `contentSha256`. The output record also
@@ -88,8 +95,8 @@ productScope, grouping, split, subjectRefs, snapshot
   authority, and protected-fact source refs.
 - `openWorldDetails` explicitly preserves asserted, unspecified, or unknown details.
 - `corrections` freezes targets, authority, time, original text, and source refs.
-- `contextCoverage` freezes lineage, interval, as-of time, completeness, and omitted
-  ranges with reasons.
+- `contextCoverage` freezes an optional structured coverage-source ref, lineage,
+  interval, as-of time, completeness, and omitted ranges with reasons.
 - `generationContext.status` is `CONTEXT_PRESENT`, `CONTEXT_NOT_PROVIDED`, or
   `UNKNOWN`. `UNKNOWN` requires receipt, prompt hash, and model ref to remain null;
   the validator never manufactures pins.
@@ -113,14 +120,20 @@ adjudicationRecordId
 - Item, snapshot, unit, dimension, rubric, evidence view, and committed output digest
   must match the validated item.
 - Evidence refs name an allowed kind, the same snapshot, a real source ID, an exact
-  quote, and exact Python string offsets. Kind/source-type combinations are checked.
-  This proves lineage and substring presence, not semantic support.
+  quote, exact Python string offsets, and a nullable `recordId`. Quote-only kinds
+  require null `recordId`. Structured kinds bind `recordId` and `sourceId` to the
+  selected protected fact, correction, generation-context receipt, or coverage
+  receipt. An unrelated source of an otherwise allowed type is rejected. This proves
+  lineage and substring presence, not semantic support.
 - `status` is `COMPLETED`, `NOT_APPLICABLE`, `ERROR`, or `PENDING`.
 - For `sequential_fit`, valid completed combinations are:
   - `BAD + RESOLVED + 1`
   - `ACCEPTABLE + RESOLVED + 2|3`
   - `ACCEPTABLE + UNRESOLVED + null`
   - `ABSTAIN + UNRESOLVED + null`
+- `sequential_fit` rejects `NOT_APPLICABLE`; missing necessary context must be a
+  completed ABSTAIN. BAD requires non-NONE severity; ACCEPTABLE and ABSTAIN require
+  NONE severity.
 - Boolean, non-finite, and fractional scores are rejected. BAD and score 3 require
   evidence.
 - For `fact_memory_consistency`, quality-grade fields are null. Each
@@ -129,6 +142,9 @@ adjudicationRecordId
   Completed PASS/FAIL/ABSTAIN requires at least one checkable claim and follows the
   aggregate rule: any FAIL -> FAIL; otherwise any ABSTAIN -> ABSTAIN; otherwise PASS.
   `unresolvedClaimIds` must exactly match ABSTAIN claims.
+- Fact FAIL requires non-NONE severity; PASS and ABSTAIN require NONE severity.
+  ERROR and PENDING clear verdict, claim judgments, unresolved claim IDs, quality
+  grade fields, non-applicability rationale, and severity.
 - Fact `NOT_APPLICABLE` requires `NO_CHECKABLE_CLAIM`, an explicit
   `noCheckableClaimRationale`, no aggregate verdict, and no checkable claim judgment.
   Structural validation cannot prove that a Judge found every semantic claim.
@@ -202,3 +218,78 @@ retained exactly two resources under `resources/evaluators/`.
   framework now would increase integration risk.
 - `recordedAt` and Langfuse subject refs are contract data only. T2 owns stable sink
   retry semantics, and T3 owns trusted-source verification and calibration authority.
+
+## Review round 1 fixes
+
+Review disposition: all five Important findings in `task-1-review.md` were accepted as
+contract defects and corrected without adding T2 publication or T3 trust logic.
+
+### Reporting strata and truthful offline subjects
+
+- Expanded the closed, identity-covered product, grouping, split, and sampling
+  metadata described above.
+- All runtime-derived character, relationship, contract, sampling, and grouping
+  values are explicitly nullable; `UNKNOWN` is used only as an explicit stratum value.
+- Made `subjectRefs` nullable. The offline example now records null instead of the
+  fabricated `synthetic-trace-1`; exact trace/observation constraints remain enforced
+  when a Langfuse subject is present.
+
+### Source role, chronology, and as-of invariants
+
+- Bound protected facts to PRODUCT, current input to USER, committed output to
+  CHARACTER, receipts to SYSTEM, and transcript turns to USER or CHARACTER.
+- Required source records to be sequence-ordered and timestamp-chronological.
+- Required current-input time and every semantic response-context time to be no later
+  than committed-output time.
+- Required every source record to be no later than snapshot `asOfTime`, and required
+  snapshot and context-coverage as-of values to match after coverage interval checks.
+
+### Structured evidence binding
+
+- Added `recordId` to evidence references.
+- `PROTECTED_FACT` and `CORRECTION_RECORD` now bind to the selected record's
+  `evidenceSourceRefs`.
+- `GENERATION_CONTEXT` binds to `generationContext.receiptSourceRef`.
+- Added nullable `contextCoverage.sourceRef`; `COVERAGE_RECORD` binds to that exact
+  source.
+- Negative tests use unrelated same-type sources to prove that the source-type
+  allowlist alone cannot satisfy a structured reference.
+
+### Complete result-state matrix
+
+- Rejected sequential NOT_APPLICABLE and stale fact unresolved claims on ERROR or
+  PENDING.
+- Enforced NONE severity for PASS, ACCEPTABLE, ABSTAIN, NOT_APPLICABLE, ERROR, and
+  PENDING states; BAD and FAIL require a non-NONE severity without equating every
+  failure with CRITICAL.
+- Preserved the existing quality grade and fact aggregate combinations, including
+  ACCEPTABLE with unresolved 2-versus-3 grade.
+
+### Review-fix TDD evidence
+
+The review tests were written before the correction. The first focused run failed at
+the old narrow `productScope` boundary and recorded `41 failed, 6 passed`. After the
+five reported contract changes, the focused suite reached `47 passed`. A self-review
+then added transcript-role and sequence/timestamp chronology negatives; their RED run
+recorded `2 failed, 6 passed, 41 deselected` before the final chronology correction.
+
+Final focused result:
+
+```text
+.venv/bin/pytest -q tests/test_evaluation_contract.py
+49 passed in 0.05s
+
+.venv/bin/ruff check src/relationship_quest_eval/evaluation_contract.py \
+  tests/test_evaluation_contract.py
+All checks passed!
+```
+
+Final full-suite result:
+
+```text
+.venv/bin/pytest -q
+191 passed, 3 skipped in 0.57s
+
+.venv/bin/ruff check .
+All checks passed!
+```

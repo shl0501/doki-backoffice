@@ -1,6 +1,6 @@
 {
   "schemaVersion": "rqc-turn-evaluation-item-v1",
-  "itemId": "sha256:f20c83b08dbab6b8c2ee49dc1d02fdc00f167b9954ed2e374be2b7db1e623463",
+  "itemId": "sha256:20ae13603addc912fa9233faa314d2d852a4d66954c74a897c91d2b07360c588",
   "origin": "SYNTHETIC",
   "unit": "TURN",
   "dimension": "fact_memory_consistency",
@@ -8,25 +8,29 @@
   "evidenceView": "PRODUCT_RESPONSE",
   "productScope": {
     "product": "RELATIONSHIP_QUEST_CHAT",
-    "surface": "synthetic-offline-fixture",
-    "releaseRef": "UNKNOWN"
+    "surface": null,
+    "releaseRef": null,
+    "targetCharacterRef": null,
+    "characterContractVersion": null,
+    "relationshipStage": null,
+    "relationshipContractVersion": null,
+    "productContractVersion": null
   },
   "grouping": {
-    "groupId": "synthetic-group-a",
-    "memberIndex": 0
+    "groupId": null,
+    "memberIndex": null,
+    "conversationLengthTurns": 2
   },
   "split": {
     "name": "TEST",
-    "assignmentVersion": "synthetic-v1"
+    "assignmentVersion": "synthetic-v1",
+    "samplingPolicyId": null,
+    "samplingPolicyVersion": null,
+    "samplingStratum": "UNKNOWN"
   },
-  "subjectRefs": {
-    "system": "LANGFUSE",
-    "scope": "TRACE",
-    "traceId": "synthetic-trace-1",
-    "observationId": null
-  },
+  "subjectRefs": null,
   "snapshot": {
-    "snapshotId": "sha256:ee45f99a93af6607d0e86230d34497dd193b421730c2949c757cee91e81818cf",
+    "snapshotId": "sha256:8003a0aa83d7be9b712f3e6ecda3803977c37ebe6d2d95a6c22e233ea397770b",
     "asOfTime": "2026-09-09T00:00:03Z",
     "sourceRecords": [
       {
@@ -106,6 +110,7 @@
       }
     ],
     "contextCoverage": {
+      "sourceRef": null,
       "lineage": "synthetic-transcript-v1",
       "startTime": "2026-09-09T00:00:00Z",
       "endTime": "2026-09-09T00:00:03Z",

@@ -8,23 +8,27 @@
   "evidenceView": "PRODUCT_RESPONSE",
   "productScope": {
     "product": "RELATIONSHIP_QUEST_CHAT",
-    "surface": "synthetic-offline-fixture",
-    "releaseRef": "UNKNOWN"
+    "surface": null,
+    "releaseRef": null,
+    "targetCharacterRef": null,
+    "characterContractVersion": null,
+    "relationshipStage": null,
+    "relationshipContractVersion": null,
+    "productContractVersion": null
   },
   "grouping": {
-    "groupId": "synthetic-group-a",
-    "memberIndex": 0
+    "groupId": null,
+    "memberIndex": null,
+    "conversationLengthTurns": 2
   },
   "split": {
     "name": "TEST",
-    "assignmentVersion": "synthetic-v1"
+    "assignmentVersion": "synthetic-v1",
+    "samplingPolicyId": null,
+    "samplingPolicyVersion": null,
+    "samplingStratum": "UNKNOWN"
   },
-  "subjectRefs": {
-    "system": "LANGFUSE",
-    "scope": "TRACE",
-    "traceId": "synthetic-trace-1",
-    "observationId": null
-  },
+  "subjectRefs": null,
   "snapshot": {
     "snapshotId": "TO_BE_IDENTIFIED",
     "asOfTime": "2026-09-09T00:00:03Z",
@@ -102,6 +106,7 @@
       }
     ],
     "contextCoverage": {
+      "sourceRef": null,
       "lineage": "synthetic-transcript-v1",
       "startTime": "2026-09-09T00:00:00Z",
       "endTime": "2026-09-09T00:00:03Z",

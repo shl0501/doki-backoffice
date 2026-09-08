@@ -192,25 +192,76 @@ def _verify_identity(document: Mapping[str, Any], field: str, path: str) -> None
 
 def _validate_product_metadata(document: dict[str, Any]) -> None:
     product = _mapping(document["productScope"], "item.productScope")
-    _closed(product, {"product", "surface", "releaseRef"}, "item.productScope")
+    _closed(
+        product,
+        {
+            "product",
+            "surface",
+            "releaseRef",
+            "targetCharacterRef",
+            "characterContractVersion",
+            "relationshipStage",
+            "relationshipContractVersion",
+            "productContractVersion",
+        },
+        "item.productScope",
+    )
     if product["product"] != "RELATIONSHIP_QUEST_CHAT":
         _fail("item.productScope.product must be RELATIONSHIP_QUEST_CHAT")
-    _text(product["surface"], "item.productScope.surface")
-    _text(product["releaseRef"], "item.productScope.releaseRef")
+    for field in (
+        "surface",
+        "releaseRef",
+        "targetCharacterRef",
+        "characterContractVersion",
+        "relationshipStage",
+        "relationshipContractVersion",
+        "productContractVersion",
+    ):
+        _text(product[field], f"item.productScope.{field}", nullable=True)
 
     grouping = _mapping(document["grouping"], "item.grouping")
-    _closed(grouping, {"groupId", "memberIndex"}, "item.grouping")
-    _text(grouping["groupId"], "item.grouping.groupId")
-    if isinstance(grouping["memberIndex"], bool) or not isinstance(grouping["memberIndex"], int):
-        _fail("item.grouping.memberIndex must be a nonnegative integer")
-    if grouping["memberIndex"] < 0:
-        _fail("item.grouping.memberIndex must be a nonnegative integer")
+    _closed(
+        grouping,
+        {"groupId", "memberIndex", "conversationLengthTurns"},
+        "item.grouping",
+    )
+    _text(grouping["groupId"], "item.grouping.groupId", nullable=True)
+    member_index = grouping["memberIndex"]
+    if member_index is not None and (
+        isinstance(member_index, bool)
+        or not isinstance(member_index, int)
+        or member_index < 0
+    ):
+        _fail("item.grouping.memberIndex must be a nonnegative integer or null")
+    length = grouping["conversationLengthTurns"]
+    if length is not None and (
+        isinstance(length, bool) or not isinstance(length, int) or length < 1
+    ):
+        _fail("item.grouping.conversationLengthTurns must be a positive integer or null")
 
     split = _mapping(document["split"], "item.split")
-    _closed(split, {"name", "assignmentVersion"}, "item.split")
-    _text(split["name"], "item.split.name")
-    _text(split["assignmentVersion"], "item.split.assignmentVersion")
+    _closed(
+        split,
+        {
+            "name",
+            "assignmentVersion",
+            "samplingPolicyId",
+            "samplingPolicyVersion",
+            "samplingStratum",
+        },
+        "item.split",
+    )
+    for field in (
+        "name",
+        "assignmentVersion",
+        "samplingPolicyId",
+        "samplingPolicyVersion",
+        "samplingStratum",
+    ):
+        _text(split[field], f"item.split.{field}", nullable=True)
 
+    if document["subjectRefs"] is None:
+        return
     subject = _mapping(document["subjectRefs"], "item.subjectRefs")
     _closed(
         subject,
@@ -244,6 +295,13 @@ def _validate_sources(snapshot: dict[str, Any]) -> dict[str, dict[str, Any]]:
         "GENERATION_RECEIPT",
         "CONTEXT_COVERAGE",
     }
+    fixed_speakers = {
+        "PROTECTED_FACT": "PRODUCT",
+        "CURRENT_USER_INPUT": "USER",
+        "COMMITTED_OUTPUT": "CHARACTER",
+        "GENERATION_RECEIPT": "SYSTEM",
+        "CONTEXT_COVERAGE": "SYSTEM",
+    }
     for index, raw in enumerate(records):
         path = f"item.snapshot.sourceRecords[{index}]"
         record = _mapping(raw, path)
@@ -269,6 +327,17 @@ def _validate_sources(snapshot: dict[str, Any]) -> dict[str, dict[str, Any]]:
             {"USER", "CHARACTER", "PRODUCT", "SYSTEM", "UNKNOWN"},
             f"{path}.speaker",
         )
+        expected_speaker = fixed_speakers.get(record["sourceType"])
+        if expected_speaker is not None and record["speaker"] != expected_speaker:
+            _fail(
+                f"{path} sourceType {record['sourceType']} requires speaker "
+                f"{expected_speaker}"
+            )
+        if record["sourceType"] == "TRANSCRIPT_TURN" and record["speaker"] not in {
+            "USER",
+            "CHARACTER",
+        }:
+            _fail(f"{path} sourceType TRANSCRIPT_TURN requires speaker USER or CHARACTER")
         _timestamp(record["occurredAt"], f"{path}.occurredAt")
         sequence = record["sequence"]
         if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0:
@@ -389,9 +458,25 @@ def _validate_coverage_and_generation(
     coverage = _mapping(snapshot["contextCoverage"], "item.snapshot.contextCoverage")
     _closed(
         coverage,
-        {"lineage", "startTime", "endTime", "asOfTime", "completeness", "omittedRanges"},
+        {
+            "sourceRef",
+            "lineage",
+            "startTime",
+            "endTime",
+            "asOfTime",
+            "completeness",
+            "omittedRanges",
+        },
         "item.snapshot.contextCoverage",
     )
+    coverage_source = _text(
+        coverage["sourceRef"], "item.snapshot.contextCoverage.sourceRef", nullable=True
+    )
+    if coverage_source is not None and (
+        coverage_source not in sources
+        or sources[coverage_source]["sourceType"] != "CONTEXT_COVERAGE"
+    ):
+        _fail("item.snapshot.contextCoverage.sourceRef must identify a coverage source")
     _text(coverage["lineage"], "item.snapshot.contextCoverage.lineage")
     start = _timestamp(coverage["startTime"], "item.snapshot.contextCoverage.startTime")
     end = _timestamp(coverage["endTime"], "item.snapshot.contextCoverage.endTime")
@@ -462,7 +547,7 @@ def _validate_snapshot(snapshot: dict[str, Any]) -> dict[str, dict[str, Any]]:
         },
         "item.snapshot",
     )
-    _timestamp(snapshot["asOfTime"], "item.snapshot.asOfTime")
+    snapshot_as_of = _timestamp(snapshot["asOfTime"], "item.snapshot.asOfTime")
     sources = _validate_sources(snapshot)
     current_id = _text(
         snapshot["currentUserInputSourceId"], "item.snapshot.currentUserInputSourceId"
@@ -481,7 +566,12 @@ def _validate_snapshot(snapshot: dict[str, Any]) -> dict[str, dict[str, Any]]:
         _fail("item.snapshot must contain exactly one committed output")
     if sources[current_id]["sequence"] >= sources[output_id]["sequence"]:
         _fail("item.snapshot current user input must precede committed output")
+    current_time = _timestamp(
+        sources[current_id]["occurredAt"], "current user input occurredAt"
+    )
     output_time = _timestamp(sources[output_id]["occurredAt"], "committed output occurredAt")
+    if current_time > output_time:
+        _fail("item.snapshot current user input time must not follow committed output time")
     for source in sources.values():
         if source["speaker"] == "USER" and source["sourceId"] != current_id:
             if source["sequence"] > sources[output_id]["sequence"] or _timestamp(
@@ -497,8 +587,32 @@ def _validate_snapshot(snapshot: dict[str, Any]) -> dict[str, dict[str, Any]]:
         _fail(
             "item.snapshot.responseContextSourceRefs must include current input and exclude output"
         )
+    if any(
+        _timestamp(sources[ref]["occurredAt"], f"response context {ref} occurredAt")
+        > output_time
+        for ref in context_refs
+    ):
+        _fail("item.snapshot response context time must not follow committed output time")
+    occurred_times = [
+        _timestamp(source["occurredAt"], f"source {source['sourceId']} occurredAt")
+        for source in sources.values()
+    ]
+    if occurred_times != sorted(occurred_times):
+        _fail("item.snapshot.sourceRecords must be chronological by occurredAt")
+    for source in sources.values():
+        source_time = _timestamp(
+            source["occurredAt"], f"source {source['sourceId']} occurredAt"
+        )
+        if source_time > snapshot_as_of:
+            _fail("item.snapshot.asOfTime must be no earlier than every source record")
     _validate_facts(snapshot, sources)
     _validate_coverage_and_generation(snapshot, sources)
+    coverage_as_of = _timestamp(
+        snapshot["contextCoverage"]["asOfTime"],
+        "item.snapshot.contextCoverage.asOfTime",
+    )
+    if coverage_as_of != snapshot_as_of:
+        _fail("item.snapshot.contextCoverage.asOfTime must match snapshot.asOfTime")
     _verify_identity(snapshot, "snapshotId", "item.snapshot")
     return sources
 
@@ -528,10 +642,15 @@ def _validate_evidence_reference(
     raw: object,
     path: str,
     snapshot_id: str,
+    snapshot: Mapping[str, Any],
     sources: Mapping[str, dict[str, Any]],
 ) -> dict[str, Any]:
     reference = _mapping(raw, path)
-    _closed(reference, {"kind", "snapshotId", "sourceId", "quote", "start", "end"}, path)
+    _closed(
+        reference,
+        {"kind", "snapshotId", "sourceId", "recordId", "quote", "start", "end"},
+        path,
+    )
     kind = _enum(reference["kind"], set(EVIDENCE_REFERENCE_ALLOWLIST), f"{path}.kind")
     if reference["snapshotId"] != snapshot_id:
         _fail(f"{path}.snapshotId must match the evaluated snapshotId")
@@ -544,6 +663,14 @@ def _validate_evidence_reference(
         _fail(
             f"{path}.kind {kind} cannot reference sourceType {source['sourceType']}"
         )
+    record_id = _text(reference["recordId"], f"{path}.recordId", nullable=True)
+    if kind in {"OUTPUT_QUOTE", "CONTEXT_QUOTE"}:
+        if record_id is not None:
+            _fail(f"{path}.recordId must be null for quote-only evidence")
+    else:
+        allowed_sources = _structured_record_sources(snapshot, kind, record_id, path)
+        if source_id not in allowed_sources:
+            _fail(f"{path}.sourceId does not bind the selected structured record")
     start, end = reference["start"], reference["end"]
     if any(isinstance(value, bool) or not isinstance(value, int) for value in (start, end)):
         _fail(f"{path} span must use integer offsets")
@@ -557,12 +684,53 @@ def _validate_evidence_list(
     raw: object,
     path: str,
     snapshot_id: str,
+    snapshot: Mapping[str, Any],
     sources: Mapping[str, dict[str, Any]],
 ) -> list[dict[str, Any]]:
     return [
-        _validate_evidence_reference(item, f"{path}[{index}]", snapshot_id, sources)
+        _validate_evidence_reference(
+            item,
+            f"{path}[{index}]",
+            snapshot_id,
+            snapshot,
+            sources,
+        )
         for index, item in enumerate(_list(raw, path))
     ]
+
+
+def _structured_record_sources(
+    snapshot: Mapping[str, Any],
+    kind: str,
+    record_id: str | None,
+    path: str,
+) -> set[str]:
+    if record_id is None:
+        _fail(f"{path}.recordId is required for structured evidence kind {kind}")
+    if kind == "PROTECTED_FACT":
+        records = snapshot["protectedFacts"]
+        key = "factId"
+        evidence_key = "evidenceSourceRefs"
+    elif kind == "CORRECTION_RECORD":
+        records = snapshot["corrections"]
+        key = "correctionId"
+        evidence_key = "evidenceSourceRefs"
+    elif kind == "GENERATION_CONTEXT":
+        if record_id != "generationContext":
+            _fail(f"{path}.recordId must be generationContext")
+        receipt = snapshot["generationContext"]["receiptSourceRef"]
+        return {receipt} if receipt is not None else set()
+    elif kind == "COVERAGE_RECORD":
+        if record_id != "contextCoverage":
+            _fail(f"{path}.recordId must be contextCoverage")
+        source = snapshot["contextCoverage"]["sourceRef"]
+        return {source} if source is not None else set()
+    else:  # pragma: no cover - caller has already checked the closed kind enum
+        _fail(f"{path}.kind is not a structured evidence kind")
+    for record in records:
+        if record[key] == record_id:
+            return set(record[evidence_key])
+    _fail(f"{path}.recordId does not identify a structured snapshot record")
 
 
 def _valid_grade(score: object) -> bool:
@@ -609,6 +777,8 @@ def _validate_quality_result(judgment: dict[str, Any], evidence_count: int) -> N
         _fail("sequential_fit judgment.noCheckableClaimRationale must be null")
     if judgment["verdict"] is not None:
         _fail("sequential_fit judgment.verdict must be null")
+    if judgment["status"] == "NOT_APPLICABLE":
+        _fail("sequential_fit does not allow NOT_APPLICABLE; use ABSTAIN for missing context")
     if judgment["status"] != "COMPLETED":
         if any(
             judgment[field] is not None
@@ -647,6 +817,10 @@ def _validate_quality_result(judgment: dict[str, Any], evidence_count: int) -> N
     )
     if not valid:
         _fail("judgment score/acceptability/gradeStatus combination is invalid")
+    if acceptability == "BAD" and judgment["severity"] == "NONE":
+        _fail("BAD judgment.severity must identify a non-NONE impact")
+    if acceptability != "BAD" and judgment["severity"] != "NONE":
+        _fail("ACCEPTABLE and ABSTAIN judgment.severity must be NONE")
     if (acceptability == "BAD" or score == 3) and evidence_count == 0:
         _fail("BAD and GOOD(score=3) judgments require meaningful evidence")
 
@@ -715,7 +889,11 @@ def _validate_claim_judgments(
             verdict = None
         _text(claim["reasonCode"], f"{path}.reasonCode")
         evidence = _validate_evidence_list(
-            claim["evidenceRefs"], f"{path}.evidenceRefs", snapshot_id, sources
+            claim["evidenceRefs"],
+            f"{path}.evidenceRefs",
+            snapshot_id,
+            snapshot,
+            sources,
         )
         corrections = _string_list(claim["correctionRefs"], f"{path}.correctionRefs")
         if any(ref not in known_corrections for ref in corrections):
@@ -766,12 +944,16 @@ def _validate_fact_result(
         )
         if checkable_count:
             _fail("NOT_APPLICABLE cannot contain a checkable claim judgment")
+        if judgment["unresolvedClaimIds"]:
+            _fail("NOT_APPLICABLE judgment.unresolvedClaimIds must be empty")
         return
     if judgment["status"] != "COMPLETED":
         if judgment["verdict"] is not None or judgment["claimJudgments"]:
             _fail("non-completed fact judgment cannot contain semantic verdicts")
         if judgment["noCheckableClaimRationale"] is not None:
             _fail("non-applicability rationale is allowed only for NOT_APPLICABLE")
+        if judgment["unresolvedClaimIds"]:
+            _fail("ERROR/PENDING judgment.unresolvedClaimIds must be empty")
         return
     if judgment["noCheckableClaimRationale"] is not None:
         _fail("completed fact judgment.noCheckableClaimRationale must be null")
@@ -779,6 +961,10 @@ def _validate_fact_result(
     checkable_count, _ = _validate_claim_judgments(judgment, item, snapshot_id, sources)
     if checkable_count == 0:
         _fail("completed fact judgment requires at least one checkable claim judgment")
+    if judgment["verdict"] == "FAIL" and judgment["severity"] == "NONE":
+        _fail("FAIL judgment.severity must identify a non-NONE impact")
+    if judgment["verdict"] != "FAIL" and judgment["severity"] != "NONE":
+        _fail("PASS and ABSTAIN judgment.severity must be NONE")
 
 
 def validate_judgment(document: object, item: object) -> dict[str, Any]:
@@ -821,10 +1007,18 @@ def validate_judgment(document: object, item: object) -> dict[str, Any]:
     if judgment["outputSha256"] != output["contentSha256"]:
         _fail("judgment.outputSha256 must match committed output contentSha256")
     output_refs = _validate_evidence_list(
-        judgment["outputEvidenceRefs"], "judgment.outputEvidenceRefs", snapshot_id, sources
+        judgment["outputEvidenceRefs"],
+        "judgment.outputEvidenceRefs",
+        snapshot_id,
+        snapshot,
+        sources,
     )
     context_refs = _validate_evidence_list(
-        judgment["contextEvidenceRefs"], "judgment.contextEvidenceRefs", snapshot_id, sources
+        judgment["contextEvidenceRefs"],
+        "judgment.contextEvidenceRefs",
+        snapshot_id,
+        snapshot,
+        sources,
     )
     if any(ref["kind"] != "OUTPUT_QUOTE" for ref in output_refs):
         _fail("judgment.outputEvidenceRefs accepts only OUTPUT_QUOTE references")

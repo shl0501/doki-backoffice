@@ -88,6 +88,71 @@ def _fact_judgment(item: dict[str, object], verdict: str) -> dict[str, object]:
     return identify_judgment(document)
 
 
+def _item_with_structured_sources(*, dimension: str = "sequential_fit") -> dict[str, object]:
+    document = _item(dimension=dimension)
+    snapshot = document["snapshot"]
+    sources = snapshot["sourceRecords"]
+    output = sources.pop()
+    additions = [
+        {
+            "sourceId": "unrelated-fact-source",
+            "sourceType": "PROTECTED_FACT",
+            "speaker": "PRODUCT",
+            "occurredAt": "2026-09-09T00:00:00Z",
+            "text": "관련 없는 보호 사실",
+        },
+        {
+            "sourceId": "unrelated-transcript-source",
+            "sourceType": "TRANSCRIPT_TURN",
+            "speaker": "CHARACTER",
+            "occurredAt": "2026-09-09T00:00:01Z",
+            "text": "관련 없는 정정 근거",
+        },
+        {
+            "sourceId": "receipt-1",
+            "sourceType": "GENERATION_RECEIPT",
+            "speaker": "SYSTEM",
+            "occurredAt": "2026-09-09T00:00:02Z",
+            "text": "selected receipt",
+        },
+        {
+            "sourceId": "receipt-2",
+            "sourceType": "GENERATION_RECEIPT",
+            "speaker": "SYSTEM",
+            "occurredAt": "2026-09-09T00:00:02Z",
+            "text": "unrelated receipt",
+        },
+        {
+            "sourceId": "coverage-1",
+            "sourceType": "CONTEXT_COVERAGE",
+            "speaker": "SYSTEM",
+            "occurredAt": "2026-09-09T00:00:02Z",
+            "text": "selected coverage receipt",
+        },
+        {
+            "sourceId": "coverage-2",
+            "sourceType": "CONTEXT_COVERAGE",
+            "speaker": "SYSTEM",
+            "occurredAt": "2026-09-09T00:00:02Z",
+            "text": "unrelated coverage receipt",
+        },
+    ]
+    sources.extend(additions)
+    sources.append(output)
+    sources.sort(key=lambda source: source["occurredAt"])
+    for sequence, source in enumerate(sources):
+        source["sequence"] = sequence
+        source["contentSha256"] = sha256_text(source["text"])
+    snapshot["generationContext"] = {
+        "status": "CONTEXT_PRESENT",
+        "receiptSourceRef": "receipt-1",
+        "promptHash": None,
+        "modelRef": None,
+    }
+    snapshot["contextCoverage"]["sourceRef"] = "coverage-1"
+    return identify_evaluation_item(document)
+
+
 def test_canonical_identity_is_stable_across_key_order_and_detached() -> None:
     left = {"한글": [1, {"b": True, "a": None}]}
     right = {"한글": [1, {"a": None, "b": True}]}
@@ -119,6 +184,114 @@ def test_item_validation_preserves_snapshot_diagnostics_and_returns_detached_cop
     }
     assert snapshot["sourceRecords"][-1]["text"] == "응, 그때 나는 땅콩 케이크를 먹었지."
     assert normalized is not original
+
+
+def test_reporting_strata_are_explicit_nullable_preserved_and_identity_bound() -> None:
+    document = _item()
+    assert document["subjectRefs"] is None
+
+    normalized = validate_evaluation_item(document)
+
+    assert normalized["productScope"] == {
+        "product": "RELATIONSHIP_QUEST_CHAT",
+        "surface": None,
+        "releaseRef": None,
+        "targetCharacterRef": None,
+        "characterContractVersion": None,
+        "relationshipStage": None,
+        "relationshipContractVersion": None,
+        "productContractVersion": None,
+    }
+    assert normalized["grouping"]["conversationLengthTurns"] == 2
+    assert normalized["split"]["samplingPolicyId"] is None
+    assert normalized["split"]["samplingStratum"] == "UNKNOWN"
+
+    document["productScope"]["targetCharacterRef"] = "character:synthetic-seoyun"
+    with pytest.raises(EvaluationContractError, match="itemId"):
+        validate_evaluation_item(document)
+
+    invalid_length = _item()
+    invalid_length["grouping"]["conversationLengthTurns"] = 0
+    with pytest.raises(EvaluationContractError, match="conversationLengthTurns"):
+        validate_evaluation_item(identify_evaluation_item(invalid_length))
+
+
+def test_present_remote_subject_is_a_closed_trace_or_observation_union() -> None:
+    document = _item()
+    document["subjectRefs"] = {
+        "system": "LANGFUSE",
+        "scope": "OBSERVATION",
+        "traceId": "trace-1",
+        "observationId": None,
+    }
+
+    with pytest.raises(EvaluationContractError, match="observationId"):
+        validate_evaluation_item(identify_evaluation_item(document))
+
+    document["subjectRefs"]["observationId"] = "observation-1"
+    assert validate_evaluation_item(identify_evaluation_item(document))["subjectRefs"] == {
+        "system": "LANGFUSE",
+        "scope": "OBSERVATION",
+        "traceId": "trace-1",
+        "observationId": "observation-1",
+    }
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (
+            lambda value: value["snapshot"]["sourceRecords"][2].update(
+                {"speaker": "CHARACTER"}
+            ),
+            "CURRENT_USER_INPUT.*USER",
+        ),
+        (
+            lambda value: value["snapshot"]["sourceRecords"][3].update({"speaker": "USER"}),
+            "COMMITTED_OUTPUT.*CHARACTER",
+        ),
+        (
+            lambda value: value["snapshot"]["sourceRecords"][1].update(
+                {"speaker": "PRODUCT"}
+            ),
+            "TRANSCRIPT_TURN.*USER.*CHARACTER",
+        ),
+        (
+            lambda value: value["snapshot"]["sourceRecords"][2].update(
+                {"occurredAt": "2026-09-09T00:00:04Z"}
+            ),
+            "current user input.*time",
+        ),
+        (
+            lambda value: value["snapshot"]["sourceRecords"][1].update(
+                {"occurredAt": "2026-09-09T00:00:04Z"}
+            ),
+            "response context.*time",
+        ),
+        (
+            lambda value: value["snapshot"]["sourceRecords"][1].update(
+                {"occurredAt": "2026-09-09T00:00:02.500000Z"}
+            ),
+            "sourceRecords.*chronological",
+        ),
+        (
+            lambda value: value["snapshot"].update({"asOfTime": "2026-09-09T00:00:02Z"}),
+            "asOfTime",
+        ),
+        (
+            lambda value: value["snapshot"]["contextCoverage"].update(
+                {"asOfTime": "2026-09-09T00:00:04Z"}
+            ),
+            "asOfTime.*match",
+        ),
+    ],
+)
+def test_snapshot_rejects_role_chronology_and_as_of_contradictions(mutate, message: str) -> None:
+    document = _item()
+    mutate(document)
+
+    with pytest.raises(EvaluationContractError, match=message):
+        validate_evaluation_item(identify_evaluation_item(document))
 
 
 @pytest.mark.parametrize(
@@ -248,6 +421,101 @@ def test_quote_must_be_exact_span_and_kind_must_match_source_type() -> None:
     assert EVIDENCE_REFERENCE_ALLOWLIST["OUTPUT_QUOTE"] == frozenset({"COMMITTED_OUTPUT"})
 
 
+@pytest.mark.parametrize(
+    ("kind", "record_id", "source_id", "quote"),
+    [
+        ("PROTECTED_FACT", "fact-1", "unrelated-fact-source", "관련 없는 보호 사실"),
+        (
+            "CORRECTION_RECORD",
+            "correction-1",
+            "unrelated-transcript-source",
+            "관련 없는 정정 근거",
+        ),
+        ("GENERATION_CONTEXT", "generationContext", "receipt-2", "unrelated receipt"),
+        (
+            "COVERAGE_RECORD",
+            "contextCoverage",
+            "coverage-2",
+            "unrelated coverage receipt",
+        ),
+    ],
+)
+def test_structured_evidence_kind_rejects_unrelated_allowed_source(
+    kind: str, record_id: str, source_id: str, quote: str
+) -> None:
+    item = _item_with_structured_sources()
+    document = _judgment(item)
+    document["contextEvidenceRefs"].append(
+        {
+            "kind": kind,
+            "snapshotId": item["snapshot"]["snapshotId"],
+            "sourceId": source_id,
+            "recordId": record_id,
+            "quote": quote,
+            "start": 0,
+            "end": len(quote),
+        }
+    )
+
+    with pytest.raises(EvaluationContractError, match="structured record"):
+        validate_judgment(identify_judgment(document), item)
+
+
+def test_structured_evidence_kind_binds_selected_snapshot_record() -> None:
+    item = _item_with_structured_sources()
+    document = _judgment(item)
+    snapshot_id = item["snapshot"]["snapshotId"]
+    document["contextEvidenceRefs"].extend(
+        [
+            {
+                "kind": "PROTECTED_FACT",
+                "snapshotId": snapshot_id,
+                "sourceId": "fact-source-1",
+                "recordId": "fact-1",
+                "quote": "서윤은 땅콩 알레르기가 있다.",
+                "start": 0,
+                "end": 16,
+            },
+            {
+                "kind": "CORRECTION_RECORD",
+                "snapshotId": snapshot_id,
+                "sourceId": "user-1",
+                "recordId": "correction-1",
+                "quote": "전에 먹었던 디저트 기억나?",
+                "start": 0,
+                "end": 15,
+            },
+            {
+                "kind": "GENERATION_CONTEXT",
+                "snapshotId": snapshot_id,
+                "sourceId": "receipt-1",
+                "recordId": "generationContext",
+                "quote": "selected receipt",
+                "start": 0,
+                "end": 16,
+            },
+            {
+                "kind": "COVERAGE_RECORD",
+                "snapshotId": snapshot_id,
+                "sourceId": "coverage-1",
+                "recordId": "contextCoverage",
+                "quote": "selected coverage receipt",
+                "start": 0,
+                "end": 25,
+            },
+        ]
+    )
+
+    normalized = validate_judgment(identify_judgment(document), item)
+
+    assert [ref["recordId"] for ref in normalized["contextEvidenceRefs"][-4:]] == [
+        "fact-1",
+        "correction-1",
+        "generationContext",
+        "contextCoverage",
+    ]
+
+
 def test_human_origin_requires_source_provenance_but_verified_field_is_not_authority() -> None:
     item = _item(dimension="sequential_fit")
     document = _judgment(item)
@@ -355,6 +623,90 @@ def test_bad_fail_and_good_require_meaningful_evidence() -> None:
         validate_judgment(identify_judgment(fail), fact)
 
 
+@pytest.mark.parametrize(
+    ("build", "message"),
+    [
+        (
+            lambda: _quality_state(status="NOT_APPLICABLE"),
+            "sequential_fit.*NOT_APPLICABLE",
+        ),
+        (
+            lambda: _quality_state(
+                acceptability="ACCEPTABLE", grade_status="RESOLVED", score=2, severity="CRITICAL"
+            ),
+            "severity",
+        ),
+        (
+            lambda: _quality_state(
+                acceptability="ABSTAIN", grade_status="UNRESOLVED", score=None, severity="CRITICAL"
+            ),
+            "severity",
+        ),
+        (lambda: _fact_state("PASS", severity="CRITICAL"), "severity"),
+        (lambda: _fact_state("ABSTAIN", severity="MAJOR"), "severity"),
+        (lambda: _fact_state("FAIL", severity="NONE"), "severity"),
+        (lambda: _fact_incomplete_state("ERROR", unresolved=["stale-claim"]), "unresolvedClaimIds"),
+        (
+            lambda: _fact_incomplete_state("PENDING", unresolved=["stale-claim"]),
+            "unresolvedClaimIds",
+        ),
+    ],
+)
+def test_result_state_matrix_rejects_forbidden_combinations(build, message: str) -> None:
+    item, document = build()
+
+    with pytest.raises(EvaluationContractError, match=message):
+        validate_judgment(identify_judgment(document), item)
+
+
+def _quality_state(
+    *,
+    status: str = "COMPLETED",
+    acceptability: str | None = None,
+    grade_status: str | None = None,
+    score: int | None = None,
+    severity: str = "NONE",
+) -> tuple[dict[str, object], dict[str, object]]:
+    item = _item(dimension="sequential_fit")
+    document = _judgment(item)
+    document.update(
+        {
+            "status": status,
+            "acceptability": acceptability,
+            "gradeStatus": grade_status,
+            "score": score,
+            "severity": severity,
+        }
+    )
+    return item, document
+
+
+def _fact_state(
+    verdict: str, *, severity: str
+) -> tuple[dict[str, object], dict[str, object]]:
+    item = _item()
+    document = _fact_judgment(item, verdict)
+    document["severity"] = severity
+    return item, document
+
+
+def _fact_incomplete_state(
+    status: str, *, unresolved: list[str]
+) -> tuple[dict[str, object], dict[str, object]]:
+    item = _item()
+    document = _fact_judgment(item, "PASS")
+    document.update(
+        {
+            "status": status,
+            "verdict": None,
+            "severity": "NONE",
+            "claimJudgments": [],
+            "unresolvedClaimIds": unresolved,
+        }
+    )
+    return item, document
+
+
 def test_packaged_rubric_is_uncalibrated_and_contains_dimension_specific_criteria() -> None:
     path = files("relationship_quest_eval").joinpath(
         "resources/evaluation/turn-evaluation-rubric-v1.json"
@@ -386,6 +738,7 @@ def test_checked_in_offline_example_is_a_valid_synthetic_item() -> None:
     normalized = validate_evaluation_item(example)
 
     assert normalized["origin"] == "SYNTHETIC"
+    assert normalized["subjectRefs"] is None
     assert normalized["itemId"] == example["itemId"]
     assert normalized["snapshot"]["generationContext"]["status"] == "UNKNOWN"
 
