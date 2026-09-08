@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** 2026-09-09 사용자의 “수행” 요청에 따라 Goal 1을 시작했다. 검토한 두 차원과 방법을 엔지니어링 기준선으로 구현한다. 이 실행 요청은 사례를 HUMAN 정답으로 확정하거나 실제 Judge 자격·운영 합격선을 승인한 것으로 해석하지 않는다. 과거 승인 대기 기록은 §9에 보존한다.
+**Status:** T1–T4 구현·자동 검증·개별 독립 리뷰를 완료했으며 최종 통합 리뷰를 진행한다. 2026-09-09 사용자의 “수행” 요청에 따라 두 차원과 방법을 엔지니어링 기준선으로 구현했다. 이 실행 요청은 사례를 HUMAN 정답으로 확정하거나 실제 Judge 자격·운영 합격선을 승인한 것으로 해석하지 않는다. 과거 승인 대기 기록은 §9에 보존한다.
 
 **Goal:** 첫 적용 범위 제안인 TURN 단위의 사실·기억 정합성과 sequential_fit을 명세하고, 같은 사례에 대한 사람·Judge 판정을 비교하며 미검증 상태를 숨기지 않는 평가 코어를 코드·자동 검증·배포 준비 단계까지 완성한다.
 
@@ -174,16 +174,16 @@ BAD 여부와 2↔3 등급의 미해결을 구분하고 각각의 비교 분모�
 
 ### Task 1
 
-- [ ] **T1: 평가 계약을 구현한다.** `evaluation_contract.py`와 `test_evaluation_contract.py`를 추가한다. `validate_evaluation_item(document)`와 `validate_judgment(document, item)`가 단위·snapshot·rubric·증거 관점·근거·status/score 조합을 검사한다. ABSTAIN+score=2, ACCEPTABLE+score=1, 다른 snapshot의 인용, HUMAN 출처 증거 부재를 거부하는 fixture를 둔다. ACCEPTABLE+등급 미해결은 보존한다. 보호된 사실과 open-world 세부 사항, 주장별 근거·정정·기록 범위·생성 문맥 진단을 그대로 전달하는지도 검사한다. 의미 판정의 정확성을 스키마 검증 성공으로 주장하지 않는다.
+- [x] **T1: 평가 계약을 구현한다.** `evaluation_contract.py`와 `test_evaluation_contract.py`를 추가한다. `validate_evaluation_item(document)`와 `validate_judgment(document, item)`가 단위·snapshot·rubric·증거 관점·근거·status/score 조합을 검사한다. ABSTAIN+score=2, ACCEPTABLE+score=1, 다른 snapshot의 인용, HUMAN 출처 증거 부재를 거부하는 fixture를 둔다. ACCEPTABLE+등급 미해결은 보존한다. 보호된 사실과 open-world 세부 사항, 주장별 근거·정정·기록 범위·생성 문맥 진단을 그대로 전달하는지도 검사한다. 의미 판정의 정확성을 스키마 검증 성공으로 주장하지 않는다.
 ### Task 2
 
-- [ ] **T2: 채점 경로를 구현한다.** `judge_adapter.py`와 `test_judge_adapter.py`를 추가한다. `evaluate_item(item, judge_spec, client)`는 버전이 고정된 입력을 직렬화하고 판정을 반환한다. 사람 라벨·후보 식별 누출, 잘못된 enum, 존재하지 않는 인용, timeout, provider 오류, 규격에 맞지 않는 JSON을 검증한다. 별도 `score_sink.py`는 동일 평가 결과의 중복 전송을 검증하며 Langfuse 결과 참조를 반환한다.
+- [x] **T2: 채점 경로를 구현한다.** `judge_adapter.py`와 `test_judge_adapter.py`를 추가한다. `evaluate_item(item, judge_spec, client)`는 버전이 고정된 입력을 직렬화하고 판정을 반환한다. 사람 라벨·후보 식별 누출, 잘못된 enum, 존재하지 않는 인용, timeout, provider 오류, 규격에 맞지 않는 JSON을 검증한다. 별도 `score_sink.py`는 동일 평가 결과의 중복 전송을 검증하며 Langfuse 결과 참조를 반환한다.
 ### Task 3
 
-- [ ] **T3: 교정·집계를 구현한다.** `judge_calibration.py`, `evaluation_report.py`와 대응 테스트를 추가한다. `calibrate(frozen_items, human_records, judge_records, policy)`와 `build_evaluation_report(records, policy)`를 제공한다. 서로 다른 단위·rubric·증거 관점 비교 거부, 미해결 사람 라벨, BAD 누락·오탐, BAD 여부와 등급의 서로 다른 확정 분모, 0분모, NA/보류/오류, 계보 중복, 순서 교환 불일치, 미검증 자격의 HOLD를 검증한다. 두 차원의 통과가 제품 전체 승인으로 표현되지 않는지도 검사한다.
+- [x] **T3: 교정·집계를 구현한다.** `judge_calibration.py`, `evaluation_report.py`와 대응 테스트를 추가한다. `calibrate(frozen_items, human_records, judge_records, policy)`와 `build_evaluation_report(records, policy)`를 제공한다. 서로 다른 단위·rubric·증거 관점 비교 거부, 미해결 사람 라벨, BAD 누락·오탐, BAD 여부와 등급의 서로 다른 확정 분모, 0분모, NA/보류/오류, 계보 중복, 순서 교환 불일치, 미검증 자격의 HOLD를 검증한다. 두 차원의 통과가 제품 전체 승인으로 표현되지 않는지도 검사한다.
 ### Task 4
 
-- [ ] **T4: 재현 가능한 실행과 배포 준비를 완성한다.** 기존 `eval-svc/src/relationship_quest_eval/cli.py`, `eval-svc/Dockerfile`, `eval-svc/scripts/gate_evaluation.sh`, `.github/workflows/eval-svc.yml`에 필요한 실행 경로와 검증을 연결한다. 새 `EVALUATION-METHOD.md`에 입력·출력·사용 범위·오류 처리·교정 전 제한을 기록한다. 빈 환경의 설치/실행, 오프라인 fixture 보고서 재생성, 명시적 설정 누락 시 원격 접근 전 실패를 확인한다.
+- [x] **T4: 재현 가능한 실행과 배포 준비를 완성한다.** 기존 `eval-svc/src/relationship_quest_eval/cli.py`, `eval-svc/Dockerfile`, `eval-svc/scripts/gate_evaluation.sh`, `.github/workflows/eval-svc.yml`에 필요한 실행 경로와 검증을 연결한다. 새 `EVALUATION-METHOD.md`에 입력·출력·사용 범위·오류 처리·교정 전 제한을 기록한다. 빈 환경의 설치/실행, 오프라인 fixture 보고서 재생성, 명시적 설정 누락 시 원격 접근 전 실패를 확인한다.
 
 집계의 고정 회귀 예제는 eligible=10, acceptability_resolved=8, BAD=2, acceptability_unresolved=2일 때 관측 BAD=0.25, 누락 민감도 범위=[0.2,0.4]이다. ACCEPTABLE 중 2개의 2↔3만 미해결이면 등급 확정 수 G=6이지만 BAD의 분모 A=8은 유지된다. 이는 합성 계산 검증이며 제품 품질 측정이 아니다. 품질 승인용 정책과 라벨이 없으면 실행 결과가 성공이어도 HOLD이어야 한다.
 
@@ -221,8 +221,27 @@ BAD 여부와 2↔3 등급의 미해결을 구분하고 각각의 비교 분모�
 
 옛 종합 설계의 수치 제안·운영 표집·UI·후보 생성은 이번 Goal의 구현 범위가 아니다. 구체적인 입력·Judge·교정 정책의 버전 계약은 T1–T3에서 코드와 검증 가능한 문서로 동결한다.
 
+## 11. 구현 및 검증 기록
+
+T1–T4의 구현과 개별 독립 리뷰를 마쳤다. 최종 통합 리뷰가 남아 있으므로 아직 Goal의 완료를 선언하지 않는다. 구현 코드는 `codex/character-evaluation-core-20260909` 브랜치에 있으며, 이 Goal에서 main 병합·원격 push·배포는 수행하지 않았다.
+
+| 범위 | 구현 커밋 | 검증 근거 |
+| --- | --- | --- |
+| T1: 평가 계약 | `13fe777`, `46dcd5c` | 버전·원문 인용·시간 순서·판정 조합·출처 계약 검사와 독립 리뷰를 통과했다. |
+| T2: Judge와 Langfuse 어댑터 | `310b0c9`, `81c32b4`, `0d046cc` | 실제 HTTP/SDK 경로의 경계 대역 검사, 미래 근거 차단, Judge 모델 일치, 근거 그래프 제한, 접수 상태 구분을 검증했다. |
+| T3: 교정과 보고서 | `d6fc9c1`, `13ec67c` | 분모·사람 출처·판정 충돌·사전 정책 승인·개발/검증 계보 분리·범위별 불확실성 판단을 검증했다. |
+| T4: 실행과 배포 준비 | `a49c42c`, `61e5cd3` | CLI 종료 상태·전체 입력 보존·wheel 설치·격리된 컨테이너 실행을 검증했다. |
+
+최종 코드 `61e5cd3`에서 `eval-svc/scripts/gate_evaluation.sh`는 Ruff, pytest 286개 통과·선택적 교차 저장소 검사 3개 건너뜀, wheel 생성·설치, 별도 디렉터리의 최소 환경에서 전체 예제 재생성을 통과했다. 건너뛴 런타임 계약 검사 3개는 보존된 chat checkout을 지정한 별도 실행에서 모두 통과했으며 이후 관련 의존 코드는 바뀌지 않았다.
+
+실제 `relationship-quest-eval:task4-fix1` 이미지를 빌드하고 `gate_evaluation_container.sh`로 검증했다. UID/GID 65532, 네트워크 차단, 읽기 전용 루트와 입력, 임시 출력 디렉터리에서 설치된 명령으로 전체 예제를 실행했다. 이미지 manifest list는 `sha256:3e653685696f7d04c38d64d681b32b0343f25d4d66f8b09c6e2a9da09ef19718`이다.
+
+구현 중 `turn_workflow.py`를 추가해 CLI의 설정·실행 예약·불변 결과 저장을 분리했다. 기존 Dockerfile의 비루트 사용자와 설치된 entrypoint는 그대로 검증하고, 별도 컨테이너 검사 스크립트와 CI 실행을 추가했다. 원본 snapshot은 개별 비교의 동일성에 묶되, 서로 다른 항목의 snapshot들은 같은 평가 모집단으로 집계할 수 있다. 생성된 응답의 출처와 사람 라벨의 출처도 구분한다.
+
+실행 방법과 제한은 [TURN 평가 운영 문서](../../../eval-svc/EVALUATION-METHOD.md)에 기록했다. 합성 예제는 `NOT_VALIDATED` / `HOLD`이며 실제 사람 라벨·운영 데이터·유료 모델 호출·Langfuse 전송·실증 교정은 수행하지 않았다. 호출 접수는 원격 저장 확인이나 품질 승인으로 표현하지 않는다.
+
 ## References
 
-- OpenAI, [Long-running work](https://learn.chatgpt.com/docs/long-running-work): Goal에는 결과·제약·검증 기준을 명시한다. 이번 문서는 Goal을 시작하기 전 평가 방법을 구체화하는 단계이다.
+- OpenAI, [Long-running work](https://learn.chatgpt.com/docs/long-running-work): Goal에는 결과·제약·검증 기준을 명시한다. 이번 문서는 사전 검토와 Goal 1의 실행 기준·검증 증거를 함께 보관한다.
 - 기존 평가 방법 초안: `../../../eval-svc/data/evaluation/spoken-rp-cycle-v1/rubric.json`, `judge-draft.json`이다.
 - 과거 교정의 단위 불일치: `../../../eval-svc/docs/evaluations/llm-judge-wire-and-first-calibration-20260808.md` §7–8이다. 과거 기록을 현재 성능 수치로 해석하지 않는다.
