@@ -56,29 +56,29 @@ def _auth(tok):
 
 async def _catalog_payload(db, character_id):
     from app.models.character.character import Character
-    from app.models.character.character_chapter import CharacterChapter
+    from app.models.character.character_stage import CharacterStage
 
     character = await db.get(Character, character_id)
     slots = list(
         await db.scalars(
-            select(CharacterChapter)
-            .where(CharacterChapter.character_id == character_id)
-            .order_by(CharacterChapter.number)
+            select(CharacterStage)
+            .where(CharacterStage.character_id == character_id)
+            .order_by(CharacterStage.stage_no)
         )
     )
     return {
         "characterUid": str(character.character_uid),
         "chapters": [
             {
-                "chapterUid": str(slot.chapter_uid),
-                "chapterSlug": f"route-chapter-{slot.number}",
-                "number": slot.number,
-                "title": f"{slot.number}장",
-                "goal": f"{slot.number}장의 목표",
+                "chapterUid": str(slot.stage_uid),
+                "chapterSlug": f"route-chapter-{slot.stage_no}",
+                "number": slot.stage_no,
+                "title": f"{slot.stage_no}장",
+                "goal": f"{slot.stage_no}장의 목표",
                 "turnLimit": slot.turn_limit,
-                "entryStage": slot.entry_stage,
-                "chapterRevision": f"route-chapter-{slot.number}-v1",
-                "mode": slot.mode,
+                "entryStage": slot.entry_relationship_stage,
+                "chapterRevision": f"route-chapter-{slot.stage_no}-v1",
+                "mode": "CHAPTER" if slot.mode == "MISSION" else slot.mode,
             }
             for slot in slots
         ],
@@ -86,27 +86,27 @@ async def _catalog_payload(db, character_id):
 
 
 async def _stored_chapter_state(db, character_id):
-    from app.models.character.character_chapter import CharacterChapter
+    from app.models.character.character_stage import CharacterStage
 
     slots = list(
         await db.scalars(
-            select(CharacterChapter)
-            .where(CharacterChapter.character_id == character_id)
-            .order_by(CharacterChapter.number)
+            select(CharacterStage)
+            .where(CharacterStage.character_id == character_id)
+            .order_by(CharacterStage.stage_no)
         )
     )
     return [
         (
             slot.id,
-            slot.chapter_uid,
-            slot.chapter_slug,
-            slot.number,
+            slot.stage_uid,
+            slot.stage_slug,
+            slot.stage_no,
             slot.title,
             slot.goal,
             slot.turn_limit,
-            slot.chat_chapter_revision,
+            slot.chat_content_revision,
             slot.mode,
-            slot.entry_stage,
+            slot.entry_relationship_stage,
             slot.synced_at,
         )
         for slot in slots
@@ -164,7 +164,7 @@ async def test_authoring_ledger_requires_admin_token(client):
 async def test_authoring_ledger_returns_authoritative_detail(client, db, admin_pw):
     from sqlalchemy import select
 
-    from app.models.character.character_chapter import CharacterChapter
+    from app.models.character.character_stage import CharacterStage
     from app.services.character import ledger
 
     character = await ledger.create_character(
@@ -173,9 +173,9 @@ async def test_authoring_ledger_returns_authoritative_detail(client, db, admin_p
     await db.commit()
     slots = list(
         await db.scalars(
-            select(CharacterChapter)
-            .where(CharacterChapter.character_id == character.id)
-            .order_by(CharacterChapter.number)
+            select(CharacterStage)
+            .where(CharacterStage.character_id == character.id)
+            .order_by(CharacterStage.stage_no)
         )
     )
     token = await _token(client)
@@ -195,7 +195,7 @@ async def test_authoring_ledger_returns_authoritative_detail(client, db, admin_p
         "chapterSlots": [
             {
                 "number": 1,
-                "chapterUid": str(slots[0].chapter_uid),
+                "chapterUid": str(slots[0].stage_uid),
                 "chapterSlug": None,
                 "mode": "CHAPTER",
                 "entryStage": "STRANGER",
@@ -203,7 +203,7 @@ async def test_authoring_ledger_returns_authoritative_detail(client, db, admin_p
             },
             {
                 "number": 2,
-                "chapterUid": str(slots[1].chapter_uid),
+                "chapterUid": str(slots[1].stage_uid),
                 "chapterSlug": None,
                 "mode": "CHAPTER",
                 "entryStage": "ACQUAINTANCE",
@@ -211,7 +211,7 @@ async def test_authoring_ledger_returns_authoritative_detail(client, db, admin_p
             },
             {
                 "number": 3,
-                "chapterUid": str(slots[2].chapter_uid),
+                "chapterUid": str(slots[2].stage_uid),
                 "chapterSlug": None,
                 "mode": "CHAPTER",
                 "entryStage": "FLIRTING",
@@ -219,7 +219,7 @@ async def test_authoring_ledger_returns_authoritative_detail(client, db, admin_p
             },
             {
                 "number": 4,
-                "chapterUid": str(slots[3].chapter_uid),
+                "chapterUid": str(slots[3].stage_uid),
                 "chapterSlug": None,
                 "mode": "FREE_CHAT",
                 "entryStage": "DATING",
@@ -277,7 +277,7 @@ async def test_character_create_and_sync_preserve_disabled_activation_flags(
 
 @pytest.mark.parametrize(
     "stale_catalog",
-    ["unavailable", "character_uid", "chapter_uid", "layout", "revision"],
+    ["unavailable", "character_uid", "stage_uid", "layout", "revision"],
 )
 async def test_list_and_ledger_do_not_report_stale_catalog_ready_or_mutate_slots(
     client, db, admin_pw, monkeypatch, stale_catalog
@@ -310,7 +310,7 @@ async def test_list_and_ledger_do_not_report_stale_catalog_ready_or_mutate_slots
         }
         if stale_catalog == "character_uid":
             changed["characterUid"] = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        elif stale_catalog == "chapter_uid":
+        elif stale_catalog == "stage_uid":
             changed["chapters"][0]["chapterUid"] = (
                 "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
             )
@@ -346,7 +346,7 @@ async def test_character_list_bounds_slow_catalogs_preserves_rows_and_does_not_w
     client, db, admin_pw, monkeypatch
 ):
     from app.models.character.character import Character
-    from app.services.character import chapter_sync, ledger
+    from app.services.character import stage_sync, ledger
 
     characters = []
     catalogs = {}
@@ -357,7 +357,7 @@ async def test_character_list_bounds_slow_catalogs_preserves_rows_and_does_not_w
             handle=f"bounded-list-route-{number}",
         )
         catalog = await _catalog_payload(db, character.id)
-        await chapter_sync.sync_character_chapters(db, character, catalog)
+        await stage_sync.sync_character_stages(db, character, catalog)
         characters.append(character)
         catalogs[character.character_uid] = catalog
     await db.commit()
@@ -366,21 +366,21 @@ async def test_character_list_bounds_slow_catalogs_preserves_rows_and_does_not_w
         for character in characters
     }
 
-    real_list_chapters = chapter_sync.list_chapters
+    real_list_stages = stage_sync.list_stages
     active_db_calls = 0
     max_active_db_calls = 0
 
-    async def guarded_list_chapters(session, character_id):
+    async def guarded_list_stages(session, character_id):
         nonlocal active_db_calls, max_active_db_calls
         active_db_calls += 1
         max_active_db_calls = max(max_active_db_calls, active_db_calls)
         try:
             await asyncio.sleep(0)
-            return await real_list_chapters(session, character_id)
+            return await real_list_stages(session, character_id)
         finally:
             active_db_calls -= 1
 
-    monkeypatch.setattr(chapter_sync, "list_chapters", guarded_list_chapters)
+    monkeypatch.setattr(stage_sync, "list_stages", guarded_list_stages)
     monkeypatch.setattr(
         get_settings(), "chat_svc_timeout_seconds", 0.05, raising=False
     )

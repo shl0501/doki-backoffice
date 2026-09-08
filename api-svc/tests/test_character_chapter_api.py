@@ -13,8 +13,8 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import create_app
 from app.models.character.character import Character
-from app.models.character.character_chapter import CharacterChapter
-from app.services.character import chapter_sync, ledger
+from app.models.character.character_stage import CharacterStage
+from app.services.character import stage_sync, ledger
 
 
 CHARACTER_UID = "11111111-1111-4111-8111-111111111111"
@@ -34,9 +34,9 @@ async def session_factory(monkeypatch):
     async def create_character_with_fixed_uids(db, **fields):
         row = await real_create_character(db, **fields)
         row.character_uid = UUID(CHARACTER_UID)
-        slots = await chapter_sync.list_chapters(db, row.id)
-        for slot, chapter_uid in zip(slots, CHAPTER_UIDS, strict=True):
-            slot.chapter_uid = UUID(chapter_uid)
+        slots = await stage_sync.list_stages(db, row.id)
+        for slot, stage_uid in zip(slots, CHAPTER_UIDS, strict=True):
+            slot.stage_uid = UUID(stage_uid)
         await db.flush()
         return row
 
@@ -76,11 +76,11 @@ async def _request(app, method: str, url: str, **kwargs) -> httpx.Response:
 def _catalog_body(*, character_uid: str = CHARACTER_UID) -> dict:
     stages = {1: "STRANGER", 2: "ACQUAINTANCE", 3: "FLIRTING"}
     chapters = []
-    for number, chapter_uid in enumerate(CHAPTER_UIDS, start=1):
+    for number, stage_uid in enumerate(CHAPTER_UIDS, start=1):
         free_chat = number >= 4
         chapters.append(
             {
-                "chapterUid": chapter_uid,
+                "chapterUid": stage_uid,
                 "chapterSlug": (
                     "draft-character-video-call"
                     if free_chat
@@ -150,13 +150,13 @@ async def _seed(session_factory, **fields) -> int:
         return row.id
 
 
-async def _chapters(session_factory, character_id: int) -> list[CharacterChapter]:
+async def _chapters(session_factory, character_id: int) -> list[CharacterStage]:
     async with session_factory() as session:
         return list(
             await session.scalars(
-                select(CharacterChapter)
-                .where(CharacterChapter.character_id == character_id)
-                .order_by(CharacterChapter.number)
+                select(CharacterStage)
+                .where(CharacterStage.character_id == character_id)
+                .order_by(CharacterStage.stage_no)
             )
         )
 
@@ -166,12 +166,12 @@ async def _catalog_state(session_factory, character_id: int):
     return [
         (
             row.id,
-            row.chapter_uid,
-            row.chapter_slug,
+            row.stage_uid,
+            row.stage_slug,
             row.title,
             row.goal,
             row.turn_limit,
-            row.chat_chapter_revision,
+            row.chat_content_revision,
             row.synced_at,
         )
         for row in rows
@@ -282,13 +282,13 @@ async def test_explicit_sync_updates_uid_matched_slots_and_chat_ready(
         "entryStage": "DATING",
     }
     rows = await _chapters(session_factory, character_id)
-    assert [row.chapter_slug for row in rows] == [
+    assert [row.stage_slug for row in rows] == [
         "draft-character-chapter-1",
         "draft-character-chapter-2",
         "draft-character-chapter-3",
         "draft-character-video-call",
     ]
-    assert all(row.chat_chapter_revision for row in rows)
+    assert all(row.chat_content_revision for row in rows)
     assert None not in {row.synced_at for row in rows}
     assert len({row.synced_at for row in rows}) == 1
     admin_item = await _admin_item(catalog_app, character_id)
@@ -362,7 +362,7 @@ def test_admin_chapter_contract_is_explicit_in_openapi(catalog_app):
     "invalid_case",
     [
         "character_uid",
-        "chapter_uid",
+        "stage_uid",
         "duplicate_uid",
         "missing_slot",
         "number_mismatch",
@@ -387,7 +387,7 @@ async def test_uid_or_slot_mismatch_returns_422_without_mutating_existing_rows(
     body["chapters"][0]["title"] = "바뀌면 안 됨"
     if invalid_case == "character_uid":
         body["characterUid"] = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-    elif invalid_case == "chapter_uid":
+    elif invalid_case == "stage_uid":
         body["chapters"][1]["chapterUid"] = (
             "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         )
@@ -579,7 +579,7 @@ async def test_slug_aliases_never_block_sync_or_activation(
         "duplicate": "same-alias",
         "long": "chapter-" + "x" * 1000,
     }[slug_mode]
-    assert [row.chapter_slug for row in await _chapters(session_factory, character_id)] == [
+    assert [row.stage_slug for row in await _chapters(session_factory, character_id)] == [
         expected,
         expected,
         expected,

@@ -13,10 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.character.character import Character
-from app.models.character.character_chapter import (
-    ChapterEntryStage,
-    ChapterMode,
-    CharacterChapter,
+from app.models.character.character_stage import (
+    EntryRelationshipStage,
+    StageMode,
+    CharacterStage,
 )
 from app.services.character import availability as availability_service
 
@@ -32,11 +32,11 @@ _MUTABLE_FIELDS = (
     "height", "hobby", "likes", "tmi", "voice_id", "is_active", "chat_enabled",
 )
 
-DEFAULT_CHAPTER_SLOTS = (
-    (1, ChapterMode.CHAPTER, ChapterEntryStage.STRANGER),
-    (2, ChapterMode.CHAPTER, ChapterEntryStage.ACQUAINTANCE),
-    (3, ChapterMode.CHAPTER, ChapterEntryStage.FLIRTING),
-    (4, ChapterMode.FREE_CHAT, ChapterEntryStage.DATING),
+DEFAULT_STAGE_SLOTS = (
+    (1, StageMode.MISSION, EntryRelationshipStage.STRANGER),
+    (2, StageMode.MISSION, EntryRelationshipStage.ACQUAINTANCE),
+    (3, StageMode.MISSION, EntryRelationshipStage.FLIRTING),
+    (4, StageMode.FREE_CHAT, EntryRelationshipStage.DATING),
 )
 
 
@@ -49,7 +49,7 @@ class CharacterAuthoringLedger:
     is_active: bool
     chat_enabled: bool
     chat_ready: bool
-    chapter_slots: list[CharacterChapter]
+    stage_slots: list[CharacterStage]
 
 
 class CatalogNotFoundError(Exception):
@@ -66,7 +66,7 @@ async def list_characters(db: AsyncSession) -> list[Character]:
 
 
 async def current_chat_ready(
-    character: Character, slots: Sequence[CharacterChapter]
+    character: Character, slots: Sequence[CharacterStage]
 ) -> bool:
     """Read and compare the current catalog; unavailable/unverified means false."""
     if not availability_service.is_chat_ready(slots):
@@ -81,7 +81,7 @@ async def current_chat_ready(
 
 
 async def current_chat_readiness_for_list(
-    inputs: Sequence[tuple[Character, Sequence[CharacterChapter]]],
+    inputs: Sequence[tuple[Character, Sequence[CharacterStage]]],
 ) -> list[bool]:
     """Bound list diagnostics to one catalog-timeout window and a small worker pool."""
     results = [False] * len(inputs)
@@ -124,9 +124,9 @@ async def get_authoring_ledger(
         return None
     slots = list(
         await db.scalars(
-            select(CharacterChapter)
-            .where(CharacterChapter.character_id == character_id)
-            .order_by(CharacterChapter.number)
+            select(CharacterStage)
+            .where(CharacterStage.character_id == character_id)
+            .order_by(CharacterStage.stage_no)
         )
     )
     return CharacterAuthoringLedger(
@@ -135,7 +135,7 @@ async def get_authoring_ledger(
         is_active=character.is_active,
         chat_enabled=character.chat_enabled,
         chat_ready=await current_chat_ready(character, slots),
-        chapter_slots=slots,
+        stage_slots=slots,
     )
 
 
@@ -160,14 +160,14 @@ async def create_character(
     row = Character(name=name, handle=handle, voice_id=voice_id, **fields)
     db.add(row)
     await db.flush()
-    for number, mode, entry_stage in DEFAULT_CHAPTER_SLOTS:
+    for number, mode, entry_relationship_stage in DEFAULT_STAGE_SLOTS:
         db.add(
-            CharacterChapter(
+            CharacterStage(
                 character_id=row.id,
-                number=number,
+                stage_no=number,
                 mode=mode,
-                entry_stage=entry_stage,
-                turn_limit=10 if mode == ChapterMode.CHAPTER else None,
+                entry_relationship_stage=entry_relationship_stage,
+                turn_limit=10 if mode == StageMode.MISSION else None,
             )
         )
     await db.flush()

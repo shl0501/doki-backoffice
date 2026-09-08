@@ -55,8 +55,8 @@ class MemberCharacter(Base):
 
     #: 깬 단계 수. 0=아직 첫 미션 전, 1..3. 3이면 여자친구다.
     #: 되돌아가지 않는다 — 올릴 때 항상 max() 로 갱신한다.
-    stage: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
-    stage_updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    cleared_stage_count: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
+    progress_updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     #: 누적 호감도. chat-svc 의 4축과 같은 이름이되 **의미가 다르다.**
     #:

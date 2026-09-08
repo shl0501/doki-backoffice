@@ -1,7 +1,7 @@
 import uuid
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import field_validator, BaseModel, ConfigDict, Field
 
 
 class AdminLoginRequest(BaseModel):
@@ -119,11 +119,17 @@ class AdminCharacterUpdate(AdminCharacterBase):
 
 
 class AdminChapterSlotResponse(BaseModel):
-    number: int
-    chapter_uid: uuid.UUID = Field(serialization_alias="chapterUid")
-    chapter_slug: str | None = Field(serialization_alias="chapterSlug")
+    number: int = Field(validation_alias="stage_no")
+    chapter_uid: uuid.UUID = Field(validation_alias="stage_uid", serialization_alias="chapterUid")
+    chapter_slug: str | None = Field(validation_alias="stage_slug", serialization_alias="chapterSlug")
     mode: str
-    entry_stage: str = Field(serialization_alias="entryStage")
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def external_mode(cls, value):
+        return "CHAPTER" if value == "MISSION" else value
+
+    entry_stage: str = Field(validation_alias="entry_relationship_stage", serialization_alias="entryStage")
     turn_limit: int | None = Field(serialization_alias="turnLimit")
     model_config = ConfigDict(from_attributes=True)
 
@@ -135,7 +141,7 @@ class AuthoringLedgerResponse(BaseModel):
     chat_enabled: bool = Field(serialization_alias="chatEnabled")
     chat_ready: bool = Field(serialization_alias="chatReady")
     chapter_slots: list[AdminChapterSlotResponse] = Field(
-        serialization_alias="chapterSlots"
+        validation_alias="stage_slots", serialization_alias="chapterSlots"
     )
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
@@ -156,7 +162,7 @@ class AdminCharacterResponse(BaseModel):
     is_active: bool = Field(serialization_alias="isActive")
     chat_enabled: bool = Field(serialization_alias="chatEnabled")
     chapter_slots: list[AdminChapterSlotResponse] = Field(
-        default_factory=list, serialization_alias="chapterSlots"
+        default_factory=list, validation_alias="stage_slots", serialization_alias="chapterSlots"
     )
     model_config = ConfigDict(from_attributes=True)
 

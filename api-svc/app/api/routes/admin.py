@@ -48,7 +48,7 @@ from app.services.auth import create_admin_token, verify_admin_password
 from app.services.character import action as action_service
 from app.services.character import availability as availability_service
 from app.services.character import clip as clip_service
-from app.services.character import chapter_sync as chapter_sync_service
+from app.services.character import stage_sync as stage_sync_service
 from app.services.character import ledger as ledger_service
 from app.services.character import media as media_service
 from app.services.character import photo as photo_service
@@ -176,7 +176,7 @@ async def admin_list_characters(db: AsyncSession = Depends(get_db)):
     rows = await ledger_service.list_characters(db)
     rows_with_slots = []
     for row in rows:
-        slots = await chapter_sync_service.list_chapters(db, row.id)
+        slots = await stage_sync_service.list_stages(db, row.id)
         rows_with_slots.append((row, slots))
     readiness = await ledger_service.current_chat_readiness_for_list(
         rows_with_slots
@@ -218,7 +218,7 @@ async def _admin_character_response(
     verified_chat_ready: bool | None = None,
 ) -> _AdminCharacterResponse:
     if slots is None:
-        slots = await chapter_sync_service.list_chapters(db, row.id)
+        slots = await stage_sync_service.list_stages(db, row.id)
     response = _AdminCharacterResponse.model_validate(row)
     chat_ready = (
         await ledger_service.current_chat_ready(row, slots)
@@ -253,10 +253,10 @@ async def _sync_chapters_or_raise(db: AsyncSession, row, payload: dict | None):
             },
         )
     try:
-        return await chapter_sync_service.sync_character_chapters(
+        return await stage_sync_service.sync_character_stages(
             db, row, payload
         )
-    except chapter_sync_service.ChapterSyncError as error:
+    except stage_sync_service.StageSyncError as error:
         await db.rollback()
         raise HTTPException(
             status_code=_CHAPTER_SYNC_STATUS[error.code],
@@ -306,7 +306,7 @@ async def _require_activation_allowed(db: AsyncSession, row) -> None:
     response_model=ChapterSyncResponse,
     dependencies=[Depends(require_admin)],
 )
-async def sync_character_chapters(
+async def sync_character_stages(
     character_id: int, db: AsyncSession = Depends(get_db)
 ):
     row = await ledger_service.get_character_for_update(db, character_id)
@@ -916,7 +916,7 @@ def _clip_item(clip, fs) -> ClipItem:
     return ClipItem(
         id=clip.id,
         clip_key=clip.clip_key,
-        stage=clip.stage,
+        stage=clip.character_stage.stage_no,
         generation=clip.generation,
         title=clip.title,
         description=clip.description,
@@ -1011,6 +1011,12 @@ async def upload_clip(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"존재하지 않는 캐릭터입니다: {character_id}",
         )
+
+    from app.services.character.stage_lookup import require_stage_id
+    try:
+        await require_stage_id(db, character_id, stage)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
     content = await file.read()
     if len(content) > MAX_UPLOAD_BYTES:

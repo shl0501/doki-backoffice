@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
-    from app.models.character.character_chapter import CharacterChapter
+    from app.models.character.character_stage import CharacterStage
     from app.models.character.character_follow import CharacterFollow
     from app.models.character.character_media import CharacterMedia
     from app.models.chatting.chatting_room import ChattingRoom
@@ -69,7 +69,7 @@ class Character(Base):
         back_populates="character",
         cascade="all, delete-orphan",
     )
-    chapters: Mapped[list["CharacterChapter"]] = relationship(
+    stages: Mapped[list["CharacterStage"]] = relationship(
         back_populates="character", cascade="all, delete-orphan"
     )
     galleries: Mapped[list["Gallery"]] = relationship(
@@ -109,10 +109,6 @@ class Character(Base):
         cascade="all, delete-orphan",
     )
     actions: Mapped[list["CharacterAction"]] = relationship(
-        back_populates="character",
-        cascade="all, delete-orphan",
-    )
-    clips: Mapped[list["CharacterClip"]] = relationship(
         back_populates="character",
         cascade="all, delete-orphan",
     )

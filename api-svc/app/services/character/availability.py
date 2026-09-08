@@ -15,22 +15,22 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Character
-from app.models.character.character_chapter import CharacterChapter
-from app.services.character import chapter_sync
+from app.models.character.character_stage import CharacterStage
+from app.services.character import stage_sync
 
 
-def is_chat_ready(chapters: Sequence[CharacterChapter]) -> bool:
+def is_chat_ready(chapters: Sequence[CharacterStage]) -> bool:
     """Return whether a non-empty current catalog copy has complete revisions."""
     if not chapters:
         return False
     return all(
-        row.chapter_uid is not None
+        row.stage_uid is not None
         and isinstance(row.title, str)
         and bool(row.title.strip())
         and isinstance(row.goal, str)
         and bool(row.goal.strip())
-        and isinstance(row.chat_chapter_revision, str)
-        and bool(row.chat_chapter_revision.strip())
+        and isinstance(row.chat_content_revision, str)
+        and bool(row.chat_content_revision.strip())
         and row.synced_at is not None
         for row in chapters
     )
@@ -38,33 +38,33 @@ def is_chat_ready(chapters: Sequence[CharacterChapter]) -> bool:
 
 def is_current_catalog_ready(
     character_uid: str | UUID,
-    chapters: Sequence[CharacterChapter],
+    chapters: Sequence[CharacterStage],
     catalog: dict,
 ) -> bool:
     """Check the fetched catalog against the persisted copy without writing it."""
     if not is_chat_ready(chapters):
         return False
     try:
-        parsed = chapter_sync.parse_chapters(catalog)
-        by_uid = chapter_sync.validate_catalog_slots(
+        parsed = stage_sync.parse_stages(catalog)
+        by_uid = stage_sync.validate_catalog_slots(
             character_uid, chapters, parsed
         )
-    except (chapter_sync.ChapterSyncError, TypeError, ValueError):
+    except (stage_sync.StageSyncError, TypeError, ValueError):
         return False
     return all(
         (
-            by_uid[current.chapter_uid].title,
-            by_uid[current.chapter_uid].goal,
-            by_uid[current.chapter_uid].turn_limit,
-            by_uid[current.chapter_uid].chat_chapter_revision,
+            by_uid[current.stage_uid].title,
+            by_uid[current.stage_uid].goal,
+            by_uid[current.stage_uid].turn_limit,
+            by_uid[current.stage_uid].chat_content_revision,
         )
         == (
             current.title,
             current.goal,
             current.turn_limit,
-            current.chat_chapter_revision,
+            current.chat_content_revision,
         )
-        for current in parsed.chapters
+        for current in parsed.stages
     )
 
 

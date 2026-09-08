@@ -39,6 +39,7 @@ class VideoChatting(Base):
     )
     #: 이 통화가 도전한 단계(시작 시점 stage + 1). 도중에 stage 가 바뀌어도
     #: 이 통화가 무엇에 도전했는지가 남는다.
+    character_stage_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("character_stage.id", ondelete="SET NULL"), index=True)
     mission_stage: Mapped[Optional[int]] = mapped_column(SmallInteger)
     #: 종료 시 판정 결과. None 이면 아직 판정 전이다.
     mission_cleared: Mapped[Optional[bool]] = mapped_column(Boolean)

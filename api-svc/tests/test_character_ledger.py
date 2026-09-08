@@ -12,27 +12,29 @@ from sqlalchemy.ext.compiler import compiles
 
 import app.models  # noqa: F401 -- expose every table to Base.metadata.create_all
 from app.db.base import Base
-from app.models.character.character_chapter import CharacterChapter
-from app.services.character import chapter_sync, ledger
+from app.models.character.character_stage import CharacterStage
+from app.services.character import stage_sync, ledger
 
 
 CHARACTER_UID = UUID("11111111-1111-4111-8111-111111111111")
 
 
-def test_character_chapter_copies_product_constraint_contract():
-    assert {constraint.name for constraint in CharacterChapter.__table__.constraints} == {
+def test_character_stage_copies_product_constraint_contract():
+    assert {constraint.name for constraint in CharacterStage.__table__.constraints} == {
         None,
-        "uq_character_chapter_number",
-        "ck_character_chapter_number",
-        "ck_character_chapter_turn_limit",
-        "ck_character_chapter_mode",
-        "ck_character_chapter_entry_stage",
-        "ck_character_chapter_mode_contract",
+        "uq_character_stage_no",
+        "uq_character_stage_uid",
+        "uq_character_stage_character_id",
+        "ck_character_stage_no",
+        "ck_character_stage_turn_limit",
+        "ck_character_stage_mode",
+        "ck_character_stage_entry_relationship",
+        "ck_character_stage_mode_contract",
     }
     mode_contract = next(
         constraint
-        for constraint in CharacterChapter.__table__.constraints
-        if constraint.name == "ck_character_chapter_mode_contract"
+        for constraint in CharacterStage.__table__.constraints
+        if constraint.name == "ck_character_stage_mode_contract"
     )
     # 열 사이의 규칙은 하나다 — 자유 통화의 판별자는 `turn_limit` 부재이고 `mode` 가
     # 그것과 어긋나면 안 된다. 편성(챕터 수·번호와 단계의 짝)은 강제하지 않는다.
@@ -62,22 +64,22 @@ async def test_create_character_issues_uid_and_slots_without_a_voice(db):
     row = await ledger.create_character(db, name="테스트", handle="test-char")
     slots = list(
         await db.scalars(
-            select(CharacterChapter)
-            .where(CharacterChapter.character_id == row.id)
-            .order_by(CharacterChapter.number)
+            select(CharacterStage)
+            .where(CharacterStage.character_id == row.id)
+            .order_by(CharacterStage.stage_no)
         )
     )
 
     # voice 표는 060 에서 사라졌다 — 지정하지 않으면 NULL(통화는 자막만), placeholder 를 만들지 않는다.
     assert row.voice_id is None
     assert row.character_uid is not None
-    assert [(slot.number, slot.mode, slot.entry_stage) for slot in slots] == [
-        (1, "CHAPTER", "STRANGER"),
-        (2, "CHAPTER", "ACQUAINTANCE"),
-        (3, "CHAPTER", "FLIRTING"),
+    assert [(slot.stage_no, slot.mode, slot.entry_relationship_stage) for slot in slots] == [
+        (1, "MISSION", "STRANGER"),
+        (2, "MISSION", "ACQUAINTANCE"),
+        (3, "MISSION", "FLIRTING"),
         (4, "FREE_CHAT", "DATING"),
     ]
-    assert len({slot.chapter_uid for slot in slots}) == 4
+    assert len({slot.stage_uid for slot in slots}) == 4
     assert [slot.turn_limit for slot in slots] == [10, 10, 10, None]
 
 
@@ -122,14 +124,14 @@ async def test_get_authoring_ledger_projects_authoritative_identity_and_slots(db
     assert result.character_uid == character.character_uid
     assert result.is_active is True
     assert result.chat_ready is False
-    assert [slot.number for slot in result.chapter_slots] == [1, 2, 3, 4]
-    assert [slot.mode for slot in result.chapter_slots] == [
-        "CHAPTER", "CHAPTER", "CHAPTER", "FREE_CHAT"
+    assert [slot.stage_no for slot in result.stage_slots] == [1, 2, 3, 4]
+    assert [slot.mode for slot in result.stage_slots] == [
+        "MISSION", "MISSION", "MISSION", "FREE_CHAT"
     ]
-    assert [slot.entry_stage for slot in result.chapter_slots] == [
+    assert [slot.entry_relationship_stage for slot in result.stage_slots] == [
         "STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING"
     ]
-    assert [slot.turn_limit for slot in result.chapter_slots] == [10, 10, 10, None]
+    assert [slot.turn_limit for slot in result.stage_slots] == [10, 10, 10, None]
 
 
 async def test_get_authoring_ledger_returns_none_for_missing_character(db):
@@ -141,27 +143,21 @@ async def test_get_authoring_ledger_returns_additional_free_chat_slots_in_order(
         db, name="테스트", handle="authoring-ledger-extra-slot"
     )
     db.add(
-        CharacterChapter(
-            character_id=character.id,
-            number=5,
-            mode="FREE_CHAT",
-            entry_stage="DATING",
-            turn_limit=None,
-        )
+        CharacterStage(character_id=character.id, mode="FREE_CHAT", entry_relationship_stage="DATING", turn_limit=None, stage_no=5)
     )
     await db.flush()
 
     result = await ledger.get_authoring_ledger(db, character.id)
 
     assert result is not None
-    assert [slot.number for slot in result.chapter_slots] == [1, 2, 3, 4, 5]
-    assert [slot.mode for slot in result.chapter_slots] == [
-        "CHAPTER", "CHAPTER", "CHAPTER", "FREE_CHAT", "FREE_CHAT"
+    assert [slot.stage_no for slot in result.stage_slots] == [1, 2, 3, 4, 5]
+    assert [slot.mode for slot in result.stage_slots] == [
+        "MISSION", "MISSION", "MISSION", "FREE_CHAT", "FREE_CHAT"
     ]
-    assert [slot.entry_stage for slot in result.chapter_slots] == [
+    assert [slot.entry_relationship_stage for slot in result.stage_slots] == [
         "STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING", "DATING"
     ]
-    assert [slot.turn_limit for slot in result.chapter_slots] == [10, 10, 10, None, None]
+    assert [slot.turn_limit for slot in result.stage_slots] == [10, 10, 10, None, None]
 
 
 async def test_get_authoring_ledger_rejects_a_stale_remote_revision_without_writes(
@@ -170,30 +166,30 @@ async def test_get_authoring_ledger_rejects_a_stale_remote_revision_without_writ
     character = await ledger.create_character(
         db, name="테스트", handle="authoring-ledger-stale-revision"
     )
-    slots = await chapter_sync.list_chapters(db, character.id)
+    slots = await stage_sync.list_stages(db, character.id)
     catalog = {
         "characterUid": str(character.character_uid),
         "chapters": [
             {
-                "chapterUid": str(slot.chapter_uid),
-                "chapterSlug": f"chapter-{slot.number}",
-                "number": slot.number,
-                "title": f"{slot.number}장",
-                "goal": f"{slot.number}장의 목표",
+                "chapterUid": str(slot.stage_uid),
+                "chapterSlug": f"chapter-{slot.stage_no}",
+                "number": slot.stage_no,
+                "title": f"{slot.stage_no}장",
+                "goal": f"{slot.stage_no}장의 목표",
                 "turnLimit": slot.turn_limit,
-                "entryStage": slot.entry_stage,
-                "chapterRevision": f"chapter-{slot.number}-v1",
-                "mode": slot.mode,
+                "entryStage": slot.entry_relationship_stage,
+                "chapterRevision": f"chapter-{slot.stage_no}-v1",
+                "mode": "CHAPTER" if slot.mode == "MISSION" else slot.mode,
             }
             for slot in slots
         ],
     }
-    await chapter_sync.sync_character_chapters(db, character, catalog)
+    await stage_sync.sync_character_stages(db, character, catalog)
     before = [
         (
             slot.title,
             slot.goal,
-            slot.chat_chapter_revision,
+            slot.chat_content_revision,
             slot.synced_at,
         )
         for slot in slots
@@ -211,9 +207,9 @@ async def test_get_authoring_ledger_rejects_a_stale_remote_revision_without_writ
 
     assert result is not None
     assert result.chat_ready is False
-    refreshed = await chapter_sync.list_chapters(db, character.id)
+    refreshed = await stage_sync.list_stages(db, character.id)
     assert [
-        (slot.title, slot.goal, slot.chat_chapter_revision, slot.synced_at)
+        (slot.title, slot.goal, slot.chat_content_revision, slot.synced_at)
         for slot in refreshed
     ] == before
 
@@ -229,25 +225,25 @@ async def test_list_readiness_bounds_catalog_work_and_awaits_cancellation(
             name=f"목록 {number}",
             handle=f"bounded-readiness-{number}",
         )
-        slots = await chapter_sync.list_chapters(db, character.id)
+        slots = await stage_sync.list_stages(db, character.id)
         catalog = {
             "characterUid": str(character.character_uid),
             "chapters": [
                 {
-                    "chapterUid": str(slot.chapter_uid),
-                    "chapterSlug": f"chapter-{slot.number}",
-                    "number": slot.number,
-                    "title": f"{slot.number}장",
-                    "goal": f"{slot.number}장의 목표",
+                    "chapterUid": str(slot.stage_uid),
+                    "chapterSlug": f"chapter-{slot.stage_no}",
+                    "number": slot.stage_no,
+                    "title": f"{slot.stage_no}장",
+                    "goal": f"{slot.stage_no}장의 목표",
                     "turnLimit": slot.turn_limit,
-                    "entryStage": slot.entry_stage,
-                    "chapterRevision": f"chapter-{slot.number}-v1",
-                    "mode": slot.mode,
+                    "entryStage": slot.entry_relationship_stage,
+                    "chapterRevision": f"chapter-{slot.stage_no}-v1",
+                    "mode": "CHAPTER" if slot.mode == "MISSION" else slot.mode,
                 }
                 for slot in slots
             ],
         }
-        await chapter_sync.sync_character_chapters(db, character, catalog)
+        await stage_sync.sync_character_stages(db, character, catalog)
         inputs.append((character, slots))
         catalogs[character.character_uid] = catalog
 
@@ -411,3 +407,28 @@ async def test_fetch_catalog_requires_complete_configuration(monkeypatch, settin
 
     with pytest.raises(ledger.CatalogUnavailableError):
         await ledger.fetch_catalog(CHARACTER_UID)
+
+
+async def test_stage_sync_preserves_display_and_identity(db):
+    row = await ledger.create_character(db, name="stage", handle="stage-sync")
+    stages = await stage_sync.list_stages(db, row.id)
+    stage = stages[0]
+    stage.display_name = "Display label"
+    stage.intro_story = "Intro story"
+    stage.appearance_note = "Wardrobe"
+    uid = stage.stage_uid
+    payload = {
+        "characterUid": str(row.character_uid),
+        "chapters": [{
+            "chapterUid": str(s.stage_uid), "chapterSlug": None,
+            "number": s.stage_no, "mode": "CHAPTER" if s.mode == "MISSION" else "FREE_CHAT",
+            "entryStage": s.entry_relationship_stage, "turnLimit": s.turn_limit,
+            "title": "Synchronized title", "goal": "Goal", "chapterRevision": "revision-1",
+        } for s in stages],
+    }
+    await stage_sync.apply_stages(db, row.id, row.character_uid, stage_sync.parse_stages(payload))
+    assert stage.stage_uid == uid
+    assert stage.display_name == "Display label"
+    assert stage.intro_story == "Intro story"
+    assert stage.appearance_note == "Wardrobe"
+    assert stage.title == "Synchronized title"

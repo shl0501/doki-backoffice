@@ -1,5 +1,5 @@
 from app.models.character.character import Character
-from app.models.character.character_chapter import CharacterChapter
+from app.models.character.character_stage import CharacterStage
 from app.models.character.character_follow import CharacterFollow
 from app.models.character.character_media import CharacterMedia
 from app.models.character.character_swipe import CharacterSwipe
@@ -27,8 +27,7 @@ from app.models.member.member import Member
 from app.models.member.member_auth import MemberAuth
 from app.models.member.member_character import MemberCharacter
 from app.models.member.member_device import MemberDevice
-from app.models.character.character_stage import CharacterStage
-from app.models.character.character_stage_intro import CharacterStageIntro
+from app.models.character.character_stage_intro_page import CharacterStageIntroPage
 from app.models.observability.event_log import EventLog
 from app.models.member.member_social_auth import MemberSocialAuth
 from app.models.member.member_photo_unlock import MemberPhotoUnlock
@@ -51,7 +50,7 @@ __all__ = [
     "CharacterVideoTrigger",
     "AuthSession",
     "Character",
-    "CharacterChapter",
+    "CharacterStage",
     "CharacterFollow",
     "CharacterAction",
     "CharacterClip",
@@ -77,8 +76,7 @@ __all__ = [
     "MemberAuth",
     "MemberCharacter",
     "MemberDevice",
-    "CharacterStage",
-    "CharacterStageIntro",
+    "CharacterStageIntroPage",
     "EventLog",
     "MemberSocialAuth",
     "MemberPhotoUnlock",

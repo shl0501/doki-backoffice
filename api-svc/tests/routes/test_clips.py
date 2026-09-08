@@ -11,6 +11,9 @@ from app.models.media.media import Media
 async def _seed_character(db, cid=1):
     db.add(Character(id=cid, name="Minji"))
     await db.flush()
+    from app.models.character.character_stage import CharacterStage
+    db.add(CharacterStage(character_id=cid, stage_no=1, mode="MISSION", entry_relationship_stage="STRANGER", turn_limit=10))
+    await db.flush()
     return cid
 
 

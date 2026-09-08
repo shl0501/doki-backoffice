@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from app.services.character.stage_lookup import require_stage_id
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,12 +25,13 @@ async def attach_usage(
     같은 (character, usage_type, stage) 조합이 이미 있으면 그 행이 가리키는 media만 바꾼다.
     단계 미리보기처럼 슬롯 하나에 한 편만 있어야 하는 자리를 교체할 때 행이 늘지 않는다.
     """
+    stage_id = await require_stage_id(db, character_id, stage) if stage is not None else None
     if stage is not None:
         existing = await db.scalar(
             select(CharacterMedia).where(
                 CharacterMedia.character_id == character_id,
                 CharacterMedia.usage_type == usage_type,
-                CharacterMedia.stage == stage,
+                CharacterMedia.character_stage_id == stage_id,
             )
         )
         if existing is not None:
@@ -48,7 +50,7 @@ async def attach_usage(
         media_id=media_id,
         usage_type=usage_type,
         content_order=0 if current_max is None else current_max + 1,
-        stage=stage,
+        character_stage_id=stage_id,
     )
     db.add(cm)
     await db.flush()
@@ -153,6 +155,6 @@ async def stage_result_video_url(
     for cm, key in await list_media_links(db, character_id, usage):
         # 한 단계에 한 편이다. 여러 행이면 content_order 가 앞선 것을 쓴다
         # (list_media_links 가 그 순서로 준다) — 다른 화면들과 같은 규칙이다.
-        if cm.stage == stage:
+        if cm.character_stage is not None and cm.character_stage.stage_no == stage:
             return storage.public_url(key)
     return None

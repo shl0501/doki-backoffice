@@ -11,16 +11,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.character.character import Character
-from app.models.character.character_chapter import (
-    ChapterEntryStage,
-    ChapterMode,
-    CharacterChapter,
+from app.models.character.character_stage import (
+    EntryRelationshipStage,
+    StageMode,
+    CharacterStage,
 )
 
 logger = logging.getLogger("dokilabs.admin")
 
 
-class ChapterSyncError(Exception):
+class StageSyncError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
         self.code = code
@@ -28,57 +28,57 @@ class ChapterSyncError(Exception):
 
 
 @dataclass(frozen=True)
-class ParsedChapter:
-    number: int
-    chapter_uid: UUID
-    chapter_slug: str | None
+class ParsedStage:
+    stage_no: int
+    stage_uid: UUID
+    stage_slug: str | None
     title: str
     goal: str
     turn_limit: int | None
-    chat_chapter_revision: str
+    chat_content_revision: str
     mode: str
-    entry_stage: str
+    entry_relationship_stage: str
 
 
 @dataclass(frozen=True)
 class ParsedCatalog:
     character_uid: UUID
-    chapters: list[ParsedChapter]
+    stages: list[ParsedStage]
 
 
 @dataclass(frozen=True)
 class SyncResult:
     synced: int
     synced_at: datetime
-    chapters: list[CharacterChapter]
+    stages: list[CharacterStage]
 
 
-def _invalid(message: str) -> ChapterSyncError:
-    return ChapterSyncError("stage_mismatch", message)
+def _invalid(message: str) -> StageSyncError:
+    return StageSyncError("stage_mismatch", message)
 
 
 def _uid(raw: object, label: str) -> UUID:
     if not isinstance(raw, str):
-        raise ChapterSyncError("uid_mismatch", f"{label}가 UUID가 아닙니다: {raw!r}")
+        raise StageSyncError("uid_mismatch", f"{label}가 UUID가 아닙니다: {raw!r}")
     try:
         value = UUID(raw)
     except ValueError as error:
-        raise ChapterSyncError(
+        raise StageSyncError(
             "uid_mismatch", f"{label}가 UUID가 아닙니다: {raw!r}"
         ) from error
     if str(value) != raw:
-        raise ChapterSyncError(
+        raise StageSyncError(
             "uid_mismatch", f"{label}가 정규 UUID 문자열이 아닙니다: {raw!r}"
         )
     return value
 
 
-def _one(raw: object) -> ParsedChapter:
+def _one(raw: object) -> ParsedStage:
     if not isinstance(raw, dict):
         raise _invalid("챕터 항목이 객체가 아닙니다.")
     number = raw.get("number")
     if not isinstance(number, int) or isinstance(number, bool) or number < 1:
-        raise ChapterSyncError(
+        raise StageSyncError(
             "uid_mismatch", f"챕터 number는 양의 정수여야 합니다: {number!r}"
         )
     # 편성은 chat-svc 가 발행한 콘텐츠다 — 번호가 몇 번이면 어느 단계라는 표를 여기서
@@ -86,26 +86,26 @@ def _one(raw: object) -> ParsedChapter:
     # 하나**(ADR-0017 Must Preserve)이고 `mode` 가 그것과 어긋나지 않는지뿐이다.
     turn_limit = raw.get("turnLimit")
     free_chat = turn_limit is None
-    expected_mode = ChapterMode.FREE_CHAT if free_chat else ChapterMode.CHAPTER
-    mode = raw.get("mode")
+    expected_mode = StageMode.FREE_CHAT if free_chat else StageMode.MISSION
+    mode = {"CHAPTER": StageMode.MISSION, "FREE_CHAT": StageMode.FREE_CHAT}.get(raw.get("mode"))
     if mode != expected_mode:
         raise _invalid(
             f"{number}번 챕터의 mode가 turnLimit 과 어긋납니다: "
             f"mode={mode!r}, turnLimit={turn_limit!r}"
         )
-    entry_stage = raw.get("entryStage")
+    entry_relationship_stage = raw.get("entryStage")
     known_stages = {
-        ChapterEntryStage.STRANGER,
-        ChapterEntryStage.ACQUAINTANCE,
-        ChapterEntryStage.FLIRTING,
-        ChapterEntryStage.DATING,
+        EntryRelationshipStage.STRANGER,
+        EntryRelationshipStage.ACQUAINTANCE,
+        EntryRelationshipStage.FLIRTING,
+        EntryRelationshipStage.DATING,
     }
-    if entry_stage not in known_stages:
+    if entry_relationship_stage not in known_stages:
         raise _invalid(
-            f"{number}번 챕터의 entryStage를 알 수 없습니다: {entry_stage!r}"
+            f"{number}번 챕터의 entryStage를 알 수 없습니다: {entry_relationship_stage!r}"
         )
-    chapter_slug = raw.get("chapterSlug")
-    if chapter_slug is not None and not isinstance(chapter_slug, str):
+    stage_slug = raw.get("chapterSlug")
+    if stage_slug is not None and not isinstance(stage_slug, str):
         raise _invalid(f"{number}번 챕터의 chapterSlug가 문자열이 아닙니다.")
     title = raw.get("title")
     goal = raw.get("goal")
@@ -130,119 +130,119 @@ def _one(raw: object) -> ParsedChapter:
         raise _invalid(
             f"{number}번 챕터의 chapterRevision이 200자를 초과합니다."
         )
-    return ParsedChapter(
-        number=number,
-        chapter_uid=_uid(raw.get("chapterUid"), f"{number}번 챕터 chapterUid"),
-        chapter_slug=chapter_slug,
+    return ParsedStage(
+        stage_no=number,
+        stage_uid=_uid(raw.get("chapterUid"), f"{number}번 챕터 chapterUid"),
+        stage_slug=stage_slug,
         title=title,
         goal=goal,
         turn_limit=turn_limit,
-        chat_chapter_revision=revision,
+        chat_content_revision=revision,
         mode=mode,
-        entry_stage=entry_stage,
+        entry_relationship_stage=entry_relationship_stage,
     )
 
 
-def parse_chapters(payload: dict) -> ParsedCatalog:
+def parse_stages(payload: dict) -> ParsedCatalog:
     raw_payload = payload if isinstance(payload, dict) else {}
     character_uid = _uid(raw_payload.get("characterUid"), "characterUid")
     raw_chapters = raw_payload.get("chapters")
     if not isinstance(raw_chapters, list):
-        raise ChapterSyncError("uid_mismatch", "chat-svc 챕터 목록이 없습니다.")
+        raise StageSyncError("uid_mismatch", "chat-svc 챕터 목록이 없습니다.")
     parsed = [_one(raw) for raw in raw_chapters]
     # 개수는 편성이다 — 캐릭터마다 다를 수 있으므로 비어 있지 않기만 요구한다.
     if not parsed:
-        raise ChapterSyncError(
+        raise StageSyncError(
             "uid_mismatch", "원장 슬롯과 대조할 챕터가 없습니다."
         )
-    numbers = [chapter.number for chapter in parsed]
+    numbers = [chapter.stage_no for chapter in parsed]
     expected_numbers = list(range(1, len(parsed) + 1))
     if numbers != expected_numbers:
-        raise ChapterSyncError(
+        raise StageSyncError(
             "uid_mismatch", f"챕터 number가 원장 슬롯과 일치하지 않습니다: {numbers}"
         )
-    chapter_uids = [chapter.chapter_uid for chapter in parsed]
-    if len(set(chapter_uids)) != len(parsed):
-        raise ChapterSyncError(
-            "uid_mismatch", f"챕터 UID가 중복됩니다: {chapter_uids}"
+    stage_uids = [chapter.stage_uid for chapter in parsed]
+    if len(set(stage_uids)) != len(parsed):
+        raise StageSyncError(
+            "uid_mismatch", f"챕터 UID가 중복됩니다: {stage_uids}"
         )
-    return ParsedCatalog(character_uid=character_uid, chapters=parsed)
+    return ParsedCatalog(character_uid=character_uid, stages=parsed)
 
 
-async def list_chapters(
+async def list_stages(
     db: AsyncSession, character_id: int
-) -> list[CharacterChapter]:
+) -> list[CharacterStage]:
     rows = await db.scalars(
-        select(CharacterChapter)
-        .where(CharacterChapter.character_id == character_id)
-        .order_by(CharacterChapter.number)
+        select(CharacterStage)
+        .where(CharacterStage.character_id == character_id)
+        .order_by(CharacterStage.stage_no)
     )
     return list(rows)
 
 
 def validate_catalog_slots(
     character_uid: str | UUID,
-    slots: Sequence[CharacterChapter],
+    slots: Sequence[CharacterStage],
     parsed: ParsedCatalog,
-) -> dict[UUID, CharacterChapter]:
+) -> dict[UUID, CharacterStage]:
     """Validate current catalog identity/layout without mutating ledger slots."""
     ledger_character_uid = (
         character_uid if isinstance(character_uid, UUID) else UUID(character_uid)
     )
     if parsed.character_uid != ledger_character_uid:
-        raise ChapterSyncError(
+        raise StageSyncError(
             "uid_mismatch",
             "카탈로그 characterUid가 원장 characterUid와 일치하지 않습니다.",
         )
     expected_numbers = list(range(1, len(slots) + 1))
-    if [slot.number for slot in slots] != expected_numbers:
-        raise ChapterSyncError(
+    if [slot.stage_no for slot in slots] != expected_numbers:
+        raise StageSyncError(
             "uid_mismatch",
             "원장의 챕터 번호가 연속되지 않습니다.",
         )
-    if len(slots) != len(parsed.chapters):
-        raise ChapterSyncError(
+    if len(slots) != len(parsed.stages):
+        raise StageSyncError(
             "uid_mismatch", "catalog와 원장 챕터 수가 다릅니다."
         )
-    by_uid = {slot.chapter_uid: slot for slot in slots}
+    by_uid = {slot.stage_uid: slot for slot in slots}
     if len(by_uid) != len(slots):
-        raise ChapterSyncError("uid_mismatch", "원장의 챕터 UID가 중복됩니다.")
-    for chapter in parsed.chapters:
-        slot = by_uid.get(chapter.chapter_uid)
+        raise StageSyncError("uid_mismatch", "원장의 챕터 UID가 중복됩니다.")
+    for chapter in parsed.stages:
+        slot = by_uid.get(chapter.stage_uid)
         if slot is None:
-            raise ChapterSyncError(
+            raise StageSyncError(
                 "uid_mismatch",
-                f"{chapter.number}번 챕터 UID가 원장 슬롯에 없습니다.",
+                f"{chapter.stage_no}번 챕터 UID가 원장 슬롯에 없습니다.",
             )
         if (
-            slot.number != chapter.number
+            slot.stage_no != chapter.stage_no
             or slot.mode != chapter.mode
-            or slot.entry_stage != chapter.entry_stage
+            or slot.entry_relationship_stage != chapter.entry_relationship_stage
         ):
-            raise ChapterSyncError(
+            raise StageSyncError(
                 "uid_mismatch",
                 "원장 챕터 정체성이 일치하지 않습니다.",
             )
     return by_uid
 
 
-async def apply_chapters(
+async def apply_stages(
     db: AsyncSession,
     character_id: int,
     character_uid: str | UUID,
     parsed: ParsedCatalog,
 ) -> SyncResult:
-    slots = await list_chapters(db, character_id)
+    slots = await list_stages(db, character_id)
     by_uid = validate_catalog_slots(character_uid, slots, parsed)
 
     synced_at = datetime.now(timezone.utc)
-    for chapter in parsed.chapters:
-        row = by_uid[chapter.chapter_uid]
-        row.chapter_slug = chapter.chapter_slug
+    for chapter in parsed.stages:
+        row = by_uid[chapter.stage_uid]
+        row.stage_slug = chapter.stage_slug
         row.title = chapter.title
         row.goal = chapter.goal
         row.turn_limit = chapter.turn_limit
-        row.chat_chapter_revision = chapter.chat_chapter_revision
+        row.chat_content_revision = chapter.chat_content_revision
         row.synced_at = synced_at
     await db.flush()
     logger.info(
@@ -250,15 +250,15 @@ async def apply_chapters(
         character_id,
         len(slots),
     )
-    return SyncResult(synced=len(slots), synced_at=synced_at, chapters=slots)
+    return SyncResult(synced=len(slots), synced_at=synced_at, stages=slots)
 
 
-async def sync_character_chapters(
+async def sync_character_stages(
     db: AsyncSession, character: Character, catalog: dict
-) -> list[CharacterChapter]:
+) -> list[CharacterStage]:
     """Validate every ledger identity before mutating, then flush all slots."""
-    parsed = parse_chapters(catalog)
-    result = await apply_chapters(
+    parsed = parse_stages(catalog)
+    result = await apply_stages(
         db, character.id, character.character_uid, parsed
     )
-    return result.chapters
+    return result.stages

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, SmallInteger, String
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, BigInteger, ForeignKey, Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -47,6 +47,10 @@ class ProfileUsage:
 
 class CharacterMedia(Base):
     __tablename__ = "character_media"
+    __table_args__ = (
+        ForeignKeyConstraint(["character_id", "character_stage_id"], ["character_stage.character_id", "character_stage.id"], name="fk_character_media_stage_owner", ondelete="RESTRICT"),
+        CheckConstraint("(usage_type IN ('stage_preview','stage_photo','stage_success','stage_fail')) = (character_stage_id IS NOT NULL)", name="ck_character_media_stage_scope"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     character_id: Mapped[int] = mapped_column(
@@ -66,7 +70,9 @@ class CharacterMedia(Base):
     # 관계 단계(1..3). stage_preview 에만 값이 있고, 단계와 무관한 슬롯은 NULL 이다.
     # 같은 media 에 배치를 여러 개 달 수 있으므로(자산 1 : 배치 N), 영상 한 편을
     # explore_video 로도 stage_preview 로도 쓸 때 파일은 하나로 유지된다.
-    stage: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    character_stage_id: Mapped[Optional[int]] = mapped_column(BigInteger, index=True)
+
+    character_stage = relationship("CharacterStage", foreign_keys=[character_stage_id], primaryjoin="CharacterMedia.character_stage_id == CharacterStage.id", viewonly=True, lazy="selectin")
 
     character: Mapped["Character"] = relationship(back_populates="media_links")
     media: Mapped["Media"] = relationship(back_populates="character_media_links")

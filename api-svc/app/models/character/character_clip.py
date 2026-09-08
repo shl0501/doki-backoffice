@@ -21,7 +21,7 @@ from sqlalchemy.sql import func
 from app.db.base import Base
 
 if TYPE_CHECKING:
-    from app.models.character.character import Character
+    from app.models.character.character_stage import CharacterStage
     from app.models.character.character_clip_slot import CharacterClipSlot
     from app.models.character.character_clip_trigger import CharacterClipTrigger
     from app.models.media.media import Media
@@ -116,23 +116,17 @@ class CharacterClip(Base):
     __tablename__ = "character_clip"
     __table_args__ = (
         UniqueConstraint(
-            "character_id",
+            "character_stage_id",
             "clip_key",
-            "stage",
             "generation",
             name="uq_character_clip_key_generation",
         ),
-        Index("ix_character_clip_character_status", "character_id", "status"),
-        Index("ix_character_clip_character_stage", "character_id", "stage", "status"),
+
+        Index("ix_character_clip_stage_status", "character_stage_id", "status"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    character_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("character.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
+    character_stage_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("character_stage.id", ondelete="RESTRICT"), nullable=False)
     media_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("media.id", ondelete="CASCADE"),
@@ -143,9 +137,6 @@ class CharacterClip(Base):
     clip_key: Mapped[str] = mapped_column(String(100), nullable=False)
     # 관계 단계(1..3) + 특전 모드(4). 단계마다 의상·장소가 다른 세트가 한 벌씩 있고
     # clip_key는 세트끼리 겹친다.
-    stage: Mapped[int] = mapped_column(
-        SmallInteger, nullable=False, default=ClipStage.DEFAULT, server_default="1"
-    )
     # 재생성 세대. 같은 clip_key를 다시 만들면 세대를 올리고 이전 세대는 retired로 내린다.
     generation: Mapped[str] = mapped_column(
         String(20), nullable=False, default="v1", server_default="v1"
@@ -171,7 +162,7 @@ class CharacterClip(Base):
         nullable=False,
     )
 
-    character: Mapped["Character"] = relationship(back_populates="clips")
+    character_stage: Mapped["CharacterStage"] = relationship(back_populates="clips")
     media: Mapped["Media"] = relationship(back_populates="character_clips")
     slots: Mapped[list["CharacterClipSlot"]] = relationship(
         back_populates="clip",

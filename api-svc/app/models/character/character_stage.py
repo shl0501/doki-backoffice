@@ -1,42 +1,59 @@
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, SmallInteger, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
-
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, SmallInteger, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
+if TYPE_CHECKING:
+    from app.models.character.character import Character
+    from app.models.character.character_clip import CharacterClip
+    from app.models.character.character_stage_intro_page import CharacterStageIntroPage
+
+class StageMode:
+    MISSION = "MISSION"
+    FREE_CHAT = "FREE_CHAT"
+
+class EntryRelationshipStage:
+    STRANGER = "STRANGER"
+    ACQUAINTANCE = "ACQUAINTANCE"
+    FLIRTING = "FLIRTING"
+    DATING = "DATING"
 
 class CharacterStage(Base):
-    """캐릭터의 단계 한 칸 — 이름과 종류.
-
-    관계가 오르면 의상·장소가 통째로 바뀌므로 단계는 곧 '그 사람의 한 시절'이다.
-    여자친구가 된 뒤에는 진도가 아니라 **오늘 어디서 만날까**를 고르는 축이 된다.
-
-    `kind` 가 `bonus` 인 단계(특전)는 관계 단계를 전부 깬 뒤에 열린다.
-    """
-
+    """플레이 단계 원장. 표시 정보와 대화 콘텐츠의 수정 주체를 구분한다."""
     __tablename__ = "character_stage"
-
+    __table_args__ = (
+        UniqueConstraint("character_id", "stage_no", name="uq_character_stage_no"),
+        UniqueConstraint("character_id", "id", name="uq_character_stage_character_id"),
+        UniqueConstraint("stage_uid", name="uq_character_stage_uid"),
+        CheckConstraint("stage_no >= 1", name="ck_character_stage_no"),
+        CheckConstraint("mode IN ('MISSION','FREE_CHAT')", name="ck_character_stage_mode"),
+        CheckConstraint("entry_relationship_stage IN ('STRANGER','ACQUAINTANCE','FLIRTING','DATING')", name="ck_character_stage_entry_relationship"),
+        CheckConstraint("turn_limit IS NULL OR turn_limit >= 1", name="ck_character_stage_turn_limit"),
+        CheckConstraint("(mode = 'FREE_CHAT') = (turn_limit IS NULL)", name="ck_character_stage_mode_contract"),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    character_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    #: 1부터. 클립 세트의 stage 축과 같은 값이다.
+    stage_uid: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, default=uuid.uuid4)
+    character_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("character.id", ondelete="CASCADE"), nullable=False)
     stage_no: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    #: relationship | bonus
-    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="relationship")
-    label: Mapped[Optional[str]] = mapped_column(String(64))
-    #: 의상·장소 메모(운영용). 화면에는 안 쓴다.
-    look: Mapped[Optional[str]] = mapped_column(String(255))
-    unlock_rule: Mapped[Optional[str]] = mapped_column(String(255))
-    #: 이 단계의 이야기. 통화에 들어가기 전에 읽히는 글이라 운영용 메모(`look`)와
-    #: 칸을 나눈다. 비어 있으면 앱이 제 안의 기본 문구로 떨어진다.
-    story: Mapped[Optional[str]] = mapped_column(Text)
-    #: 첫 마디(문장·소리)는 여기 없다 — 정본은 chat-svc 챕터 콘텐츠
-    #: (`chapterDefinition.opening{text,audioRef}`)이고 `opening:stream` 으로 나간다(057 에서 컬럼 삭제).
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    entry_relationship_stage: Mapped[str] = mapped_column(String(20), nullable=False)
+    display_name: Mapped[str | None] = mapped_column(String(100))
+    title: Mapped[str | None] = mapped_column(String(200))
+    intro_story: Mapped[str | None] = mapped_column(Text)
+    goal: Mapped[str | None] = mapped_column(Text)
+    turn_limit: Mapped[int | None] = mapped_column(SmallInteger)
+    appearance_note: Mapped[str | None] = mapped_column(Text)
+    unlock_rule: Mapped[str | None] = mapped_column(Text)
+    stage_slug: Mapped[str | None] = mapped_column(Text)
+    chat_content_revision: Mapped[str | None] = mapped_column(String(200))
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    character: Mapped["Character"] = relationship(back_populates="stages")
+    clips: Mapped[list["CharacterClip"]] = relationship(back_populates="character_stage", cascade="all, delete-orphan")
+    intro_pages: Mapped[list["CharacterStageIntroPage"]] = relationship(back_populates="character_stage", cascade="all, delete-orphan")

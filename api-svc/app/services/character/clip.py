@@ -6,6 +6,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.models.character.character_stage import CharacterStage
+from app.services.character.stage_lookup import require_stage_id
 from app.config import get_settings
 from app.models.character.character_clip import (
     CharacterClip,
@@ -79,11 +81,12 @@ async def register_clip(
     slots = slots or []
     triggers = triggers or []
 
+    stage_id = await require_stage_id(db, character_id, stage)
     clip = await db.scalar(
-        select(CharacterClip).where(
-            CharacterClip.character_id == character_id,
+        select(CharacterClip).join(CharacterStage, CharacterStage.id == CharacterClip.character_stage_id).where(
+            CharacterStage.character_id == character_id,
             CharacterClip.clip_key == clip_key,
-            CharacterClip.stage == stage,
+            CharacterStage.stage_no == stage,
             CharacterClip.generation == generation,
         )
     )
@@ -93,14 +96,14 @@ async def register_clip(
         db.add(media)
         await db.flush()
         clip = CharacterClip(
-            character_id=character_id, media_id=media.id, clip_key=clip_key, stage=stage
+            character_stage_id=stage_id, media_id=media.id, clip_key=clip_key
         )
         db.add(clip)
         media_id = media.id
     else:
         media_id = clip.media_id
 
-    clip.stage = stage
+    clip.character_stage_id = stage_id
     clip.generation = generation
     clip.title = title
     clip.description = description
@@ -148,14 +151,14 @@ async def register_clip(
 
 def _select_clips(character_id: int):
     return (
-        select(CharacterClip, FileStore)
+        select(CharacterClip, FileStore).join(CharacterStage, CharacterStage.id == CharacterClip.character_stage_id)
         .join(Media, Media.id == CharacterClip.media_id)
         .join(
             FileStore,
             (FileStore.media_id == Media.id) & (FileStore.variant_type == ORIGINAL),
         )
-        .options(selectinload(CharacterClip.slots), selectinload(CharacterClip.triggers))
-        .where(CharacterClip.character_id == character_id)
+        .options(selectinload(CharacterClip.character_stage), selectinload(CharacterClip.slots), selectinload(CharacterClip.triggers))
+        .where(CharacterStage.character_id == character_id)
     )
 
 
@@ -175,9 +178,9 @@ async def list_clips(
     if status is not None:
         stmt = stmt.where(CharacterClip.status == status)
     if stage is not None:
-        stmt = stmt.where(CharacterClip.stage == stage)
+        stmt = stmt.where(CharacterStage.stage_no == stage)
     rows = await db.execute(
-        stmt.order_by(CharacterClip.stage, CharacterClip.clip_key, CharacterClip.id)
+        stmt.order_by(CharacterStage.stage_no, CharacterClip.clip_key, CharacterClip.id)
     )
     return list(rows.all())
 
@@ -190,10 +193,10 @@ async def get_clip(
     stage: int = ClipStage.DEFAULT,
 ) -> CharacterClip | None:
     return await db.scalar(
-        select(CharacterClip).where(
-            CharacterClip.character_id == character_id,
+        select(CharacterClip).join(CharacterStage, CharacterStage.id == CharacterClip.character_stage_id).where(
+            CharacterStage.character_id == character_id,
             CharacterClip.clip_key == clip_key,
-            CharacterClip.stage == stage,
+            CharacterStage.stage_no == stage,
         )
     )
 
@@ -230,9 +233,9 @@ async def lipsync_manifest_urls(db: AsyncSession, character_id: int) -> dict[int
     """
     rows = await db.execute(
         select(FileStore.media_id, FileStore.key)
-        .join(CharacterClip, CharacterClip.media_id == FileStore.media_id)
+        .join(CharacterClip, CharacterClip.media_id == FileStore.media_id).join(CharacterStage, CharacterStage.id == CharacterClip.character_stage_id)
         .where(
-            CharacterClip.character_id == character_id,
+            CharacterStage.character_id == character_id,
             FileStore.variant_type == LIPSYNC_MANIFEST,
         )
     )
@@ -243,9 +246,9 @@ async def reverse_urls(db: AsyncSession, character_id: int) -> dict[int, str]:
     """media_id -> 역재생본 URL. 역재생 variant가 있는 클립만 담긴다."""
     rows = await db.execute(
         select(FileStore.media_id, FileStore.key)
-        .join(CharacterClip, CharacterClip.media_id == FileStore.media_id)
+        .join(CharacterClip, CharacterClip.media_id == FileStore.media_id).join(CharacterStage, CharacterStage.id == CharacterClip.character_stage_id)
         .where(
-            CharacterClip.character_id == character_id,
+            CharacterStage.character_id == character_id,
             FileStore.variant_type == REVERSE,
         )
     )
@@ -260,13 +263,13 @@ async def resolve_stage(db: AsyncSession, character_id: int, stage: int) -> int:
     올라가지는 않는다 — 아직 못 본 단계의 모습을 미리 보여 주면 안 된다.
     """
     available = await db.scalars(
-        select(CharacterClip.stage)
+        select(CharacterStage.stage_no).select_from(CharacterClip).join(CharacterStage, CharacterStage.id == CharacterClip.character_stage_id)
         .where(
-            CharacterClip.character_id == character_id,
+            CharacterStage.character_id == character_id,
             CharacterClip.status == ClipStatus.LIVE,
-            CharacterClip.stage <= stage,
+            CharacterStage.stage_no <= stage,
         )
-        .order_by(CharacterClip.stage.desc())
+        .order_by(CharacterStage.stage_no.desc())
         .limit(1)
     )
     return available.first() or stage
@@ -391,7 +394,7 @@ async def delete_clip(
     invalidate_call_clips(character_id)
     row = await db.execute(
         _select_clips(character_id).where(
-            CharacterClip.clip_key == clip_key, CharacterClip.stage == stage
+            CharacterClip.clip_key == clip_key, CharacterStage.stage_no == stage
         )
     )
     found = row.first()
