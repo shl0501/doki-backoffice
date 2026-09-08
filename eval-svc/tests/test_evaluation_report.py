@@ -11,7 +11,10 @@ from evaluation_reporting_support import (
     not_applicable_fact_judgment,
 )
 
-from relationship_quest_eval.evaluation_contract import identify_judgment
+from relationship_quest_eval.evaluation_contract import (
+    identify_evaluation_item,
+    identify_judgment,
+)
 from relationship_quest_eval.evaluation_report import (
     EvaluationReportError,
     build_evaluation_report,
@@ -262,3 +265,68 @@ def test_unknown_lineage_and_unconfigured_uncertainty_are_visible() -> None:
     }
     assert scope["uncertainty"]["status"] == "NOT_ESTIMATED"
     assert scope["uncertainty"]["reasons"] == ["POLICY_NOT_PREDECLARED"]
+
+
+def test_report_retains_denominators_by_conversation_length() -> None:
+    items = [
+        frozen_item(0, group_id="family-a"),
+        frozen_item(2, group_id="family-b"),
+        frozen_item(2, group_id="family-c"),
+    ]
+    records = [
+        judgment(items[0], attempt_id="attempt-1", acceptability="BAD", score=1),
+        judgment(items[1], attempt_id="attempt-2", acceptability="ACCEPTABLE", score=None),
+    ]
+
+    scope = build_evaluation_report(
+        {"frozenItems": items, "judgments": records}, _policy()
+    )["scopes"][0]
+
+    assert scope["denominatorsByConversationLength"] == [
+        {
+            "conversationLengthTurns": 1,
+            "frozenItems": 1,
+            "eligible": 1,
+            "acceptabilityResolved": 1,
+            "acceptabilityUnresolved": 0,
+            "gradeResolved": 1,
+            "gradeUnresolvedAcceptable": 0,
+            "notApplicable": 0,
+        },
+        {
+            "conversationLengthTurns": 3,
+            "frozenItems": 2,
+            "eligible": 2,
+            "acceptabilityResolved": 1,
+            "acceptabilityUnresolved": 1,
+            "gradeResolved": 0,
+            "gradeUnresolvedAcceptable": 1,
+            "notApplicable": 0,
+        },
+    ]
+
+
+def test_distinct_snapshots_pool_when_the_declared_cohort_scope_matches() -> None:
+    first = frozen_item(0, group_id="family-a")
+    second = frozen_item(1, group_id="family-b")
+    second["snapshot"]["contextCoverage"]["lineage"] = "synthetic-transcript-v2"
+    second = identify_evaluation_item(second)
+
+    report = build_evaluation_report(
+        {
+            "frozenItems": [first, second],
+            "judgments": [
+                judgment(first, attempt_id="attempt-1"),
+                judgment(second, attempt_id="attempt-2"),
+            ],
+        },
+        _policy(),
+    )
+
+    assert len(report["scopes"]) == 1
+    assert report["scopes"][0]["scope"]["itemIds"] == sorted(
+        [first["itemId"], second["itemId"]]
+    )
+    assert report["scopes"][0]["scope"]["snapshotIds"] == sorted(
+        [first["snapshot"]["snapshotId"], second["snapshot"]["snapshotId"]]
+    )

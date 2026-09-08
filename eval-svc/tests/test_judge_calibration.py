@@ -72,6 +72,26 @@ def _judge_spec() -> JudgeSpec:
     )
 
 
+def _family_split_manifest(
+    items: list[dict[str, object]], *, development_families: list[str] | None = None
+) -> dict[str, object]:
+    manifest: dict[str, object] = {
+        "manifestId": "split-manifest-v1",
+        "manifestVersion": "1",
+        "sourceSystem": "dataset-registry",
+        "sourceRecordId": "split-record-1",
+        "sourceRevision": "1",
+        "developmentFamilyIds": development_families or ["development-family"],
+        "holdoutFamilyIds": sorted({item["grouping"]["groupId"] for item in items}),
+        "holdoutItemIds": sorted(item["itemId"] for item in items),
+        "manifestSha256": "TO_BE_BOUND",
+    }
+    manifest["manifestSha256"] = canonical_sha256(
+        {key: value for key, value in manifest.items() if key != "manifestSha256"}
+    )
+    return manifest
+
+
 def test_calibration_computes_bad_and_ordinal_confusion_with_distinct_denominators() -> None:
     items = [
         frozen_item(index, origin="RUNTIME_CAPTURE", group_id=f"family-{index}")
@@ -221,6 +241,48 @@ def test_same_reviewer_revisions_do_not_become_independent_votes() -> None:
     assert scope["humanResolution"]["duplicateReviewerRevisionCount"] == 1
     assert scope["badDetection"]["humanResolved"] == 0
     assert scope["ordinalGrades"]["humanResolved"] == 0
+
+
+def test_conflicting_reviewer_revisions_prevent_unanimity_with_other_reviewers() -> None:
+    item = frozen_item(0, origin="RUNTIME_CAPTURE")
+    conflicting = [
+        judgment(
+            item,
+            attempt_id="human-1",
+            origin="HUMAN",
+            acceptability="ACCEPTABLE",
+            score=2,
+            reviewer="reviewer-a",
+            source_record_id="source-a",
+            source_revision="1",
+        ),
+        judgment(
+            item,
+            attempt_id="human-2",
+            origin="HUMAN",
+            acceptability="BAD",
+            score=1,
+            reviewer="reviewer-a",
+            source_record_id="source-a",
+            source_revision="2",
+        ),
+        judgment(
+            item,
+            attempt_id="human-3",
+            origin="HUMAN",
+            acceptability="ACCEPTABLE",
+            score=2,
+            reviewer="reviewer-b",
+            source_record_id="source-b",
+        ),
+    ]
+    judge = [judgment(item, attempt_id="judge-1", origin="LLM", score=2)]
+
+    scope = calibrate([item], conflicting, judge, _policy(conflicting))["scopes"][0]
+
+    assert scope["badDetection"]["humanResolved"] == 0
+    assert scope["ordinalGrades"]["humanResolved"] == 0
+    assert scope["humanResolution"]["conflictingReviewerHistoryItems"] == 1
 
 
 def test_self_claimed_human_verification_is_not_trusted_without_inventory() -> None:
@@ -492,6 +554,7 @@ def test_qualification_limits_require_separately_bound_policy_approval() -> None
             "sourceRevision": "1",
             "itemIdsSha256": canonical_sha256([item["itemId"]]),
         },
+        "familySplitManifest": _family_split_manifest([item]),
         "heldOutSplit": {
             "name": "TEST",
             "assignmentVersion": "synthetic-v1",
@@ -531,6 +594,7 @@ def test_qualification_limits_require_separately_bound_policy_approval() -> None
     assert result["dataOrigins"]["items"] == ["ASSISTANT_PROPOSED"]
     assert result["qualification"]["metricLimits"] == qualification["metricLimits"]
     assert result["qualityDecision"] == "HOLD"
+    assert result["scopes"][0]["calibrationStatus"] == "INSUFFICIENT"
 
     bad_policy = copy.deepcopy(policy)
     bad_policy["policyApproval"]["qualificationSha256"] = "0" * 64
@@ -559,6 +623,7 @@ def test_missing_approval_and_held_out_mismatch_remain_insufficient() -> None:
             "sourceRevision": "1",
             "itemIdsSha256": canonical_sha256([item["itemId"]]),
         },
+        "familySplitManifest": _family_split_manifest([item]),
         "heldOutSplit": {
             "name": "WRONG_SPLIT",
             "assignmentVersion": "synthetic-v1",
@@ -583,3 +648,442 @@ def test_missing_approval_and_held_out_mismatch_remain_insufficient() -> None:
     assert "POLICY_APPROVAL_NOT_PROVIDED" in result["qualificationReasons"]
     assert "HELD_OUT_SPLIT_MISMATCH" in result["qualificationReasons"]
     assert result["qualityDecision"] == "HOLD"
+
+
+def test_split_manifest_rejects_development_holdout_family_overlap() -> None:
+    item = frozen_item(0, origin="RUNTIME_CAPTURE")
+    human = judgment(
+        item,
+        attempt_id="human-1",
+        origin="HUMAN",
+        reviewer="reviewer-a",
+        source_record_id="source-a",
+    )
+    judge = judgment(item, attempt_id="judge-1", origin="LLM")
+    qualification = {
+        "useCase": "REVIEW_TRIAGE",
+        "evaluationPopulation": {
+            "populationId": "population-1",
+            "populationVersion": "1",
+            "purpose": "EMPIRICAL_CALIBRATION",
+            "sourceSystem": "dataset-registry",
+            "sourceRecordId": "population-record-1",
+            "sourceRevision": "1",
+            "itemIdsSha256": canonical_sha256([item["itemId"]]),
+        },
+        "familySplitManifest": _family_split_manifest(
+            [item], development_families=["family-1"]
+        ),
+        "heldOutSplit": {
+            "name": "TEST",
+            "assignmentVersion": "synthetic-v1",
+            "samplingPolicyId": "sampling-v1",
+            "samplingPolicyVersion": "1",
+        },
+        "minimumIndependentFamilies": 1,
+        "metricLimits": {
+            "badJudgeCoverage": {"direction": "MINIMUM", "value": 1.0}
+        },
+        "uncertainty": {
+            "method": "STRATIFIED_CLUSTER_BOOTSTRAP",
+            "samples": 1000,
+            "confidence": 0.95,
+            "seed": 3,
+        },
+    }
+
+    with pytest.raises(JudgeCalibrationError, match="development and holdout families"):
+        calibrate([item], [human], [judge], _policy([human], qualification=qualification))
+
+
+def test_post_result_approval_checks_every_supplied_judge_retry() -> None:
+    items = [
+        frozen_item(index, origin="RUNTIME_CAPTURE", group_id=f"family-{index}")
+        for index in range(2)
+    ]
+    human = [
+        judgment(
+            item,
+            attempt_id=f"human-{index}",
+            origin="HUMAN",
+            acceptability="BAD",
+            score=1,
+            reviewer=f"reviewer-{index}",
+            source_record_id=f"source-{index}",
+        )
+        for index, item in enumerate(items)
+    ]
+    spec = _judge_spec()
+    judge = []
+    for index, item in enumerate(items):
+        row = judgment(
+            item,
+            attempt_id=f"judge-{index}",
+            origin="LLM",
+            acceptability="BAD",
+            score=1,
+        )
+        row["recordedAt"] = f"2026-09-09T00:{40 + index}:00Z"
+        row["judgeSpecId"] = spec.judge_spec_id
+        judge.append(identify_judgment(row))
+    preapproval_retry = copy.deepcopy(judge[0])
+    preapproval_retry["attemptId"] = "judge-preapproval-retry"
+    preapproval_retry["recordedAt"] = "2026-09-09T00:20:00Z"
+    preapproval_retry = identify_judgment(preapproval_retry)
+    qualification = {
+        "useCase": "REVIEW_TRIAGE",
+        "evaluationPopulation": {
+            "populationId": "population-1",
+            "populationVersion": "1",
+            "purpose": "EMPIRICAL_CALIBRATION",
+            "sourceSystem": "dataset-registry",
+            "sourceRecordId": "population-record-1",
+            "sourceRevision": "1",
+            "itemIdsSha256": canonical_sha256(sorted(item["itemId"] for item in items)),
+        },
+        "familySplitManifest": _family_split_manifest(items),
+        "heldOutSplit": {
+            "name": "TEST",
+            "assignmentVersion": "synthetic-v1",
+            "samplingPolicyId": "sampling-v1",
+            "samplingPolicyVersion": "1",
+        },
+        "minimumIndependentFamilies": 2,
+        "metricLimits": {
+            "badFalseNegativeRate": {"direction": "MAXIMUM", "value": 0.2}
+        },
+        "uncertainty": {
+            "method": "STRATIFIED_CLUSTER_BOOTSTRAP",
+            "samples": 1000,
+            "confidence": 0.95,
+            "seed": 3,
+        },
+    }
+    policy = _policy(human, qualification=qualification)
+    policy["judgeSpecs"] = [spec.as_dict()]
+    policy["attemptSelection"] = {
+        "mode": "EXPLICIT",
+        "selectedAttemptIds": {
+            items[0]["itemId"]: "judge-0",
+            items[1]["itemId"]: "judge-1",
+        },
+    }
+    policy["policyApproval"] = {
+        "sourceSystem": "governance-store",
+        "sourceRecordId": "approval-1",
+        "sourceRevision": "1",
+        "approvedBy": "quality-owner",
+        "approvedAt": "2026-09-09T00:30:00Z",
+        "qualificationSha256": qualification_digest(qualification),
+    }
+    diagnostic = {
+        "diagnosticId": "stability-1",
+        "kind": "SEMANTIC_STABILITY",
+        "status": "CONSISTENT",
+        "itemRefs": [item["itemId"] for item in items],
+        "judgeSpecId": spec.judge_spec_id,
+        "unit": "TURN",
+        "dimension": "sequential_fit",
+        "rubricVersion": items[0]["rubricVersion"],
+        "evidenceView": "PRODUCT_RESPONSE",
+    }
+    policy["stabilityDiagnostics"] = [diagnostic]
+
+    result = calibrate(items, human, [*judge, preapproval_retry], policy)
+
+    assert "POLICY_NOT_APPROVED_BEFORE_JUDGE_ATTEMPTS" in result["qualificationReasons"]
+    assert "POLICY_NOT_APPROVED_BEFORE_JUDGE_ATTEMPTS" in result["scopes"][0][
+        "qualificationReasons"
+    ]
+    assert result["calibrationStatus"] == "INSUFFICIENT"
+
+
+def test_coverage_only_policy_cannot_qualify_and_missing_metric_is_per_scope() -> None:
+    items = []
+    for index, character in enumerate(("character:a", "character:b")):
+        item = frozen_item(index, origin="RUNTIME_CAPTURE", group_id=f"family-{index}")
+        item["productScope"]["targetCharacterRef"] = character
+        item["productScope"]["characterContractVersion"] = "character-contract-v1"
+        items.append(identify_evaluation_item(item))
+    human = [
+        judgment(
+            item,
+            attempt_id=f"human-{index}",
+            origin="HUMAN",
+            reviewer=f"reviewer-{index}",
+            source_record_id=f"source-{index}",
+        )
+        for index, item in enumerate(items)
+    ]
+    judge = [judgment(items[0], attempt_id="judge-0", origin="LLM")]
+    qualification = {
+        "useCase": "REVIEW_TRIAGE",
+        "evaluationPopulation": {
+            "populationId": "population-1",
+            "populationVersion": "1",
+            "purpose": "EMPIRICAL_CALIBRATION",
+            "sourceSystem": "dataset-registry",
+            "sourceRecordId": "population-record-1",
+            "sourceRevision": "1",
+            "itemIdsSha256": canonical_sha256(sorted(item["itemId"] for item in items)),
+        },
+        "familySplitManifest": _family_split_manifest(items),
+        "heldOutSplit": {
+            "name": "TEST",
+            "assignmentVersion": "synthetic-v1",
+            "samplingPolicyId": "sampling-v1",
+            "samplingPolicyVersion": "1",
+        },
+        "minimumIndependentFamilies": 1,
+        "metricLimits": {
+            "badJudgeCoverage": {"direction": "MINIMUM", "value": 1.0},
+            "badFalseNegativeRate": {"direction": "MAXIMUM", "value": 0.2},
+        },
+        "uncertainty": {
+            "method": "STRATIFIED_CLUSTER_BOOTSTRAP",
+            "samples": 1000,
+            "confidence": 0.95,
+            "seed": 3,
+        },
+    }
+    policy = _policy(human, qualification=qualification)
+
+    result = calibrate(items, human, judge, policy)
+    scopes = {
+        scope["scope"]["productScope"]["targetCharacterRef"]: scope
+        for scope in result["scopes"]
+    }
+
+    assert scopes["character:a"]["calibrationStatus"] == "INSUFFICIENT"
+    assert "UNCERTAINTY_BACKED_METRIC_NOT_ESTIMATED:badFalseNegativeRate" in scopes[
+        "character:a"
+    ]["qualificationReasons"]
+    assert scopes["character:b"]["calibrationStatus"] == "INSUFFICIENT"
+    assert "METRIC_LIMIT_NOT_MET:badJudgeCoverage" in scopes["character:b"][
+        "qualificationReasons"
+    ]
+    assert "METRIC_NOT_ESTIMATED:badFalseNegativeRate" in scopes["character:b"][
+        "qualificationReasons"
+    ]
+    assert result["calibrationStatus"] == "INSUFFICIENT"
+    rows = scopes["character:a"]["qualification"]["metricEvaluations"]
+    fn_row = next(row for row in rows if row["metric"] == "badFalseNegativeRate")
+    assert fn_row["passed"] is None
+    assert fn_row["uncertaintyStatus"] == "NOT_ESTIMATED"
+
+
+def test_stability_failures_remain_local_to_the_matching_product_scope() -> None:
+    items = []
+    for index, character in enumerate(("character:a", "character:b")):
+        item = frozen_item(index, origin="RUNTIME_CAPTURE", group_id=f"family-{index}")
+        item["productScope"]["targetCharacterRef"] = character
+        item["productScope"]["characterContractVersion"] = "character-contract-v1"
+        items.append(identify_evaluation_item(item))
+    human = [
+        judgment(
+            item,
+            attempt_id=f"human-{index}",
+            origin="HUMAN",
+            reviewer=f"reviewer-{index}",
+            source_record_id=f"source-{index}",
+        )
+        for index, item in enumerate(items)
+    ]
+    judge = [
+        judgment(item, attempt_id=f"judge-{index}", origin="LLM")
+        for index, item in enumerate(items)
+    ]
+    qualification = {
+        "useCase": "REVIEW_TRIAGE",
+        "evaluationPopulation": {
+            "populationId": "population-1",
+            "populationVersion": "1",
+            "purpose": "EMPIRICAL_CALIBRATION",
+            "sourceSystem": "dataset-registry",
+            "sourceRecordId": "population-record-1",
+            "sourceRevision": "1",
+            "itemIdsSha256": canonical_sha256(sorted(item["itemId"] for item in items)),
+        },
+        "familySplitManifest": _family_split_manifest(items),
+        "heldOutSplit": {
+            "name": "TEST",
+            "assignmentVersion": "synthetic-v1",
+            "samplingPolicyId": "sampling-v1",
+            "samplingPolicyVersion": "1",
+        },
+        "minimumIndependentFamilies": 1,
+        "metricLimits": {
+            "badFalseNegativeRate": {"direction": "MAXIMUM", "value": 1.0}
+        },
+        "uncertainty": {
+            "method": "STRATIFIED_CLUSTER_BOOTSTRAP",
+            "samples": 1000,
+            "confidence": 0.95,
+            "seed": 3,
+        },
+    }
+    stability = [
+        {
+            "diagnosticId": f"stability-{index}",
+            "kind": "SEMANTIC_STABILITY",
+            "status": status,
+            "itemRefs": [item["itemId"]],
+            "judgeSpecId": "synthetic-judge-spec-v1",
+            "unit": "TURN",
+            "dimension": "sequential_fit",
+            "rubricVersion": item["rubricVersion"],
+            "evidenceView": "PRODUCT_RESPONSE",
+        }
+        for index, (item, status) in enumerate(
+            zip(items, ("DISAGREEMENT", "CONSISTENT"), strict=True)
+        )
+    ]
+    result = calibrate(
+        items,
+        human,
+        judge,
+        _policy(human, stability=stability, qualification=qualification),
+    )
+    scopes = {
+        scope["scope"]["productScope"]["targetCharacterRef"]: scope
+        for scope in result["scopes"]
+    }
+
+    assert "STABILITY_DISAGREEMENT" in scopes["character:a"]["qualificationReasons"]
+    assert "STABILITY_DISAGREEMENT" not in scopes["character:b"][
+        "qualificationReasons"
+    ]
+
+
+def test_complete_scope_can_validate_without_granting_product_approval() -> None:
+    items = [
+        frozen_item(index, origin="RUNTIME_CAPTURE", group_id=f"family-{index}")
+        for index in range(4)
+    ]
+    human = [
+        judgment(
+            item,
+            attempt_id=f"human-{index}",
+            origin="HUMAN",
+            acceptability="BAD",
+            score=1,
+            reviewer=f"reviewer-{index}",
+            source_record_id=f"source-{index}",
+        )
+        for index, item in enumerate(items)
+    ]
+    spec = _judge_spec()
+    judge = []
+    for index, item in enumerate(items):
+        accepted = index % 2 == 0
+        row = judgment(
+            item,
+            attempt_id=f"judge-{index}",
+            origin="LLM",
+            acceptability="ACCEPTABLE" if accepted else "BAD",
+            score=2 if accepted else 1,
+        )
+        row["judgeSpecId"] = spec.judge_spec_id
+        judge.append(identify_judgment(row))
+    qualification = {
+        "useCase": "REVIEW_TRIAGE",
+        "evaluationPopulation": {
+            "populationId": "population-1",
+            "populationVersion": "1",
+            "purpose": "EMPIRICAL_CALIBRATION",
+            "sourceSystem": "dataset-registry",
+            "sourceRecordId": "population-record-1",
+            "sourceRevision": "1",
+            "itemIdsSha256": canonical_sha256(sorted(item["itemId"] for item in items)),
+        },
+        "familySplitManifest": _family_split_manifest(items),
+        "heldOutSplit": {
+            "name": "TEST",
+            "assignmentVersion": "synthetic-v1",
+            "samplingPolicyId": "sampling-v1",
+            "samplingPolicyVersion": "1",
+        },
+        "minimumIndependentFamilies": 2,
+        "metricLimits": {
+            "badFalseNegativeRate": {"direction": "MAXIMUM", "value": 1.0},
+            "badJudgeCoverage": {"direction": "MINIMUM", "value": 1.0},
+        },
+        "uncertainty": {
+            "method": "STRATIFIED_CLUSTER_BOOTSTRAP",
+            "samples": 1000,
+            "confidence": 0.95,
+            "seed": 3,
+        },
+    }
+    stability = [
+        {
+            "diagnosticId": "stability-1",
+            "kind": "SEMANTIC_STABILITY",
+            "status": "CONSISTENT",
+            "itemRefs": [item["itemId"] for item in items],
+            "judgeSpecId": spec.judge_spec_id,
+            "unit": "TURN",
+            "dimension": "sequential_fit",
+            "rubricVersion": items[0]["rubricVersion"],
+            "evidenceView": "PRODUCT_RESPONSE",
+        }
+    ]
+    policy = _policy(human, stability=stability, qualification=qualification)
+    policy["judgeSpecs"] = [spec.as_dict()]
+    policy["policyApproval"] = {
+        "sourceSystem": "governance-store",
+        "sourceRecordId": "approval-1",
+        "sourceRevision": "1",
+        "approvedBy": "quality-owner",
+        "approvedAt": "2026-09-08T00:00:00Z",
+        "qualificationSha256": qualification_digest(qualification),
+    }
+
+    result = calibrate(items, human, judge, policy)
+
+    assert result["calibrationStatus"] == "VALIDATED"
+    assert result["qualificationReasons"] == []
+    assert result["scopes"][0]["calibrationStatus"] == "VALIDATED"
+    assert result["scopes"][0]["qualificationReasons"] == []
+    assert result["qualityDecision"] == "HOLD"
+    metric_rows = {
+        row["metric"]: row
+        for row in result["scopes"][0]["qualification"]["metricEvaluations"]
+    }
+    assert metric_rows["badFalseNegativeRate"]["uncertaintyStatus"] == "DESCRIPTIVE"
+    assert metric_rows["badFalseNegativeRate"]["passed"] is True
+    assert metric_rows["badJudgeCoverage"]["passed"] is True
+
+
+def test_calibration_retains_conversation_length_denominators_and_exact_raw_rows() -> None:
+    item = frozen_item(2, origin="RUNTIME_CAPTURE", group_id="family-a")
+    adjudications = [
+        judgment(
+            item,
+            attempt_id=f"human-{index}",
+            origin="HUMAN",
+            reviewer="adjudicator",
+            source_record_id=f"adjudication-source-{index}",
+            adjudication_record_id="adjudication-1",
+        )
+        for index in range(2)
+    ]
+    policy = _policy(adjudications)
+    policy["trustedHumanRecords"] = [
+        trusted_entry(record, role="ADJUDICATION") for record in adjudications
+    ]
+    judge = [judgment(item, attempt_id="judge-1", origin="LLM")]
+
+    scope = calibrate([item], adjudications, judge, policy)["scopes"][0]
+
+    assert scope["humanResolution"]["rawTrustedLabelCount"] == 2
+    assert scope["denominatorsByConversationLength"] == [
+        {
+            "conversationLengthTurns": 3,
+            "frozenItems": 1,
+            "humanAcceptabilityResolved": 1,
+            "badComparablePairs": 1,
+            "humanGradeResolved": 1,
+            "ordinalComparablePairs": 1,
+        }
+    ]

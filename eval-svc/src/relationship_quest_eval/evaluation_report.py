@@ -227,7 +227,6 @@ def _scope_document(item: Mapping[str, Any], judge_spec_id: str) -> dict[str, An
         "dimension": item["dimension"],
         "rubricVersion": item["rubricVersion"],
         "evidenceView": item["evidenceView"],
-        "snapshotId": item["snapshot"]["snapshotId"],
         "judgeSpecId": judge_spec_id,
         "productScope": copy.deepcopy(item["productScope"]),
         "split": copy.deepcopy(item["split"]),
@@ -255,6 +254,91 @@ def _lineage(items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             item["split"]["samplingStratum"] in {None, "UNKNOWN"} for item in items
         ),
     }
+
+
+def _conversation_lengths(
+    items: Sequence[dict[str, Any]],
+) -> list[tuple[int | None, list[dict[str, Any]]]]:
+    grouped: dict[int | None, list[dict[str, Any]]] = defaultdict(list)
+    for item in items:
+        grouped[item["grouping"]["conversationLengthTurns"]].append(item)
+    return sorted(grouped.items(), key=lambda pair: (pair[0] is None, pair[0] or 0))
+
+
+def _quality_length_breakdown(
+    items: Sequence[dict[str, Any]], selected: Mapping[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for length, members in _conversation_lengths(items):
+        counts = Counter()
+        for item in members:
+            counts["frozenItems"] += 1
+            record = selected.get(item["itemId"])
+            if record is None or record["status"] in {"ERROR", "PENDING"}:
+                counts.update({"eligible": 1, "acceptabilityUnresolved": 1})
+            elif record["status"] == "NOT_APPLICABLE":
+                counts["notApplicable"] += 1
+            elif record["acceptability"] == "ABSTAIN":
+                counts.update({"eligible": 1, "acceptabilityUnresolved": 1})
+            else:
+                counts.update({"eligible": 1, "acceptabilityResolved": 1})
+                if record["gradeStatus"] == "RESOLVED":
+                    counts["gradeResolved"] += 1
+                else:
+                    counts["gradeUnresolvedAcceptable"] += 1
+        rows.append(
+            {
+                "conversationLengthTurns": length,
+                **{
+                    key: counts[key]
+                    for key in (
+                        "frozenItems",
+                        "eligible",
+                        "acceptabilityResolved",
+                        "acceptabilityUnresolved",
+                        "gradeResolved",
+                        "gradeUnresolvedAcceptable",
+                        "notApplicable",
+                    )
+                },
+            }
+        )
+    return rows
+
+
+def _fact_length_breakdown(
+    items: Sequence[dict[str, Any]], selected: Mapping[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for length, members in _conversation_lengths(items):
+        counts = Counter()
+        for item in members:
+            counts["frozenItems"] += 1
+            record = selected.get(item["itemId"])
+            if record is None or record["status"] in {"ERROR", "PENDING"}:
+                counts.update({"eligible": 1, "decisionUnresolved": 1})
+            elif record["status"] == "NOT_APPLICABLE":
+                counts["notApplicable"] += 1
+            elif record["verdict"] == "ABSTAIN":
+                counts.update({"eligible": 1, "decisionUnresolved": 1})
+            else:
+                counts.update({"eligible": 1, "decisionResolved": 1})
+        rows.append(
+            {
+                "conversationLengthTurns": length,
+                **{
+                    key: counts[key]
+                    for key in (
+                        "frozenItems",
+                        "eligible",
+                        "decisionResolved",
+                        "decisionUnresolved",
+                        "notApplicable",
+                    )
+                },
+            }
+        )
+    return rows
 
 
 def _descriptive_uncertainty(
@@ -437,6 +521,7 @@ def _quality_scope(
             "gradeCoverage": _rate(ordered["gradeResolved"], resolved),
         },
         "lineage": _lineage(items),
+        "denominatorsByConversationLength": _quality_length_breakdown(items, selected),
         "uncertainty": _descriptive_uncertainty(interval_rows, uncertainty),
         "outcomes": sorted(outcomes, key=lambda row: row["itemId"]),
         "calibrationStatus": "NOT_VALIDATED",
@@ -521,6 +606,7 @@ def _fact_scope(
             ),
         },
         "lineage": _lineage(items),
+        "denominatorsByConversationLength": _fact_length_breakdown(items, selected),
         "uncertainty": _descriptive_uncertainty(interval_rows, uncertainty),
         "outcomes": sorted(outcomes, key=lambda row: row["itemId"]),
         "calibrationStatus": "NOT_VALIDATED",
@@ -543,6 +629,10 @@ def build_evaluation_report(records: object, policy: object) -> dict[str, object
     scopes: list[dict[str, Any]] = []
     for key in sorted(grouped):
         scope, scope_items = grouped[key]
+        scope["itemIds"] = sorted(item["itemId"] for item in scope_items)
+        scope["snapshotIds"] = sorted(
+            {item["snapshot"]["snapshotId"] for item in scope_items}
+        )
         if scope["dimension"] == "sequential_fit":
             scopes.append(
                 _quality_scope(scope, scope_items, selected, normalized_policy["uncertainty"])

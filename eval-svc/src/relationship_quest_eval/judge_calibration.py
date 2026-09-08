@@ -62,7 +62,7 @@ def _closed(value: Mapping[str, Any], keys: set[str], path: str) -> None:
         _fail(f"{path} has unknown fields: {', '.join(unknown)}")
 
 
-def _timestamp(value: object, path: str) -> None:
+def _timestamp(value: object, path: str) -> datetime:
     text = _text(value, path)
     try:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
@@ -70,6 +70,7 @@ def _timestamp(value: object, path: str) -> None:
         raise JudgeCalibrationError(f"{path} must be an ISO-8601 timestamp") from error
     if parsed.tzinfo is None:
         _fail(f"{path} must include a timezone")
+    return parsed
 
 
 def _rate(numerator: int, denominator: int) -> float | None:
@@ -144,6 +145,50 @@ def _validate_metric_limits(value: object) -> dict[str, dict[str, object]]:
     return dict(sorted(limits.items()))
 
 
+def _validate_family_split_manifest(value: object) -> dict[str, Any]:
+    manifest = copy.deepcopy(
+        _mapping(value, "policy.qualification.familySplitManifest")
+    )
+    keys = {
+        "manifestId",
+        "manifestVersion",
+        "sourceSystem",
+        "sourceRecordId",
+        "sourceRevision",
+        "developmentFamilyIds",
+        "holdoutFamilyIds",
+        "holdoutItemIds",
+        "manifestSha256",
+    }
+    _closed(manifest, keys, "policy.qualification.familySplitManifest")
+    for field in keys - {
+        "developmentFamilyIds",
+        "holdoutFamilyIds",
+        "holdoutItemIds",
+    }:
+        _text(manifest[field], f"policy.qualification.familySplitManifest.{field}")
+    for field in ("developmentFamilyIds", "holdoutFamilyIds", "holdoutItemIds"):
+        values = _list(
+            manifest[field], f"policy.qualification.familySplitManifest.{field}"
+        )
+        if not values:
+            _fail(f"policy.qualification.familySplitManifest.{field} must not be empty")
+        for index, item in enumerate(values):
+            _text(
+                item,
+                f"policy.qualification.familySplitManifest.{field}[{index}]",
+            )
+        if len(values) != len(set(values)):
+            _fail(f"policy.qualification.familySplitManifest.{field} has duplicates")
+        manifest[field] = sorted(values)
+    if set(manifest["developmentFamilyIds"]) & set(manifest["holdoutFamilyIds"]):
+        _fail("family split manifest development and holdout families must be disjoint")
+    content = {key: value for key, value in manifest.items() if key != "manifestSha256"}
+    if manifest["manifestSha256"] != canonical_sha256(content):
+        _fail("policy.qualification.familySplitManifest.manifestSha256 is invalid")
+    return manifest
+
+
 def _validate_qualification(value: object) -> dict[str, Any] | None:
     if value is None:
         return None
@@ -153,6 +198,7 @@ def _validate_qualification(value: object) -> dict[str, Any] | None:
         {
             "useCase",
             "evaluationPopulation",
+            "familySplitManifest",
             "heldOutSplit",
             "minimumIndependentFamilies",
             "metricLimits",
@@ -187,6 +233,9 @@ def _validate_qualification(value: object) -> dict[str, Any] | None:
             "policy.qualification.evaluationPopulation.purpose must be "
             "EMPIRICAL_CALIBRATION"
         )
+    qualification["familySplitManifest"] = _validate_family_split_manifest(
+        qualification["familySplitManifest"]
+    )
     split = _mapping(qualification["heldOutSplit"], "policy.qualification.heldOutSplit")
     split_keys = {
         "name",
@@ -416,18 +465,23 @@ def _fact_signature(record: Mapping[str, Any]) -> tuple[object, ...]:
 
 def _resolve_human_item(
     rows: Sequence[tuple[dict[str, Any], dict[str, Any]]], dimension: str
-) -> tuple[dict[str, Any], int, int]:
+) -> tuple[dict[str, Any], int, int, bool]:
     if not rows:
-        return {"decision": None, "grade": None}, 0, 0
+        return {"decision": None, "grade": None}, 0, 0, False
     adjudications = [row for row, entry in rows if entry["recordRole"] == "ADJUDICATION"]
     signature = _quality_signature if dimension == "sequential_fit" else _fact_signature
     if adjudications:
         unique = {signature(row) for row in adjudications}
         if len(unique) != 1:
-            return {"decision": None, "grade": None}, 0, max(0, len(adjudications) - 1)
+            return (
+                {"decision": None, "grade": None},
+                len({row["humanProvenance"]["reviewerRef"] for row in adjudications}),
+                max(0, len(adjudications) - 1),
+                True,
+            )
         selected = min(adjudications, key=lambda row: row["judgmentId"])
         voter_count = len({row["humanProvenance"]["reviewerRef"] for row in adjudications})
-        return _resolved_value(selected, dimension), voter_count, 0
+        return _resolved_value(selected, dimension), voter_count, 0, False
 
     by_reviewer: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row, entry in rows:
@@ -435,25 +489,54 @@ def _resolve_human_item(
             by_reviewer[row["humanProvenance"]["reviewerRef"]].append(row)
     votes: list[dict[str, Any]] = []
     duplicate_revisions = 0
+    conflicting_history = False
     for reviewer in sorted(by_reviewer):
         reviewer_rows = by_reviewer[reviewer]
         duplicate_revisions += max(0, len(reviewer_rows) - 1)
         if len({signature(row) for row in reviewer_rows}) != 1:
+            conflicting_history = True
             continue
         votes.append(min(reviewer_rows, key=lambda row: row["judgmentId"]))
+    if conflicting_history:
+        return (
+            {"decision": None, "grade": None},
+            len(by_reviewer),
+            duplicate_revisions,
+            True,
+        )
     if not votes:
-        return {"decision": None, "grade": None}, len(by_reviewer), duplicate_revisions
+        return (
+            {"decision": None, "grade": None},
+            len(by_reviewer),
+            duplicate_revisions,
+            False,
+        )
     resolved = [_resolved_value(row, dimension) for row in votes]
     decisions = {value["decision"] for value in resolved}
     if len(decisions) != 1 or None in decisions:
-        return {"decision": None, "grade": None}, len(by_reviewer), duplicate_revisions
+        return (
+            {"decision": None, "grade": None},
+            len(by_reviewer),
+            duplicate_revisions,
+            False,
+        )
     decision = next(iter(decisions))
     if dimension == "sequential_fit" and decision == "ACCEPTABLE":
         grades = {value["grade"] for value in resolved}
         grade = next(iter(grades)) if len(grades) == 1 and None not in grades else None
-        return {"decision": decision, "grade": grade}, len(by_reviewer), duplicate_revisions
+        return (
+            {"decision": decision, "grade": grade},
+            len(by_reviewer),
+            duplicate_revisions,
+            False,
+        )
     grade = resolved[0]["grade"] if dimension == "sequential_fit" else None
-    return {"decision": decision, "grade": grade}, len(by_reviewer), duplicate_revisions
+    return (
+        {"decision": decision, "grade": grade},
+        len(by_reviewer),
+        duplicate_revisions,
+        False,
+    )
 
 
 def _resolved_value(record: Mapping[str, Any], dimension: str) -> dict[str, Any]:
@@ -564,7 +647,7 @@ def _validate_stability(
 def _quality_calibration_scope(
     items: Sequence[dict[str, Any]],
     human: Mapping[str, dict[str, Any]],
-    reviewer_counts: Mapping[str, tuple[int, int]],
+    reviewer_counts: Mapping[str, tuple[int, int, int, bool]],
     judge: Mapping[tuple[str, str], dict[str, Any]],
     judge_spec_id: str,
     uncertainty: dict[str, Any] | None,
@@ -584,7 +667,9 @@ def _quality_calibration_scope(
     for item in items:
         item_id = item["itemId"]
         truth = human.get(item_id, {"decision": None, "grade": None})
-        reviewer_count, duplicate_count = reviewer_counts.get(item_id, (0, 0))
+        reviewer_count, duplicate_count, _, _ = reviewer_counts.get(
+            item_id, (0, 0, 0, False)
+        )
         unique_reviewers += reviewer_count
         duplicate_revisions += duplicate_count
         if truth["decision"] == "ACCEPTABLE" and truth["grade"] is None:
@@ -623,6 +708,46 @@ def _quality_calibration_scope(
     fn = confusion[("BAD", "ACCEPTABLE")]
     fp = confusion[("ACCEPTABLE", "BAD")]
     tn = confusion[("ACCEPTABLE", "ACCEPTABLE")]
+    length_rows: list[dict[str, Any]] = []
+    length_groups: dict[int | None, list[dict[str, Any]]] = defaultdict(list)
+    for item in items:
+        length_groups[item["grouping"]["conversationLengthTurns"]].append(item)
+    for length, members in sorted(
+        length_groups.items(), key=lambda pair: (pair[0] is None, pair[0] or 0)
+    ):
+        denominators = Counter()
+        for item in members:
+            truth = human.get(item["itemId"], {"decision": None, "grade": None})
+            prediction_record = judge.get((item["itemId"], judge_spec_id))
+            prediction = (
+                _resolved_value(prediction_record, "sequential_fit")
+                if prediction_record is not None
+                else {"decision": None, "grade": None}
+            )
+            denominators["frozenItems"] += 1
+            if truth["decision"] in {"BAD", "ACCEPTABLE"}:
+                denominators["humanAcceptabilityResolved"] += 1
+                if prediction["decision"] in {"BAD", "ACCEPTABLE"}:
+                    denominators["badComparablePairs"] += 1
+            if truth["grade"] in {1, 2, 3}:
+                denominators["humanGradeResolved"] += 1
+                if prediction["grade"] in {1, 2, 3}:
+                    denominators["ordinalComparablePairs"] += 1
+        length_rows.append(
+            {
+                "conversationLengthTurns": length,
+                **{
+                    field: denominators[field]
+                    for field in (
+                        "frozenItems",
+                        "humanAcceptabilityResolved",
+                        "badComparablePairs",
+                        "humanGradeResolved",
+                        "ordinalComparablePairs",
+                    )
+                },
+            }
+        )
     return {
         "badDetection": {
             "confusion": {
@@ -660,22 +785,23 @@ def _quality_calibration_scope(
         },
         "humanResolution": {
             "rawTrustedLabelCount": sum(
-                reviewer_counts[item["itemId"]][0]
-                for item in items
-                if item["itemId"] in reviewer_counts
-            )
-            + duplicate_revisions,
+                reviewer_counts[item["itemId"]][2] for item in items
+            ),
             "uniqueReviewerCount": unique_reviewers,
             "duplicateReviewerRevisionCount": duplicate_revisions,
+            "conflictingReviewerHistoryItems": sum(
+                reviewer_counts[item["itemId"]][3] for item in items
+            ),
             "acceptabilityResolvedGradeUnresolved": partial_grade,
         },
+        "denominatorsByConversationLength": length_rows,
     }
 
 
 def _fact_calibration_scope(
     items: Sequence[dict[str, Any]],
     human: Mapping[str, dict[str, Any]],
-    reviewer_counts: Mapping[str, tuple[int, int]],
+    reviewer_counts: Mapping[str, tuple[int, int, int, bool]],
     judge: Mapping[tuple[str, str], dict[str, Any]],
     judge_spec_id: str,
     uncertainty: dict[str, Any] | None,
@@ -714,6 +840,40 @@ def _fact_calibration_scope(
     fn = confusion[("FAIL", "PASS")]
     fp = confusion[("PASS", "FAIL")]
     tn = confusion[("PASS", "PASS")]
+    length_rows: list[dict[str, Any]] = []
+    length_groups: dict[int | None, list[dict[str, Any]]] = defaultdict(list)
+    for item in items:
+        length_groups[item["grouping"]["conversationLengthTurns"]].append(item)
+    for length, members in sorted(
+        length_groups.items(), key=lambda pair: (pair[0] is None, pair[0] or 0)
+    ):
+        denominators = Counter()
+        for item in members:
+            truth = human.get(item["itemId"], {"decision": None})["decision"]
+            prediction_record = judge.get((item["itemId"], judge_spec_id))
+            prediction = (
+                _resolved_value(prediction_record, "fact_memory_consistency")["decision"]
+                if prediction_record is not None
+                else None
+            )
+            denominators["frozenItems"] += 1
+            if truth in {"PASS", "FAIL"}:
+                denominators["humanDecisionResolved"] += 1
+                if prediction in {"PASS", "FAIL"}:
+                    denominators["comparablePairs"] += 1
+        length_rows.append(
+            {
+                "conversationLengthTurns": length,
+                **{
+                    field: denominators[field]
+                    for field in (
+                        "frozenItems",
+                        "humanDecisionResolved",
+                        "comparablePairs",
+                    )
+                },
+            }
+        )
     return {
         "factDecisions": {
             "confusion": {
@@ -738,8 +898,7 @@ def _fact_calibration_scope(
         },
         "humanResolution": {
             "rawTrustedLabelCount": sum(
-                reviewer_counts[item["itemId"]][0] + reviewer_counts[item["itemId"]][1]
-                for item in items
+                reviewer_counts[item["itemId"]][2] for item in items
             ),
             "uniqueReviewerCount": sum(
                 reviewer_counts[item["itemId"]][0] for item in items
@@ -747,7 +906,11 @@ def _fact_calibration_scope(
             "duplicateReviewerRevisionCount": sum(
                 reviewer_counts[item["itemId"]][1] for item in items
             ),
+            "conflictingReviewerHistoryItems": sum(
+                reviewer_counts[item["itemId"]][3] for item in items
+            ),
         },
+        "denominatorsByConversationLength": length_rows,
     }
 
 
@@ -782,98 +945,262 @@ def _metric_value(
     return None, None
 
 
+def _metric_applicable(metric: str, dimension: str) -> bool:
+    if dimension == "sequential_fit":
+        return metric.startswith("bad") or metric.startswith("ordinal")
+    return metric.startswith("fact")
+
+
+def _uncertainty_backed_metric(metric: str) -> bool:
+    return metric in {
+        "badFalseNegativeRate",
+        "badFalsePositiveRate",
+        "ordinalDisagreementRate",
+        "factFalseNegativeRate",
+        "factFalsePositiveRate",
+    }
+
+
 def _qualification_result(
     policy: Mapping[str, Any],
     items: Sequence[dict[str, Any]],
     scopes: Sequence[dict[str, Any]],
-    stability: Mapping[str, Any],
+    judge_rows: Sequence[dict[str, Any]],
     trusted_count: int,
     unmatched_inventory: int,
     frozen_specs: set[str],
 ) -> tuple[str, list[str], dict[str, Any] | None]:
-    reasons: set[str] = set()
     qualification = policy["qualification"]
+    global_reasons: set[str] = set()
     if trusted_count == 0:
-        reasons.add("NO_TRUSTED_HUMAN_RECORDS")
+        global_reasons.add("NO_TRUSTED_HUMAN_RECORDS")
     if unmatched_inventory:
-        reasons.add("TRUSTED_HUMAN_INVENTORY_RECORD_MISSING")
-    observed_specs = {scope["scope"]["judgeSpecId"] for scope in scopes}
-    if not observed_specs or not observed_specs.issubset(frozen_specs):
-        reasons.add("JUDGE_SPEC_NOT_FROZEN")
-    if stability["disagreementCount"]:
-        reasons.add("STABILITY_DISAGREEMENT")
-    if stability["notRunCount"]:
-        reasons.add("STABILITY_NOT_RUN")
+        global_reasons.add("TRUSTED_HUMAN_INVENTORY_RECORD_MISSING")
     if qualification is None:
-        reasons.add("QUALIFICATION_POLICY_NOT_PREDECLARED")
-        return "NOT_VALIDATED", sorted(reasons), None
-    if stability["diagnosticCount"] == 0:
-        reasons.add("STABILITY_NOT_PROVIDED")
-    if policy["policyApproval"] is None:
-        reasons.add("POLICY_APPROVAL_NOT_PROVIDED")
-    if qualification["evaluationPopulation"]["itemIdsSha256"] != canonical_sha256(
-        sorted(item["itemId"] for item in items)
-    ):
-        reasons.add("POPULATION_ITEM_UNIVERSE_MISMATCH")
-    held_out = qualification["heldOutSplit"]
-    if any(any(item["split"][key] != held_out[key] for key in held_out) for item in items):
-        reasons.add("HELD_OUT_SPLIT_MISMATCH")
-    groups = {item["grouping"]["groupId"] for item in items if item["grouping"]["groupId"]}
-    if any(item["grouping"]["groupId"] is None for item in items):
-        reasons.add("UNKNOWN_LINEAGE")
-    if any(item["split"]["samplingStratum"] in {None, "UNKNOWN"} for item in items):
-        reasons.add("UNKNOWN_SAMPLING_STRATUM")
-    if len(groups) < qualification["minimumIndependentFamilies"]:
-        reasons.add("INSUFFICIENT_INDEPENDENT_FAMILIES")
-    evaluations: list[dict[str, Any]] = []
-    for metric, limit in qualification["metricLimits"].items():
-        matching = []
-        for scope in scopes:
-            point, uncertainty = _metric_value(scope, metric)
-            if point is not None:
-                matching.append((scope, point, uncertainty))
-        if not matching:
-            reasons.add(f"METRIC_NOT_ESTIMATED:{metric}")
-            continue
-        for scope, point, uncertainty in matching:
-            comparison_value = point
-            if uncertainty is not None:
-                if uncertainty["status"] != "DESCRIPTIVE" or uncertainty["interval"] is None:
-                    reasons.add(f"UNCERTAINTY_INSUFFICIENT:{metric}")
-                else:
+        if any(
+            diagnostic["status"] == "DISAGREEMENT"
+            for diagnostic in policy["stabilityDiagnostics"]
+        ):
+            global_reasons.add("STABILITY_DISAGREEMENT")
+        if any(
+            diagnostic["status"] == "NOT_RUN"
+            for diagnostic in policy["stabilityDiagnostics"]
+        ):
+            global_reasons.add("STABILITY_NOT_RUN")
+        global_reasons.add("QUALIFICATION_POLICY_NOT_PREDECLARED")
+    else:
+        population_ids = sorted(item["itemId"] for item in items)
+        if qualification["evaluationPopulation"]["itemIdsSha256"] != canonical_sha256(
+            population_ids
+        ):
+            global_reasons.add("POPULATION_ITEM_UNIVERSE_MISMATCH")
+        manifest = qualification["familySplitManifest"]
+        if manifest["holdoutItemIds"] != population_ids:
+            global_reasons.add("HOLDOUT_ITEM_MEMBERSHIP_MISMATCH")
+        known_families = sorted(
+            {
+                item["grouping"]["groupId"]
+                for item in items
+                if item["grouping"]["groupId"] is not None
+            }
+        )
+        if manifest["holdoutFamilyIds"] != known_families:
+            global_reasons.add("HOLDOUT_FAMILY_MEMBERSHIP_MISMATCH")
+        held_out = qualification["heldOutSplit"]
+        if any(
+            any(item["split"][key] != held_out[key] for key in held_out)
+            for item in items
+        ):
+            global_reasons.add("HELD_OUT_SPLIT_MISMATCH")
+        approval = policy["policyApproval"]
+        if approval is None:
+            global_reasons.add("POLICY_APPROVAL_NOT_PROVIDED")
+        else:
+            holdout_ids = set(manifest["holdoutItemIds"])
+            attempt_times = [
+                _timestamp(row["recordedAt"], "judge record recordedAt")
+                for row in judge_rows
+                if row["origin"] == "LLM" and row["itemId"] in holdout_ids
+            ]
+            if attempt_times and _timestamp(
+                approval["approvedAt"], "policy.policyApproval.approvedAt"
+            ) >= min(attempt_times):
+                global_reasons.add("POLICY_NOT_APPROVED_BEFORE_JUDGE_ATTEMPTS")
+
+    items_by_id = {item["itemId"]: item for item in items}
+    all_evaluations: list[dict[str, Any]] = []
+    all_reasons = set(global_reasons)
+    for scope in scopes:
+        reasons = set(global_reasons)
+        scope_ids = set(scope["scope"]["itemIds"])
+        scope_items = [items_by_id[item_id] for item_id in sorted(scope_ids)]
+        dimension = scope["scope"]["dimension"]
+        judge_spec_id = scope["scope"]["judgeSpecId"]
+        if scope["humanResolution"]["rawTrustedLabelCount"] == 0:
+            reasons.add("NO_TRUSTED_HUMAN_RECORDS_IN_SCOPE")
+        if judge_spec_id not in frozen_specs:
+            reasons.add("JUDGE_SPEC_NOT_FROZEN")
+        if qualification is not None:
+            groups = {
+                item["grouping"]["groupId"]
+                for item in scope_items
+                if item["grouping"]["groupId"] is not None
+            }
+            if any(item["grouping"]["groupId"] is None for item in scope_items):
+                reasons.add("UNKNOWN_LINEAGE")
+            if any(
+                item["split"]["samplingStratum"] in {None, "UNKNOWN"}
+                for item in scope_items
+            ):
+                reasons.add("UNKNOWN_SAMPLING_STRATUM")
+            if len(groups) < qualification["minimumIndependentFamilies"]:
+                reasons.add("INSUFFICIENT_INDEPENDENT_FAMILIES")
+            relevant_stability = [
+                diagnostic
+                for diagnostic in policy["stabilityDiagnostics"]
+                if diagnostic["dimension"] == dimension
+                and diagnostic["judgeSpecId"] == judge_spec_id
+                and set(diagnostic["itemRefs"]).issubset(scope_ids)
+            ]
+            if not relevant_stability:
+                reasons.add("STABILITY_NOT_PROVIDED")
+            if any(row["status"] == "DISAGREEMENT" for row in relevant_stability):
+                reasons.add("STABILITY_DISAGREEMENT")
+            if any(row["status"] == "NOT_RUN" for row in relevant_stability):
+                reasons.add("STABILITY_NOT_RUN")
+
+            evaluations: list[dict[str, Any]] = []
+            applicable_metrics = 0
+            uncertainty_metrics = 0
+            for metric, limit in qualification["metricLimits"].items():
+                if not _metric_applicable(metric, dimension):
+                    evaluations.append(
+                        {
+                            "metric": metric,
+                            "applicability": "NOT_APPLICABLE",
+                            "point": None,
+                            "comparisonValue": None,
+                            "direction": limit["direction"],
+                            "limit": limit["value"],
+                            "uncertaintyStatus": None,
+                            "passed": None,
+                        }
+                    )
+                    continue
+                applicable_metrics += 1
+                uses_uncertainty = _uncertainty_backed_metric(metric)
+                uncertainty_metrics += int(uses_uncertainty)
+                point, uncertainty = _metric_value(scope, metric)
+                row = {
+                    "metric": metric,
+                    "applicability": "APPLICABLE",
+                    "point": point,
+                    "comparisonValue": None,
+                    "direction": limit["direction"],
+                    "limit": limit["value"],
+                    "uncertaintyStatus": (
+                        uncertainty["status"] if uncertainty is not None else None
+                    ),
+                    "passed": None,
+                }
+                if point is None:
+                    reasons.add(f"METRIC_NOT_ESTIMATED:{metric}")
+                    if uses_uncertainty:
+                        reasons.add(
+                            f"UNCERTAINTY_BACKED_METRIC_NOT_ESTIMATED:{metric}"
+                        )
+                    evaluations.append(row)
+                    continue
+                comparison_value = point
+                if uses_uncertainty:
+                    if (
+                        uncertainty is None
+                        or uncertainty["status"] != "DESCRIPTIVE"
+                        or uncertainty["interval"] is None
+                    ):
+                        reasons.add(
+                            f"UNCERTAINTY_BACKED_METRIC_NOT_ESTIMATED:{metric}"
+                        )
+                        evaluations.append(row)
+                        continue
                     comparison_value = uncertainty["interval"][
                         "upper" if limit["direction"] == "MAXIMUM" else "lower"
                     ]
-            passed = (
-                comparison_value <= limit["value"]
-                if limit["direction"] == "MAXIMUM"
-                else comparison_value >= limit["value"]
-            )
-            if not passed:
-                reasons.add(f"METRIC_LIMIT_NOT_MET:{metric}")
-            evaluations.append(
+                passed = (
+                    comparison_value <= limit["value"]
+                    if limit["direction"] == "MAXIMUM"
+                    else comparison_value >= limit["value"]
+                )
+                row["comparisonValue"] = comparison_value
+                row["passed"] = passed
+                if not passed:
+                    reasons.add(f"METRIC_LIMIT_NOT_MET:{metric}")
+                evaluations.append(row)
+            if applicable_metrics == 0:
+                reasons.add("NO_APPLICABLE_QUALIFICATION_METRIC")
+            if uncertainty_metrics == 0:
+                reasons.add("UNCERTAINTY_BACKED_METRIC_NOT_DECLARED")
+            scope["qualification"] = {
+                "metricEvaluations": evaluations,
+                "minimumIndependentFamilies": qualification[
+                    "minimumIndependentFamilies"
+                ],
+            }
+        else:
+            scope["qualification"] = None
+        scope["qualificationReasons"] = sorted(reasons)
+        scope["calibrationStatus"] = (
+            "NOT_VALIDATED"
+            if qualification is None
+            else ("INSUFFICIENT" if reasons else "VALIDATED")
+        )
+        all_reasons.update(reasons)
+        if scope["qualification"] is not None:
+            all_evaluations.extend(
                 {
-                    "dimension": scope["scope"]["dimension"],
-                    "judgeSpecId": scope["scope"]["judgeSpecId"],
-                    "metric": metric,
-                    "point": point,
-                    "comparisonValue": comparison_value,
-                    "direction": limit["direction"],
-                    "limit": limit["value"],
-                    "passed": passed,
+                    "dimension": dimension,
+                    "judgeSpecId": judge_spec_id,
+                    "productScope": copy.deepcopy(scope["scope"]["productScope"]),
+                    **row,
                 }
+                for row in scope["qualification"]["metricEvaluations"]
             )
-    detail = {
-        "useCase": qualification["useCase"],
-        "evaluationPopulation": copy.deepcopy(qualification["evaluationPopulation"]),
-        "minimumIndependentFamilies": qualification["minimumIndependentFamilies"],
-        "metricLimits": qualification["metricLimits"],
-        "metricEvaluations": sorted(
-            evaluations, key=lambda row: (row["dimension"], row["judgeSpecId"], row["metric"])
-        ),
-        "approvedPolicyEvidence": copy.deepcopy(policy["policyApproval"]),
-    }
-    return ("INSUFFICIENT" if reasons else "VALIDATED"), sorted(reasons), detail
+
+    if qualification is None:
+        status = "NOT_VALIDATED"
+        detail = None
+    else:
+        if not scopes:
+            all_reasons.add("NO_CALIBRATION_SCOPE")
+        status = (
+            "VALIDATED"
+            if scopes and all(scope["calibrationStatus"] == "VALIDATED" for scope in scopes)
+            else "INSUFFICIENT"
+        )
+        detail = {
+            "useCase": qualification["useCase"],
+            "evaluationPopulation": copy.deepcopy(
+                qualification["evaluationPopulation"]
+            ),
+            "familySplitManifest": copy.deepcopy(
+                qualification["familySplitManifest"]
+            ),
+            "minimumIndependentFamilies": qualification[
+                "minimumIndependentFamilies"
+            ],
+            "metricLimits": qualification["metricLimits"],
+            "metricEvaluations": sorted(
+                all_evaluations,
+                key=lambda row: (
+                    row["dimension"],
+                    row["judgeSpecId"],
+                    json.dumps(row["productScope"], sort_keys=True),
+                    row["metric"],
+                ),
+            ),
+            "approvedPolicyEvidence": copy.deepcopy(policy["policyApproval"]),
+        }
+    return status, sorted(all_reasons), detail
 
 
 def calibrate(
@@ -908,13 +1235,19 @@ def calibrate(
     for row, entry in trusted:
         trusted_by_item[row["itemId"]].append((row, entry))
     human_resolved: dict[str, dict[str, Any]] = {}
-    reviewer_counts: dict[str, tuple[int, int]] = {}
+    reviewer_counts: dict[str, tuple[int, int, int, bool]] = {}
     for item in items:
-        resolved, reviewer_count, duplicate_count = _resolve_human_item(
-            trusted_by_item.get(item["itemId"], []), item["dimension"]
+        item_rows = trusted_by_item.get(item["itemId"], [])
+        resolved, reviewer_count, duplicate_count, conflicting_history = (
+            _resolve_human_item(item_rows, item["dimension"])
         )
         human_resolved[item["itemId"]] = resolved
-        reviewer_counts[item["itemId"]] = (reviewer_count, duplicate_count)
+        reviewer_counts[item["itemId"]] = (
+            reviewer_count,
+            duplicate_count,
+            len(item_rows),
+            conflicting_history,
+        )
 
     specs = {spec["judgeSpecId"]: spec for spec in normalized_policy["judgeSpecs"]}
     instruments = sorted(
@@ -964,6 +1297,7 @@ def calibrate(
         base = {
             "scope": {
                 **scope,
+                "itemIds": sorted(item["itemId"] for item in scope_items),
                 "snapshotIds": sorted(
                     {item["snapshot"]["snapshotId"] for item in scope_items}
                 ),
@@ -1020,7 +1354,7 @@ def calibrate(
         normalized_policy,
         items,
         scopes,
-        stability,
+        judge_rows,
         len(trusted),
         unmatched_inventory,
         set(specs),

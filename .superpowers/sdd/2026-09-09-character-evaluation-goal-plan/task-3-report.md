@@ -1,6 +1,6 @@
 # Task 3 report: deterministic calibration and evaluation reporting
 
-Status: `DONE_WITH_CONCERNS`
+Status: `DONE`
 
 ## Implemented files
 
@@ -15,7 +15,8 @@ Status: `DONE_WITH_CONCERNS`
   - Counts absent outcomes as pending instead of silently dropping them.
   - Reports sequential acceptability, partial ordinal grades, fact decisions,
     NA/ABSTAIN/ERROR/PENDING, lineage, split knowledge, stimulus and judgment origins,
-    and descriptive clustered uncertainty separately.
+    descriptive clustered uncertainty, and denominators by conversation length
+    separately without splitting the primary cohort.
 - `eval-svc/src/relationship_quest_eval/judge_calibration.py`
   - Adds `calibrate(frozen_items, human_records, judge_records, policy)`.
   - Matches HUMAN and Judge records only after T1 validation against the same frozen
@@ -24,23 +25,27 @@ Status: `DONE_WITH_CONCERNS`
     boundary; `verificationStatus=VERIFIED` inside a judgment has no authority alone.
   - Retains raw trusted label identities, deduplicates votes by reviewer, resolves only
     an explicitly inventoried adjudication or unanimous independent decisions, and
-    preserves an ACCEPTABLE 2/3 disagreement as grade-unresolved.
+    preserves an ACCEPTABLE 2/3 disagreement as grade-unresolved. Conflicting revision
+    histories from one reviewer leave the item unresolved unless an adjudication exists.
   - Computes BAD and fact confusion matrices, precision, recall, false-negative and
     false-positive rates/item references, Judge coverage, ordinal confusion and
     disagreement, and deterministic stratified cluster-bootstrap descriptions.
   - Revalidates every supplied full `JudgeSpec` with `JudgeSpec.from_dict` and binds
     stability diagnostics to the same item context and `(dimension, judgeSpecId)`.
-  - Separates different product/split/instrument scopes rather than pooling them.
+  - Separates different product/split/instrument scopes rather than pooling them while
+    allowing exact-matched items with distinct snapshots inside the same scope.
   - Evaluates only caller-predeclared metric limits bound to a separate frozen policy
-    approval record. Missing provenance, full JudgeSpec, population/split binding,
-    lineage, stability, uncertainty, or metric evidence leaves calibration
+    approval record and a versioned, content-bound development/holdout family manifest.
+    Qualification is computed per product/instrument scope and rolls up conservatively.
+    Missing provenance, full JudgeSpec, population/split binding, lineage, stability,
+    uncertainty, or applicable metric evidence leaves calibration
     `NOT_VALIDATED`/`INSUFFICIENT`.
 - `eval-svc/tests/evaluation_reporting_support.py`
   - Builds T1-valid frozen calculation fixtures without introducing production helpers.
 - `eval-svc/tests/test_evaluation_report.py`
-  - Adds seven focused aggregation and validation tests.
+  - Adds ten focused aggregation and validation tests.
 - `eval-svc/tests/test_judge_calibration.py`
-  - Adds fourteen focused calibration, provenance, stability, scope, and attempt tests.
+  - Adds twenty focused calibration, provenance, stability, scope, and attempt tests.
 
 No model, credential, annotation service, product data, Langfuse, network, scheduler,
 deployment, or publication access occurred.
@@ -149,6 +154,17 @@ An empirical `qualification` object has the following exact closed fields:
     "sourceRevision": "population-record-revision",
     "itemIdsSha256": "canonical_sha256(sorted frozen item IDs)"
   },
+  "familySplitManifest": {
+    "manifestId": "approved-split-manifest-id",
+    "manifestVersion": "approved-split-manifest-version",
+    "sourceSystem": "trusted-dataset-registry",
+    "sourceRecordId": "split-record-id",
+    "sourceRevision": "split-record-revision",
+    "developmentFamilyIds": ["development-family-id"],
+    "holdoutFamilyIds": ["holdout-family-id"],
+    "holdoutItemIds": ["sha256:held-out-item-identity"],
+    "manifestSha256": "canonical_sha256(all preceding manifest fields)"
+  },
   "heldOutSplit": {
     "name": "approved-held-out-name",
     "assignmentVersion": "approved-assignment-version",
@@ -173,7 +189,11 @@ An empirical `qualification` object has the following exact closed fields:
 
 The numeric values above demonstrate JSON types only and are not shipped product
 thresholds. T4 documentation must tell operators to substitute an actually approved,
-pre-run policy. Supported use cases are `REVIEW_TRIAGE`,
+pre-run policy. The caller supplies the population, split manifest, and approval as
+trusted boundaries. The implementation validates their closed schemas and content
+bindings but does not contact or authenticate an external registry. Development and
+holdout family arrays must be nonempty and disjoint; holdout family/item membership
+must exactly match the frozen evaluation universe. Supported use cases are `REVIEW_TRIAGE`,
 `OPERATING_QUALITY_ESTIMATION`, and `CANDIDATE_ADOPTION`. Supported metric-limit keys
 are `badFalseNegativeRate`, `badFalsePositiveRate`, `badJudgeCoverage`,
 `ordinalDisagreementRate`, `ordinalJudgeCoverage`, `factFalseNegativeRate`,
@@ -183,10 +203,43 @@ are `badFalseNegativeRate`, `badFalsePositiveRate`, `badJudgeCoverage`,
 The separate `policyApproval` must contain source system/id/revision, approver,
 timezone-aware approval time, and `qualificationSha256` equal to
 `canonical_sha256(qualification)`. It is also a caller-supplied trusted boundary, not
-a remote-verification claim. `judgeSpecs` contains complete T2 `JudgeSpec.as_dict()`
-documents. Stability diagnostics use the closed fields `diagnosticId`, `kind`,
-`status`, `itemRefs`, `judgeSpecId`, `unit`, `dimension`, `rubricVersion`, and
-`evidenceView`.
+a remote-verification claim. `approvedAt` must be strictly earlier than the earliest
+supplied held-out LLM judgment, including retries excluded by attempt selection. HUMAN
+annotations may predate approval. `judgeSpecs` contains complete T2
+`JudgeSpec.as_dict()` documents. Stability diagnostics use the closed fields
+`diagnosticId`, `kind`, `status`, `itemRefs`, `judgeSpecId`, `unit`, `dimension`,
+`rubricVersion`, and `evidenceView`.
+
+Each calibration scope now exposes these qualification fields for T4:
+
+```json
+{
+  "calibrationStatus": "VALIDATED | INSUFFICIENT | NOT_VALIDATED",
+  "qualificationReasons": ["stable machine-readable reason"],
+  "qualification": {
+    "minimumIndependentFamilies": 2,
+    "metricEvaluations": [
+      {
+        "metric": "badFalseNegativeRate",
+        "applicability": "APPLICABLE | NOT_APPLICABLE",
+        "point": 0.05,
+        "comparisonValue": 0.09,
+        "direction": "MAXIMUM",
+        "limit": 0.1,
+        "uncertaintyStatus": "DESCRIPTIVE",
+        "passed": true
+      }
+    ]
+  }
+}
+```
+
+If an applicable metric lacks a denominator or meaningful clustered uncertainty,
+`comparisonValue` and `passed` are `null` and the scope is insufficient. Metrics from
+the other dimension are reported as `NOT_APPLICABLE`; they do not fail the scope. A
+scope with no applicable metric cannot validate. Coverage limits remain descriptive
+prerequisites and cannot be the only qualification evidence: every scope also needs at
+least one applicable error/ordinal metric with `DESCRIPTIVE` clustered uncertainty.
 
 ## Synthetic worked report result
 
@@ -225,6 +278,18 @@ Running the prepared calculation-only fixture with the report policy above produ
     "knownSamplingStrata": [],
     "unknownSplitItems": 10
   },
+  "denominatorsByConversationLength": [
+    {
+      "conversationLengthTurns": 1,
+      "frozenItems": 1,
+      "eligible": 1,
+      "acceptabilityResolved": 1,
+      "acceptabilityUnresolved": 0,
+      "gradeResolved": 1,
+      "gradeUnresolvedAcceptable": 0,
+      "notApplicable": 0
+    }
+  ],
   "uncertainty": {
     "status": "INSUFFICIENT",
     "method": "STRATIFIED_CLUSTER_BOOTSTRAP",
@@ -248,10 +313,15 @@ qualification even when a numeric interval can be calculated.
 - `build_evaluation_report` has no authority to infer calibration, so its status is
   `NOT_VALIDATED` and its quality decision is `HOLD`.
 - `calibrate` can return `VALIDATED` only when the caller supplies separately bound
-  policy approval, exact evaluation population and held-out split, trusted HUMAN
-  inventory, full content-validated Judge specs, sufficient known independent
-  families/strata, stability evidence, estimable uncertainty, and all predeclared
-  limits pass.
+  pre-run policy approval, exact evaluation population and held-out split manifest,
+  trusted HUMAN inventory, full content-validated Judge specs, sufficient known
+  independent families/strata, scope-matched stability evidence, meaningful clustered
+  uncertainty, and all applicable predeclared limits pass in every product/instrument
+  scope.
+- Every scope reports its own status, reasons, metric applicability, uncertainty
+  status, and verdict. Top-level `VALIDATED` requires every scope to be `VALIDATED`.
+- Conversation-length rows preserve frozen, human-resolved, Judge-comparable, and
+  unresolved denominators without turning lengths into separate qualification scopes.
 - The first Goal always returns `qualityDecision=HOLD` and
   `productApproval=NOT_EVALUATED`, including when a calibration scope reaches
   `VALIDATED`. Calibration of both implemented dimensions does not approve character
@@ -288,14 +358,24 @@ Focused RED/GREEN corrections during implementation included:
 
 # Stability accepted a different Judge spec before exact scope binding.
 1 failed, 14 passed in 0.10s
+
+# Review round 1 began with approval timing, split manifest, per-scope evidence,
+# coverage-only, HUMAN revision, conversation-length, null verdict, and raw-row probes.
+8 failed, 19 passed in 0.14s
+
+# A final scope-local stability probe caught global cross-scope reason leakage.
+1 failed in 0.05s
+
+# A distinct-snapshot cohort probe caught snapshot identity in the report scope key.
+1 failed in 0.03s
 ```
 
 Final focused result before the single full check:
 
 ```text
 .venv/bin/pytest -q tests/test_evaluation_report.py tests/test_judge_calibration.py
-.....................
-21 passed in 0.09s
+..............................
+30 passed in 0.09s
 
 .venv/bin/ruff check src/relationship_quest_eval/evaluation_report.py \
   src/relationship_quest_eval/judge_calibration.py \
@@ -306,7 +386,7 @@ All checks passed!
 
 ## Full verification
 
-The requested single full-suite and Ruff run after focused iteration was:
+The initial implementation full-suite and Ruff run was:
 
 ```text
 .venv/bin/pytest -q && .venv/bin/ruff check .
@@ -317,16 +397,24 @@ All checks passed!
 The three skips are the existing optional cross-repository runtime probes. Packaging
 did not change, so the wheel gate was not rerun.
 
-## Self-review and concerns
+The requested single full-suite and Ruff run after review-fix focused iteration was:
 
-- The two production files are larger than ideal (`evaluation_report.py` is about 600
-  lines and `judge_calibration.py` about 1,050 lines) because closed JSON policy
-  validation, provenance resolution, separate dimension statistics, uncertainty, and
-  qualification gates are explicit. I did not invent a third production module outside
-  the plan's named files. This deserves reviewer attention and is why the status is
-  `DONE_WITH_CONCERNS`; I found no correctness failure in the final focused/full checks.
+```text
+.venv/bin/pytest -q && .venv/bin/ruff check .
+272 passed, 3 skipped in 0.83s
+All checks passed!
+```
+
+## Self-review
+
+- The two production files are intentionally self-contained because the task names
+  these two modules and requires explicit closed policy validation, provenance
+  resolution, dimension statistics, uncertainty, and qualification gates. No third
+  production framework was introduced.
 - Tests use real T1 validators, real T2 `JudgeSpec` validation, and the existing cluster
   bootstrap. They do not mock calculated answers.
 - Tests and the prepared fixture demonstrate engineering behavior only. They do not
   establish HUMAN authenticity, approval authenticity, Judge accuracy, model quality,
   policy suitability, deployment readiness, or product qualification.
+- No concrete self-review defect remains after the review-round focused checks. The
+  first Goal still publishes no result and always returns `qualityDecision=HOLD`.
