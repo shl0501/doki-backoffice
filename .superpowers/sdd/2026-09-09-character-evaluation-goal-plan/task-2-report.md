@@ -24,9 +24,9 @@ Status: `DONE_WITH_CONCERNS`
   - Adds two new categorical config definitions under catalog generation v3 while
     preserving all legacy config names, definitions, and catalog descriptions.
 - `eval-svc/tests/test_judge_adapter.py`
-  - Adds 20 offline tests against the real HTTP adapter using `httpx.MockTransport`.
+  - Adds 23 offline tests against the real HTTP adapter using `httpx.MockTransport`.
 - `eval-svc/tests/test_score_sink.py`
-  - Adds 21 offline tests using the pinned SDK event/response types and a fake that
+  - Adds 24 offline tests using the pinned SDK event/response types and fakes that
     exposes the real `client.api.ingestion.batch` call shape.
 
 No model, Langfuse, credential, runtime, product-data, or deployment access occurred.
@@ -314,3 +314,86 @@ Implementation follows the official and pinned-SDK research recorded in
   schema construction, immutable spec, blinded serialization/planning, concrete HTTP
   parsing, and result assembly are separate functions/types, but the file is sizable
   because the strict nested output schema and every failure state are explicit.
+
+## Review round 1 fixes
+
+Review disposition: all three Important findings in `task-2-review.md` were verified
+and resolved without changing T1, reporting, CLI, runtime, or deployment behavior.
+
+### Closed pre-response semantic source graph
+
+- The serializer now bounds every source at the committed output sequence.
+- Dialogue comes only from frozen response-context references plus the current input
+  and committed output. It no longer admits unrelated or later transcript records.
+- Product-response evaluation still includes pre-response authoritative fact,
+  open-world, correction, and coverage evidence even when it was not part of the
+  generation-context reference list. This keeps quality assessment distinct from
+  input-delivery diagnosis.
+- Protected facts, open-world records, corrections, coverage source references, and
+  response-context references are filtered as one graph. A retained structured record
+  cannot point at an omitted source or target, and a source used only by a rejected
+  future structured record is not serialized.
+- The regression fixture includes a later CHARACTER turn, a later protected-fact
+  source/record, and a pre-response transcript used only by a post-response correction.
+  All three sentinels are absent while the pre-response authoritative fact remains.
+
+### Model identity at the public evaluation seam
+
+- `evaluate_item` now compares every `JudgeProviderResponse.model` with the exact
+  content-addressed `JudgeSpec.model`, regardless of which `JudgeClient` implements
+  the public protocol.
+- A mismatch returns a T1-valid score-null `PROVIDER_RESPONSE_INVALID` judgment with
+  sanitized `MODEL_MISMATCH` metadata.
+- The result retains the safe provider response ID, actual model, request ID, and
+  token usage. Raw output text remains excluded from result serialization.
+- The concrete Responses client now parses and returns a nonempty actual model; the
+  public evaluation boundary owns the identity decision, so concrete drift also
+  preserves provider evidence.
+
+### Pinned Langfuse HTTP boundary proof
+
+- Tests now instantiate the pinned generated `langfuse.api.client.LangfuseAPI` with an
+  `httpx.MockTransport` client, while the production sink still calls
+  `client.api.ingestion.batch`.
+- The success test observes one `POST https://langfuse.test/api/public/ingestion` and
+  verifies Fern's serialized score-create envelope, camelCase body aliases, stable
+  event/score IDs, exact timestamp, subject, category, and data type.
+- The 207 test proves the generated client parses a per-event error and the sink
+  reports `INGESTION_EVENT_ERROR`.
+- The retryable 503 test observes exactly one HTTP request, proving
+  `request_options={"max_retries": 0}` reaches the pinned generated HTTP layer; the
+  sink reports `INGESTION_REQUEST_FAILED` with stable retry identity.
+
+### Review-fix TDD evidence
+
+The new behavioral tests were written before the correction. The first focused run
+reproduced all behavior defects:
+
+```text
+.venv/bin/pytest -q tests/test_judge_adapter.py tests/test_score_sink.py
+3 failed, 44 passed in 0.33s
+```
+
+The failures showed the future CHARACTER/fact sentinels in semantic input, concrete
+model drift with `provider=None`, and a protocol-client model mismatch producing a
+COMPLETED judgment. The pinned-SDK HTTP characterization tests passed immediately,
+confirming the implementation already used the correct generated call but lacked the
+required executable boundary evidence. A stricter source-graph regression then failed
+because a pre-response source used only by a rejected future correction was still
+serialized; the graph was reordered around retained records before its source set was
+finalized.
+
+Final focused result:
+
+```text
+.venv/bin/pytest -q tests/test_judge_adapter.py tests/test_score_sink.py
+47 passed in 0.22s
+```
+
+The requested single final full verification after all code fixes:
+
+```text
+.venv/bin/pytest -q && .venv/bin/ruff check .
+238 passed, 3 skipped in 0.56s
+All checks passed!
+```

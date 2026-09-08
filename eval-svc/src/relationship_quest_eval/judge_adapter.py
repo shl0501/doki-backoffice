@@ -541,6 +541,8 @@ def serialize_judge_input(item: object, judge_spec: JudgeSpec) -> dict[str, obje
     normalized = validate_evaluation_item(item)
     judge_spec.ensure_compatible(normalized)
     snapshot = normalized["snapshot"]
+    source_by_id = {source["sourceId"]: source for source in snapshot["sourceRecords"]}
+    output = source_by_id[snapshot["committedOutputSourceId"]]
     allowed_source_types = {
         "PROTECTED_FACT",
         "TRANSCRIPT_TURN",
@@ -548,9 +550,50 @@ def serialize_judge_input(item: object, judge_spec: JudgeSpec) -> dict[str, obje
         "COMMITTED_OUTPUT",
         "CONTEXT_COVERAGE",
     }
+    eligible_source_ids = {
+        source["sourceId"]
+        for source in snapshot["sourceRecords"]
+        if source["sourceType"] in allowed_source_types
+        and source["sequence"] <= output["sequence"]
+    }
+    protected_facts = [
+        copy.deepcopy(record)
+        for record in snapshot["protectedFacts"]
+        if set(record["evidenceSourceRefs"]) <= eligible_source_ids
+    ]
+    open_world_details = [
+        copy.deepcopy(record)
+        for record in snapshot["openWorldDetails"]
+        if set(record["evidenceSourceRefs"]) <= eligible_source_ids
+    ]
+    retained_targets = {
+        *(record["factId"] for record in protected_facts),
+        *(record["detailId"] for record in open_world_details),
+    }
+    output_time = datetime.fromisoformat(output["occurredAt"].replace("Z", "+00:00"))
+    corrections = [
+        copy.deepcopy(record)
+        for record in snapshot["corrections"]
+        if set(record["evidenceSourceRefs"]) <= eligible_source_ids
+        and set(record["targetRefs"]) <= retained_targets
+        and datetime.fromisoformat(record["occurredAt"].replace("Z", "+00:00"))
+        <= output_time
+    ]
+    required_source_ids = {
+        *snapshot["responseContextSourceRefs"],
+        snapshot["currentUserInputSourceId"],
+        snapshot["committedOutputSourceId"],
+    }
+    for collection in (protected_facts, open_world_details, corrections):
+        for record in collection:
+            required_source_ids.update(record["evidenceSourceRefs"])
+    coverage_source = snapshot["contextCoverage"]["sourceRef"]
+    if coverage_source in eligible_source_ids:
+        required_source_ids.add(coverage_source)
+    permitted_source_ids = required_source_ids & eligible_source_ids
     sources = []
     for source in snapshot["sourceRecords"]:
-        if source["sourceType"] not in allowed_source_types:
+        if source["sourceId"] not in permitted_source_ids:
             continue
         serialized_source = {
             key: copy.deepcopy(source[key])
@@ -559,6 +602,9 @@ def serialize_judge_input(item: object, judge_spec: JudgeSpec) -> dict[str, obje
         if "commitStatus" in source:
             serialized_source["commitStatus"] = source["commitStatus"]
         sources.append(serialized_source)
+    context_coverage = copy.deepcopy(snapshot["contextCoverage"])
+    if context_coverage["sourceRef"] not in permitted_source_ids:
+        context_coverage["sourceRef"] = None
     product = normalized["productScope"]
     return {
         "schemaVersion": judge_spec.serializer_version,
@@ -582,11 +628,15 @@ def serialize_judge_input(item: object, judge_spec: JudgeSpec) -> dict[str, obje
             "sourceRecords": sources,
             "currentUserInputSourceId": snapshot["currentUserInputSourceId"],
             "committedOutputSourceId": snapshot["committedOutputSourceId"],
-            "responseContextSourceRefs": copy.deepcopy(snapshot["responseContextSourceRefs"]),
-            "protectedFacts": copy.deepcopy(snapshot["protectedFacts"]),
-            "openWorldDetails": copy.deepcopy(snapshot["openWorldDetails"]),
-            "corrections": copy.deepcopy(snapshot["corrections"]),
-            "contextCoverage": copy.deepcopy(snapshot["contextCoverage"]),
+            "responseContextSourceRefs": [
+                source_id
+                for source_id in snapshot["responseContextSourceRefs"]
+                if source_id in permitted_source_ids
+            ],
+            "protectedFacts": protected_facts,
+            "openWorldDetails": open_world_details,
+            "corrections": corrections,
+            "contextCoverage": context_coverage,
         },
     }
 
@@ -708,9 +758,9 @@ class OpenAIResponsesJudgeClient:
             raise JudgeProviderError(
                 "PROVIDER_RESPONSE_INVALID", "RESPONSE_ID_MISSING", request_id=request_id
             )
-        if model != request.model:
+        if not isinstance(model, str) or not model:
             raise JudgeProviderError(
-                "PROVIDER_RESPONSE_INVALID", "MODEL_MISMATCH", request_id=request_id
+                "PROVIDER_RESPONSE_INVALID", "MODEL_MISSING", request_id=request_id
             )
         output = document.get("output")
         if not isinstance(output, list):
@@ -905,6 +955,20 @@ def evaluate_item(
         return EvaluationResult(
             judgment=judgment,
             provider=None,
+            request_sha256=plan.request_sha256,
+            judge_spec_digest=judge_spec.digest,
+            failure=error.as_dict(),
+        )
+    if provider.model != judge_spec.model:
+        error = JudgeProviderError(
+            "PROVIDER_RESPONSE_INVALID",
+            "MODEL_MISMATCH",
+            request_id=provider.request_id,
+        )
+        judgment = _error_judgment(normalized, judge_spec, attempt, timestamp, error.kind)
+        return EvaluationResult(
+            judgment=judgment,
+            provider=provider,
             request_sha256=plan.request_sha256,
             judge_spec_digest=judge_spec.digest,
             failure=error.as_dict(),

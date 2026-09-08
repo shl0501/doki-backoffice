@@ -6,7 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
+from langfuse.api.client import LangfuseAPI
 from langfuse.api.ingestion import IngestionEvent_ScoreCreate
 from langfuse.api.ingestion.types.ingestion_error import IngestionError
 from langfuse.api.ingestion.types.ingestion_response import IngestionResponse
@@ -156,6 +158,16 @@ class FakeClient:
         self.api = SimpleNamespace(ingestion=self.ingestion)
 
 
+def _sdk_client(handler: Callable[[httpx.Request], httpx.Response]) -> object:
+    api = LangfuseAPI(
+        base_url="https://langfuse.test",
+        username="public-test-key",
+        password="secret-test-key",
+        httpx_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    return SimpleNamespace(api=api)
+
+
 def _accepted(event: IngestionEvent_ScoreCreate) -> IngestionResponse:
     return IngestionResponse(
         successes=[IngestionSuccess(id=event.id, status=201)],
@@ -254,6 +266,93 @@ def test_publish_uses_typed_single_event_full_payload_and_acknowledged_status() 
     encoded = json.dumps(event.model_dump(by_alias=True), ensure_ascii=False)
     assert "땅콩" not in encoded
     assert "디저트" not in encoded
+
+
+def test_publish_uses_pinned_sdk_http_serializer_and_ingestion_path() -> None:
+    item = _item(dimension="sequential_fit")
+    judgment = _sequential_judgment(item)
+    plan = plan_score_delivery(
+        item, judgment, config_id="config-sequential-v1", environment="evaluation"
+    )
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(
+            200,
+            json={"successes": [{"id": plan.event_id, "status": 201}], "errors": []},
+        )
+
+    result = publish_judgment_score(
+        item,
+        judgment,
+        _sdk_client(handler),
+        config_id="config-sequential-v1",
+        environment="evaluation",
+    )
+
+    assert result.transmission_status == "API_ACCEPTED"
+    assert len(requests) == 1
+    request = requests[0]
+    assert request.method == "POST"
+    assert request.url == "https://langfuse.test/api/public/ingestion"
+    body = json.loads(request.content)
+    assert list(body) == ["batch"]
+    assert len(body["batch"]) == 1
+    event = body["batch"][0]
+    assert event["type"] == "score-create"
+    assert event["id"] == plan.event_id
+    assert event["timestamp"] == judgment["recordedAt"]
+    assert event["body"]["id"] == plan.score_id
+    assert event["body"]["traceId"] == "trace-1"
+    assert event["body"]["observationId"] == "observation-1"
+    assert event["body"]["name"] == "judge_turn_sequential_fit_v1"
+    assert event["body"]["value"] == "ACCEPTABLE_GRADE_UNRESOLVED"
+    assert event["body"]["dataType"] == "CATEGORICAL"
+
+
+@pytest.mark.parametrize(
+    ("status_code", "expected_reason"),
+    [(207, "INGESTION_EVENT_ERROR"), (503, "INGESTION_REQUEST_FAILED")],
+)
+def test_pinned_sdk_207_and_retryable_http_failures_make_one_attempt(
+    status_code: int, expected_reason: str
+) -> None:
+    item = _item(dimension="sequential_fit")
+    judgment = _sequential_judgment(item)
+    plan = plan_score_delivery(
+        item, judgment, config_id="config-sequential-v1", environment="evaluation"
+    )
+    calls = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(
+            status_code,
+            json={
+                "successes": [],
+                "errors": [
+                    {
+                        "id": plan.event_id,
+                        "status": 400,
+                        "message": "safe test rejection",
+                    }
+                ],
+            },
+        )
+
+    result = publish_judgment_score(
+        item,
+        judgment,
+        _sdk_client(handler),
+        config_id="config-sequential-v1",
+        environment="evaluation",
+    )
+
+    assert result.transmission_status == "FAILED_UNCONFIRMED"
+    assert result.reason_code == expected_reason
+    assert calls == 1
 
 
 def test_repeated_identical_publish_reuses_full_payload_timestamp_and_ids() -> None:

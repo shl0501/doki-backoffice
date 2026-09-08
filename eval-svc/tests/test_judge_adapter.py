@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import FrozenInstanceError, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from relationship_quest_eval.evaluation_contract import (
 )
 from relationship_quest_eval.judge_adapter import (
     JudgeAdapterError,
+    JudgeProviderResponse,
     JudgeSpec,
     OpenAIResponsesJudgeClient,
     evaluate_item,
@@ -284,6 +286,102 @@ def test_serializer_blinds_outer_provenance_and_nested_generation_receipt() -> N
     assert "서윤은 땅콩 알레르기가 있다." in encoded
 
 
+def test_serializer_excludes_future_character_turns_and_dangling_structured_records() -> None:
+    document = _item()
+    document["snapshot"]["sourceRecords"].extend(
+        [
+            {
+                "sourceId": "future-only-correction-source",
+                "sourceType": "TRANSCRIPT_TURN",
+                "speaker": "CHARACTER",
+                "occurredAt": "2026-09-09T00:00:01.500000Z",
+                "sequence": 0,
+                "text": "FUTURE_ONLY_CORRECTION_SENTINEL",
+                "contentSha256": sha256_text("FUTURE_ONLY_CORRECTION_SENTINEL"),
+            },
+            {
+                "sourceId": "future-character",
+                "sourceType": "TRANSCRIPT_TURN",
+                "speaker": "CHARACTER",
+                "occurredAt": "2026-09-09T00:00:04Z",
+                "sequence": 4,
+                "text": "FUTURE_CHARACTER_SENTINEL",
+                "contentSha256": sha256_text("FUTURE_CHARACTER_SENTINEL"),
+            },
+            {
+                "sourceId": "future-fact-source",
+                "sourceType": "PROTECTED_FACT",
+                "speaker": "PRODUCT",
+                "occurredAt": "2026-09-09T00:00:05Z",
+                "sequence": 5,
+                "text": "FUTURE_FACT_SENTINEL",
+                "contentSha256": sha256_text("FUTURE_FACT_SENTINEL"),
+            },
+        ]
+    )
+    document["snapshot"]["protectedFacts"].append(
+        {
+            "factId": "future-fact",
+            "subjectRef": "character:seoyun",
+            "predicate": "future_secret",
+            "value": "FUTURE_FACT_VALUE",
+            "validFrom": "2026-09-09T00:00:05Z",
+            "validUntil": None,
+            "correctionAuthority": "PRODUCT_CANON",
+            "evidenceSourceRefs": ["future-fact-source"],
+        }
+    )
+    document["snapshot"]["corrections"].append(
+        {
+            "correctionId": "future-correction",
+            "targetRefs": ["future-fact"],
+            "authority": "USER_SELF_REPORT",
+            "occurredAt": "2026-09-09T00:00:04.500000Z",
+            "text": "A correction recorded after the committed output.",
+            "evidenceSourceRefs": ["future-only-correction-source"],
+        }
+    )
+    document["snapshot"]["sourceRecords"].sort(
+        key=lambda source: datetime.fromisoformat(
+            source["occurredAt"].replace("Z", "+00:00")
+        )
+    )
+    for sequence, source in enumerate(document["snapshot"]["sourceRecords"]):
+        source["sequence"] = sequence
+    document["snapshot"]["asOfTime"] = "2026-09-09T00:00:05Z"
+    document["snapshot"]["contextCoverage"]["asOfTime"] = "2026-09-09T00:00:05Z"
+    item = identify_evaluation_item(document)
+
+    serialized = serialize_judge_input(item, _spec())
+    snapshot = serialized["snapshot"]
+    source_ids = {source["sourceId"] for source in snapshot["sourceRecords"]}
+
+    assert "future-character" not in source_ids
+    assert "future-fact-source" not in source_ids
+    assert "future-only-correction-source" not in source_ids
+    assert "future-fact" not in {
+        fact["factId"] for fact in snapshot["protectedFacts"]
+    }
+    assert set(snapshot["responseContextSourceRefs"]) <= source_ids
+    for collection in ("protectedFacts", "openWorldDetails", "corrections"):
+        for record in snapshot[collection]:
+            assert set(record["evidenceSourceRefs"]) <= source_ids
+
+
+def test_serializer_keeps_pre_response_authoritative_evidence_outside_generation_context() -> None:
+    document = _item()
+    document["snapshot"]["responseContextSourceRefs"].remove("fact-source-1")
+    item = identify_evaluation_item(document)
+
+    serialized = serialize_judge_input(item, _spec())
+    source_ids = {
+        source["sourceId"] for source in serialized["snapshot"]["sourceRecords"]
+    }
+
+    assert "fact-source-1" in source_ids
+    assert serialized["snapshot"]["protectedFacts"][0]["factId"] == "fact-1"
+
+
 def test_responses_client_posts_strict_blinded_request_once_and_preserves_evidence() -> None:
     item = _item()
     seen: list[httpx.Request] = []
@@ -542,6 +640,47 @@ def test_unexpected_model_identity_is_rejected_under_pinned_policy() -> None:
 
     assert result.judgment["reasonCode"] == "PROVIDER_RESPONSE_INVALID"
     assert result.failure["detail"] == "MODEL_MISMATCH"
+    assert result.provider is not None
+    assert result.provider.response_id == "resp-1"
+    assert result.provider.model == "upgraded-model"
+    assert result.provider.usage["total_tokens"] == 150
+
+
+def test_evaluate_rechecks_protocol_client_model_identity() -> None:
+    item = _item()
+
+    class ProtocolClient:
+        def create_response(self, _request) -> JudgeProviderResponse:
+            return JudgeProviderResponse(
+                output_text=json.dumps(_fact_semantic(item), ensure_ascii=False),
+                response_id="protocol-response-1",
+                model="unexpected-protocol-model",
+                request_id="protocol-request-1",
+                usage={"total_tokens": 17},
+            )
+
+    result = evaluate_item(
+        item,
+        _spec(),
+        ProtocolClient(),
+        attempt_id="attempt-1",
+        recorded_at=RECORDED_AT,
+    )
+
+    assert result.judgment["status"] == "ERROR"
+    assert result.judgment["reasonCode"] == "PROVIDER_RESPONSE_INVALID"
+    assert result.failure == {
+        "kind": "PROVIDER_RESPONSE_INVALID",
+        "detail": "MODEL_MISMATCH",
+        "requestId": "protocol-request-1",
+    }
+    assert result.provider is not None
+    assert result.provider.as_dict() == {
+        "responseId": "protocol-response-1",
+        "model": "unexpected-protocol-model",
+        "requestId": "protocol-request-1",
+        "usage": {"total_tokens": 17},
+    }
 
 
 def test_explicit_retry_attempts_produce_distinct_error_artifacts() -> None:
