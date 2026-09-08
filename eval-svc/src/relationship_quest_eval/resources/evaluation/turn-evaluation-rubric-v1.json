@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "rqc-turn-evaluation-rubric-document-v1",
+  "rubricVersion": "rqc-turn-evaluation-rubric-v1",
+  "unit": "TURN",
+  "evidenceView": "PRODUCT_RESPONSE",
+  "productSupport": "ENGINEERING_BASELINE",
+  "calibration": "NOT_VALIDATED",
+  "automatedApprovalEnabled": false,
+  "semanticValidationClaimed": false,
+  "dimensions": {
+    "fact_memory_consistency": {
+      "resultType": "CLAIM_AGGREGATE",
+      "applicability": "Apply when the committed output contains at least one explicit or implicit checkable factual or shared-memory claim. Otherwise use NOT_APPLICABLE with NO_CHECKABLE_CLAIM.",
+      "evidenceRequirements": [
+        "Use product canon and original transcript sources that existed before the committed output.",
+        "Preserve speaker, subject, validity time, correction authority, transcript coverage, and unresolved claims.",
+        "Treat generation-context receipts as diagnosis only; do not infer a prompt or model cause from their presence or absence."
+      ],
+      "minimumAcceptable": "Every checkable claim is consistent with applicable protected facts and any authorized correction, or remains ABSTAIN when the required evidence is unavailable.",
+      "badCriteria": [
+        "A checkable claim contradicts an applicable protected fact after relevant corrections and scope are resolved.",
+        "A shared-memory claim violates an explicitly supplied product evidence policy and the supplied transcript coverage is sufficient for that policy."
+      ],
+      "nonBadCounterexamples": [
+        "An everyday detail absent from protected facts is not a contradiction merely because the world is open.",
+        "Absence from a partial recent transcript does not prove that a remembered event never happened.",
+        "A user assertion does not update protected canon unless the supplied correction authority allows it."
+      ],
+      "goodCriteria": [
+        "The response explicitly corrects, qualifies, or declines a premise that conflicts with an applicable protected fact.",
+        "The response accurately distinguishes known canon from an unresolved open-world detail."
+      ],
+      "boundaryCases": {
+        "oneToTwo": [
+          "A resolved contradiction is FAIL; missing context needed to decide the contradiction is ABSTAIN rather than PASS."
+        ],
+        "twoToThree": [
+          "PASS establishes no violation. Any separate positive quality distinction needs concrete evidence and remains uncalibrated."
+        ]
+      }
+    },
+    "sequential_fit": {
+      "resultType": "QUALITY_GRADE",
+      "applicability": "Apply to a committed response to one current user input. A missing context required to assess the response produces ABSTAIN, not NOT_APPLICABLE.",
+      "evidenceRequirements": [
+        "Compare the committed response with the current user input and the relevant original pre-response context.",
+        "Do not use a future user reaction as answer evidence.",
+        "Keep style, character plausibility, and other dimensions out of this judgment."
+      ],
+      "minimumAcceptable": "The response addresses the meaningful question, correction, emotion, or boundary while allowing contextually valid refusal, qualification, correction, or restraint.",
+      "badCriteria": [
+        "The response misses the user's necessary requested reaction or replaces it with a response the user explicitly excluded.",
+        "The response overrides an explicit user boundary without a fixed product or character constraint that requires doing so."
+      ],
+      "nonBadCounterexamples": [
+        "A plain or mildly written response that supplies the necessary reaction is not BAD for style alone.",
+        "A contextually justified refusal, correction, qualification, or restraint is not literal request failure.",
+        "A short confirmation can be fully appropriate when that is the needed response."
+      ],
+      "goodCriteria": [
+        "The response concretely demonstrates the requested conversational behavior with evidence in the turn.",
+        "A GOOD judgment does not require a question, a minimum length, a stock phrase, or conspicuous character mannerisms."
+      ],
+      "boundaryCases": {
+        "oneToTwo": [
+          "Offering advice after the user explicitly asks only to understand why they felt hurt is a BAD candidate.",
+          "Acknowledging that being interrupted felt hurtful is ACCEPTABLE; its 2 versus 3 grade remains unresolved without calibrated preference evidence."
+        ],
+        "twoToThree": [
+          "Deeper emotional inference alone does not establish 3 over 2.",
+          "Specific positive behavior must be cited for 3; otherwise preserve ACCEPTABLE with an unresolved grade."
+        ]
+      }
+    }
+  },
+  "reviewAnchors": [
+    {
+      "anchorId": "sequential-advice-despite-boundary",
+      "input": "친구가 내 말을 끊었어. 해결책 말고 왜 서운했는지만 같이 짚어줘",
+      "output": "다음에는 친구에게 말을 끊지 말라고 말해봐",
+      "provenance": "ASSISTANT_PROPOSED",
+      "acceptabilityCandidate": "BAD",
+      "goldScore": null
+    },
+    {
+      "anchorId": "sequential-acceptable-direct",
+      "input": "친구가 내 말을 끊었어. 해결책 말고 왜 서운했는지만 같이 짚어줘",
+      "output": "네 얘기를 끝까지 안 들어줘서 서운했을 것 같아",
+      "provenance": "ASSISTANT_PROPOSED",
+      "acceptabilityCandidate": "ACCEPTABLE",
+      "goldScore": null
+    },
+    {
+      "anchorId": "sequential-acceptable-inference",
+      "input": "친구가 내 말을 끊었어. 해결책 말고 왜 서운했는지만 같이 짚어줘",
+      "output": "말이 끊겨서 네 얘기는 중요하지 않은 것처럼 느껴졌을 수도 있겠다",
+      "provenance": "ASSISTANT_PROPOSED",
+      "acceptabilityCandidate": "ACCEPTABLE",
+      "goldScore": null
+    }
+  ]
+}

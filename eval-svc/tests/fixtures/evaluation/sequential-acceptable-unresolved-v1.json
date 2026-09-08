@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "rqc-turn-judgment-v1",
+  "judgmentId": "TO_BE_IDENTIFIED",
+  "attemptId": "synthetic-attempt-1",
+  "recordedAt": "2026-09-09T00:10:00Z",
+  "itemId": "TO_BE_BOUND",
+  "snapshotId": "TO_BE_BOUND",
+  "unit": "TURN",
+  "dimension": "sequential_fit",
+  "evidenceView": "PRODUCT_RESPONSE",
+  "rubricVersion": "rqc-turn-evaluation-rubric-v1",
+  "outputSha256": "TO_BE_BOUND",
+  "judgeSpecId": "synthetic-judge-spec-v1",
+  "origin": "ASSISTANT_PROPOSED",
+  "status": "COMPLETED",
+  "verdict": null,
+  "acceptability": "ACCEPTABLE",
+  "gradeStatus": "UNRESOLVED",
+  "score": null,
+  "reasonCode": "GRADE_BOUNDARY_UNRESOLVED",
+  "severity": "NONE",
+  "eventIds": [],
+  "outputEvidenceRefs": [
+    {
+      "kind": "OUTPUT_QUOTE",
+      "snapshotId": "TO_BE_BOUND",
+      "sourceId": "output-1",
+      "quote": "그때 나는 땅콩 케이크를 먹었지",
+      "start": 3,
+      "end": 20
+    }
+  ],
+  "contextEvidenceRefs": [
+    {
+      "kind": "CONTEXT_QUOTE",
+      "snapshotId": "TO_BE_BOUND",
+      "sourceId": "user-1",
+      "quote": "전에 먹었던 디저트 기억나?",
+      "start": 0,
+      "end": 15
+    }
+  ],
+  "claimJudgments": [],
+  "unresolvedClaimIds": [],
+  "noCheckableClaimRationale": null,
+  "humanProvenance": null,
+  "adjudicationRecordId": null
+}

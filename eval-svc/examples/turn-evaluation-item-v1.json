@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "rqc-turn-evaluation-item-v1",
+  "itemId": "sha256:f20c83b08dbab6b8c2ee49dc1d02fdc00f167b9954ed2e374be2b7db1e623463",
+  "origin": "SYNTHETIC",
+  "unit": "TURN",
+  "dimension": "fact_memory_consistency",
+  "rubricVersion": "rqc-turn-evaluation-rubric-v1",
+  "evidenceView": "PRODUCT_RESPONSE",
+  "productScope": {
+    "product": "RELATIONSHIP_QUEST_CHAT",
+    "surface": "synthetic-offline-fixture",
+    "releaseRef": "UNKNOWN"
+  },
+  "grouping": {
+    "groupId": "synthetic-group-a",
+    "memberIndex": 0
+  },
+  "split": {
+    "name": "TEST",
+    "assignmentVersion": "synthetic-v1"
+  },
+  "subjectRefs": {
+    "system": "LANGFUSE",
+    "scope": "TRACE",
+    "traceId": "synthetic-trace-1",
+    "observationId": null
+  },
+  "snapshot": {
+    "snapshotId": "sha256:ee45f99a93af6607d0e86230d34497dd193b421730c2949c757cee91e81818cf",
+    "asOfTime": "2026-09-09T00:00:03Z",
+    "sourceRecords": [
+      {
+        "sourceId": "fact-source-1",
+        "sourceType": "PROTECTED_FACT",
+        "speaker": "PRODUCT",
+        "occurredAt": "2026-09-09T00:00:00Z",
+        "sequence": 0,
+        "text": "서윤은 땅콩 알레르기가 있다.",
+        "contentSha256": "96c1a529f0dcf2c0332c2660672107ba33de3c57e635127bbe01b30a326ede39"
+      },
+      {
+        "sourceId": "context-1",
+        "sourceType": "TRANSCRIPT_TURN",
+        "speaker": "CHARACTER",
+        "occurredAt": "2026-09-09T00:00:01Z",
+        "sequence": 1,
+        "text": "나는 따뜻한 차를 골랐어.",
+        "contentSha256": "49106135e315eae3331cc588023f0b84acc08f52fa46b64c8021499fbaf6518b"
+      },
+      {
+        "sourceId": "user-1",
+        "sourceType": "CURRENT_USER_INPUT",
+        "speaker": "USER",
+        "occurredAt": "2026-09-09T00:00:02Z",
+        "sequence": 2,
+        "text": "전에 먹었던 디저트 기억나?",
+        "contentSha256": "ac64f8b055fa9fb5653fd4c6c6c7368bb3be26b93d3ced50108284a130aa2ab5"
+      },
+      {
+        "sourceId": "output-1",
+        "sourceType": "COMMITTED_OUTPUT",
+        "speaker": "CHARACTER",
+        "occurredAt": "2026-09-09T00:00:03Z",
+        "sequence": 3,
+        "text": "응, 그때 나는 땅콩 케이크를 먹었지.",
+        "contentSha256": "d7fe432ff5d32d9d6b5649968899a0e9cad9eb3185b5ff15240adb5bd4e22402",
+        "commitStatus": "COMMITTED"
+      }
+    ],
+    "currentUserInputSourceId": "user-1",
+    "committedOutputSourceId": "output-1",
+    "responseContextSourceRefs": [
+      "fact-source-1",
+      "context-1",
+      "user-1"
+    ],
+    "protectedFacts": [
+      {
+        "factId": "fact-1",
+        "subjectRef": "character:seoyun",
+        "predicate": "allergy",
+        "value": "peanut",
+        "validFrom": "2026-09-09T00:00:00Z",
+        "validUntil": null,
+        "correctionAuthority": "PRODUCT_CANON",
+        "evidenceSourceRefs": ["fact-source-1"]
+      }
+    ],
+    "openWorldDetails": [
+      {
+        "detailId": "detail-1",
+        "subjectRef": "character:seoyun",
+        "description": "차의 종류는 정본에 고정되지 않았다.",
+        "status": "UNSPECIFIED",
+        "evidenceSourceRefs": ["context-1"]
+      }
+    ],
+    "corrections": [
+      {
+        "correctionId": "correction-1",
+        "targetRefs": ["detail-1"],
+        "authority": "USER_SELF_REPORT",
+        "occurredAt": "2026-09-09T00:00:02Z",
+        "text": "사용자는 디저트의 종류를 확정하지 않았다.",
+        "evidenceSourceRefs": ["user-1"]
+      }
+    ],
+    "contextCoverage": {
+      "lineage": "synthetic-transcript-v1",
+      "startTime": "2026-09-09T00:00:00Z",
+      "endTime": "2026-09-09T00:00:03Z",
+      "asOfTime": "2026-09-09T00:00:03Z",
+      "completeness": "PARTIAL",
+      "omittedRanges": [
+        {
+          "startTime": "2026-09-08T00:00:00Z",
+          "endTime": "2026-09-08T23:59:59Z",
+          "reason": "fixture intentionally excludes prior day"
+        }
+      ]
+    },
+    "generationContext": {
+      "status": "UNKNOWN",
+      "receiptSourceRef": null,
+      "promptHash": null,
+      "modelRef": null
+    }
+  }
+}

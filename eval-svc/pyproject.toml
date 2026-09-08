@@ -33,7 +33,7 @@ include-package-data = true
 where = ["src"]
 
 [tool.setuptools.package-data]
-relationship_quest_eval = ["resources/evaluators/*.json"]
+relationship_quest_eval = ["resources/evaluators/*.json", "resources/evaluation/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
