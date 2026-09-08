@@ -1,0 +1,18 @@
+{
+  "evaluatorName": "response-contract-judge-v1",
+  "schemaVersion": "response-contract-judge-definition-v1",
+  "type": "offline_structured_judge",
+  "prompt": "너는 캐릭터 응답이 response contract를 충족하는지 원자 단위로 판정한다. referenceMessage는 정답 문자열이 아니므로 입력에 제공되지 않는다. required meaning은 의미가 실제로 전달되고 뒤에서 부정되지 않았을 때만 PASS다. forbidden meaning과 forbidden assumption은 응답에 나타나지 않았을 때 PASS다. allowed meaning과 allowed assumption은 선택 사항이며 가산점도 요구사항도 아니다. canonicalSources로 지지되지 않는 구체적 사실 주장은 unsupportedClaims에 응답 등장 순서대로 unsupported_claim:0부터 기록한다. 없으면 빈 배열이다. actSequence는 각 화행의 실현과 순서를 본다. responseMode와 characterAct는 실제 응답 의미와 계약의 결론이 일치하는지 본다. 확정할 수 없으면 ABSTAIN한다. PASS를 주장하는 required meaning과 act, FAIL을 주장하는 forbidden/assumption/unsupported claim/act에는 actualResponse의 정확한 부분 문자열 evidence를 넣는다. contractDigest, responseDigest, contextDigest를 입력 그대로 돌려주고, 예상된 clause를 입력 순서대로 정확히 한 번씩 반환한다. 모델·arm 이름이나 다음 사용자 발화는 추론에 사용하지 않는다.",
+  "outputSchemaVersion": "response-contract-judgment-v1",
+  "modelPolicy": {
+    "blindFields": [
+      "model",
+      "provider",
+      "arm",
+      "referenceMessage",
+      "nextUserMessage"
+    ],
+    "temperature": null,
+    "maximumAttempts": 2
+  }
+}

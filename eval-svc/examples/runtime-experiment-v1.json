@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "rqc-runtime-experiment-v1",
+  "experimentId": "published-chapter-smoke-2026-09-08",
+  "datasetId": "operator-reviewed-published-smoke",
+  "datasetVersion": "v1",
+  "generateOpening": false,
+  "cases": [
+    {
+      "caseId": "first-meeting-short",
+      "characterUid": "481c1c0e-d1c8-46c1-bd9c-823660c1e39a",
+      "chapterUid": "4a0d2292-c644-42ad-852f-97a892854fdd",
+      "meetingContext": "ARRANGED_INTRODUCTION",
+      "userDisplayName": "테스트 사용자",
+      "userMessages": [
+        "안녕, 만나서 반가워.",
+        "오늘은 어떤 하루였어?"
+      ]
+    }
+  ]
+}

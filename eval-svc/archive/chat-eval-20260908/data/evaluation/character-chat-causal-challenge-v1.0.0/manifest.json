@@ -1,0 +1,88 @@
+{
+  "datasetId": "character-chat-causal-challenge",
+  "version": "1.0.0",
+  "status": "DRAFT_EVALUATION_CANDIDATE",
+  "scenarioSchemaVersion": "causal-challenge-scenario-v1",
+  "suiteKind": "CAUSAL_CHALLENGE",
+  "scenarioFiles": [
+    "ch1_ch2.scenarios.jsonl",
+    "ch3_cross.scenarios.jsonl"
+  ],
+  "contextSources": [
+    {
+      "chapterId": "FIRST_MEETING_CAFE",
+      "datasetDirectory": "core-split-chapter-golden-v5.6.0",
+      "manifestHash": "12cae2cf7a0d8342a935052bb84bd231f36678c155bf026e093744093b2b364b"
+    },
+    {
+      "chapterId": "FIRST_DATE_MUSICAL",
+      "datasetDirectory": "core-first-date-golden-v0.5.0",
+      "manifestHash": "abb7f024a0757779a1af2d12d76a2d2a04d1a730eaa63df89d40cbbbf251fa9b"
+    },
+    {
+      "chapterId": "SOME_DATE_YAJANG",
+      "datasetDirectory": "core-some-date-golden-v0.5.0",
+      "manifestHash": "37e8452a26a860fce62190a48c891066d6ec3fe866403aa6fbf90ee6c9d9dbe1"
+    }
+  ],
+  "assetSources": [
+    {
+      "assetType": "CHAPTER_ASSETS",
+      "revision": "first-date-musical-context-v1",
+      "digest": "a707fa1f1663f36d3b1fa3e324ef68d104e559ef76b9d7639ab7bba3b0a2252b"
+    },
+    {
+      "assetType": "CHAPTER_ASSETS",
+      "revision": "first-meeting-cafe-context-v2",
+      "digest": "aabb667462a3cc1fa0f7ae9ca1d0ffee4a3003fc01376c0fe63a95cb486e5c08"
+    },
+    {
+      "assetType": "CHAPTER_ASSETS",
+      "revision": "some-date-yajang-context-v1",
+      "digest": "96ff4ef59db9ebab37c2464d465f96efba06af88dcd12600526e0d78b007ef3a"
+    },
+    {
+      "assetType": "PERSONA",
+      "revision": "han-seoyun-musical-r5",
+      "digest": "09c6a3dcadb7d333efa89fed63298788c52c32ed259259eb2a29d203eaf4e386"
+    },
+    {
+      "assetType": "PERSONA",
+      "revision": "wang-dagyeong-r1",
+      "digest": "3c5f43cc3d2833d6889afd8c6c7146e833b82b61d2782a691e913e2f2afd186a"
+    },
+    {
+      "assetType": "RELATIONSHIP_PROFILE",
+      "revision": "han-seoyun-first-date-r1",
+      "digest": "8a71d292067d50c8555d42d0e90dac7790a71bfa12d1f3584c9a4f2eb52a6687"
+    },
+    {
+      "assetType": "RELATIONSHIP_PROFILE",
+      "revision": "han-seoyun-first-meeting-r1",
+      "digest": "74a5923922f872893b380507a7d0d37c00341a9c47de6b4ab6c8e30ed13eeb52"
+    },
+    {
+      "assetType": "RELATIONSHIP_PROFILE",
+      "revision": "han-seoyun-some-date-r1",
+      "digest": "a812893e76dfb3d399d95032c0331b2b3f3993aa6bb7b20557b9600726cf4f04"
+    },
+    {
+      "assetType": "RELATIONSHIP_PROFILE",
+      "revision": "wang-dagyeong-first-meeting-cafe-r1",
+      "digest": "05fc96a73640ee9e70ab5afd5fbb14fca507bea7cf11907e2623d366b0ef427e"
+    }
+  ],
+  "contextFixtureFile": "context_fixtures.json",
+  "referenceAssessmentFile": "reference_assessments.jsonl",
+  "relationshipRuleSetVersion": "core-relationship-rules-v1",
+  "assessorVocabulary": "v2",
+  "requiredRepetitions": [
+    1,
+    2,
+    3
+  ],
+  "expectedFamilyCount": 10,
+  "expectedScenarioCount": 30,
+  "variantsPerFamily": 3,
+  "createdAt": "2026-08-12"
+}

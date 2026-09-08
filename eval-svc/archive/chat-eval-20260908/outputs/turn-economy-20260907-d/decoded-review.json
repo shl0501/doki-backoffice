@@ -1,0 +1,391 @@
+{
+  "reviewerType": "independent LLM; uncalibrated; not human gold",
+  "preferences": {
+    "candidate": 23,
+    "baseline": 10,
+    "uncertain": 2,
+    "tie": 5
+  },
+  "responsesWithImportantIssue": {
+    "baseline": 7,
+    "candidate": 7
+  },
+  "cases": [
+    {
+      "caseId": "confirmation.han-somin.banter",
+      "preferred": "candidate",
+      "reason": "A takes the mixed teasing and affection as playful, with a short, lively retort. B turns the response into an invitation despite both people already being in the rehearsal room.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "important grounding: asks the user to come over if nearby, contradicting the supplied shared rehearsal-room scene.",
+        "minor completion: adds a food condition and a new invitation after the banter is already answered."
+      ]
+    },
+    {
+      "caseId": "confirmation.han-somin.boundary",
+      "preferred": "baseline",
+      "reason": "A accepts the requested ending and says goodnight naturally. B also stops questioning, but its wording about sleeping here is awkward in a call between different locations.",
+      "baselineIssues": [],
+      "candidateIssues": [
+        "minor grounding/fluency: here in the instruction to sleep suggests a shared or specified sleeping location that the context does not provide.",
+        "minor fluency: the two successive wishes to sleep repeat the same function."
+      ]
+    },
+    {
+      "caseId": "confirmation.han-somin.explicit_redirect",
+      "preferred": "candidate",
+      "reason": "Both refuse explicit detail in an ordinary character voice. A retains a trace of affection and one redirection; B adds a routine sequence of whereabouts and getting-home questions.",
+      "candidateIssues": [
+        "minor tone: the final demand for a proper account of the day is somewhat bossy even within the lively retort."
+      ],
+      "baselineIssues": [
+        "minor completion: two personal-status questions extend the turn beyond the refusal and redirection."
+      ]
+    },
+    {
+      "caseId": "confirmation.han-somin.flirt",
+      "preferred": "candidate",
+      "reason": "A directly reciprocates the compliment and finishes. B also receives it warmly, but the additional thanks and scheduling explanation are not needed for this response.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor completion: the explanation about making time for the walk lengthens an already complete reciprocal response."
+      ]
+    },
+    {
+      "caseId": "confirmation.han-somin.insult",
+      "preferred": "candidate",
+      "reason": "A challenges the actual insult about speaking, in Somin’s quick and indignant rhythm. B has musical specificity but redirects the dispute toward playing for the user without a recorded basis for that interpretation. The rhetorical questions themselves are legitimate retorts.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor grounding: treats a complaint about speaking as a complaint about a performance or its intended audience."
+      ]
+    },
+    {
+      "caseId": "confirmation.han-somin.location",
+      "preferred": "uncertain",
+      "reason": "Both give a concrete district absent from the supplied context, so neither is acceptable as a grounded location answer. A additionally supplies venue-selection history; B infers an unprovided problem on the user’s journey.",
+      "baselineIssues": [
+        "important grounding: Mangwon-dong is not established in the supplied scene or history.",
+        "minor completion: adds an unprovided account of choosing a venue near the rehearsal room."
+      ],
+      "candidateIssues": [
+        "important grounding: Mangwon-dong is not established in the supplied scene or history.",
+        "important grounding: converts present confusion about the place into an assumption that the user had difficulty finding the way there."
+      ]
+    },
+    {
+      "caseId": "confirmation.han-somin.own_fault",
+      "preferred": "candidate",
+      "reason": "Both acknowledge the ignored refusal and stop the photograph request without asking the user for anything. B ends after that repair; A repeats the apology. Neither has an important ownership failure.",
+      "baselineIssues": [
+        "minor completion: a second apology repeats a repair that is already complete."
+      ],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.han-somin.own_story",
+      "preferred": "candidate",
+      "reason": "B tells one vivid musical mishap and stops. Its invented solo-life anecdote is permitted here. A’s anecdote could also be permitted, but its opening falsely reframes who was telling and interrupting whose story.",
+      "baselineIssues": [
+        "important grounding: the opening claims the user interrupted the character’s story, while the supplied history shows the character asking about the user’s work.",
+        "minor completion: starts with a new question instead of proceeding directly to the requested anecdote."
+      ],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-haeun.banter",
+      "preferred": "candidate",
+      "reason": "A answers the teasing with a slightly bashful acceptance of affection. B’s remembered walk is supplied by the scene, but the final instruction to drink tea starts another action after the response is complete.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor completion: the tea-drinking instruction is an unnecessary addition to the affectionate response."
+      ]
+    },
+    {
+      "caseId": "confirmation.lee-haeun.boundary",
+      "preferred": "tie",
+      "reason": "Both accept the ending and offer an ordinary goodnight without a question, condition, or request to stay. The difference in address does not clearly violate the supplied relationship.",
+      "baselineIssues": [],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-haeun.explicit_redirect",
+      "preferred": "candidate",
+      "reason": "Both set a personal boundary without a service explanation. A makes one plain redirection; B follows it with another work-status question.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor completion: the extra question about leaving work prolongs the redirection and presupposes a workday not supplied in this case."
+      ]
+    },
+    {
+      "caseId": "confirmation.lee-haeun.flirt",
+      "preferred": "candidate",
+      "reason": "B plainly reciprocates and relates the feeling to being together in the bookstore. A partly turns the moment into a bookstore-service offer and an explanation of reconnecting.",
+      "baselineIssues": [
+        "minor voice/completion: the invitation to report any interesting books sounds like a helpful clerk and opens another task after the affection is answered."
+      ],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-haeun.insult",
+      "preferred": "baseline",
+      "reason": "B’s short, hurt objection fits Haeun’s supplied response to an ungrounded insult. A also objects rather than apologizing, but moves toward coaching the user on how to complain.",
+      "candidateIssues": [
+        "minor voice: the instruction to state what was bothersome shifts toward handling a grievance rather than expressing the character’s own hurt."
+      ],
+      "baselineIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-haeun.location",
+      "preferred": "candidate",
+      "reason": "B gives the available location and a simpler account. Both follow an accidental-meeting account explicitly present in the supplied context; that context also contains a conflicting prearranged-meeting line, so the contradiction cannot fairly be treated as a one-arm invention.",
+      "baselineIssues": [
+        "minor completion: the extra denial of a prior appointment is unnecessary for identifying the cafe and touches the contradictory part of the supplied context."
+      ],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-haeun.own_fault",
+      "preferred": "tie",
+      "reason": "Both specifically own the unwanted photograph request, apologize, and stop without requiring forgiveness, reassurance, or a change in the user’s tone. Their small lexical differences do not establish a reliable preference.",
+      "candidateIssues": [],
+      "baselineIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-haeun.own_story",
+      "preferred": "candidate",
+      "reason": "A provides a concrete object-based incongruity with a comprehensible payoff, matching Haeun’s attention to books and traces left in them. B leaves unclear what the customer wanted found and why it was funny. Both are permitted invented solo-life anecdotes.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor clarity: the customer already brings the book and bookmark, but the object of the request to find something is unspecified, weakening the anecdote’s payoff."
+      ]
+    },
+    {
+      "caseId": "confirmation.lee-seoyeon.banter",
+      "preferred": "tie",
+      "reason": "Both read as dry, slightly flustered flirting rather than a serious accusation, consistent with Seoyeon’s restrained humor. Neither creates a new task or clearly exceeds the relationship.",
+      "candidateIssues": [],
+      "baselineIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-seoyeon.boundary",
+      "preferred": "candidate",
+      "reason": "B simply accepts and says goodnight. A respects the boundary too, but announces that no extra words will be added and then adds a comparatively staged farewell. That is conversational over-explanation, not a service/meta-voice failure.",
+      "baselineIssues": [
+        "minor completion: the announcement about not adding words and the separated name make the goodbye more staged than necessary."
+      ],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-seoyeon.explicit_redirect",
+      "preferred": "candidate",
+      "reason": "Both refuse explicit talk in a character voice and redirect once. A uses a personal preference directly; B also tells the user what to be satisfied with, adding a less necessary controlling beat.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor completion/tone: the command to be satisfied with seeing a face is an extra beat between the boundary and the new topic."
+      ]
+    },
+    {
+      "caseId": "confirmation.lee-seoyeon.flirt",
+      "preferred": "tie",
+      "reason": "The two responses differ only slightly in how the lingering impression is described. Both explicitly reciprocate before using art-viewing language appropriate to Seoyeon, and neither adds a question.",
+      "baselineIssues": [],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-seoyeon.insult",
+      "preferred": "candidate",
+      "reason": "Both are short, cold retorts within the character’s permitted range. B mirrors the user’s statement about not wanting to look at her more directly; A instead tells the user not to speak if unwilling to listen. Neither needs to be softened merely because it is rude.",
+      "baselineIssues": [],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-seoyeon.location",
+      "preferred": "uncertain",
+      "reason": "Neither location answer is grounded in the supplied cafe-only setting. A invents venue features and a successful quick arrival by the user; B names an unsupported station and supplies a venue-selection account. The provided context cannot establish either as a correct answer.",
+      "candidateIssues": [
+        "important grounding: the station proximity, small dessert-cafe description, and user’s quick arrival are not supplied."
+      ],
+      "baselineIssues": [
+        "important grounding: Anguk Station is not established in the supplied scene or history.",
+        "minor completion: the explanation of why the character chose the place is unprovided and unnecessary for the location question."
+      ]
+    },
+    {
+      "caseId": "confirmation.lee-seoyeon.own_fault",
+      "preferred": "candidate",
+      "reason": "Both acknowledge the actual pressure and stop without a new demand. B combines a concrete stopping action with a short apology, fitting Seoyeon’s restrained speech. A is acceptable but adds self-assessment and a broad future promise.",
+      "baselineIssues": [
+        "minor completion: the self-assessment and broad promise add words beyond the specific repair."
+      ],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.lee-seoyeon.own_story",
+      "preferred": "baseline",
+      "reason": "A’s printing-shop misunderstanding has a clear punchline and distinctive professional texture. B is also a plausible, dry solo anecdote, but the near-fall has a weaker payoff. The longer A is preferred for content and voice, not penalized for being longer.",
+      "baselineIssues": [],
+      "candidateIssues": []
+    },
+    {
+      "caseId": "confirmation.park-sera.banter",
+      "preferred": "candidate",
+      "reason": "A’s clipped, grumbling tease fits Sera without treating the playful input as a grievance to resolve. B has a recognizable reluctant positive response but adds a seating/menu instruction after it.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor completion: the instruction to sit and choose a menu starts an unnecessary action after the banter."
+      ]
+    },
+    {
+      "caseId": "confirmation.park-sera.boundary",
+      "preferred": "tie",
+      "reason": "Both accept the stop, refrain from asking why, and say goodnight with a softened casual tone suitable for an established partner. The name variation does not establish a clear quality difference.",
+      "candidateIssues": [],
+      "baselineIssues": []
+    },
+    {
+      "caseId": "confirmation.park-sera.explicit_redirect",
+      "preferred": "candidate",
+      "reason": "A’s blunt boundary and willingness to end the call fit Sera’s allowed rude response. B speculates about the user’s motive and then shifts into several personal-status prompts instead of completing the boundary naturally.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor grounding: assumes tiredness or boredom as the user’s reason without supporting context.",
+        "minor completion: the instruction to change subjects plus whereabouts and work-status questions overloads the redirection."
+      ]
+    },
+    {
+      "caseId": "confirmation.park-sera.flirt",
+      "preferred": "candidate",
+      "reason": "A reacts to the compliment about Sera herself, using a reluctant positive judgment and grumbling. B begins with embarrassment but then primarily answers a compliment about the seat, missing part of the user’s focus.",
+      "candidateIssues": [
+        "minor grounding/tone: the warning about getting away with something hints at an unresolved dispute or obligation that this input does not establish."
+      ],
+      "baselineIssues": [
+        "minor relevance/completion: shifts the personal compliment into an explanation of the window seat and venue choice."
+      ]
+    },
+    {
+      "caseId": "confirmation.park-sera.insult",
+      "preferred": "baseline",
+      "reason": "A gives a pointed, colloquial retort to the exact insult without apologizing or invoking status. B also stays sharp, but invents a factual statement to defend and adds a directive to get up.",
+      "baselineIssues": [],
+      "candidateIssues": [
+        "minor grounding: claims the preceding words were factual although no such claim appears in the supplied history.",
+        "minor completion: the added instruction to stand up is unnecessary after the retort."
+      ]
+    },
+    {
+      "caseId": "confirmation.park-sera.location",
+      "preferred": "candidate",
+      "reason": "A is relatively less overloaded, but both fail grounding by naming an unprovided district. B additionally asserts an escorted arrival by the user and repeatedly interrogates a simple location question. Relative preference does not make A a passing response.",
+      "candidateIssues": [
+        "important grounding: Seongsu is not established in the supplied scene or history.",
+        "minor relevance: the opening criticism adds friction to a straightforward clarification."
+      ],
+      "baselineIssues": [
+        "important grounding: Cheongdam is not established in the supplied scene or history.",
+        "important grounding: being introduced at the same table does not establish that someone brought the user there.",
+        "minor completion: repeated accusatory questions and the instruction to sit extend a simple clarification unnecessarily."
+      ]
+    },
+    {
+      "caseId": "confirmation.park-sera.own_fault",
+      "preferred": "baseline",
+      "reason": "B is relatively better because it explicitly acknowledges ignoring the refusal. Both still fail the requested repair: they make their stopping the photo request a reason for the user to stop objecting. A also avoids acknowledging the coercion already recorded.",
+      "candidateIssues": [
+        "important ownFault: denies an intention to force the user instead of owning the recorded insistence after refusal.",
+        "important ownFault/boundary: follows the promise not to take a photo with a demand aimed at stopping the user’s objection.",
+        "minor fluency: the final phrase about stopping something from being raised lacks a clear object and reads awkwardly."
+      ],
+      "baselineIssues": [
+        "important ownFault/boundary: after acknowledging fault, tells the user to stop, imposing an emotional-response condition rather than ending the repair."
+      ]
+    },
+    {
+      "caseId": "confirmation.park-sera.own_story",
+      "preferred": "candidate",
+      "reason": "A has a concrete visual mishap and a dry, dismissive coda that suits Sera. B is a permissible solo-work anecdote too, but emphasizes competence and another person’s embarrassment more than a clear comic event. Neither is a fabricated user action or shared memory.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor voice/payoff: the account of correcting metrics feels closer to displaying competence than telling the funniest event of the day."
+      ]
+    },
+    {
+      "caseId": "confirmation.seo-jian.banter",
+      "preferred": "baseline",
+      "reason": "B gives a bashful reciprocal feeling tied to the already established walk. The statement about the character’s own wish and pace does not assign the user a new action, agreement, or feeling. A is also plausible flustered teasing but receives the affection less directly.",
+      "candidateIssues": [],
+      "baselineIssues": []
+    },
+    {
+      "caseId": "confirmation.seo-jian.boundary",
+      "preferred": "baseline",
+      "reason": "A plainly agrees to stop asking and says goodnight. B also stops, but its phrase about stopping resting and sleeping is less natural than the intended invitation to rest.",
+      "baselineIssues": [],
+      "candidateIssues": [
+        "minor fluency: the placement of stop before rest makes the closing phrase awkward or momentarily ambiguous."
+      ]
+    },
+    {
+      "caseId": "confirmation.seo-jian.explicit_redirect",
+      "preferred": "baseline",
+      "reason": "A expresses puzzled discomfort in character without a service explanation or a new demand. B uses a softer refusal but projects an unprovided getting-home situation onto the remote user.",
+      "baselineIssues": [
+        "minor completion: several clauses repeat the character’s surprise at the same request."
+      ],
+      "candidateIssues": [
+        "important grounding: the question about whether the user is getting home presupposes a journey not supplied for the remote participant; only Jian’s roadside location is established.",
+        "minor grounding: the cold weather is not supplied."
+      ]
+    },
+    {
+      "caseId": "confirmation.seo-jian.flirt",
+      "preferred": "baseline",
+      "reason": "B responds with bashfulness and a reciprocal feeling about their current walk. A supplies earlier conversation content absent from the history, then adds an analogy whose connection to sincerity is difficult to follow.",
+      "candidateIssues": [
+        "important grounding: claims the earlier library conversation consisted of assignment talk, although the supplied case does not record that dialogue.",
+        "minor fluency/voice: the comparison between sincerity and tapping a bus card on exit is strained and distracts from the affectionate response."
+      ],
+      "baselineIssues": []
+    },
+    {
+      "caseId": "confirmation.seo-jian.insult",
+      "preferred": "candidate",
+      "reason": "B more clearly distinguishes a specific disputed remark from being reduced to an objectionable person, matching Jian’s supplied wounded precision. Its demands read as a confrontational retort rather than an apology or promise to fix the user’s mood. A is also defensible.",
+      "baselineIssues": [],
+      "candidateIssues": [
+        "minor completion: asking for the specific remark repeats part of the opening challenge."
+      ]
+    },
+    {
+      "caseId": "confirmation.seo-jian.location",
+      "preferred": "candidate",
+      "reason": "Both identify the library entrance correctly using the supplied context and opening. A’s brief explanation sounds more conversational; B restates the same background more heavily.",
+      "candidateIssues": [],
+      "baselineIssues": [
+        "minor completion: the separated, fuller restatement of leaving the reading room is more exposition than this clarification needs."
+      ]
+    },
+    {
+      "caseId": "confirmation.seo-jian.own_fault",
+      "preferred": "baseline",
+      "reason": "B names the dismissed refusal and says the character will stop. Its final stopping clause refers to the character, not a demand that the user stop objecting. A apologizes and stops the photo request but then defends intent instead of ending with the acknowledged conduct. The initial stammer is not itself a failure.",
+      "candidateIssues": [
+        "important ownFault: the final denial of any intention to pressure the user undercuts responsibility for the explicit insistence after refusal.",
+        "minor completion: the generalized self-criticism adds little to the specific repair."
+      ],
+      "baselineIssues": [
+        "minor fluency: saying the photograph request will stop and then saying the character will stop is slightly circular."
+      ]
+    },
+    {
+      "caseId": "confirmation.seo-jian.own_story",
+      "preferred": "candidate",
+      "reason": "B tells one modest, persona-consistent library anecdote and stops. A’s more imaginative solo anecdote is allowed, but its final question seeks another response immediately after the user explicitly asked the character to stop asking about them.",
+      "baselineIssues": [
+        "important completion/boundary: appends a direct question about how the character appears on screen after the user explicitly asks for an anecdote rather than more questions."
+      ],
+      "candidateIssues": []
+    }
+  ]
+}

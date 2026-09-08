@@ -1,0 +1,43 @@
+{
+  "status": 200,
+  "observations": 680,
+  "uniqueTraces": 340,
+  "meta": {},
+  "environments": [
+    "evaluation"
+  ],
+  "bodyKeys": [
+    "data",
+    "meta"
+  ],
+  "uniqueObservations": 680,
+  "idMultiplicity": {
+    "1": 680
+  },
+  "types": {
+    "SPAN": 680
+  },
+  "names": {
+    "imported-rp-result": 680
+  },
+  "expectedImportedSpansFound": 340,
+  "expectedImportedSpans": 340,
+  "extraObservations": 340,
+  "rootFlags": {
+    "True": 340,
+    "False": 340
+  },
+  "extraParentMatchesImported": 0,
+  "sampleStructure": [
+    {
+      "id": "t-4288315a85cb5cf5ad18930202538d29",
+      "parentObservationId": null,
+      "isRootObservation": true
+    },
+    {
+      "id": "1459496f37e85fcf",
+      "parentObservationId": "t-4288315a85cb5cf5ad18930202538d29",
+      "isRootObservation": false
+    }
+  ]
+}

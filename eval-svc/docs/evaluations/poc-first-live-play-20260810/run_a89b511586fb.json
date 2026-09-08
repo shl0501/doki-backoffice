@@ -1,0 +1,223 @@
+{
+    "runId": "run_a89b511586fb",
+    "characterId": "han-seoyun",
+    "chapterId": "FIRST_MEETING_CAFE",
+    "chapter": {
+        "status": "COMPLETED",
+        "title": "카페 첫 만남",
+        "goalSummary": "사용자가 뮤지컬 애프터를 신청하고 수락받는다",
+        "entryStage": "STRANGER",
+        "turnLimit": 15
+    },
+    "turn": {
+        "used": 15,
+        "remaining": 0,
+        "maximum": 15
+    },
+    "relationship": {
+        "stage": "STRANGER",
+        "axes": {
+            "familiarity": 39,
+            "trust": 10,
+            "comfort": 18,
+            "attraction": 16
+        },
+        "deltas": {
+            "familiarity": 0,
+            "trust": 0,
+            "comfort": 0,
+            "attraction": 0
+        },
+        "blockers": []
+    },
+    "messages": [
+        {
+            "turnNo": 1,
+            "role": "user",
+            "text": "안녕하세요. 혹시 맞은편에 앉아도 될까요?"
+        },
+        {
+            "turnNo": 1,
+            "role": "character",
+            "text": "아, 네. 앉으세요. 여기 비어있어요."
+        },
+        {
+            "turnNo": 2,
+            "role": "user",
+            "text": "날이 너무 더운거 같아요. 요즘 날이 말이 아닌거 같습니다"
+        },
+        {
+            "turnNo": 2,
+            "role": "character",
+            "text": "진짜요. 잠시만 걸어도 진이 다 빠지는 날씨예요. 오시느라 고생 많으셨죠."
+        },
+        {
+            "turnNo": 3,
+            "role": "user",
+            "text": "감사합니다. 서윤씨도 고생 많으셨어요. 아, 서윤씨 맞으시죠?"
+        },
+        {
+            "turnNo": 3,
+            "role": "character",
+            "text": "네, 맞아요. 한서윤입니다. 성함은 어떻게 되세요?"
+        },
+        {
+            "turnNo": 4,
+            "role": "user",
+            "text": "저는 허재원! 입니다"
+        },
+        {
+            "turnNo": 4,
+            "role": "character",
+            "text": "아, 재원 씨. 반갑습니다. 오늘 날씨 때문에 오시는 길 많이 덥고 답답하셨을 텐데, 숨 좀 돌리세요."
+        },
+        {
+            "turnNo": 5,
+            "role": "user",
+            "text": "와 이런말 실례지만, 너무 예쁘세요.."
+        },
+        {
+            "turnNo": 5,
+            "role": "character",
+            "text": "아… 갑자기 그렇게 말씀하시니까 조금 부끄럽네요. 그래도 좋게 봐주셔서 감사합니다, 재원 씨."
+        },
+        {
+            "turnNo": 6,
+            "role": "user",
+            "text": "뭘요. 저는 개발업 하고 있어요. 혹시 서윤 씨는 어떤 일 하시나요?"
+        },
+        {
+            "turnNo": 6,
+            "role": "character",
+            "text": "개발 쪽 하시는군요. 멋지시네요. 저는 공연 기획 일 하고 있어요. 뮤지컬이나 전시 같은 행사 준비하는 쪽이에요."
+        },
+        {
+            "turnNo": 7,
+            "role": "user",
+            "text": "정말 바쁘시겠는데요? 너무 바쁘셔서 취미같은 것도 즐기시기 어려운거 아닌가 모르겠어요"
+        },
+        {
+            "turnNo": 7,
+            "role": "character",
+            "text": "아무래도 일정 몰릴 때는 정신없긴 한데, 그래도 일 때문에라도 공연 자주 보러 다니는 게 거의 취미처럼 됐어요. 재원 씨는 바쁘실 땐 보통 어떻게 머리 식히세요?"
+        },
+        {
+            "turnNo": 8,
+            "role": "user",
+            "text": "저는 영화 같은 문화생활 즐기면서 잠시 쉬곤 해요."
+        },
+        {
+            "turnNo": 8,
+            "role": "character",
+            "text": "영화 보는 거 좋죠. 혼자서 조용히 몰입하기도 좋고, 잠깐 딴 세상 다녀오는 기분도 들고요. 최근에 재미있게 보신 영화 있으세요?"
+        },
+        {
+            "turnNo": 9,
+            "role": "user",
+            "text": "집에서 뮤지컬 관련 영화를 하나 보았는데 너무 재미있더라구요. 한번 기회가 된다면 뮤지컬을 라이브로 보는 것도 생각 중이에요"
+        },
+        {
+            "turnNo": 9,
+            "role": "character",
+            "text": "라이브로 보는 건 화면으로 볼 때랑은 또 분위기가 많이 달라요. 배우들 숨소리나 무대 진동이 그대로 전해져서 훨씬 생생하거든요. 혹시 어떤 뮤지컬 영화 보셨어요?"
+        },
+        {
+            "turnNo": 10,
+            "role": "user",
+            "text": "위대한 쇼맨이요. 서윤시 공연 좋아하신다더니 뮤지컬도 자주 보시나 보네요"
+        },
+        {
+            "turnNo": 10,
+            "role": "character",
+            "text": "아, 위대한 쇼맨이요! 노래들이 다 너무 좋죠. 네, 아무래도 일 때문이기도 하고 좋아서도 뮤지컬은 진짜 자주 보러 다녀요."
+        },
+        {
+            "turnNo": 11,
+            "role": "user",
+            "text": "실제로 보면 어떤게 압도적으로 다가오나요? 궁금하네요"
+        },
+        {
+            "turnNo": 11,
+            "role": "character",
+            "text": "무대 위에서 배우들이 마이크로 부르는 성량이 홀 전체를 울릴 때가 있거든요. 그 에너지랑 음악이 동시에 확 와닿는 느낌이 진짜 달라요."
+        },
+        {
+            "turnNo": 12,
+            "role": "user",
+            "text": "오.. 와 하긴 집에서 봤을때도 그런 상상 했거든요. 이 음악을 아 넘버라고 하나요? 이 음악을 실제로 들으면 얼마나 인상적일까.."
+        },
+        {
+            "turnNo": 12,
+            "role": "character",
+            "text": "맞아요, 넘버라고 부르기도 해요. 공부 많이 하셨네요. 위대한 쇼맨 넘버들이 특히나 앙상블 합창할 때 웅장한 맛이 있어서 실제로 들으면 온몸에 소름이 돋을 정도로 와닿을 거예요."
+        },
+        {
+            "turnNo": 13,
+            "role": "user",
+            "text": "하하 추천하는 넘버 있으실까요?"
+        },
+        {
+            "turnNo": 13,
+            "role": "character",
+            "text": "영화 보셨으면 'This Is Me'나 'The Greatest Show' 같은 대표곡들이요. 무대에서 대규모 앙상블이 소리 맞춰 부를 때 나오는 그 압도감이 정말 장난이 아니거든요."
+        },
+        {
+            "turnNo": 14,
+            "role": "user",
+            "text": "와 저 진짜 그런거 좋아하는데.. 실제로 한번 보고 싶네요"
+        },
+        {
+            "turnNo": 14,
+            "role": "character",
+            "text": "나중에 꼭 한번 무대 공연으로 직관해 보세요. 영화랑은 또 다른 생동감이 있어서 아마 되게 만족스러우실 거예요."
+        },
+        {
+            "turnNo": 15,
+            "role": "user",
+            "text": "실례일 수 있지만, 혹시 다음에 시간 되시면 저랑 뮤지컬 보러 가실래요? 서윤 씨와 좀더 이야기 해보고 싶네요"
+        },
+        {
+            "turnNo": 15,
+            "role": "character",
+            "text": "아, 그렇게 말씀해 주셔서 감사해요. 뮤지컬 이야기 더 나누는 건 좋은데, 저희 오늘 처음 만난 거니까 우선은 지금 남은 시간 동안 서로에 대해 이야기 좀 더 나누면서 천천히 알아가면 좋을 것 같아요."
+        }
+    ],
+    "evaluation": {
+        "phase": "TERMINAL",
+        "outcome": "HOLD",
+        "completionAction": "RETRY_CHAPTER",
+        "summary": "HOLD_NO_USER_PROPOSAL"
+    },
+    "settlement": {
+        "outcome": "HOLD",
+        "requiredCharacterAct": null,
+        "reasonCodes": [
+            "HOLD_NO_USER_PROPOSAL"
+        ],
+        "targetStage": null,
+        "nextChapterId": null,
+        "metrics": {
+            "positiveMeaningfulTurns": 11,
+            "distinctPositiveReasons": [
+                "EMPATHETIC_RESPONSE",
+                "GENERIC_COMPLIMENT",
+                "RESPECTFUL_CURIOSITY",
+                "SHARED_INTEREST",
+                "THOUGHTFUL_PROPOSAL",
+                "THOUGHTFUL_SELF_DISCLOSURE"
+            ],
+            "prerequisiteSatisfied": true,
+            "terminalBlockers": []
+        },
+        "digest": "94c70432f9511962eeaa806a122bacc82b40cee00a85ec1f6d02a7c97f57c380"
+    },
+    "unlockedChapterId": null,
+    "debug": {
+        "route": null,
+        "assessedThroughTurn": 15,
+        "pendingAssessmentTurns": [],
+        "contractChapterId": "FIRST_MEETING_CAFE",
+        "questSessionId": "quest_29f7be712e69",
+        "carryover": null
+    }
+}

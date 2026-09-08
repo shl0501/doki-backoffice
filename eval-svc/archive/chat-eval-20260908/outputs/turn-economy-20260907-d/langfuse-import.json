@@ -1,0 +1,25 @@
+{
+  "projectId": "cmsahto6g0060ad0k0et9g9ph",
+  "datasetId": "cmtqqxc31007cad0f5i66ayfa",
+  "datasetName": "rp-turn-economy-20260907",
+  "items": 80,
+  "acceptedSpans": 340,
+  "experiments": {
+    "-a-development-baseline": "14a4ecf3f4515cbcaf754526da83fea6",
+    "-a-development-candidate": "510c636e7ed95808a82f8913837e750c",
+    "-b-development-baseline": "547f44c16c3d55029aeb0fb6f6d4b1e6",
+    "-b-development-candidate": "3602df4812d85cd3ab941ca2e8ab43e7",
+    "-c-development-baseline": "6cfb1c38d91c5d58bfca0bcce8c67eec",
+    "-c-development-candidate": "fbb41c6fd5755f3ea155b4e4e750177a",
+    "-d-confirmation-candidate": "3ccb74f262a95b23abaf76ac10b094a7",
+    "-d-confirmation-baseline": "0e011bb432a55a57a7c2a3a47410066a",
+    "-d-development-candidate": "160dc83bc3735703aeb96c42c04d3b11",
+    "-d-development-baseline": "3447a976a8165a729bd26b98705b65bb",
+    "-regression-regression-baseline": "af3763f64acd5459a867fd4cd094b1b3",
+    "-regression-regression-candidate": "434ff749ffc75f5b83fba5113e1793f2"
+  },
+  "lastTraceId": "4288315a85cb5cf5ad18930202538d29",
+  "timingMeaning": "Import event time; original provider timing is item metadata",
+  "humanLabels": 0,
+  "providerCallsDuringImport": 0
+}

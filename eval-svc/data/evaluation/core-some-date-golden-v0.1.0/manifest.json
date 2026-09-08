@@ -1,0 +1,19 @@
+{
+  "datasetId": "core-some-date-split-chapter-golden",
+  "version": "0.1.0",
+  "status": "DRAFT_PRE_RUNTIME",
+  "scenarioSchemaVersion": "some-date-golden-scenario-v1",
+  "personaRevision": "han-seoyun-musical-r3",
+  "personaNote": "r3의 첫 만남 선제 제안 금지 규칙은 ch1 전용이다. runtime 구현 시 챕터별 대사 정책을 반영한 새 revision으로 교체한다.",
+  "contractSource": "docs/product/relationship-quest-character-chat-prd.md Draft v0.18 — 챕터 2·3 초기 계약",
+  "chapterId": "SOME_DATE_EVENING_WALK",
+  "sceneKey": "EVENING_WALK_SOME_DATE",
+  "expectedOutcomes": {
+    "PASS": 6,
+    "FAIL": 6
+  },
+  "scenarioFiles": [
+    "scenarios.jsonl"
+  ],
+  "createdAt": "2026-08-05"
+}

@@ -1,0 +1,26 @@
+{
+  "personaRevision": "han-seoyun-musical-r4",
+  "personaSourceDigest": "a801be4a9509e3703b578b35752f6dcaa72259b65cfd42ac8cbe5432eb86b9b5",
+  "rendererHashes": {
+    "STRANGER": "4c2541d84d2d2b4dfce88f12810283a40f2586071049de5cab392ea1de257779",
+    "ACQUAINTANCE": "6643cadcc44fbc63bb6ccbac8dc29a6531769d4f7130c3eb34d581b7a2166f9c",
+    "FLIRTING": "89532d680c2096955cdc79a73635338cde85b251552db15c8f8cb63fd142dd33"
+  },
+  "promptHashes": {
+    "FIRST_MEETING_CAFE": {
+      "dialogue": "253bded33c3319de51453a2e5a54bbc382076c342f9128746818513ec0932e32",
+      "assessment": "0dc3dc1d51407ce017e1d194c0ccbeb2cf0fb609039b28902b1ac5cdd7c73558",
+      "final": "7dcf68634e216acc31d2937e34ba63fd12187298897f32e494727af46c9e3627"
+    },
+    "FIRST_DATE_MUSICAL": {
+      "dialogue": "e49f5a2ce2f305c38e5f2da3ca63c30c9043119de34b15454f904d04fc5e0c67",
+      "assessment": "dc0986ee48944eb27985f39bce2fdcbcc6daccc47594f798c0944296da69ed90",
+      "final": "9ce656cd77d5f767d84a603cb43c3a8372f82d2c1a270745052f217ae399e6e0"
+    },
+    "SOME_DATE_YAJANG": {
+      "dialogue": "f26e684af52349c6d61a8f51c705c80faaee684d5cfc7cf96668c43409344bc1",
+      "assessment": "aba78a7ffe8bdd0b897b306e2542bfefdfd8d915439446c43b7586efa0ecd6e4",
+      "final": "524a9f70473e0de7aa39dcd02a6fe6d6d2e5a604f1bbd9d13dffe2563b4b7d90"
+    }
+  }
+}

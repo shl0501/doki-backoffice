@@ -1,0 +1,19 @@
+{
+  "datasetId": "core-some-date-split-chapter-golden",
+  "version": "0.2.0",
+  "status": "DRAFT_PRE_RUNTIME",
+  "scenarioSchemaVersion": "some-date-golden-scenario-v1",
+  "personaRevision": "han-seoyun-musical-r4",
+  "personaNote": "han-seoyun-musical-r4(ByStage 단일 스키마)는 split runtime의 유일한 현행 persona다. runtime 구현 시 챕터 3 대사 정책(야장·취기 절제)을 반영해 필요하면 새 revision으로 교체한다.",
+  "contractSource": "담당 작업자 피드백으로 확정된 현행 테마 '야장에서 술 마시며 고백하기'(2026-08-07, docs/superpowers/specs/2026-08-07-chapter-3-yajang-golden-redesign-design.md) — PRD 챕터 3 절 개정 대기. 구 테마 계약: PRD Draft v0.18 저녁 산책(v0.1.0에 보존)",
+  "chapterId": "SOME_DATE_YAJANG",
+  "sceneKey": "YAJANG_SOME_DATE",
+  "expectedOutcomes": {
+    "PASS": 6,
+    "FAIL": 6
+  },
+  "scenarioFiles": [
+    "scenarios.jsonl"
+  ],
+  "createdAt": "2026-08-07"
+}

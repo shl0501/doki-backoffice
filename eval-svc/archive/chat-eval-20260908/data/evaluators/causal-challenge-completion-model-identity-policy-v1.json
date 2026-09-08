@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "completion-model-identity-policy-v1",
+  "policyName": "causal-challenge-completion-model-identity-policy-v1",
+  "bindings": [
+    {
+      "modelConfigVersion": "dialogue-gemini-3-6-flash-minimal-v1",
+      "modelConfigDigest": "96c79303457fc86a74f67a06abfdb9f239f7404f0bbfa6c140f7a82c39766bd6",
+      "provider": "google-gemini",
+      "configuredModel": "gemini-3.6-flash",
+      "allowedCompletionModels": [
+        "gemini-3.6-flash",
+        "gemini-3.6-flash-2026-07-21"
+      ]
+    },
+    {
+      "modelConfigVersion": "assessor-gemini-3-6-flash-low-v1",
+      "modelConfigDigest": "6dd12d5785ce38aea0f47abaa3b789c23d8f0131f11d6bbfc90d68919a4742bf",
+      "provider": "google-gemini",
+      "configuredModel": "gemini-3.6-flash",
+      "allowedCompletionModels": [
+        "gemini-3.6-flash",
+        "gemini-3.6-flash-2026-07-21"
+      ]
+    },
+    {
+      "modelConfigVersion": "final-dialogue-gemini-3-6-flash-minimal-v1",
+      "modelConfigDigest": "5a860d7e580d22908eb0748a5f11945aaeede506f71602062fa83acb0e8fb1ac",
+      "provider": "google-gemini",
+      "configuredModel": "gemini-3.6-flash",
+      "allowedCompletionModels": [
+        "gemini-3.6-flash",
+        "gemini-3.6-flash-2026-07-21"
+      ]
+    },
+    {
+      "modelConfigVersion": "response-contract-judge-openai-gpt-5-6-luna-low-defaulttemp-4k-v1",
+      "modelConfigDigest": "df20af3f0fdd6feddf4fa6bd03cf23c1422bc4c0aa99a725fe8107d579657da2",
+      "provider": "openai",
+      "configuredModel": "gpt-5.6-luna",
+      "allowedCompletionModels": [
+        "gpt-5.6-luna",
+        "gpt-5.6-luna-2026-08-01"
+      ]
+    }
+  ]
+}

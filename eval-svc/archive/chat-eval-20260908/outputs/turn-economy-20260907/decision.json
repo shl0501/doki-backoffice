@@ -1,0 +1,7 @@
+{
+  "decision": "REJECT_AFTER_DEVELOPMENT",
+  "executedActorCalls": 60,
+  "confirmationExecuted": false,
+  "reason": "Length decreased slightly, but role-switch response leaked a service/meta voice and recall invented an earlier question. No promotion.",
+  "nextHypothesis": "Preserve v26 role/conflict rules and test a small, final turn-completion block."
+}

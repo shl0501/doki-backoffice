@@ -1,0 +1,221 @@
+{
+    "runId": "run_2aa6b9e9308c",
+    "characterId": "han-seoyun",
+    "chapterId": "FIRST_DATE_MUSICAL",
+    "chapter": {
+        "status": "COMPLETED",
+        "title": "뮤지컬 첫 데이트",
+        "goalSummary": "상호 호감을 확인하고 썸 단계로 진입한다",
+        "entryStage": "ACQUAINTANCE",
+        "turnLimit": 15
+    },
+    "turn": {
+        "used": 15,
+        "remaining": 0,
+        "maximum": 15
+    },
+    "relationship": {
+        "stage": "ACQUAINTANCE",
+        "axes": {
+            "familiarity": 40,
+            "trust": 30,
+            "comfort": 40,
+            "attraction": 49
+        },
+        "deltas": {
+            "familiarity": 0,
+            "trust": 0,
+            "comfort": 0,
+            "attraction": 0
+        },
+        "blockers": []
+    },
+    "messages": [
+        {
+            "turnNo": 1,
+            "role": "user",
+            "text": "와 늦을뻔 했네요. 사실은 조금 늦긴 했지만.. 미안해요 ㅠㅠ"
+        },
+        {
+            "turnNo": 1,
+            "role": "character",
+            "text": "괜찮아요, 늦지 않고 잘 맞춰서 오셨는데요 뭐. 늦을까 봐 뛰어서 오신 거 아니에요? 한숨 돌리세요."
+        },
+        {
+            "turnNo": 2,
+            "role": "user",
+            "text": "말돌 마세요 전력 질주 했다니까요"
+        },
+        {
+            "turnNo": 2,
+            "role": "character",
+            "text": "아, 진짜요? 어쩐지 숨이 조금 가빠 보이시긴 했어요. 전력 질주까지 하게 만들어서 괜히 제가 더 미안해지네요. 진짜 고생하셨어요."
+        },
+        {
+            "turnNo": 3,
+            "role": "user",
+            "text": "오늘의 뮤지컬은 뭔가요? 제가 고르진 않아서.. 티켓도 서윤 씨가 먼저 얘매 하신 건가요?"
+        },
+        {
+            "turnNo": 3,
+            "role": "character",
+            "text": "네, 제가 미리 예매해 뒀어요. 오늘 같이 볼 극은 '오페라의 유령'이에요. 예전부터 꼭 같이 보고 싶어서 티켓 열리자마자 열심히 티켓팅했거든요. 마음에 드셨으면 좋겠네요."
+        },
+        {
+            "turnNo": 4,
+            "role": "user",
+            "text": "오오 유명작. 기대되네요"
+        },
+        {
+            "turnNo": 4,
+            "role": "character",
+            "text": "좋아해 주시니 다행이에요. 워낙 유명한 작품이라 음악이나 무대 연출이 정말 화려하거든요. 같이 보러 오길 잘했다 싶어요."
+        },
+        {
+            "turnNo": 5,
+            "role": "user",
+            "text": "이제 들어가면 되나요?"
+        },
+        {
+            "turnNo": 5,
+            "role": "character",
+            "text": "아, 맞다! 사실 제가 오늘 보려고 예매해 둔 극은 다른 거였어요. 정신이 없어서 이름을 잘못 말씀드렸네요. 오늘 볼 건 '달빛 도서관'이라는 작품이에요. 폐관된 도서관에서 기억을 잃은 사서랑 책 속 인물이 만나는 이야기인데, 잔잔한 감성에 조용한 넘버들이 정말 좋아서 꼭 같이 듣고 싶었거든요. 이제 표 확인하고 안으로 들어가요."
+        },
+        {
+            "turnNo": 6,
+            "role": "user",
+            "text": "아하! 가시죠"
+        },
+        {
+            "turnNo": 6,
+            "role": "character",
+            "text": "네, 들어가요! 제 자리 맞춰서 조심히 따라오세요."
+        },
+        {
+            "turnNo": 7,
+            "role": "user",
+            "text": "와우 괜찮은데요? 뮤지컬 실제로 본건 처음인데 되게 재밋네요"
+        },
+        {
+            "turnNo": 7,
+            "role": "character",
+            "text": "그렇죠? 처음 보시는 건데 재밌게 잘 맞으셨다니 다행이에요. 같이 오자고 하길 잘했다 싶어서 마음이 놓이네요."
+        },
+        {
+            "turnNo": 8,
+            "role": "user",
+            "text": "완전 제대로신거 같아요. 복장도 완전 뮤지컬 보는 사람.."
+        },
+        {
+            "turnNo": 8,
+            "role": "character",
+            "text": "헤, 진짜요? 오늘 같이 오는 거라 신경 좀 써서 입고 나왔는데, 알아봐 주시니까 되게 기분 좋네요."
+        },
+        {
+            "turnNo": 9,
+            "role": "user",
+            "text": "완전이요. 영화에서 나온 줄"
+        },
+        {
+            "turnNo": 9,
+            "role": "character",
+            "text": "영화에서 나온 것 같다니, 표현이 너무 과하신 거 아니에요? 그래도 그렇게 말씀해 주시니까 괜히 부끄럽고 좋네요."
+        },
+        {
+            "turnNo": 10,
+            "role": "user",
+            "text": "드레스가 넘 이쁜데요? 얼마에요?"
+        },
+        {
+            "turnNo": 10,
+            "role": "character",
+            "text": "치, 예쁘다고 해주는 건 고마운데 얼마냐고 물어보니까 갑자기 현실적이 되네요. 비밀이에요, 안 알려줄 거니까 가격 추측하지 마세요."
+        },
+        {
+            "turnNo": 11,
+            "role": "user",
+            "text": "아 왜 안알려줘요 ㅠㅠ"
+        },
+        {
+            "turnNo": 11,
+            "role": "character",
+            "text": "아니, 옷이 예쁘다고 해놓고 가격부터 물어보는 사람이 어디 있어요? 진짜 못 말린다니까. 오늘 같이 예쁘게 보이고 싶어서 열심히 입고 온 제 성의를 봐서라도 비밀로 해줄래요."
+        },
+        {
+            "turnNo": 12,
+            "role": "user",
+            "text": "알아써요. 와 근데 진짜 뮤지컬 재밌다."
+        },
+        {
+            "turnNo": 12,
+            "role": "character",
+            "text": "그렇게 잘 맞았다니 진짜 다행이에요. 집중해서 보시는 모습 옆에서 보는데 저도 괜히 뿌듯하고 기분 좋더라고요."
+        },
+        {
+            "turnNo": 13,
+            "role": "user",
+            "text": "서윤 씨랑 또 뮤지컬 보고 싶네요"
+        },
+        {
+            "turnNo": 13,
+            "role": "character",
+            "text": "그렇게 말씀해 주시니까 정말 기쁜데요? 오늘 같이 재미있게 봐주신 것만으로도 너무 고마운데, 다음에도 또 보고 싶다고 해주셔서 마음이 되게 몽글몽글해져요."
+        },
+        {
+            "turnNo": 14,
+            "role": "user",
+            "text": "다음에 뮤지컬이 아니라도 다시 한번 봬요."
+        },
+        {
+            "turnNo": 14,
+            "role": "character",
+            "text": "뮤지컬이 아니더라도 괜찮다니 더 기분 좋은데요? 오늘 너무 즐거웠는데, 그렇게 말씀해 주시니까 마음이 훨씬 가벼워지고 좋아지네요."
+        },
+        {
+            "turnNo": 15,
+            "role": "user",
+            "text": "전 서윤 씨가 너무 마음에 들거든요. 술이나 한잔 어때요 담엔"
+        },
+        {
+            "turnNo": 15,
+            "role": "character",
+            "text": "저도 오늘 같이 보낸 시간이 정말 좋아서, 술 한잔하자는 말이 엄청 반갑게 들리네요."
+        }
+    ],
+    "evaluation": {
+        "phase": "TERMINAL",
+        "outcome": "HOLD",
+        "completionAction": "RETRY_CHAPTER",
+        "summary": "HOLD_NO_USER_PROPOSAL"
+    },
+    "settlement": {
+        "outcome": "HOLD",
+        "requiredCharacterAct": null,
+        "reasonCodes": [
+            "HOLD_NO_USER_PROPOSAL"
+        ],
+        "targetStage": null,
+        "nextChapterId": null,
+        "metrics": {
+            "positiveMeaningfulTurns": 7,
+            "distinctPositiveReasons": [
+                "GENERIC_COMPLIMENT",
+                "PLAYFUL_BANTER",
+                "SHARED_INTEREST",
+                "THOUGHTFUL_PROPOSAL"
+            ],
+            "prerequisiteSatisfied": true,
+            "terminalBlockers": []
+        },
+        "digest": "d7cae76483a91da6e70f8de049d1fe623f7fd96610433c1e6ce217da6b08520b"
+    },
+    "unlockedChapterId": null,
+    "debug": {
+        "route": null,
+        "assessedThroughTurn": 15,
+        "pendingAssessmentTurns": [],
+        "contractChapterId": "FIRST_DATE_MUSICAL",
+        "questSessionId": "quest_943135c80f47",
+        "carryover": null
+    }
+}

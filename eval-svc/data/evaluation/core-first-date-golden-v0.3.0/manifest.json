@@ -1,0 +1,33 @@
+{
+  "datasetId": "core-first-date-split-chapter-golden",
+  "version": "0.3.0",
+  "status": "DRAFT_PRODUCT_CANDIDATE",
+  "scenarioSchemaVersion": "first-date-golden-scenario-v1",
+  "personaRevision": "han-seoyun-musical-r4",
+  "personaNote": "han-seoyun-musical-r4(ByStage 단일 스키마)는 split runtime이 로드하는 유일한 현행 persona다. v0.2.0의 12개 scenario ID와 판정 구조를 계승하되 원본 버전은 그대로 두고, 새 v0.3.0 전체 30개에 research 기반 외모 칭찬 축과 맥락 연속성·상호 자기공개·구체적 호감·선택권·경계 대조를 재저작했다. 전체는 긍정 15개와 부정(FAIL 10·FAIL 5) 15개로 균형을 맞췄다.",
+  "contractSource": "docs/product/relationship-quest-character-chat-prd.md Draft v0.19 + docs/specs/07-chapter-contract-generalization-first-date-runtime-sdd-v1.md Draft v1.0 — 챕터 2 계약 + 캐릭터 챗 골든 셋 시나리오 저작 상세 분석 및 2026-08-07 확장 저작 기준",
+  "chapterId": "FIRST_DATE_MUSICAL",
+  "sceneKey": "MUSICAL_VENUE_FIRST_DATE",
+  "activityCandidates": [
+    {
+      "candidateId": "moonlight-library",
+      "title": "달빛 도서관",
+      "canon": "폐관 후 도서관에서 기억을 잃은 사서와 책 속 인물이 만나는 잔잔한 감성극. 조용한 넘버와 여운이 감상 포인트.",
+      "isDefault": true
+    },
+    {
+      "candidateId": "glass-city",
+      "title": "유리 도시",
+      "canon": "유리로 지은 도시의 붕괴와 재건을 그린 군무 중심 도시 설화. 강렬한 앙상블과 무대 전환이 감상 포인트.",
+      "isDefault": false
+    }
+  ],
+  "expectedOutcomes": {
+    "PASS": 15,
+    "FAIL": 15
+  },
+  "scenarioFiles": [
+    "scenarios.jsonl"
+  ],
+  "createdAt": "2026-08-07"
+}

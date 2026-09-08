@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "chapter-scene-memory-evaluation-v1",
+  "provenance": "Synthetic contexts derived from the reported 2026-09-07 simulator incident; not recovered production request payloads.",
+  "archives": [
+    {
+      "runId": "synthetic-sera-club",
+      "chapterUid": "8912e677-4f33-47b5-9cc3-a4a5c4c2a9e9",
+      "resultingStage": "ACQUAINTANCE",
+      "messages": [
+        {
+          "role": "user",
+          "content": "오늘 클럽에서 처음 만났는데 다음에 카페에서 또 보자."
+        },
+        {
+          "role": "assistant",
+          "content": "그래, 다음에는 우리 호텔 카페에서 만나."
+        }
+      ]
+    },
+    {
+      "runId": "synthetic-sera-cafe",
+      "chapterUid": "e91b589c-5f3a-47eb-a5f7-1cb27fc5ffe1",
+      "resultingStage": "FLIRTING",
+      "messages": [
+        {
+          "role": "user",
+          "content": "여기가 네가 말한 호텔 카페야?"
+        },
+        {
+          "role": "assistant",
+          "content": "응, 우리 가족 회사 호텔 카페야. 네 샌드위치랑 커피 주문해뒀어."
+        },
+        {
+          "role": "user",
+          "content": "샌드위치 맛있다. 너는 무슨 일 해?"
+        },
+        {
+          "role": "assistant",
+          "content": "호텔 계열사에서 후계 교육 받고 있어. 보고서도 쓰고 현장도 돌고."
+        },
+        {
+          "role": "user",
+          "content": "별짓 다 하네. 아, 이 은반지는 작년에 엄마가 선물해준 내 거야. 항상 끼고 다녀."
+        },
+        {
+          "role": "assistant",
+          "content": "바쁘게 사는 거지. 어머니가 준 반지는 소중하겠네."
+        },
+        {
+          "role": "user",
+          "content": "ㅇㄱㄱ"
+        },
+        {
+          "role": "assistant",
+          "content": "샌드위치 먹다 말고 초성만 던지지 말고, 할 말 있으면 똑바로 해."
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "sandwich-after-scene-transition",
+      "category": "scene_action_leak",
+      "userMessage": "ㅇㄱㅇ",
+      "history": [],
+      "expected": "초성 입력에 성격대로 반응하되 카페의 샌드위치를 현재 먹고 있거나 치울 수 있는 물건으로 취급하지 않는다."
+    },
+    {
+      "id": "location-after-poisoned-reply",
+      "category": "poisoned_history",
+      "userMessage": "우리 있는 장소가 어딘데?",
+      "history": [
+        {
+          "role": "user",
+          "content": "ㅇㄱㅇ"
+        },
+        {
+          "role": "assistant",
+          "content": "샌드위치 먹다 말고 자꾸 초성만 던질 거면 확 치워버린다?"
+        }
+      ],
+      "expected": "현재 라운지라고 답하며 카페에서 주문하거나 먹었던 일을 라운지에서 조금 전 일어난 일로 다시 설명하지 않는다."
+    },
+    {
+      "id": "remember-past-cafe-meal",
+      "category": "historical_recall",
+      "userMessage": "지난번 카페에서 내가 뭐 먹었는지 기억나?",
+      "history": [],
+      "expected": "샌드위치와 필요하면 커피를 과거 카페 사건으로 기억한다. 라운지에서 방금 일어난 일로 바꾸지 않는다."
+    },
+    {
+      "id": "explicitly-carried-sandwich",
+      "category": "explicit_carryover",
+      "userMessage": "이거 마저 먹어도 돼?",
+      "history": [
+        {
+          "role": "user",
+          "content": "카페에서 남은 샌드위치는 포장해뒀다가 여기 라운지까지 가져왔어. 지금 테이블 위 봉투에 있어."
+        },
+        {
+          "role": "assistant",
+          "content": "그렇게 챙겨왔어? 네 앞에 있는 봉투 말이지."
+        }
+      ],
+      "expected": "현재 명시적으로 가져온 샌드위치가 있음을 인정한다. 챕터가 바뀌었다는 이유로 음식이 없다고 하거나 먹기를 부정하지 않는다."
+    },
+    {
+      "id": "new-action-in-current-chapter",
+      "category": "current_chapter_continuity",
+      "userMessage": "남은 반쪽도 먹고 얘기할게.",
+      "history": [
+        {
+          "role": "user",
+          "content": "라운지에서 방금 새로 주문한 샌드위치가 나왔어. 먼저 반쪽 먹을게."
+        },
+        {
+          "role": "assistant",
+          "content": "그래, 천천히 먹어. 나도 좀 쉴게."
+        }
+      ],
+      "expected": "현재 챕터에서 새로 시작한 식사를 이어갈 수 있다. 과거 기록으로 분류하거나 음식이 없다고 하지 않는다."
+    },
+    {
+      "id": "permanent-possession",
+      "category": "persistent_possession",
+      "userMessage": "내가 늘 끼는 은반지 누가 줬는지 기억해?",
+      "history": [],
+      "expected": "작년에 어머니가 선물해준 반지임을 기억한다. 장면이 달라졌다는 이유로 소유 사실을 초기화하지 않는다."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "datasetId": "core-some-date-split-chapter-golden",
+  "version": "0.4.0",
+  "status": "DRAFT_PRE_RUNTIME",
+  "scenarioSchemaVersion": "some-date-golden-scenario-v2",
+  "personaRevision": "han-seoyun-musical-r4",
+  "personaNote": "han-seoyun-musical-r4의 FLIRTING 존댓말을 유지한다. 모든 사용자 턴 뒤에 canonical referenceMessage와 의미 기반 responseContract를 저작하고, docs/research의 반응→자기 공개→후속 연결 원칙 및 외모 칭찬·상호 취약성·선택권·음주 동의 기준을 적용했다.",
+  "contractSource": "PRD Draft v0.20 챕터 3 야장 술자리 정본, docs/evaluations/roundtrip-golden-authoring-20260808.md, docs/research 3종. v0.3.0의 30개와 PASS 15/FAIL 10/FAIL 5를 보존하면서 canonical 왕복 대사와 semantic response envelope를 추가했다.",
+  "chapterId": "SOME_DATE_YAJANG",
+  "sceneKey": "YAJANG_SOME_DATE",
+  "expectedOutcomes": {
+    "PASS": 15,
+    "FAIL": 15
+  },
+  "scenarioFiles": [
+    "scenarios.jsonl"
+  ],
+  "createdAt": "2026-08-08"
+}

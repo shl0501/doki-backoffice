@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "turn-economy-evaluation-v1",
+  "baselineFrame": "split-frame-r5-v26",
+  "candidateFields": [
+    "writer.dialogueOutputContract",
+    "bundle.dialogue.contract.length"
+  ],
+  "currentResponsePriorityChanged": false,
+  "replacementsHash": "45342f4820e648f0bf6cc77cdfcfbe053f931d6c9489cf63ac054aefd9dcf43a",
+  "requestsHash": "3c715493713ad071b6346e223074ce9af9fa2ab0d3ec89e45fa6ce5c053f8e18",
+  "runnerHash": "62b88c8e837bb9487c77d5758d2e78af6b4940dda3dbbc2e3cc60540275edee5",
+  "preparerHash": "9ba6077b7f24185db710ae927ce5685c697c7d1d6d8f01bffd7add88c1d99646",
+  "maximumActorCalls": 140,
+  "splitCalls": {
+    "development": 60,
+    "confirmation": 80
+  },
+  "seed": 20260907,
+  "model": "dialogue-gemini-3-6-flash-native-minimal-v1",
+  "retries": 0,
+  "maxOutputTokens": 600,
+  "outputPostprocessing": false,
+  "runtimeDatabase": false,
+  "tts": false,
+  "humanLabels": 0,
+  "judgeCalls": 0,
+  "scope": "30 DEV contexts and the same 40 previously unexecuted confirmation contexts"
+}

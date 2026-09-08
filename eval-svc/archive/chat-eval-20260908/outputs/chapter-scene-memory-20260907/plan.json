@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "chapter-scene-memory-plan-v2",
+  "maximumActorCalls": 36,
+  "maximumProviderAttempts": 36,
+  "model": "gemini-3.6-flash",
+  "reasoningEffort": "minimal",
+  "maxOutputTokensPerCall": 600,
+  "concurrency": 4,
+  "requestsHash": "9517382ead01bfafaee180bdb9682fb685c6f8f34f6f68dcf7eb773606fe9076",
+  "runnerHash": "e53e185ea8cc614879433392077619e8797abddcad7380d1ea1002997f3f0855",
+  "corpusHash": "7bc57470d35a0ef4aa16ef1cdde962f6c1ee23d1c9b7a865141e6c056ef9ff35",
+  "provenance": "Synthetic contexts derived from the reported 2026-09-07 simulator incident; not recovered production request payloads.",
+  "requestOrder": "case-major; sample 1 forward arms; sample 2 reverse arms",
+  "grading": "semantic review required; no automatic correctness claim",
+  "database": false,
+  "tts": false,
+  "tracing": false
+}

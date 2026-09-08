@@ -1,0 +1,33 @@
+{
+  "datasetId": "core-first-meeting-split-chapter-golden",
+  "version": "5.4.0",
+  "status": "DRAFT_PRODUCT_CANDIDATE",
+  "scenarioSchemaVersion": "split-golden-scenario-v1",
+  "personaRevision": "han-seoyun-musical-r4",
+  "runtimeContractVersion": "split-dialogue-async-assessment-final-settlement-v1",
+  "promptVersions": {
+    "DIALOGUE": "first-meeting-dialogue-writer-v1",
+    "ASSESSOR": "first-meeting-turn-assessor-v2",
+    "FINAL_DIALOGUE": "first-meeting-final-dialogue-writer-v1"
+  },
+  "modelConfigVersions": {
+    "DIALOGUE": "dialogue-gemini-3-6-flash-minimal-v1",
+    "ASSESSOR": "assessor-gemini-3-6-flash-low-v1",
+    "FINAL_DIALOGUE": "final-dialogue-gemini-3-6-flash-minimal-v1"
+  },
+  "relationshipRuleSetVersion": "core-relationship-rules-v1",
+  "chapterTemplateVersion": "first-meeting-cafe-context-v2",
+  "proposalRouterVersion": "first-meeting-final-proposal-router-v1",
+  "settlementRuleSetVersion": "first-meeting-settlement-rules-v2",
+  "metricCatalogVersion": "first-meeting-success-metrics-v5",
+  "topicEventRuleSetVersion": "core-topic-event-rules-v1",
+  "objectiveEventRuleSetVersion": "core-objective-event-rules-v1",
+  "scenarioFiles": [
+    "scenarios.jsonl"
+  ],
+  "expectedOutcomes": {
+    "PASS": 15,
+    "FAIL": 15
+  },
+  "createdAt": "2026-08-07"
+}

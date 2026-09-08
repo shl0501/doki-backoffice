@@ -1,0 +1,12 @@
+{
+  "baseCommit": "ddf025e8b65c1a50106051aee2d37649970f0115",
+  "runtimeSourceDiff": "",
+  "dependencies": {
+    "google-genai": "2.20.0",
+    "httpx": "0.28.1",
+    "pydantic": "2.13.4",
+    "langfuse": "4.14.2"
+  },
+  "reviewedBy": "independent Codex agent; not human labels",
+  "interruptionCaveat": "Only completed rows are durable; in-flight calls after abrupt death would have uncertain consumption."
+}

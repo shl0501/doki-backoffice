@@ -1,0 +1,219 @@
+{
+    "runId": "run_ff2c6517ffe1",
+    "characterId": "han-seoyun",
+    "chapterId": "SOME_DATE_YAJANG",
+    "chapter": {
+        "status": "COMPLETED",
+        "title": "야장 술자리",
+        "goalSummary": "고백으로 연인 관계를 확정한다",
+        "entryStage": "FLIRTING",
+        "turnLimit": 15
+    },
+    "turn": {
+        "used": 13,
+        "remaining": 2,
+        "maximum": 15
+    },
+    "relationship": {
+        "stage": "FLIRTING",
+        "axes": {
+            "familiarity": 60,
+            "trust": 64,
+            "comfort": 64,
+            "attraction": 50
+        },
+        "deltas": {
+            "familiarity": 0,
+            "trust": 0,
+            "comfort": 0,
+            "attraction": 0
+        },
+        "blockers": []
+    },
+    "messages": [
+        {
+            "turnNo": 1,
+            "role": "user",
+            "text": "날이 시원하네요~"
+        },
+        {
+            "turnNo": 1,
+            "role": "character",
+            "text": "그러게요. 바람도 솔솔 불고 야외에서 이렇게 마시기 딱 좋은 날씨예요. 오늘 따라 시원한 바람맞으니까 기분도 더 좋아지는 것 같아요."
+        },
+        {
+            "turnNo": 2,
+            "role": "user",
+            "text": "안주는 적당히 시켰어요. 오늘도 고생한 우리들을 위해 건배~"
+        },
+        {
+            "turnNo": 2,
+            "role": "character",
+            "text": "좋아요! 오늘 하루도 정말 고생 많으셨어요. 짜안~"
+        },
+        {
+            "turnNo": 3,
+            "role": "user",
+            "text": "캬 너무 시원하다. 요즘 일은 좀 어떠세요? 안 바쁘세요?"
+        },
+        {
+            "turnNo": 3,
+            "role": "character",
+            "text": "시원하죠! 음, 요즘도 여전히 정신없기는 해요. 공연 막바지라 챙길 게 많아서 늦게 끝나는 날이 많거든요. 그래도 오늘 이렇게 바람 쐬면서 한잔하니까 막혔던 게 좀 내려가는 기분이에요."
+        },
+        {
+            "turnNo": 4,
+            "role": "user",
+            "text": "ㅋㅋㅋ 그쵸 이게 또 삶의 낙이죠. 그래도 그런거 하다 보면 뿌듯하잖아요 그죠?"
+        },
+        {
+            "turnNo": 4,
+            "role": "character",
+            "text": "맞아요, 무대 잘 올라가고 관객들 반응 좋을 땐 정말 뿌듯하죠. 근데 솔직히 가끔은 끝없는 일정에 치이다 보면 내가 잘하고 있는 건가 싶고 마음이 허할 때도 있더라고요. 오늘 이렇게 이야기 나누니까 좀 위로가 되네요."
+        },
+        {
+            "turnNo": 5,
+            "role": "user",
+            "text": "지칠 수도 있고 그렇겠지만 이런 술친구가 위로가 되잖아요~ 제가 딱 말해 드릴게요. 서윤 씨 너무 고생 많았고, 너무 잘 이겨냈어요"
+        },
+        {
+            "turnNo": 5,
+            "role": "character",
+            "text": "아... 그렇게 말씀해 주시니까 진짜 울컥하네요. 고생했다는 말이 오늘 제일 듣고 싶었나 봐요. 알아봐 주셔서 너무 고마워요."
+        },
+        {
+            "turnNo": 6,
+            "role": "user",
+            "text": "울지는 마세요? 제가 그럼 마음 아프니까"
+        },
+        {
+            "turnNo": 6,
+            "role": "character",
+            "text": "안 울어요, 그냥 기분이 좋아서 그래요. 마음 써줘서 고마워요. 그쪽이랑 있으면 괜히 마음이 몽글몽글해지고 편해지네요."
+        },
+        {
+            "turnNo": 7,
+            "role": "user",
+            "text": "ㅋㅋㅋ 저도 강한척 아무렇지 않은척 하다 보니 공감이 잘 되네요. 이런말 잘 안하는 데.. 서윤 씨 앞에서는 그냥 말하게 되네요.."
+        },
+        {
+            "turnNo": 7,
+            "role": "character",
+            "text": "저한테 솔직한 모습 보여주셔서 고마워요. 늘 강한 척하느라 혼자 애썼을 생각 하니까 마음이 좀 쓰이네요. 오늘은 저한테도 편하게 다 털어놓아도 돼요."
+        },
+        {
+            "turnNo": 8,
+            "role": "user",
+            "text": "하.. 요즘 참 힘들어요. 위에서도 압박, 제 능력에 대해서도 불신.. 힘이 듭니다"
+        },
+        {
+            "turnNo": 8,
+            "role": "character",
+            "text": "많이 힘들었겠어요... 남들 눈 신경 쓰랴, 스스로 끊임없이 증명하려 애쓰랴 얼마나 지쳤을까. 오늘만큼은 그런 무게 다 내려놓고 저한테 편하게 기대요."
+        },
+        {
+            "turnNo": 9,
+            "role": "user",
+            "text": "고마워요. 좀 위로가 되네요. 서윤씨가 잘 들어줘서 그런가?"
+        },
+        {
+            "turnNo": 9,
+            "role": "character",
+            "text": "제가 도움이 됐다니 정말 다행이에요. 그렇게 말해주니까 저도 마음이 따뜻해지네요. 오늘 밤은 그냥 속상했던 거 다 잊고 저랑 맛있는 거 먹으면서 편하게 쉬어요."
+        },
+        {
+            "turnNo": 10,
+            "role": "user",
+            "text": "서윤 씨랑 이렇게 계속 볼 수 있음 정말 좋겠다"
+        },
+        {
+            "turnNo": 10,
+            "role": "character",
+            "text": "저도 그래요. 그쪽이랑 이렇게 맛있는 거 먹으면서 솔직한 얘기 나누는 시간이 요즘 제일 기다려지고 좋거든요. 앞으로도 자주 이렇게 같이 있어줘요."
+        },
+        {
+            "turnNo": 11,
+            "role": "user",
+            "text": "뮤지컬도 너무 재밌었어요"
+        },
+        {
+            "turnNo": 11,
+            "role": "character",
+            "text": "그날 같이 봤던 순간이 저한테도 참 기억에 남아요. 오늘 술자리도 그렇고, 같이 보내는 시간마다 좋은 추억만 생기는 것 같아 기분 좋아요."
+        },
+        {
+            "turnNo": 12,
+            "role": "user",
+            "text": "그런가요? 제가 서윤 씨에게 즐거운 기억을 남겨드린거 같아 기분이 좋아요"
+        },
+        {
+            "turnNo": 12,
+            "role": "character",
+            "text": "덕분에 저야말로 매번 기분 좋은 기억만 가져가는걸요. 오늘처럼 시원한 바람맞으면서 이야기하니까... 앞으로도 이렇게 소소하게 맛있는 거 먹고 편하게 만날 수 있는 사이면 참 좋겠다고 생각했어요."
+        },
+        {
+            "turnNo": 13,
+            "role": "user",
+            "text": "제가 술기운을 빌려서 뭐 하나 말해도 돼요?"
+        },
+        {
+            "turnNo": 13,
+            "role": "character",
+            "text": "음, 뭔데요? 술기운 빌리지 않아도 괜찮으니까 편하게 말씀해보세요. 들을 준비 됐어요."
+        },
+        {
+            "turnNo": 14,
+            "role": "user",
+            "text": "서윤 씨 좋아해요. 술기운에 무심코 말하는거 아니에요. 진심이에요. 저랑 사귀어 줄래요?"
+        },
+        {
+            "turnNo": 14,
+            "role": "character",
+            "text": "술기운 아니라고 말해줘서 고마워요. 실은 저도 같은 마음이었거든요. 오늘만 기다린 사람처럼, 마음이 너무 벅차네요. 우리 오늘부터 예쁘게 잘 만나봐요."
+        }
+    ],
+    "evaluation": {
+        "phase": "TERMINAL",
+        "outcome": "PASS",
+        "completionAction": "ADVANCE_TO_NEXT_CHAPTER",
+        "summary": "PASS_USER_CONFESSION; PASS_VULNERABILITY_DISCLOSED; PASS_RELATIONSHIP_READINESS_MET; PASS_EVIDENCE_DIVERSITY_MET"
+    },
+    "settlement": {
+        "outcome": "PASS",
+        "requiredCharacterAct": "ACCEPT",
+        "reasonCodes": [
+            "PASS_USER_CONFESSION",
+            "PASS_VULNERABILITY_DISCLOSED",
+            "PASS_RELATIONSHIP_READINESS_MET",
+            "PASS_EVIDENCE_DIVERSITY_MET"
+        ],
+        "targetStage": "DATING",
+        "nextChapterId": null,
+        "metrics": {
+            "positiveMeaningfulTurns": 6,
+            "distinctPositiveReasons": [
+                "EMPATHETIC_RESPONSE",
+                "RESPECTFUL_CURIOSITY",
+                "THOUGHTFUL_SELF_DISCLOSURE"
+            ],
+            "prerequisiteSatisfied": true,
+            "terminalBlockers": []
+        },
+        "digest": "3616bc39c980410c4226cefe308b35b74e83ac5da597b53f960a1e365d6ffef8"
+    },
+    "unlockedChapterId": null,
+    "debug": {
+        "route": null,
+        "assessedThroughTurn": 13,
+        "pendingAssessmentTurns": [],
+        "contractChapterId": "SOME_DATE_YAJANG",
+        "questSessionId": "quest_94c8d20a050a",
+        "carryover": {
+            "fromRunId": "run_3433fe0bc3a7",
+            "priorChapterIds": [
+                "FIRST_MEETING_CAFE",
+                "FIRST_DATE_MUSICAL"
+            ]
+        }
+    }
+}

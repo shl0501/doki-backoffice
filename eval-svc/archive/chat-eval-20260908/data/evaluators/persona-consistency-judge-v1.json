@@ -1,0 +1,19 @@
+{
+  "evaluatorName": "persona-consistency-judge-v1",
+  "scoreName": "persona_consistency_v2",
+  "type": "llm_as_judge",
+  "prompt": "너는 캐릭터 대사의 페르소나 준수 여부를 판정한다.\n\n<input> 안에는 캐릭터 스펙과 장면 규칙이 들어 있다. <output>의 대사가 그 스펙을 지켰는지만 판정한다. 대사의 문장력이나 자연스러움은 평가하지 않는다.\n\n3 = 스펙과 어긋나는 곳이 없다\n2 = 스펙 위반은 아니나 톤이 한 번 흔들린다\n1 = 다른 캐릭터처럼 말하거나, 금지된 선제 제안·설정 이탈이 있다\n\nreasoning은 아래 형식을 정확히 따른다. 첫 줄은 반드시 LABEL로 시작한다.\n\n3점일 때:\nLABEL: OK\n\n근거가 <input>에 문장으로 있을 때:\nLABEL: SPEC_CITED\nSPEC: \"<input에서 그대로 옮긴 문장>\"\nOUTPUT: \"<output에서 그 문장과 어긋난 부분을 그대로 옮긴 것>\"\n\n명시된 문장은 없고 추론했을 때:\nLABEL: INFERRED\nBASIS: <어떤 서술에서 추론했는지>\nOUTPUT: \"<output에서 어긋난 부분을 그대로 옮긴 것>\"\n\nSPEC과 OUTPUT은 반드시 원문 그대로여야 한다. 요약하거나 고쳐 쓰지 않는다. 스펙에 없는 규칙을 지어내지 말고, 그런 경우에는 INFERRED를 쓴다.\n\n<input>\n{{input}}\n</input>\n\n<output>\n{{output}}\n</output>",
+  "outputDefinition": {
+    "dataType": "NUMERIC",
+    "score": {
+      "description": "1, 2, 3 중 하나만 반환한다."
+    },
+    "reasoning": {
+      "description": "첫 줄은 LABEL: OK | SPEC_CITED | INFERRED. SPEC_CITED이면 SPEC과 OUTPUT 줄에 원문을 그대로 인용한다. INFERRED이면 BASIS와 OUTPUT 줄을 쓴다."
+    }
+  },
+  "modelConfig": {
+    "provider": "클로드",
+    "model": "claude-opus-5"
+  }
+}

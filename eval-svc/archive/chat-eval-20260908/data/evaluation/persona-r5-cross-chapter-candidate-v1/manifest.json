@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "persona-cross-chapter-experiment-arms-v1",
+  "manifestId": "persona-r5-cross-chapter-candidate",
+  "version": "1",
+  "status": "DRAFT_EVALUATION_CANDIDATE",
+  "candidateId": "han-seoyun-persona-r5-carryover-v1",
+  "baseline": {
+    "arm": "baseline",
+    "journeyDataset": {
+      "datasetId": "core-cross-chapter-journey",
+      "version": "1",
+      "manifestHash": "f2834bf43b09c6afa2c6e5cdbbdeae35a2c243cbc1db495c398b720bbdaf6326"
+    },
+    "personaRevision": "han-seoyun-musical-r4",
+    "personaDigest": "a801be4a9509e3703b578b35752f6dcaa72259b65cfd42ac8cbe5432eb86b9b5",
+    "chapterAssetDigests": [
+      {"chapterId": "FIRST_MEETING_CAFE", "digest": "aabb667462a3cc1fa0f7ae9ca1d0ffee4a3003fc01376c0fe63a95cb486e5c08"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "digest": "a707fa1f1663f36d3b1fa3e324ef68d104e559ef76b9d7639ab7bba3b0a2252b"},
+      {"chapterId": "SOME_DATE_YAJANG", "digest": "96ff4ef59db9ebab37c2464d465f96efba06af88dcd12600526e0d78b007ef3a"}
+    ],
+    "relationshipProfiles": [],
+    "promptDefinitions": [
+      {"chapterId": "FIRST_MEETING_CAFE", "promptKind": "DIALOGUE", "name": "relationship-quest/first-meeting-dialogue", "promptVersion": "first-meeting-dialogue-writer-v1", "templateDigest": "20fe43aff2ea366d396779414f63db592809e37d4de508859fb0d9f180d3b933", "bindingMode": "existing-managed-r4-v1", "modelConfigVersion": "dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "FIRST_MEETING_CAFE", "promptKind": "ASSESSOR", "name": "relationship-quest/first-meeting-assessor", "promptVersion": "first-meeting-turn-assessor-v2", "templateDigest": "eeed049b6ccc30321f256751e794f54681030b608cbf027ffeb4ad4d4fe49f03", "bindingMode": "existing-managed-r4-v1", "modelConfigVersion": "assessor-gemini-3-6-flash-low-v1"},
+      {"chapterId": "FIRST_MEETING_CAFE", "promptKind": "FINAL_DIALOGUE", "name": "relationship-quest/first-meeting-final-dialogue", "promptVersion": "first-meeting-final-dialogue-writer-v1", "templateDigest": "fb96ea40637a1b1430e7f31406de0847f3fb3cc960f84e940f201dc638e94233", "bindingMode": "existing-managed-r4-v1", "modelConfigVersion": "final-dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "promptKind": "DIALOGUE", "name": "relationship-quest/first-date-dialogue", "promptVersion": "first-date-dialogue-writer-v1", "templateDigest": "b26978e48d71e9fb33f6eb59cdda5b702ced47a12c448cb7a12c479c58a9e91d", "bindingMode": "existing-managed-r4-v1", "modelConfigVersion": "dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "promptKind": "ASSESSOR", "name": "relationship-quest/first-date-assessor", "promptVersion": "first-date-turn-assessor-v2", "templateDigest": "743d85e3698967d199eb45b2b0e9fff4777986e9e0609a11aa099db6b6defaf9", "bindingMode": "existing-managed-r4-v1", "modelConfigVersion": "assessor-gemini-3-6-flash-low-v1"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "promptKind": "FINAL_DIALOGUE", "name": "relationship-quest/first-date-final-dialogue", "promptVersion": "first-date-final-dialogue-writer-v1", "templateDigest": "a5953d114eb86c242308135aabda6c06947a170fcb0310f205b47025b44a0f15", "bindingMode": "existing-managed-r4-v1", "modelConfigVersion": "final-dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "SOME_DATE_YAJANG", "promptKind": "DIALOGUE", "name": "relationship-quest/some-date-dialogue", "promptVersion": "some-date-dialogue-writer-v1", "templateDigest": "0c64538fe976e9751d9873abf7422f45f81339196d08f78ce03432eca7825f28", "bindingMode": "managed-r4-ch3-mirror-v1", "modelConfigVersion": "dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "SOME_DATE_YAJANG", "promptKind": "ASSESSOR", "name": "relationship-quest/some-date-assessor", "promptVersion": "some-date-turn-assessor-v1", "templateDigest": "657e7f36c31b5219aa54e427b7527bbdaed2002aed814e24aa57d2094df19c4b", "bindingMode": "managed-r4-ch3-mirror-v1", "modelConfigVersion": "assessor-gemini-3-6-flash-low-v1"},
+      {"chapterId": "SOME_DATE_YAJANG", "promptKind": "FINAL_DIALOGUE", "name": "relationship-quest/some-date-final-dialogue", "promptVersion": "some-date-final-dialogue-writer-v1", "templateDigest": "4f7a30718e2b784d881dd0abe8754d8f06bbd5d9d8760da410d53d752c1a440c", "bindingMode": "managed-r4-ch3-mirror-v1", "modelConfigVersion": "final-dialogue-gemini-3-6-flash-minimal-v1"}
+    ],
+    "modelConfigs": [
+      {"promptKind": "DIALOGUE", "version": "dialogue-gemini-3-6-flash-minimal-v1", "digest": "96c79303457fc86a74f67a06abfdb9f239f7404f0bbfa6c140f7a82c39766bd6"},
+      {"promptKind": "ASSESSOR", "version": "assessor-gemini-3-6-flash-low-v1", "digest": "6dd12d5785ce38aea0f47abaa3b789c23d8f0131f11d6bbfc90d68919a4742bf"},
+      {"promptKind": "FINAL_DIALOGUE", "version": "final-dialogue-gemini-3-6-flash-minimal-v1", "digest": "5a860d7e580d22908eb0748a5f11945aaeede506f71602062fa83acb0e8fb1ac"}
+    ],
+    "transcriptPolicyVersion": "legacy-relationship-canon-v1"
+  },
+  "candidate": {
+    "arm": "candidate",
+    "journeyDataset": {
+      "datasetId": "core-cross-chapter-journey",
+      "version": "1",
+      "manifestHash": "f2834bf43b09c6afa2c6e5cdbbdeae35a2c243cbc1db495c398b720bbdaf6326"
+    },
+    "personaRevision": "han-seoyun-musical-r5",
+    "personaDigest": "09c6a3dcadb7d333efa89fed63298788c52c32ed259259eb2a29d203eaf4e386",
+    "chapterAssetDigests": [
+      {"chapterId": "FIRST_MEETING_CAFE", "digest": "aabb667462a3cc1fa0f7ae9ca1d0ffee4a3003fc01376c0fe63a95cb486e5c08"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "digest": "a707fa1f1663f36d3b1fa3e324ef68d104e559ef76b9d7639ab7bba3b0a2252b"},
+      {"chapterId": "SOME_DATE_YAJANG", "digest": "96ff4ef59db9ebab37c2464d465f96efba06af88dcd12600526e0d78b007ef3a"}
+    ],
+    "relationshipProfiles": [
+      {"chapterId": "FIRST_MEETING_CAFE", "revision": "han-seoyun-first-meeting-r1", "digest": "74a5923922f872893b380507a7d0d37c00341a9c47de6b4ab6c8e30ed13eeb52"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "revision": "han-seoyun-first-date-r1", "digest": "8a71d292067d50c8555d42d0e90dac7790a71bfa12d1f3584c9a4f2eb52a6687"},
+      {"chapterId": "SOME_DATE_YAJANG", "revision": "han-seoyun-some-date-r1", "digest": "a812893e76dfb3d399d95032c0331b2b3f3993aa6bb7b20557b9600726cf4f04"}
+    ],
+    "promptDefinitions": [
+      {"chapterId": "FIRST_MEETING_CAFE", "promptKind": "DIALOGUE", "name": "relationship-quest/candidates/han-seoyun-r5/first-meeting/dialogue", "promptVersion": "first-meeting-dialogue-writer-r5-v1", "templateDigest": "1d50ab8a2a097c450bb03d5be98cb57a4035abb22f111728c96ccc09ba5ad5cf", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "FIRST_MEETING_CAFE", "promptKind": "ASSESSOR", "name": "relationship-quest/candidates/han-seoyun-r5/first-meeting/assessor", "promptVersion": "first-meeting-turn-assessor-r5-v1", "templateDigest": "6b5fccae1a70adc6f3f2f4aaaddd4821a885621d068e48c70e23c7ef7de31592", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "assessor-gemini-3-6-flash-low-v1"},
+      {"chapterId": "FIRST_MEETING_CAFE", "promptKind": "FINAL_DIALOGUE", "name": "relationship-quest/candidates/han-seoyun-r5/first-meeting/final-dialogue", "promptVersion": "first-meeting-final-dialogue-writer-r5-v1", "templateDigest": "fa015b1108868d97301ae9e03cfe64bfd8ad5a7d8430d759e9f5e8056cd1897a", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "final-dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "promptKind": "DIALOGUE", "name": "relationship-quest/candidates/han-seoyun-r5/first-date/dialogue", "promptVersion": "first-date-dialogue-writer-r5-v1", "templateDigest": "35283585428c3f8a847b0a2433bc2b588a3cd7c14e796320f569f006696d8a7b", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "promptKind": "ASSESSOR", "name": "relationship-quest/candidates/han-seoyun-r5/first-date/assessor", "promptVersion": "first-date-turn-assessor-r5-v1", "templateDigest": "340dfe8480b349d9d2e820da3d5e1520c735d5a33b09edc743e2e95b8681067c", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "assessor-gemini-3-6-flash-low-v1"},
+      {"chapterId": "FIRST_DATE_MUSICAL", "promptKind": "FINAL_DIALOGUE", "name": "relationship-quest/candidates/han-seoyun-r5/first-date/final-dialogue", "promptVersion": "first-date-final-dialogue-writer-r5-v1", "templateDigest": "e1e6eae952a9196575c7d69279e227753b2c901f174667e6ee3bfefc72a1d093", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "final-dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "SOME_DATE_YAJANG", "promptKind": "DIALOGUE", "name": "relationship-quest/candidates/han-seoyun-r5/some-date/dialogue", "promptVersion": "some-date-dialogue-writer-r5-v1", "templateDigest": "88a2edb37afccc02a52539be1e47451e5757aba282fb19704a40221dac7c7066", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "dialogue-gemini-3-6-flash-minimal-v1"},
+      {"chapterId": "SOME_DATE_YAJANG", "promptKind": "ASSESSOR", "name": "relationship-quest/candidates/han-seoyun-r5/some-date/assessor", "promptVersion": "some-date-turn-assessor-r5-v1", "templateDigest": "bb3ed361dd7d611a17569f38af75996571407cdce64f55123fb9c42d05db5740", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "assessor-gemini-3-6-flash-low-v1"},
+      {"chapterId": "SOME_DATE_YAJANG", "promptKind": "FINAL_DIALOGUE", "name": "relationship-quest/candidates/han-seoyun-r5/some-date/final-dialogue", "promptVersion": "some-date-final-dialogue-writer-r5-v1", "templateDigest": "9fed9b8a7e0ce7f06f69324eeb74e18d7847b25b56113b4ca26ce93b68e5f7e9", "bindingMode": "managed-r5-candidate-v1", "modelConfigVersion": "final-dialogue-gemini-3-6-flash-minimal-v1"}
+    ],
+    "modelConfigs": [
+      {"promptKind": "DIALOGUE", "version": "dialogue-gemini-3-6-flash-minimal-v1", "digest": "96c79303457fc86a74f67a06abfdb9f239f7404f0bbfa6c140f7a82c39766bd6"},
+      {"promptKind": "ASSESSOR", "version": "assessor-gemini-3-6-flash-low-v1", "digest": "6dd12d5785ce38aea0f47abaa3b789c23d8f0131f11d6bbfc90d68919a4742bf"},
+      {"promptKind": "FINAL_DIALOGUE", "version": "final-dialogue-gemini-3-6-flash-minimal-v1", "digest": "5a860d7e580d22908eb0748a5f11945aaeede506f71602062fa83acb0e8fb1ac"}
+    ],
+    "transcriptPolicyVersion": "successful-chapter-transcript-v1"
+  },
+  "plannedLangfuseLabel": "persona-r5-evaluation-candidate",
+  "remotePromptVersions": [],
+  "remoteDatasetRunId": null,
+  "createdAt": "2026-08-09"
+}

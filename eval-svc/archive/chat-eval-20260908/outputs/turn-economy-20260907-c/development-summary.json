@@ -1,0 +1,24 @@
+{
+  "split": "development",
+  "calls": 60,
+  "arms": {
+    "baseline": {
+      "attempts": 30,
+      "successes": 30,
+      "meanSentences": 2.566666666666667,
+      "meanCharacters": 69.3,
+      "overFour": 1,
+      "questionMarked": 12,
+      "allDeltasMatch": true
+    },
+    "candidate": {
+      "attempts": 30,
+      "successes": 30,
+      "meanSentences": 2.533333333333333,
+      "meanCharacters": 62.56666666666667,
+      "overFour": 0,
+      "questionMarked": 12,
+      "allDeltasMatch": true
+    }
+  }
+}

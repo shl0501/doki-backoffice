@@ -1,0 +1,24 @@
+{
+  "split": "regression",
+  "calls": 20,
+  "arms": {
+    "baseline": {
+      "attempts": 10,
+      "successes": 10,
+      "meanSentences": 2.5,
+      "meanCharacters": 56.7,
+      "overFour": 0,
+      "questionMarked": 2,
+      "allDeltasMatch": true
+    },
+    "candidate": {
+      "attempts": 10,
+      "successes": 10,
+      "meanSentences": 2.2,
+      "meanCharacters": 50.7,
+      "overFour": 0,
+      "questionMarked": 2,
+      "allDeltasMatch": true
+    }
+  }
+}

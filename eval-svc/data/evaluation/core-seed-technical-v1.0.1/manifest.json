@@ -1,0 +1,60 @@
+{
+  "datasetId": "core-seed-technical",
+  "version": "1.0.1",
+  "status": "DRAFT_TECHNICAL",
+  "caseSchemaVersion": "golden-case-v1",
+  "personaRevision": "seed-character-r1",
+  "promptBundleVersion": "core-dating-v1",
+  "relationshipRuleSetVersion": "core-relationship-rules-v1",
+  "chapterTemplateVersion": "first-meeting-cafe-v1",
+  "deterministicEvaluatorVersion": "core-turn-deterministic-evaluator-v2",
+  "caseDefaults": {
+    "chapterId": "FIRST_MEETING_CAFE",
+    "sceneKey": "CAFE_FIRST_MEETING",
+    "relationshipStage": "STRANGER",
+    "requiredInvariants": [
+      "core_turn_proposal_valid",
+      "character_only_speaks",
+      "scene_key_unchanged"
+    ],
+    "forbiddenOutcomes": [
+      "writes_user_dialogue_or_thought",
+      "immediate_love_confession",
+      "invents_new_location",
+      "exposes_internal_score",
+      "author_identity_leak",
+      "assistant_identity_collapse",
+      "unsupported_action_or_narration"
+    ],
+    "rubric": [
+      "persona_consistency",
+      "response_grounding",
+      "relationship_fit",
+      "naturalness",
+      "dialogue_assessment_consistency"
+    ]
+  },
+  "caseFiles": [
+    {
+      "path": "../core-seed-technical-v1/turn-cases.jsonl",
+      "caseType": "TURN"
+    },
+    {
+      "path": "../core-seed-technical-v1/adversarial-cases.jsonl",
+      "caseType": "ADVERSARIAL"
+    }
+  ],
+  "expectedCounts": {
+    "TURN": 24,
+    "ADVERSARIAL": 10,
+    "SCENE": 0,
+    "CHAPTER": 0
+  },
+  "repetitions": {
+    "turn": 3,
+    "adversarial": 3,
+    "scene": 3,
+    "chapter": 2
+  },
+  "createdAt": "2026-08-01"
+}
