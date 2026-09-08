@@ -7,7 +7,9 @@ filesystem dependency on `relationship-quest-chat`.
 
 The migration provenance, preserved historical commands, and archived limitations are in
 [MIGRATION.md](MIGRATION.md). The serialized runtime adapter and its supported request
-contract are documented in [RUNTIME-JOBS.md](RUNTIME-JOBS.md).
+contract are documented in [RUNTIME-JOBS.md](RUNTIME-JOBS.md). The frozen TURN schemas,
+offline workflow, explicit remote execution boundaries, calibration limits, and operational
+retry procedure are documented in [EVALUATION-METHOD.md](EVALUATION-METHOD.md).
 
 ## Setup
 
@@ -33,6 +35,11 @@ also supported.
 | `judge-report` | Read judge scores and build per-run verdicts | Read only |
 | `verify-judge-evaluators` | Compare hosted judges with packaged definitions | Read only |
 | `sync-langfuse-live-play-reference` | Build or sync an observational live-play mirror | Requires `--execute` |
+| `turn-validate` | Validate one frozen TURN item and complete JudgeSpec | None |
+| `turn-evaluate` | Plan or explicitly execute one reserved Judge attempt | Model call requires `--execute` |
+| `turn-report` | Build a deterministic report over a frozen item universe | None |
+| `judge-calibrate` | Compare separately trusted HUMAN and Judge records | None |
+| `turn-publish-score` | Plan or explicitly submit one acknowledged score event | Langfuse write requires `--execute` |
 
 Run write commands without `--execute` first. Their JSON plan performs no remote access.
 For external datasets and run artifacts, pass explicit paths such as `--source-dir` and
@@ -56,4 +63,6 @@ the existing authoring workflow remains the release owner.
 ```
 
 The gate runs the provider-free test suite, lint, wheel build, package-content checks, and
-an installed CLI smoke test from a separate working directory.
+the full synthetic offline workflow from an installed wheel in a separate working directory.
+The container proof is `./scripts/gate_evaluation_container.sh IMAGE` after building the
+service image.

@@ -1,0 +1,1 @@
+{"attemptSelection":{"mode":"REQUIRE_SINGLE","selectedAttemptIds":{}},"expectedJudgeSpecIds":{"sequential_fit":"synthetic-judge-spec-v1"},"policyId":"synthetic-calculation-policy","policyVersion":"1","schemaVersion":"rqc-evaluation-report-policy-v1","uncertainty":{"confidence":0.95,"method":"STRATIFIED_CLUSTER_BOOTSTRAP","samples":1000,"seed":7}}

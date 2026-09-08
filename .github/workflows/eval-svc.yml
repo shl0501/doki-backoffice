@@ -35,3 +35,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build --tag relationship-quest-eval:ci eval-svc
+      - run: ./eval-svc/scripts/gate_evaluation_container.sh relationship-quest-eval:ci

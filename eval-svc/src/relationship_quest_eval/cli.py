@@ -39,6 +39,13 @@ from relationship_quest_eval.score_catalog import (
     SCORE_CONFIG_DEFINITIONS,
     LangfuseScoreConfigCatalog,
 )
+from relationship_quest_eval.turn_workflow import (
+    build_calibration_artifact,
+    build_report_artifact,
+    run_score_publication,
+    run_turn_evaluation,
+    validate_turn_input,
+)
 
 ARCHIVED_COMMANDS = frozenset(
     {
@@ -131,6 +138,55 @@ def _parser() -> argparse.ArgumentParser:
         "--execute",
         action="store_true",
         help="Execute a previously reviewed frozen runtime plan against an isolated target.",
+    )
+
+    turn_validate = subparsers.add_parser("turn-validate")
+    turn_validate.add_argument("--item", type=Path, required=True)
+    turn_validate.add_argument("--judge-spec", type=Path, required=True)
+
+    turn_evaluate = subparsers.add_parser("turn-evaluate")
+    turn_evaluate.add_argument("--item", type=Path, required=True)
+    turn_evaluate.add_argument("--judge-spec", type=Path, required=True)
+    turn_evaluate.add_argument("--output-dir", type=Path, required=True)
+    turn_evaluate.add_argument("--execution-config", type=Path)
+    turn_evaluate.add_argument("--attempt-id")
+    turn_evaluate.add_argument("--recorded-at")
+    turn_evaluate.add_argument(
+        "--execute",
+        action="store_true",
+        help=(
+            "Authorize one model request after frozen input, destination, explicit "
+            "attempt identity, and model configuration validation."
+        ),
+    )
+
+    turn_report = subparsers.add_parser("turn-report")
+    turn_report.add_argument("--records", type=Path, required=True)
+    turn_report.add_argument("--policy", type=Path, required=True)
+    turn_report.add_argument("--output", type=Path, required=True)
+
+    judge_calibrate = subparsers.add_parser("judge-calibrate")
+    judge_calibrate.add_argument("--frozen-items", type=Path, required=True)
+    judge_calibrate.add_argument("--human-records", type=Path, required=True)
+    judge_calibrate.add_argument("--judge-records", type=Path, required=True)
+    judge_calibrate.add_argument("--policy", type=Path, required=True)
+    judge_calibrate.add_argument("--output", type=Path, required=True)
+
+    publish_score = subparsers.add_parser("turn-publish-score")
+    publish_score.add_argument("--item", type=Path, required=True)
+    publish_score.add_argument("--judgment", type=Path, required=True)
+    publish_score.add_argument("--judge-spec", type=Path, required=True)
+    publish_score.add_argument("--delivery-config", type=Path, required=True)
+    publish_score.add_argument("--output-dir", type=Path, required=True)
+    publish_score.add_argument("--langfuse-config", type=Path)
+    publish_score.add_argument("--submission-id")
+    publish_score.add_argument(
+        "--execute",
+        action="store_true",
+        help=(
+            "Authorize one Langfuse score submission after frozen input, destination, "
+            "submission identity, and Langfuse configuration validation."
+        ),
     )
 
     return parser
@@ -315,13 +371,76 @@ def _run_runtime(args: argparse.Namespace) -> int:
     return 0 if result["runStatus"] in {"DRY_RUN", "COMPLETE"} else 1
 
 
+def _turn_validate(args: argparse.Namespace) -> int:
+    print(
+        json.dumps(
+            validate_turn_input(args.item, args.judge_spec),
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def _turn_evaluate(args: argparse.Namespace) -> int:
+    result = run_turn_evaluation(
+        item_path=args.item,
+        spec_path=args.judge_spec,
+        output_dir=args.output_dir,
+        execute=args.execute,
+        execution_config_path=args.execution_config,
+        attempt_id=args.attempt_id,
+        recorded_at=args.recorded_at,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _turn_report(args: argparse.Namespace) -> int:
+    result = build_report_artifact(args.records, args.policy, args.output)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _judge_calibrate(args: argparse.Namespace) -> int:
+    result = build_calibration_artifact(
+        frozen_items_path=args.frozen_items,
+        human_records_path=args.human_records,
+        judge_records_path=args.judge_records,
+        policy_path=args.policy,
+        output=args.output,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _turn_publish_score(args: argparse.Namespace) -> int:
+    result = run_score_publication(
+        item_path=args.item,
+        judgment_path=args.judgment,
+        spec_path=args.judge_spec,
+        delivery_config_path=args.delivery_config,
+        output_dir=args.output_dir,
+        execute=args.execute,
+        langfuse_config_path=args.langfuse_config,
+        submission_id=args.submission_id,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
 _HANDLERS = {
+    "judge-calibrate": _judge_calibrate,
     "judge-report": _judge_report,
     "push-annotation-queue": _push_annotation_queue,
     "run-runtime": _run_runtime,
     "sync-langfuse-annotation-queue": _sync_annotation_queue,
     "sync-langfuse-live-play-reference": _sync_live_play_reference,
     "sync-langfuse-score-configs": _sync_score_configs,
+    "turn-evaluate": _turn_evaluate,
+    "turn-publish-score": _turn_publish_score,
+    "turn-report": _turn_report,
+    "turn-validate": _turn_validate,
     "verify-judge-evaluators": _verify_judges,
 }
 
