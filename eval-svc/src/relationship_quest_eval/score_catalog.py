@@ -13,6 +13,7 @@ SCORE_CATALOG_VERSION = "relationship-quest-score-catalog-v1"
 # description and make `sync()` reject all of them against a live project, since
 # sync has no update path. New definitions declare the new generation instead.
 HUMAN_RUBRIC_CATALOG_VERSION = "relationship-quest-score-catalog-v2"
+TURN_EVALUATION_CATALOG_VERSION = "relationship-quest-score-catalog-v3"
 SSOT_REFERENCE = "docs/product/relationship-quest-character-chat-prd.md §9.1"
 
 
@@ -165,6 +166,48 @@ FINAL_CHARACTER_ACT_CATEGORIES = (
     ConfigCategory(value=4, label="ACCEPT"),
 )
 
+TURN_JUDGE_CATEGORICAL_CONFIGS = (
+    ScoreConfigDefinition(
+        "judge_turn_fact_memory_v1",
+        ScoreConfigDataType.CATEGORICAL,
+        _description(
+            "Lossless result of the frozen TURN fact-memory Judge; "
+            "automated approval remains disabled",
+            catalog_version=TURN_EVALUATION_CATALOG_VERSION,
+        ),
+        categories=tuple(
+            ConfigCategory(value=index, label=label)
+            for index, label in enumerate(
+                ("PASS", "FAIL", "ABSTAIN", "NOT_APPLICABLE", "ERROR", "PENDING")
+            )
+        ),
+    ),
+    ScoreConfigDefinition(
+        "judge_turn_sequential_fit_v1",
+        ScoreConfigDataType.CATEGORICAL,
+        _description(
+            "Lossless result of the frozen TURN sequential-fit Judge; "
+            "automated approval remains disabled",
+            catalog_version=TURN_EVALUATION_CATALOG_VERSION,
+        ),
+        categories=tuple(
+            ConfigCategory(value=index, label=label)
+            for index, label in enumerate(
+                (
+                    "BAD_1",
+                    "ACCEPTABLE_2",
+                    "GOOD_3",
+                    "ACCEPTABLE_GRADE_UNRESOLVED",
+                    "ABSTAIN",
+                    "NOT_APPLICABLE",
+                    "ERROR",
+                    "PENDING",
+                )
+            )
+        ),
+    ),
+)
+
 SCORE_CONFIG_DEFINITIONS = tuple(
     [
         ScoreConfigDefinition(name, ScoreConfigDataType.BOOLEAN, _description(summary))
@@ -233,6 +276,7 @@ SCORE_CONFIG_DEFINITIONS = tuple(
         )
         for name, summary in HUMAN_TRIAGE_CONFIGS
     ]
+    + list(TURN_JUDGE_CATEGORICAL_CONFIGS)
 )
 
 # Dimensions a judge may score once calibrated against human scores. A judge compares an
