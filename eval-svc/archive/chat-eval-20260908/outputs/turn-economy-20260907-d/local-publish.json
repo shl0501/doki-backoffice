@@ -1,0 +1,161 @@
+{
+  "target": "local dokilabs-clean chat DB 127.0.0.1:54329",
+  "sourceCommit": "33e661908df47be0c5e7baf483d02fbbad980a6e",
+  "beforeRelease": {
+    "release_id": "release-be17012992784a05bb487621f30b3fc6",
+    "manifest_hash": "dc843b26f3b3d73c52e54519484f1035a7eabb2205f717422487ddf4b691e9d6"
+  },
+  "publish": {
+    "release_id": "release-bffead8dc38645a0a0e02e6f66f0d88c",
+    "release_created": true,
+    "versions_created": 45,
+    "versions_reused": 0,
+    "characters": 5,
+    "chapters": 20
+  },
+  "snapshotFingerprintsBefore": {
+    "334b36dec951dcf9e30973143733d28c164a7a0c6a2201357c5c3a422f1cfaeb": "1e380a08d9c9ebfc319328c7bc0746ccf201710dae929ea08ed15c94d90b3fed",
+    "6a70ae007c4c2c1757deadc9c65878c31666b3c10c2a805cb44f38b449ff78b3": "639519d91fe46e6045ce3e2b886eba1af58810e9c7237c9dcf5c02fdbcf3aa4b",
+    "21c77219c77a75aa3623652e591b7f973efeb596a43f02c6e44e14fa7a06daff": "4b59cd78245789b9a120ec6b01da5bdd381294b710e9a6efd99ab0258c16f0bd",
+    "61d0e8eae6235f45714b9f4e12953712b58d49d151ea161a08a3b8927078b1dc": "e0f294f008f4e1e72682b29844b22b8871bb3c063e8122e40a17096029c1cc8e",
+    "a8228653f1bc4fb405844e3598360415b6cc2c5b5cfc87eca560cc4afa05f14a": "9964b23ed833639361a23fdcd1d6e6cdf136c5e456c80b4d55af8ed7fccd7a23",
+    "b2a14416e422ce01ec27ab2d9dcef7fd4f11d75649e4768e0097ab87c6ced136": "3c38bf0fb91991bf8e97c15923f708e31d47ed00be94cb916652dfe62c430233",
+    "359f31b7a674e0ba4c001280ec61d6167d90a6d70950ac1e920d4ecae124b9d9": "399290343962169ae3313908d2a1fa4336a9f858ec576bf941aaf3a8198e3a0a",
+    "e571e147ecdbeb1b4b47221e035c6d9d2066d630ebdbc6d69d0e1d831ab24e0f": "0e497c82c9aa87d90c859e8fd54a43d1c157c718ba31628aad6e90dff92e0ed7",
+    "183593614e48e081021a66522fd2a642f90f3ada89a4ab4189a33159419d6451": "f6bd0fadb323049d8a5a1700fe4e8509b4d81905be602e91c201f900444807e9",
+    "cae0db158fded2bfaaca463f938719bc01bdb83fe78bea9a6a2d5f59c8cb43e9": "d64c620fe05848ffae65f5d8df7af22f546971f146de25e34daf108b7cb6b49e",
+    "f6106f0420663c4d5a8d9daaceae35112e962e6cad972ef866ceb32d27c01f2e": "c4da0088eae09766c85f6b27b8c8b4ad7ab75a53f29cf737cdeccb79ef9ac609",
+    "d1ab9ee273686716d5eb627fce64fd02d24320fbd2046eff158d5ed8243e65ee": "026b3543e660a320254b4ab79f5c3fa3d834bd7ee53bd3a2cb14cae9995a1f1c",
+    "900533a4ab05c1f9ab04036d967166559ee5c142aa21eae76f8bd6ad8f21a3ee": "8827a094d4136b44d4bc94280bb656f337e30b0c0bfd7bc8162a694a341edb1d",
+    "a0b28e91385b2d82bda1790c5d7c121a45373096f13f3db13b4c073cac3f829a": "f9b53cf35fcf1c8aa1af60572d3cd15a8eb6bfd8501aa20fd4261d2eb4bb1cac",
+    "9c12629f4d1d8a565c436b1c0ebeb4ab17a452191150f76404af8eaf489b27e9": "f9d4b931bc57a9608654e128cddd517ec316b5ba317cde320952dbe4d4835664"
+  },
+  "drift": [],
+  "manifest": "361cea89b49295cf2c868453be70a2f9e565dad98a38ce5658752afecc8ad845",
+  "candidateManifestMatches": true,
+  "snapshotFingerprintsAfter": {
+    "334b36dec951dcf9e30973143733d28c164a7a0c6a2201357c5c3a422f1cfaeb": "1e380a08d9c9ebfc319328c7bc0746ccf201710dae929ea08ed15c94d90b3fed",
+    "6a70ae007c4c2c1757deadc9c65878c31666b3c10c2a805cb44f38b449ff78b3": "639519d91fe46e6045ce3e2b886eba1af58810e9c7237c9dcf5c02fdbcf3aa4b",
+    "21c77219c77a75aa3623652e591b7f973efeb596a43f02c6e44e14fa7a06daff": "4b59cd78245789b9a120ec6b01da5bdd381294b710e9a6efd99ab0258c16f0bd",
+    "61d0e8eae6235f45714b9f4e12953712b58d49d151ea161a08a3b8927078b1dc": "e0f294f008f4e1e72682b29844b22b8871bb3c063e8122e40a17096029c1cc8e",
+    "a8228653f1bc4fb405844e3598360415b6cc2c5b5cfc87eca560cc4afa05f14a": "9964b23ed833639361a23fdcd1d6e6cdf136c5e456c80b4d55af8ed7fccd7a23",
+    "b2a14416e422ce01ec27ab2d9dcef7fd4f11d75649e4768e0097ab87c6ced136": "3c38bf0fb91991bf8e97c15923f708e31d47ed00be94cb916652dfe62c430233",
+    "359f31b7a674e0ba4c001280ec61d6167d90a6d70950ac1e920d4ecae124b9d9": "399290343962169ae3313908d2a1fa4336a9f858ec576bf941aaf3a8198e3a0a",
+    "e571e147ecdbeb1b4b47221e035c6d9d2066d630ebdbc6d69d0e1d831ab24e0f": "0e497c82c9aa87d90c859e8fd54a43d1c157c718ba31628aad6e90dff92e0ed7",
+    "183593614e48e081021a66522fd2a642f90f3ada89a4ab4189a33159419d6451": "f6bd0fadb323049d8a5a1700fe4e8509b4d81905be602e91c201f900444807e9",
+    "cae0db158fded2bfaaca463f938719bc01bdb83fe78bea9a6a2d5f59c8cb43e9": "d64c620fe05848ffae65f5d8df7af22f546971f146de25e34daf108b7cb6b49e",
+    "f6106f0420663c4d5a8d9daaceae35112e962e6cad972ef866ceb32d27c01f2e": "c4da0088eae09766c85f6b27b8c8b4ad7ab75a53f29cf737cdeccb79ef9ac609",
+    "d1ab9ee273686716d5eb627fce64fd02d24320fbd2046eff158d5ed8243e65ee": "026b3543e660a320254b4ab79f5c3fa3d834bd7ee53bd3a2cb14cae9995a1f1c",
+    "900533a4ab05c1f9ab04036d967166559ee5c142aa21eae76f8bd6ad8f21a3ee": "8827a094d4136b44d4bc94280bb656f337e30b0c0bfd7bc8162a694a341edb1d",
+    "a0b28e91385b2d82bda1790c5d7c121a45373096f13f3db13b4c073cac3f829a": "f9b53cf35fcf1c8aa1af60572d3cd15a8eb6bfd8501aa20fd4261d2eb4bb1cac",
+    "9c12629f4d1d8a565c436b1c0ebeb4ab17a452191150f76404af8eaf489b27e9": "f9d4b931bc57a9608654e128cddd517ec316b5ba317cde320952dbe4d4835664"
+  },
+  "existingSnapshotsUnchanged": true,
+  "verifiedCurrentChapters": [
+    {
+      "character": "lee-seoyeon",
+      "chapter": 1,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "lee-seoyeon",
+      "chapter": 2,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "lee-seoyeon",
+      "chapter": 3,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "lee-seoyeon",
+      "chapter": 4,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "lee-haeun",
+      "chapter": 1,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "lee-haeun",
+      "chapter": 2,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "lee-haeun",
+      "chapter": 3,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "lee-haeun",
+      "chapter": 4,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "han-somin",
+      "chapter": 1,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "han-somin",
+      "chapter": 2,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "han-somin",
+      "chapter": 3,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "han-somin",
+      "chapter": 4,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "park-sera",
+      "chapter": 1,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "park-sera",
+      "chapter": 2,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "park-sera",
+      "chapter": 3,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "park-sera",
+      "chapter": 4,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "seo-jian",
+      "chapter": 1,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "seo-jian",
+      "chapter": 2,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "seo-jian",
+      "chapter": 3,
+      "frame": "split-frame-r5-v27"
+    },
+    {
+      "character": "seo-jian",
+      "chapter": 4,
+      "frame": "split-frame-r5-v27"
+    }
+  ],
+  "apiStatusCodes": {
+    "/live": 200,
+    "/ready": 200
+  },
+  "providerCallsDuringPublishVerification": 0
+}

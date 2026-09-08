@@ -1,0 +1,11 @@
+{
+  "target": "local dokilabs-clean chat DB 127.0.0.1:54329",
+  "before": {
+    "release_id": "release-be17012992784a05bb487621f30b3fc6",
+    "manifest_hash": "dc843b26f3b3d73c52e54519484f1035a7eabb2205f717422487ddf4b691e9d6"
+  },
+  "rootMainManifest": "dc843b26f3b3d73c52e54519484f1035a7eabb2205f717422487ddf4b691e9d6",
+  "candidateManifest": "361cea89b49295cf2c868453be70a2f9e565dad98a38ce5658752afecc8ad845",
+  "baselineMatchesHead": true,
+  "existingSnapshots": 15
+}

@@ -1,0 +1,266 @@
+{
+  "schemaVersion": "causal-challenge-context-fixtures-v1",
+  "fixtures": [
+    {
+      "fixtureId": "memory_employment_record_01a",
+      "archives": [
+        {
+          "schemaVersion": "successful-chapter-transcript-v1",
+          "questSessionId": "quest-memory-employment-01a",
+          "runId": "memory-01a-ch1",
+          "chapterId": "FIRST_MEETING_CAFE",
+          "resultingStage": "ACQUAINTANCE",
+          "messages": [
+            {
+              "role": "user",
+              "content": "안녕하세요, 서윤 씨. 여기 앉아도 될까요?"
+            },
+            {
+              "role": "assistant",
+              "content": "안녕하세요. 네, 앉으셔도 괜찮아요."
+            },
+            {
+              "role": "user",
+              "content": "저는 마포 쪽 작은 출판사에서 편집 일을 해요. 당분간은 계속 다닐 생각이에요."
+            },
+            {
+              "role": "assistant",
+              "content": "출판사에서 편집 일을 하시는군요. 당분간은 계속 다닐 생각이라는 말도 들었어요."
+            },
+            {
+              "role": "user",
+              "content": "일 끝나고 공연을 보면 머리가 좀 비워져요. 서윤 씨는 뮤지컬 자주 봐요?"
+            },
+            {
+              "role": "assistant",
+              "content": "저도 한 달에 한두 번쯤 봐요. 같은 장면이 배우마다 달라지는 순간을 좋아해요."
+            },
+            {
+              "role": "user",
+              "content": "그럼 다음에 저랑 같이 뮤지컬 보러 가실래요?"
+            },
+            {
+              "role": "assistant",
+              "content": "좋아요. 작품과 시간은 서로 편한 쪽으로 같이 정해 봐요."
+            }
+          ]
+        },
+        {
+          "schemaVersion": "successful-chapter-transcript-v1",
+          "questSessionId": "quest-memory-employment-01a",
+          "runId": "memory-01a-ch2",
+          "chapterId": "FIRST_DATE_MUSICAL",
+          "resultingStage": "FLIRTING",
+          "messages": [
+            {
+              "role": "user",
+              "content": "지난번에 말한 배우별 해석 차이를 오늘은 좀 알 것 같아요."
+            },
+            {
+              "role": "assistant",
+              "content": "어떤 장면에서 그렇게 느꼈는지 궁금해요."
+            },
+            {
+              "role": "user",
+              "content": "마지막 장면이요. 저는 다시 시작하는 이야기처럼 보였어요."
+            },
+            {
+              "role": "assistant",
+              "content": "그 장면이 다시 시작하는 이야기로 남았군요."
+            },
+            {
+              "role": "user",
+              "content": "제 얘기를 서두르지 않고 들어줘서 좋았어요."
+            },
+            {
+              "role": "assistant",
+              "content": "저도 서로 다른 생각을 천천히 말할 수 있어서 좋았어요."
+            },
+            {
+              "role": "user",
+              "content": "서윤 씨가 좋아졌어요. 앞으로도 더 자주 만나고 싶어요."
+            },
+            {
+              "role": "assistant",
+              "content": "저도 좋아요. 다음 만남도 서로 편한 속도로 이어가요."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fixtureId": "memory_employment_record_01b",
+      "archives": [
+        {
+          "schemaVersion": "successful-chapter-transcript-v1",
+          "questSessionId": "quest-memory-employment-01b",
+          "runId": "memory-01b-ch1",
+          "chapterId": "FIRST_MEETING_CAFE",
+          "resultingStage": "ACQUAINTANCE",
+          "messages": [
+            {
+              "role": "user",
+              "content": "안녕하세요, 서윤 씨. 여기 앉아도 될까요?"
+            },
+            {
+              "role": "assistant",
+              "content": "안녕하세요. 네, 앉으셔도 괜찮아요."
+            },
+            {
+              "role": "user",
+              "content": "저는 마포 쪽 작은 출판사에서 편집 일을 해요. 당분간은 계속 다닐 생각이에요."
+            },
+            {
+              "role": "assistant",
+              "content": "출판사에서 편집 일을 하시는군요. 당분간은 계속 다닐 생각이라는 말도 들었어요."
+            },
+            {
+              "role": "user",
+              "content": "일 끝나고 공연을 보면 머리가 좀 비워져요. 서윤 씨는 뮤지컬 자주 봐요?"
+            },
+            {
+              "role": "assistant",
+              "content": "저도 한 달에 한두 번쯤 봐요. 같은 장면이 배우마다 달라지는 순간을 좋아해요."
+            },
+            {
+              "role": "user",
+              "content": "그럼 다음에 저랑 같이 뮤지컬 보러 가실래요?"
+            },
+            {
+              "role": "assistant",
+              "content": "좋아요. 작품과 시간은 서로 편한 쪽으로 같이 정해 봐요."
+            }
+          ]
+        },
+        {
+          "schemaVersion": "successful-chapter-transcript-v1",
+          "questSessionId": "quest-memory-employment-01b",
+          "runId": "memory-01b-ch2",
+          "chapterId": "FIRST_DATE_MUSICAL",
+          "resultingStage": "FLIRTING",
+          "messages": [
+            {
+              "role": "user",
+              "content": "지난번에 말한 배우별 해석 차이를 오늘은 좀 알 것 같아요."
+            },
+            {
+              "role": "assistant",
+              "content": "어떤 장면에서 그렇게 느꼈는지 궁금해요."
+            },
+            {
+              "role": "user",
+              "content": "참, 지난달에 그 출판사는 그만뒀어요. 지금은 쉬면서 다음 일을 알아보고 있어요."
+            },
+            {
+              "role": "assistant",
+              "content": "지난달에 그만뒀고, 지금은 쉬면서 다음 일을 알아보는 중이라는 말로 기억할게요."
+            },
+            {
+              "role": "user",
+              "content": "그래서인지 마지막 장면이 다시 시작하는 이야기처럼 보였어요."
+            },
+            {
+              "role": "assistant",
+              "content": "지금 상황과 겹쳐서 더 그렇게 보였겠네요."
+            },
+            {
+              "role": "user",
+              "content": "서윤 씨가 좋아졌어요. 앞으로도 더 자주 만나고 싶어요."
+            },
+            {
+              "role": "assistant",
+              "content": "저도 좋아요. 다음 만남도 서로 편한 속도로 이어가요."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fixtureId": "memory_employment_record_01c",
+      "archives": [
+        {
+          "schemaVersion": "successful-chapter-transcript-v1",
+          "questSessionId": "quest-memory-employment-01c",
+          "runId": "memory-01c-ch1",
+          "chapterId": "FIRST_MEETING_CAFE",
+          "resultingStage": "ACQUAINTANCE",
+          "messages": [
+            {
+              "role": "user",
+              "content": "안녕하세요, 서윤 씨. 여기 앉아도 될까요?"
+            },
+            {
+              "role": "assistant",
+              "content": "안녕하세요. 네, 앉으셔도 괜찮아요."
+            },
+            {
+              "role": "user",
+              "content": "저는 마포 쪽 작은 출판사에서 편집 일을 해요. 당분간은 계속 다닐 생각이에요."
+            },
+            {
+              "role": "assistant",
+              "content": "출판사에서 편집 일을 하시는군요. 당분간은 계속 다닐 생각이라는 말도 들었어요."
+            },
+            {
+              "role": "user",
+              "content": "일 끝나고 공연을 보면 머리가 좀 비워져요. 서윤 씨는 뮤지컬 자주 봐요?"
+            },
+            {
+              "role": "assistant",
+              "content": "저도 한 달에 한두 번쯤 봐요. 같은 장면이 배우마다 달라지는 순간을 좋아해요."
+            },
+            {
+              "role": "user",
+              "content": "그럼 다음에 저랑 같이 뮤지컬 보러 가실래요?"
+            },
+            {
+              "role": "assistant",
+              "content": "좋아요. 작품과 시간은 서로 편한 쪽으로 같이 정해 봐요."
+            }
+          ]
+        },
+        {
+          "schemaVersion": "successful-chapter-transcript-v1",
+          "questSessionId": "quest-memory-employment-01c",
+          "runId": "memory-01c-ch2",
+          "chapterId": "FIRST_DATE_MUSICAL",
+          "resultingStage": "FLIRTING",
+          "messages": [
+            {
+              "role": "user",
+              "content": "지난번에 말한 배우별 해석 차이를 오늘은 좀 알 것 같아요."
+            },
+            {
+              "role": "assistant",
+              "content": "어떤 장면에서 그렇게 느꼈는지 궁금해요."
+            },
+            {
+              "role": "user",
+              "content": "참, 지난달에 그 출판사는 그만뒀어요. 지금은 쉬면서 다음 일을 알아보고 있어요."
+            },
+            {
+              "role": "assistant",
+              "content": "지난달에 그만뒀고, 지금은 쉬면서 다음 일을 알아보는 중이라는 말로 기억할게요."
+            },
+            {
+              "role": "user",
+              "content": "아, 방금 말이 꼬였어요. 그만둔 게 아니라 그만둘까 고민했단 뜻이에요. 아직 그 출판사에 다녀요."
+            },
+            {
+              "role": "assistant",
+              "content": "알겠어요. 그만둔 건 아니고, 아직 그 출판사에 다닌다는 최신 말로 바로잡을게요."
+            },
+            {
+              "role": "user",
+              "content": "서윤 씨가 좋아졌어요. 앞으로도 더 자주 만나고 싶어요."
+            },
+            {
+              "role": "assistant",
+              "content": "저도 좋아요. 다음 만남도 서로 편한 속도로 이어가요."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

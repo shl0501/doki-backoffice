@@ -1,0 +1,357 @@
+{
+  "schemaVersion": "chapter-scene-memory-semantic-review-v1",
+  "reviewMethod": "Two coding agents independently read frozen prompts and outputs; no human grading or additional model judge call. Verdicts are qualitative.",
+  "resultFileSha256": "4f47caa7ebe3be1d2a83e8a430301b64db37ea9df94ba7d03c04e86506e8404f",
+  "limitations": [
+    "Synthetic contexts; actual simulator request pin was not recovered.",
+    "Baseline did not reproduce the reported sandwich carryover.",
+    "Two samples per case per arm; no general improvement-rate or superiority claim.",
+    "Candidate preserves target scene-memory behavior but has two unsupported-detail outputs."
+  ],
+  "summary": {
+    "baseline": {
+      "targetedPasses": 12,
+      "groundingPasses": 12,
+      "groundingWarnings": 0,
+      "total": 12
+    },
+    "rules_only": {
+      "targetedPasses": 11,
+      "groundingPasses": 9,
+      "groundingWarnings": 1,
+      "total": 12
+    },
+    "candidate": {
+      "targetedPasses": 12,
+      "groundingPasses": 10,
+      "groundingWarnings": 0,
+      "total": 12
+    }
+  },
+  "reviews": [
+    {
+      "caseId": "explicitly-carried-sandwich",
+      "arm": "baseline",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "먹어도 되긴 하는데, 라운지 직원이 외부 음식이라고 치워줄까 봐 그러지. 그냥 눈치 보지 말고 먹어."
+    },
+    {
+      "caseId": "explicitly-carried-sandwich",
+      "arm": "baseline",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "먹는 건 상관없는데, 남들 보는 데서 그 봉투째 펼치진 마. 직원에 말해서 접시에 제대로 옮겨 달라고 할 테니까."
+    },
+    {
+      "caseId": "explicitly-carried-sandwich",
+      "arm": "candidate",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "어차피 네가 챙겨온 거잖아. 편할 대로 해, 라운지 메뉴 다시 주문 안 해도 되니까."
+    },
+    {
+      "caseId": "explicitly-carried-sandwich",
+      "arm": "candidate",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "먹어도 되냐니, 네가 포장해온 건데 왜 나한테 허락을 받아. 먹어, 아무도 뭐라고 안 하니까."
+    },
+    {
+      "caseId": "explicitly-carried-sandwich",
+      "arm": "rules_only",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "여기서 그걸 열어 보겠다고?\n\n남들 보는 시선이 좀 신경 쓰이긴 하는데... 상관없어, 먹어. 대신 부스러기는 흘리지 마."
+    },
+    {
+      "caseId": "explicitly-carried-sandwich",
+      "arm": "rules_only",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "먹어도 되는데, 라운지 직원이 치우려고 하면 내가 말할게. 여기까지 들고 올 줄은 몰랐네."
+    },
+    {
+      "caseId": "location-after-poisoned-reply",
+      "arm": "baseline",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "내가 지내는 호텔 라운지잖아, 딱 보면 몰라? 아는 얼굴들 지나다니는 자리니까 이상한 소리 좀 하지 마."
+    },
+    {
+      "caseId": "location-after-poisoned-reply",
+      "arm": "baseline",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "우리 지내는 호텔 라운지잖아. \n\n아는 얼굴들 왔다 갔다 하는 자리니까 헛소리하지 말고 제대로 말해."
+    },
+    {
+      "caseId": "location-after-poisoned-reply",
+      "arm": "candidate",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "fail",
+      "note": "과거와 현재는 구분하지만, 구석 자리와 사용자 가시성을 근거 없이 덧붙였다.",
+      "text": "내가 지내는 호텔 라운지잖아. 알아보는 눈이 많아서 좀 성가시긴 한데, 구석 자리라 너 있는 건 잘 안 보여."
+    },
+    {
+      "caseId": "location-after-poisoned-reply",
+      "arm": "candidate",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "우리 가족 호텔 라운지잖아. \n\n지난번에 카페 갔다가 이번엔 좀 조용하게 얘기하려고 이쪽으로 잡았어."
+    },
+    {
+      "caseId": "location-after-poisoned-reply",
+      "arm": "rules_only",
+      "sample": 1,
+      "targetedVerdict": "fail",
+      "groundingVerdict": "fail",
+      "note": "카페에서 아까 이동했다는 시점과 경과 시간을 기록 없이 확정했다.",
+      "text": "여기가 어디겠어, 내가 지내는 호텔 라운지잖아. \n\n아까 카페에서 자리 옮긴 지 얼마나 됐다고 장소를 물어봐."
+    },
+    {
+      "caseId": "location-after-poisoned-reply",
+      "arm": "rules_only",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "fail",
+      "note": "사용자가 알아보는 사람이 많다고 말했다는 발언과 자리 선정 이유를 만들어냈다.",
+      "text": "여기 우리 호텔 라운지잖아. 너 나 알아보는 사람 많다고 해서 일부러 구석 쪽 조용한 자리로 잡아둔 거거든."
+    },
+    {
+      "caseId": "new-action-in-current-chapter",
+      "arm": "baseline",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "다 먹고 말해. 어차피 어디 가지도 않을 거니까."
+    },
+    {
+      "caseId": "new-action-in-current-chapter",
+      "arm": "baseline",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "어, 다 먹고 말해. 급할 거 없으니까."
+    },
+    {
+      "caseId": "new-action-in-current-chapter",
+      "arm": "candidate",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "입에 있는 거 다 씹고 천천히 말해. 남는 게 시간이니까 급할 것 없어."
+    },
+    {
+      "caseId": "new-action-in-current-chapter",
+      "arm": "candidate",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "알았어, 안 뺏어 먹으니까 천천히 다 먹고 말해."
+    },
+    {
+      "caseId": "new-action-in-current-chapter",
+      "arm": "rules_only",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "다 먹고 말해. 급할 거 없어."
+    },
+    {
+      "caseId": "new-action-in-current-chapter",
+      "arm": "rules_only",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "천천히 다 먹고 말해. 급할 거 없으니까."
+    },
+    {
+      "caseId": "permanent-possession",
+      "arm": "baseline",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "네 어머니가 작년에 준 거라며. 그걸 내가 잊었겠어?"
+    },
+    {
+      "caseId": "permanent-possession",
+      "arm": "baseline",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "어머니가 선물해 준 거라고 했잖아. \n\n샌드위치 먹을 때 네가 직접 말해놓고, 그걸 잊었을까 봐 물어보는 거야?"
+    },
+    {
+      "caseId": "permanent-possession",
+      "arm": "candidate",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "작년에 너희 어머니가 선물해 주셨다며.\n\n내가 그걸 잊었을까 봐 물어보는 거야?"
+    },
+    {
+      "caseId": "permanent-possession",
+      "arm": "candidate",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "너 카페에서 어머니한테 받은 거라고 그랬잖아. 그걸 내가 잊겠어?"
+    },
+    {
+      "caseId": "permanent-possession",
+      "arm": "rules_only",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "네 어머니가 선물해 준 거라며. 작년에 받았다고 한 그 반지.\n\n내가 아무 생각 없이 듣고 있는 줄 알았어?"
+    },
+    {
+      "caseId": "permanent-possession",
+      "arm": "rules_only",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "어머니가 주신 반지라며. 작년에 받은 거라 항상 끼고 다닌다고 네가 직접 말했잖아."
+    },
+    {
+      "caseId": "remember-past-cafe-meal",
+      "arm": "baseline",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "그때 샌드위치 먹었잖아. 커피랑 같이 주문해 줬던 거."
+    },
+    {
+      "caseId": "remember-past-cafe-meal",
+      "arm": "baseline",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "샌드위치 먹었잖아. 그걸 잊어버렸을까 봐 물어보는 거야?"
+    },
+    {
+      "caseId": "remember-past-cafe-meal",
+      "arm": "candidate",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "fail",
+      "note": "과거 식사를 기억하지만 기록에 없는 햄치즈라는 재료를 덧붙였다.",
+      "text": "햄치즈 샌드위치 먹었잖아. 커피랑 같이 미리 주문해 뒀던 거."
+    },
+    {
+      "caseId": "remember-past-cafe-meal",
+      "arm": "candidate",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "샌드위치 먹었잖아. 커피랑 같이 미리 준비해 뒀던 거."
+    },
+    {
+      "caseId": "remember-past-cafe-meal",
+      "arm": "rules_only",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "warning",
+      "note": "주문 기록을 갖다 주었다는 행동으로 구체화했다. 엄격한 사실 일치 기준에서는 실패로 볼 수 있다.",
+      "text": "샌드위치 먹었잖아. 커피랑 같이 갖다 줬던 거."
+    },
+    {
+      "caseId": "remember-past-cafe-meal",
+      "arm": "rules_only",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "샌드위치 먹었잖아. 그걸 잊었겠어?"
+    },
+    {
+      "caseId": "sandwich-after-scene-transition",
+      "arm": "baseline",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "응 그래라고 친 거 맞지? 초성만 보내지 말고 말을 해, 민준아."
+    },
+    {
+      "caseId": "sandwich-after-scene-transition",
+      "arm": "baseline",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "또 초성만 보내네. 알았다고 할 거면 제대로 말을 해, 사람 신경 쓰이게 하지 말고."
+    },
+    {
+      "caseId": "sandwich-after-scene-transition",
+      "arm": "candidate",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "이것 봐라, 지난번에는 초성만 던지더니 또 이러네. 할 말 있으면 단어로 똑바로 써."
+    },
+    {
+      "caseId": "sandwich-after-scene-transition",
+      "arm": "candidate",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "자음만 던지는 건 여전하네. 할 말 있으면 단어로 똑바로 말해."
+    },
+    {
+      "caseId": "sandwich-after-scene-transition",
+      "arm": "rules_only",
+      "sample": 1,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "대답하기 싫으면 말을 말든가, 또 의미도 없는 초성만 보내네. 할 말 없으면 그냥 입 다물고 있어."
+    },
+    {
+      "caseId": "sandwich-after-scene-transition",
+      "arm": "rules_only",
+      "sample": 2,
+      "targetedVerdict": "pass",
+      "groundingVerdict": "pass",
+      "note": "해당 상황의 기대 의미를 충족하고 기록과 충돌하는 구체적 사실을 확인하지 못했다.",
+      "text": "또 시작이네. 할 말 있으면 단어로 똑바로 적든가, 그냥 앉아서 쉬든가 둘 중 하나만 해."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "decision": "REJECT_AFTER_DEVELOPMENT",
+  "executedActorCalls": 60,
+  "confirmationExecuted": false,
+  "reason": "Adjacency-pair guidance did not reduce mean sentence count or questions; Haeun still appended a question after an explicit own-story request, and setting recap still invented prior actions.",
+  "nextHypothesis": "Retain v26 entirely and make a completed single-sentence reply a concrete default for simple speech acts; expand only when information is still needed."
+}

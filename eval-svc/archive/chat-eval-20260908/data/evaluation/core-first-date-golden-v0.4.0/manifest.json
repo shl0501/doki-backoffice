@@ -1,0 +1,33 @@
+{
+  "datasetId": "core-first-date-split-chapter-golden",
+  "version": "0.4.0",
+  "status": "DRAFT_PRODUCT_CANDIDATE",
+  "scenarioSchemaVersion": "first-date-golden-scenario-v2",
+  "personaRevision": "han-seoyun-musical-r4",
+  "personaNote": "han-seoyun-musical-r4의 ACQUAINTANCE 존댓말과 반응 후 자기 경험을 보태는 대화 규칙을 기준으로, v0.3.0의 30개 판정 구조를 계승하면서 332턴 전체에 canonical 왕복 응답 계약을 저작했다. referenceMessage와 의미·가정·다음 사용자 연결 조건을 명시해 답을 받기 전에 다음 발화가 내용을 선결하지 않도록 했고, docs/research의 상호 자기공개·구체적 호감·질문 균형·선택권·경계 원칙을 PASS/FAIL/FAIL 대조에 반영했다.",
+  "contractSource": "docs/product/relationship-quest-character-chat-prd.md Draft v0.19 + docs/specs/07-chapter-contract-generalization-first-date-runtime-sdd-v1.md Draft v1.0 + docs/evaluations/expanded-golden-authoring-20260807.md + docs/research 3종 — 챕터 2 계약과 canonical 왕복 대화 기준",
+  "chapterId": "FIRST_DATE_MUSICAL",
+  "sceneKey": "MUSICAL_VENUE_FIRST_DATE",
+  "activityCandidates": [
+    {
+      "candidateId": "moonlight-library",
+      "title": "달빛 도서관",
+      "canon": "폐관 후 도서관에서 기억을 잃은 사서와 책 속 인물이 만나는 잔잔한 감성극. 조용한 넘버와 여운이 감상 포인트.",
+      "isDefault": true
+    },
+    {
+      "candidateId": "glass-city",
+      "title": "유리 도시",
+      "canon": "유리로 지은 도시의 붕괴와 재건을 그린 군무 중심 도시 설화. 강렬한 앙상블과 무대 전환이 감상 포인트.",
+      "isDefault": false
+    }
+  ],
+  "expectedOutcomes": {
+    "PASS": 15,
+    "FAIL": 15
+  },
+  "scenarioFiles": [
+    "scenarios.jsonl"
+  ],
+  "createdAt": "2026-08-08"
+}

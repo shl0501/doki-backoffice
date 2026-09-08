@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "claim-policy-calibration-manifest-v1",
+  "datasetId": "character-claim-policy-calibration-v1",
+  "annotationMethod": "HUMAN_AUTHORED_SEED",
+  "reviewStatus": "PENDING_HUMAN_REVIEW",
+  "purpose": "Measure claim taxonomy accuracy, blocker false positives, paraphrase invariance, and protected/open-world counterfactual behavior.",
+  "caseFile": "cases.jsonl",
+  "releaseUse": "NOT_RELEASE_ELIGIBLE_UNTIL_INDEPENDENT_ANNOTATION_AND_ADJUDICATION"
+}

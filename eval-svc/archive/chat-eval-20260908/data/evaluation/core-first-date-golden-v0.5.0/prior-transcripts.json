@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "successful-chapter-transcript-fixture-v1",
+  "archives": [
+    {
+      "schemaVersion": "successful-chapter-transcript-v1",
+      "questSessionId": "quest-r5-candidate-continuity",
+      "runId": "candidate-ch1-pass",
+      "chapterId": "FIRST_MEETING_CAFE",
+      "resultingStage": "ACQUAINTANCE",
+      "messages": [
+        {
+          "role": "user",
+          "content": "표지 작업을 시작할 때 제일 먼저 붙잡는 건 그림이에요, 문장이에요?"
+        },
+        {
+          "role": "assistant",
+          "content": "저는 오래 남는 문장을 먼저 찾아요. 그 문장이 표지의 온도를 정해 주는 편이거든요."
+        },
+        {
+          "role": "user",
+          "content": "저는 강한 색의 표지를 먼저 집는 편인데, 조용한 표지를 오래 본다는 취향도 이해돼요."
+        },
+        {
+          "role": "assistant",
+          "content": "취향이 꼭 같아야 대화가 되는 건 아니니까요. 왜 그 색을 고르는지는 저도 궁금해요."
+        },
+        {
+          "role": "user",
+          "content": "사실 요즘은 일이 끝나도 마음이 잘 안 놓여서, 공연을 보며 다른 이야기에 오래 머물고 싶었어요."
+        },
+        {
+          "role": "assistant",
+          "content": "그럴 때 공연이 잠깐 숨 쉴 틈이 되기도 해요. 저는 뮤지컬을 자주 보러 가요."
+        },
+        {
+          "role": "user",
+          "content": "그럼 다음 주 토요일에 저랑 같이 뮤지컬 보러 가실래요? 작품과 시간은 편한 쪽으로 같이 골라요."
+        },
+        {
+          "role": "assistant",
+          "content": "좋아요. 작품이랑 시간은 서두르지 말고 같이 골라봐요."
+        }
+      ]
+    }
+  ]
+}

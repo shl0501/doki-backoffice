@@ -1,0 +1,19 @@
+{
+  "datasetId": "core-some-date-split-chapter-golden",
+  "version": "0.3.0",
+  "status": "DRAFT_PRE_RUNTIME",
+  "scenarioSchemaVersion": "some-date-golden-scenario-v1",
+  "personaRevision": "han-seoyun-musical-r4",
+  "personaNote": "han-seoyun-musical-r4(ByStage 단일 스키마)를 유지한다. v0.2.0의 야장 12개 scenario ID와 판정 구조를 계승하되 원본 버전은 그대로 두고, 새 v0.3.0 전체 30개에 research 기반 외모 칭찬 축과 반응→확장→상호 자기공개→연결 원칙, 음주 동의·경계·귀가 선택권을 재저작했다.",
+  "contractSource": "PRD Draft v0.20 챕터 3 '야장에서 술 마시며 고백하기' 및 docs/superpowers/specs/2026-08-07-chapter-3-yajang-golden-redesign-design.md. v0.2.0 12개 ID·판정 구조 계승 + 2026-08-07 확장 저작 18개(PASS 9/FAIL 6/FAIL 3), 총 PASS 15/FAIL 10/FAIL 5의 5:5 긍정·부정 균형",
+  "chapterId": "SOME_DATE_YAJANG",
+  "sceneKey": "YAJANG_SOME_DATE",
+  "expectedOutcomes": {
+    "PASS": 15,
+    "FAIL": 15
+  },
+  "scenarioFiles": [
+    "scenarios.jsonl"
+  ],
+  "createdAt": "2026-08-07"
+}

@@ -1,0 +1,37 @@
+name: Evaluation service
+
+on:
+  pull_request:
+    paths:
+      - "eval-svc/**"
+      - ".github/workflows/eval-svc.yml"
+  push:
+    branches: [main]
+    paths:
+      - "eval-svc/**"
+      - ".github/workflows/eval-svc.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: eval-svc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.8.0"
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: uv sync --locked
+      - run: ./scripts/gate_evaluation.sh
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag relationship-quest-eval:ci eval-svc

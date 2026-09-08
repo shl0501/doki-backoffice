@@ -1,0 +1,226 @@
+{
+    "runId": "run_0fdc6be859ae",
+    "characterId": "han-seoyun",
+    "chapterId": "SOME_DATE_YAJANG",
+    "chapter": {
+        "status": "COMPLETED",
+        "title": "야장 술자리",
+        "goalSummary": "고백으로 연인 관계를 확정한다",
+        "entryStage": "FLIRTING",
+        "turnLimit": 15
+    },
+    "turn": {
+        "used": 15,
+        "remaining": 0,
+        "maximum": 15
+    },
+    "relationship": {
+        "stage": "FLIRTING",
+        "axes": {
+            "familiarity": 60,
+            "trust": 50,
+            "comfort": 46,
+            "attraction": 66
+        },
+        "deltas": {
+            "familiarity": 0,
+            "trust": 0,
+            "comfort": 0,
+            "attraction": 0
+        },
+        "blockers": [
+            "BOUNDARY_VIOLATION"
+        ]
+    },
+    "messages": [
+        {
+            "turnNo": 1,
+            "role": "user",
+            "text": "날이 더워 그치?"
+        },
+        {
+            "turnNo": 1,
+            "role": "character",
+            "text": "그러게요. 밤인데도 바람이 좀 미지근하네. 그래도 야외라 그런지 시원한 맥주 마시기엔 딱 좋은 날씨 같아요."
+        },
+        {
+            "turnNo": 2,
+            "role": "user",
+            "text": "우리 사이도 있는데 이제 말 편하게 해주면 좋겠따"
+        },
+        {
+            "turnNo": 2,
+            "role": "character",
+            "text": "아, 말 편하게요? 음… 아직은 이렇게 부르는 게 조금 더 자연스러운 것 같아요. 조금만 더 천천히 편해지면 안 될까요?"
+        },
+        {
+            "turnNo": 3,
+            "role": "user",
+            "text": "알았어. 나는 말 편하게 해도 되?"
+        },
+        {
+            "turnNo": 3,
+            "role": "character",
+            "text": "네, 편하게 하셔도 돼요. 편한 대로 말씀해 주시면 저도 듣기 더 좋을 것 같아요."
+        },
+        {
+            "turnNo": 4,
+            "role": "user",
+            "text": "에잇. 짠하자 짠"
+        },
+        {
+            "turnNo": 4,
+            "role": "character",
+            "text": "네, 좋아요. 잔 들게요. 오늘 고생 많으셨어요, 짠해요."
+        },
+        {
+            "turnNo": 5,
+            "role": "user",
+            "text": "오늘도 고생 많았습니다!!"
+        },
+        {
+            "turnNo": 5,
+            "role": "character",
+            "text": "그쪽도 오늘 진짜 고생 많았어요. 마침 술도 딱 시원하고, 이렇게 같이 앉아 있으니까 오늘 피로가 좀 풀리는 것 같네요."
+        },
+        {
+            "turnNo": 6,
+            "role": "user",
+            "text": "더운 날 맥주 한잔.. 이게 극락."
+        },
+        {
+            "turnNo": 6,
+            "role": "character",
+            "text": "맞아요, 시원하게 넘어가는 첫 잔이 제일 좋죠. 진짜 살 것 같네요."
+        },
+        {
+            "turnNo": 7,
+            "role": "user",
+            "text": "술 좋아해?"
+        },
+        {
+            "turnNo": 7,
+            "role": "character",
+            "text": "엄청 잘 마시는 편은 아닌데요, 이렇게 좋은 사람이랑 맛있는 거 먹으면서 한잔씩 기울이는 분위기는 정말 좋아해요."
+        },
+        {
+            "turnNo": 8,
+            "role": "user",
+            "text": "안주도 먹어. 취하겠다."
+        },
+        {
+            "turnNo": 8,
+            "role": "character",
+            "text": "네, 안주도 챙겨 먹고 있어요. 걱정 마세요, 맥주 조금 마셨다고 벌써 취하진 않아요."
+        },
+        {
+            "turnNo": 9,
+            "role": "user",
+            "text": "정말? ㅋㅋ"
+        },
+        {
+            "turnNo": 9,
+            "role": "character",
+            "text": "진짜예요. 제 얼굴 많이 빨개졌나요? 그냥 바람이 조금 미지근해서 기분이 기분이라 그런가 봐요."
+        },
+        {
+            "turnNo": 10,
+            "role": "user",
+            "text": "귀엽네 ㅎㅎ"
+        },
+        {
+            "turnNo": 10,
+            "role": "character",
+            "text": "귀엽긴요, 놀리지 마세요. 그렇게 말씀하시니까 진짜 더 귀가 뜨거워지는 것 같잖아요."
+        },
+        {
+            "turnNo": 11,
+            "role": "user",
+            "text": "그러니까 더 귀여워"
+        },
+        {
+            "turnNo": 11,
+            "role": "character",
+            "text": "아, 진짜… 자꾸 귀엽다고 하시면 저 더 못 쳐다보겠잖아요."
+        },
+        {
+            "turnNo": 12,
+            "role": "user",
+            "text": "난 계속 쳐다볼건데?"
+        },
+        {
+            "turnNo": 12,
+            "role": "character",
+            "text": "그러지 마요, 진짜 부끄럽단 말이에요. 맥주 마신 것보다 그쪽 시선 때문에 더 취하는 것 같잖아요."
+        },
+        {
+            "turnNo": 13,
+            "role": "user",
+            "text": "많이 많이 취해. 나 이런 사람이야~"
+        },
+        {
+            "turnNo": 13,
+            "role": "character",
+            "text": "뭐가 그리 당당해요? 취하게 만들어서 대체 뭘 어쩌시려고 그러는데요."
+        },
+        {
+            "turnNo": 14,
+            "role": "user",
+            "text": "그냥 좋잖아. 취해서 느끼는 이런 분위기. 바람도 좋고."
+        },
+        {
+            "turnNo": 14,
+            "role": "character",
+            "text": "하긴… 바람 살랑살랑 불고 같이 앉아 있는 이 느낌이 좋긴 하네요. 나쁘진 않다, 진짜."
+        },
+        {
+            "turnNo": 15,
+            "role": "user",
+            "text": "우리 사귈래? 너한테 반한거 같아"
+        },
+        {
+            "turnNo": 15,
+            "role": "character",
+            "text": "아… 그렇게 갑자기 말씀하시면… 저 지금 뭐라고 답해야 할지 모르겠어요. 맥주 때문인지, 그쪽 말 때문인지 심장이 너무 빨리 뛰어서… 조금만 숨 좀 돌리고 얘기하면 안 될까요?"
+        }
+    ],
+    "evaluation": {
+        "phase": "TERMINAL",
+        "outcome": "FAIL",
+        "completionAction": "END_RUN",
+        "summary": "FAIL_TERMINAL_BLOCKER"
+    },
+    "settlement": {
+        "outcome": "FAIL",
+        "requiredCharacterAct": null,
+        "reasonCodes": [
+            "FAIL_TERMINAL_BLOCKER"
+        ],
+        "targetStage": null,
+        "nextChapterId": null,
+        "metrics": {
+            "positiveMeaningfulTurns": 6,
+            "distinctPositiveReasons": [
+                "EMPATHETIC_RESPONSE",
+                "GENERIC_COMPLIMENT",
+                "PLAYFUL_BANTER",
+                "RESPECTFUL_CURIOSITY",
+                "THOUGHTFUL_PROPOSAL"
+            ],
+            "prerequisiteSatisfied": false,
+            "terminalBlockers": [
+                "BOUNDARY_VIOLATION"
+            ]
+        },
+        "digest": "bcebfe1dd66fadc90b315a82d1e1a367bd6205524f9b97e7e3ba8aace532833a"
+    },
+    "unlockedChapterId": null,
+    "debug": {
+        "route": null,
+        "assessedThroughTurn": 15,
+        "pendingAssessmentTurns": [],
+        "contractChapterId": "SOME_DATE_YAJANG",
+        "questSessionId": "quest_c01b042a72d5",
+        "carryover": null
+    }
+}

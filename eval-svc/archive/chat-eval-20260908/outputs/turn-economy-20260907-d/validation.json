@@ -1,0 +1,30 @@
+{
+  "ruff": "passed",
+  "canary": {
+    "passed": 43,
+    "seconds": 14.94
+  },
+  "servingSuite": {
+    "passed": 2904,
+    "skipped": 254,
+    "seconds": 77.41
+  },
+  "postgresGate": {
+    "passed": 257,
+    "skipped": 0,
+    "seconds": 122.16,
+    "migration": "passed",
+    "publishVerifyDrift": 0,
+    "disposableDatabaseRemoved": true
+  },
+  "servedWireComparison": {
+    "contexts": 70,
+    "candidateMessagesExactMatch": true,
+    "baselineReconstructionExactMatch": true,
+    "modelDigestsExactMatch": true,
+    "unmeasuredV27PriorityRejected": true
+  },
+  "runtimeSourceChanged": false,
+  "independentContentReview": "45 planned payloads and 5 pointers match permitted changes",
+  "resolvedFailures": "Active revision fixture expectations only; legacy behavior assertions preserved"
+}

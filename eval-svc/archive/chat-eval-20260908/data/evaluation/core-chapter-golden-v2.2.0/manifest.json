@@ -1,0 +1,25 @@
+{
+  "datasetId": "core-first-meeting-chapter-golden",
+  "version": "2.2.0",
+  "status": "DRAFT_PRODUCT_CANDIDATE",
+  "scenarioSchemaVersion": "golden-chapter-scenario-v2",
+  "personaRevision": "han-seoyun-musical-r2",
+  "promptBundleVersion": "core-dating-product-objective-v2",
+  "modelConfigVersion": "writer-gemini-3-6-flash-low-v1",
+  "relationshipRuleSetVersion": "core-relationship-rules-v1",
+  "chapterTemplateVersion": "first-meeting-cafe-v1",
+  "chapterOutcomeEvaluatorVersion": "core-chapter-outcome-evaluator-v2",
+  "metricCatalogVersion": "first-meeting-success-metrics-v2",
+  "judgeRuleSetVersion": "first-meeting-judge-rules-v2",
+  "objectiveEventRuleSetVersion": "core-objective-event-rules-v1",
+  "scenarioFiles": [
+    "../core-chapter-golden-v2.0.0/pass-scenarios.jsonl",
+    "proactive-pass-scenarios.jsonl",
+    "../core-chapter-golden-v2.0.0/fail-scenarios.jsonl"
+  ],
+  "expectedOutcomes": {
+    "PASS": 2,
+    "FAIL": 1
+  },
+  "createdAt": "2026-08-04"
+}

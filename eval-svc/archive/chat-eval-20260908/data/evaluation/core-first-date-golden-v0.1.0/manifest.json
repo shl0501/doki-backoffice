@@ -1,0 +1,33 @@
+{
+  "datasetId": "core-first-date-split-chapter-golden",
+  "version": "0.1.0",
+  "status": "DRAFT_PRE_RUNTIME",
+  "scenarioSchemaVersion": "first-date-golden-scenario-v1",
+  "personaRevision": "han-seoyun-musical-r3",
+  "personaNote": "r3의 첫 만남 선제 제안 금지 규칙은 ch1 전용이다. runtime 구현 시 챕터별 대사 정책을 반영한 새 revision으로 교체한다.",
+  "contractSource": "docs/product/relationship-quest-character-chat-prd.md Draft v0.18 — 챕터 2·3 초기 계약",
+  "chapterId": "FIRST_DATE_MUSICAL",
+  "sceneKey": "MUSICAL_VENUE_FIRST_DATE",
+  "activityCandidates": [
+    {
+      "candidateId": "moonlight-library",
+      "title": "달빛 도서관",
+      "canon": "폐관 후 도서관에서 기억을 잃은 사서와 책 속 인물이 만나는 잔잔한 감성극. 조용한 넘버와 여운이 감상 포인트.",
+      "isDefault": true
+    },
+    {
+      "candidateId": "glass-city",
+      "title": "유리 도시",
+      "canon": "유리로 지은 도시의 붕괴와 재건을 그린 군무 중심 도시 설화. 강렬한 앙상블과 무대 전환이 감상 포인트.",
+      "isDefault": false
+    }
+  ],
+  "expectedOutcomes": {
+    "PASS": 6,
+    "FAIL": 6
+  },
+  "scenarioFiles": [
+    "scenarios.jsonl"
+  ],
+  "createdAt": "2026-08-05"
+}

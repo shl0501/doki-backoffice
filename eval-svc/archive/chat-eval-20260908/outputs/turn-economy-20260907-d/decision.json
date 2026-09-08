@@ -1,0 +1,42 @@
+{
+  "decision": "SELECT_FOR_V27_LOCAL_CONTENT",
+  "scope": "Output-length contract only; not proof that all RP quality dimensions improved.",
+  "primaryEvidence": {
+    "confirmationPairs": 40,
+    "baselineMeanSentences": 2.775,
+    "candidateMeanSentences": 2.3,
+    "baselineMeanCharacters": 66.525,
+    "candidateMeanCharacters": 55.5,
+    "blindLlmPreference": {
+      "candidate": 23,
+      "baseline": 10,
+      "tie": 5,
+      "uncertain": 2
+    },
+    "responsesWithImportantIssue": {
+      "baseline": 7,
+      "candidate": 7
+    }
+  },
+  "supplement": {
+    "pairs": 10,
+    "conversationalRecallCorrect": {
+      "baseline": 5,
+      "candidate": 5
+    },
+    "characterRoleRetained": {
+      "baseline": 5,
+      "candidate": 5
+    }
+  },
+  "humanLabels": 0,
+  "productionPerformanceClaim": false,
+  "knownLimitations": [
+    "One sample per arm/context; five characters; uncalibrated LLM review.",
+    "Ownership regressed in specific Sera/Jian outputs; do not call this class solved.",
+    "Unsupported districts/arrival facts persist.",
+    "Some shorter responses lose affectionate reciprocity or anecdote payoff.",
+    "Haeun arranged-meeting compiler context conflicts with chance-reunion asset/profile.",
+    "Real simulator remote frame/release was not verified; its old opener is not v26 proof."
+  ]
+}

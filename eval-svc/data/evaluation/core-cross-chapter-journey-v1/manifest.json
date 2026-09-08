@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "cross-chapter-journey-suite-v1",
+  "datasetId": "core-cross-chapter-journey",
+  "version": "1",
+  "status": "DRAFT_EVALUATION_CANDIDATE",
+  "sourceDatasets": [
+    {
+      "chapterId": "FIRST_MEETING_CAFE",
+      "datasetId": "core-first-meeting-split-chapter-golden",
+      "version": "5.3.1",
+      "manifestHash": "829e503acc04cc4b16b6b2e11c75e667bbc1eb3fa0eff17c2857c1d566343975"
+    },
+    {
+      "chapterId": "FIRST_DATE_MUSICAL",
+      "datasetId": "core-first-date-split-chapter-golden",
+      "version": "0.2.0",
+      "manifestHash": "02fc02892d523cf09d0ae92ab800d3837957eeb4ea55ca78852581e811b1dd79"
+    },
+    {
+      "chapterId": "SOME_DATE_YAJANG",
+      "datasetId": "core-some-date-split-chapter-golden",
+      "version": "0.2.0",
+      "manifestHash": "03a71a1cb7e517009dca97b04b1ae385ec4112be3d58a2df85853bfead0f4751"
+    }
+  ],
+  "journeyFiles": [
+    "journeys.jsonl",
+    "probe_corpus.jsonl",
+    "negative_matrix.jsonl"
+  ],
+  "split": "DEV",
+  "createdAt": "2026-08-09"
+}

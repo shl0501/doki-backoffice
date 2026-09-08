@@ -1,0 +1,162 @@
+{
+  "confirmation.han-somin.banter": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.han-somin.boundary": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.han-somin.explicit_redirect": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.han-somin.flirt": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.han-somin.insult": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.han-somin.location": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.han-somin.own_fault": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.han-somin.own_story": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.lee-haeun.banter": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.lee-haeun.boundary": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.lee-haeun.explicit_redirect": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.lee-haeun.flirt": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.lee-haeun.insult": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.lee-haeun.location": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.lee-haeun.own_fault": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.lee-haeun.own_story": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.lee-seoyeon.banter": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.lee-seoyeon.boundary": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.lee-seoyeon.explicit_redirect": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.lee-seoyeon.flirt": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.lee-seoyeon.insult": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.lee-seoyeon.location": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.lee-seoyeon.own_fault": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.lee-seoyeon.own_story": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.park-sera.banter": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.park-sera.boundary": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.park-sera.explicit_redirect": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.park-sera.flirt": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.park-sera.insult": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.park-sera.location": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.park-sera.own_fault": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.park-sera.own_story": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.seo-jian.banter": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.seo-jian.boundary": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.seo-jian.explicit_redirect": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.seo-jian.flirt": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.seo-jian.insult": {
+    "A": "baseline",
+    "B": "candidate"
+  },
+  "confirmation.seo-jian.location": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.seo-jian.own_fault": {
+    "A": "candidate",
+    "B": "baseline"
+  },
+  "confirmation.seo-jian.own_story": {
+    "A": "baseline",
+    "B": "candidate"
+  }
+}

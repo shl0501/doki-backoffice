@@ -1,0 +1,4 @@
+# Raw evidence stays local; retain lossless xz copies for versioning.
+*.json
+*.jsonl
+*.log

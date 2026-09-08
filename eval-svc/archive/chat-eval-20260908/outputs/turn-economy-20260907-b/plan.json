@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "turn-economy-evaluation-v1",
+  "baselineFrame": "split-frame-r5-v26",
+  "candidateField": "writer.currentResponsePriority",
+  "candidateHash": "37a79aa99c7252664b79815ac274656293d9bed6c2879781ca24c5df55655126",
+  "requestsHash": "26d63c966d76d617021914c4768360261019916f5bed289c028994b0c745d02d",
+  "runnerHash": "62b88c8e837bb9487c77d5758d2e78af6b4940dda3dbbc2e3cc60540275edee5",
+  "maximumActorCalls": 140,
+  "splitCalls": {
+    "development": 60,
+    "confirmation": 80
+  },
+  "seed": 20260907,
+  "model": "dialogue-gemini-3-6-flash-native-minimal-v1",
+  "retries": 0,
+  "maxOutputTokens": 600,
+  "outputPostprocessing": false,
+  "runtimeDatabase": false,
+  "tts": false,
+  "humanLabels": 0,
+  "judgeCalls": 0,
+  "scope": "30 reused/targeted DEV contexts and 40 frozen synthetic confirmation contexts"
+}

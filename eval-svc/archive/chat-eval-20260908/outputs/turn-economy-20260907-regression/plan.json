@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "turn-economy-evaluation-v1",
+  "baselineFrame": "split-frame-r5-v26",
+  "maximumActorCalls": 20,
+  "requestsHash": "45475236fc5f29293225ab832d23609ba7667914ca96f56dbf6ff3b0956738b9",
+  "runnerHash": "62b88c8e837bb9487c77d5758d2e78af6b4940dda3dbbc2e3cc60540275edee5",
+  "supplementHash": "c37bc07f69d0939e4c1b5208266636471f734e79e646c2c044f1cc6f39b300f2",
+  "replacementsHash": "45342f4820e648f0bf6cc77cdfcfbe053f931d6c9489cf63ac054aefd9dcf43a",
+  "splitCalls": {
+    "regression": 20
+  },
+  "model": "dialogue-gemini-3-6-flash-native-minimal-v1",
+  "humanLabels": 0,
+  "retries": 0,
+  "scope": "Five characters x role/recall x two arms; frozen after main confirmation"
+}
