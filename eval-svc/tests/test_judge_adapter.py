@@ -45,6 +45,36 @@ def _item(*, dimension: str = "fact_memory_consistency") -> dict[str, Any]:
     return identify_evaluation_item(document)
 
 
+def _item_with_hidden_future_records() -> dict[str, Any]:
+    document = _item()
+    hidden_text = "응, 다음에는 딸기 케이크를 먹었다고 말할게."
+    document["snapshot"]["sourceRecords"].append(
+        {
+            "sourceId": "future-character",
+            "sourceType": "TRANSCRIPT_TURN",
+            "speaker": "CHARACTER",
+            "occurredAt": "2026-09-09T00:00:04Z",
+            "sequence": 4,
+            "text": hidden_text,
+            "contentSha256": sha256_text(hidden_text),
+        }
+    )
+    document["snapshot"]["corrections"].append(
+        {
+            "correctionId": "future-correction",
+            "targetRefs": ["detail-1"],
+            "authority": "USER_SELF_REPORT",
+            "occurredAt": "2026-09-09T00:00:04Z",
+            "text": "A correction recorded after the committed output.",
+            "evidenceSourceRefs": ["user-1"],
+        }
+    )
+    document["snapshot"]["asOfTime"] = "2026-09-09T00:00:04Z"
+    document["snapshot"]["contextCoverage"]["endTime"] = "2026-09-09T00:00:04Z"
+    document["snapshot"]["contextCoverage"]["asOfTime"] = "2026-09-09T00:00:04Z"
+    return identify_evaluation_item(document)
+
+
 def _spec(*, dimension: str = "fact_memory_consistency") -> JudgeSpec:
     return JudgeSpec.create(
         dimension=dimension,
@@ -380,6 +410,78 @@ def test_serializer_keeps_pre_response_authoritative_evidence_outside_generation
 
     assert "fact-source-1" in source_ids
     assert serialized["snapshot"]["protectedFacts"][0]["factId"] == "fact-1"
+
+
+@pytest.mark.parametrize("reference_location", ["top_level", "claim"])
+def test_evaluate_rejects_sources_absent_from_exact_blinded_view(
+    reference_location: str,
+) -> None:
+    item = _item_with_hidden_future_records()
+    semantic = _fact_semantic(item)
+    hidden_ref = _evidence(
+        item,
+        source_id="future-character",
+        start=0,
+        end=len("응, 다음에는 딸기 케이크를 먹었다고 말할게."),
+    )
+    if reference_location == "top_level":
+        semantic["contextEvidenceRefs"].append(hidden_ref)
+    else:
+        semantic["claimJudgments"][0]["evidenceRefs"].append(hidden_ref)
+
+    result = evaluate_item(
+        item,
+        _spec(),
+        _client(lambda _request: httpx.Response(200, json=_response(semantic))),
+        attempt_id="attempt-hidden-source",
+        recorded_at=RECORDED_AT,
+    )
+
+    assert result.judgment["status"] == "ERROR"
+    assert result.judgment["reasonCode"] == "JUDGMENT_INVALID"
+    assert result.failure is not None
+    assert result.failure["detail"] == "DOMAIN_VALIDATION_FAILED"
+
+
+@pytest.mark.parametrize("reference_kind", ["structured_record", "correction_ref"])
+def test_evaluate_rejects_record_ids_absent_from_exact_blinded_view(
+    reference_kind: str,
+) -> None:
+    item = _item_with_hidden_future_records()
+    semantic = _fact_semantic(item)
+    if reference_kind == "structured_record":
+        user_text = next(
+            source["text"]
+            for source in item["snapshot"]["sourceRecords"]
+            if source["sourceId"] == "user-1"
+        )
+        semantic["contextEvidenceRefs"].append(
+            {
+                "kind": "CORRECTION_RECORD",
+                "sourceId": "user-1",
+                "recordId": "future-correction",
+                "quote": user_text,
+                "start": 0,
+                "end": len(user_text),
+            }
+        )
+    else:
+        semantic["claimJudgments"][0]["correctionRefs"].append(
+            "future-correction"
+        )
+
+    result = evaluate_item(
+        item,
+        _spec(),
+        _client(lambda _request: httpx.Response(200, json=_response(semantic))),
+        attempt_id="attempt-hidden-record",
+        recorded_at=RECORDED_AT,
+    )
+
+    assert result.judgment["status"] == "ERROR"
+    assert result.judgment["reasonCode"] == "JUDGMENT_INVALID"
+    assert result.failure is not None
+    assert result.failure["detail"] == "DOMAIN_VALIDATION_FAILED"
 
 
 def test_responses_client_posts_strict_blinded_request_once_and_preserves_evidence() -> None:

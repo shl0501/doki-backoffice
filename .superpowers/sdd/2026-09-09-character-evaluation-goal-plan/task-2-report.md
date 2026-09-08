@@ -397,3 +397,60 @@ The requested single final full verification after all code fixes:
 238 passed, 3 skipped in 0.56s
 All checks passed!
 ```
+
+## Review round 2 fix
+
+Review disposition: the remaining Important finding in `task-2-rereview-1.md` is
+resolved at the public Judge boundary without changing the T1 contract or widening
+the provider framework.
+
+- `evaluate_item` recovers the exact canonical semantic view embedded in the planned
+  provider request and verifies it against `semanticInputSha256`.
+- A single index derived from that view constrains every model-authored top-level and
+  claim evidence `sourceId`, each structured evidence `recordId`, and every claim
+  `correctionRef`.
+- References absent from the provider-visible graph produce a score-null,
+  T1-valid `JUDGMENT_INVALID` ERROR artifact while preserving the safe provider
+  response evidence.
+- The membership check runs before machine-owned `snapshotId` values are attached.
+  The authoritative T1 validator then continues to enforce quote spans, source types,
+  structured-record bindings, judgment semantics, and all server-owned identities.
+
+### Review-fix TDD evidence
+
+The four regression cases were added before the implementation. Each reference was
+valid against the original full T1 snapshot but absent from the serialized Judge
+view, reproducing the boundary error:
+
+```text
+.venv/bin/pytest -q tests/test_judge_adapter.py -k 'absent_from_exact_blinded_view'
+4 failed, 23 deselected in 0.08s
+```
+
+The cases cover the hidden future CHARACTER source in both top-level and claim
+evidence, a post-output correction used as a structured `CORRECTION_RECORD` while its
+source remains visible, and that excluded correction used as a claim correction
+reference.
+
+Focused GREEN evidence:
+
+```text
+.venv/bin/pytest -q tests/test_judge_adapter.py -k 'absent_from_exact_blinded_view'
+4 passed, 23 deselected in 0.04s
+
+.venv/bin/pytest -q tests/test_judge_adapter.py
+27 passed in 0.07s
+```
+
+The requested single final full verification after the round 2 fix:
+
+```text
+.venv/bin/pytest -q && .venv/bin/ruff check .
+242 passed, 3 skipped in 0.56s
+All checks passed!
+```
+
+No wheel/gate rerun was performed because packaging did not change. Remaining limits
+are unchanged: tests use exact HTTP/SDK boundary fakes and make no real provider or
+Langfuse calls, so credentials, reachability, persistence, model quality, and human
+agreement remain unvalidated.

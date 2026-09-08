@@ -923,6 +923,93 @@ def _bind_snapshot_identity(
     return result
 
 
+def _semantic_view_from_request(request: JudgeRequest) -> dict[str, Any]:
+    """Recover the exact semantic view serialized into the provider request."""
+
+    try:
+        text = request.payload["input"][0]["content"][0]["text"]
+        semantic_view = json.loads(text)
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
+        raise JudgeAdapterError("request does not contain a valid semantic input") from error
+    if not isinstance(semantic_view, dict):
+        raise JudgeAdapterError("request semantic input must be an object")
+    if canonical_sha256(semantic_view) != request.semantic_input_sha256:
+        raise JudgeAdapterError(
+            "semanticInputSha256 does not match the serialized semantic input"
+        )
+    return semantic_view
+
+
+def _validate_blinded_view_references(
+    semantic: Mapping[str, Any], semantic_view: Mapping[str, Any]
+) -> None:
+    """Reject model-authored references outside the exact provider-visible graph."""
+
+    snapshot = semantic_view["snapshot"]
+    source_ids = {record["sourceId"] for record in snapshot["sourceRecords"]}
+    structured_record_ids = {
+        "PROTECTED_FACT": {
+            record["factId"] for record in snapshot["protectedFacts"]
+        },
+        "CORRECTION_RECORD": {
+            record["correctionId"] for record in snapshot["corrections"]
+        },
+        "COVERAGE_RECORD": (
+            {"contextCoverage"}
+            if snapshot["contextCoverage"]["sourceRef"] in source_ids
+            else set()
+        ),
+    }
+    correction_ids = structured_record_ids["CORRECTION_RECORD"]
+
+    def validate_evidence(references: object, path: str) -> None:
+        if not isinstance(references, list):
+            return
+        for index, reference in enumerate(references):
+            if not isinstance(reference, Mapping):
+                continue
+            source_id = reference.get("sourceId")
+            if not isinstance(source_id, str) or source_id not in source_ids:
+                raise EvaluationContractError(
+                    f"{path}[{index}].sourceId is absent from the blinded view"
+                )
+            kind = reference.get("kind")
+            if isinstance(kind, str) and kind in structured_record_ids:
+                record_id = reference.get("recordId")
+                if (
+                    not isinstance(record_id, str)
+                    or record_id not in structured_record_ids[kind]
+                ):
+                    raise EvaluationContractError(
+                        f"{path}[{index}].recordId is absent from the blinded view"
+                    )
+
+    validate_evidence(semantic.get("outputEvidenceRefs"), "outputEvidenceRefs")
+    validate_evidence(semantic.get("contextEvidenceRefs"), "contextEvidenceRefs")
+    claims = semantic.get("claimJudgments")
+    if not isinstance(claims, list):
+        return
+    for claim_index, claim in enumerate(claims):
+        if not isinstance(claim, Mapping):
+            continue
+        validate_evidence(
+            claim.get("evidenceRefs"), f"claimJudgments[{claim_index}].evidenceRefs"
+        )
+        corrections = claim.get("correctionRefs")
+        if not isinstance(corrections, list):
+            continue
+        for correction_index, correction_id in enumerate(corrections):
+            if (
+                not isinstance(correction_id, str)
+                or correction_id not in correction_ids
+            ):
+                raise EvaluationContractError(
+                    "claimJudgments"
+                    f"[{claim_index}].correctionRefs[{correction_index}]"
+                    " is absent from the blinded view"
+                )
+
+
 def evaluate_item(
     item: object,
     judge_spec: JudgeSpec,
@@ -935,6 +1022,7 @@ def evaluate_item(
 
     normalized = validate_evaluation_item(item)
     plan = plan_evaluation_request(normalized, judge_spec)
+    semantic_view = _semantic_view_from_request(plan)
     attempt, timestamp = _execution_identity(attempt_id, recorded_at)
     try:
         provider = client.create_response(plan)
@@ -1005,6 +1093,7 @@ def evaluate_item(
         )
         if semantic["status"] not in allowed_statuses:
             raise EvaluationContractError("model cannot author machine execution states")
+        _validate_blinded_view_references(semantic, semantic_view)
         bound_semantic = _bind_snapshot_identity(
             semantic, normalized["snapshot"]["snapshotId"]
         )
