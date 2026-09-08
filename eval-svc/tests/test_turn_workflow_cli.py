@@ -228,7 +228,7 @@ def test_turn_evaluate_execute_reserves_attempt_before_client_and_never_reuses_i
         "2026-09-09T12:00:00Z",
     ]
 
-    assert main(argv) == 0
+    assert main(argv) == 1
     first_payload = json.loads(capsys.readouterr().out)
     assert observed_reservations and len(observed_reservations[0]) == 1
     assert first_payload["judgment"]["status"] == "ERROR"
@@ -759,6 +759,75 @@ def test_turn_publish_score_records_acknowledgement_and_prevents_hidden_resubmit
     assert second["scoreReference"]["eventId"] == first["scoreReference"]["eventId"]
     assert len(calls) == 2
     assert len(list((output_dir / "submissions").glob("*.result.json"))) == 2
+
+
+def test_turn_publish_score_failed_ingestion_returns_one_after_persisting_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    """An unacknowledged remote submission must fail the process without losing evidence."""
+    from relationship_quest_eval.cli import main
+
+    spec = _spec()
+    item, record = _published_item_and_judgment(spec)
+    output_dir = tmp_path / "publish"
+
+    class _FailingIngestion:
+        def batch(self, *, batch: list[object], request_options: object) -> object:
+            assert batch
+            assert request_options == {"max_retries": 0}
+            raise RuntimeError("synthetic ingestion failure")
+
+    client = SimpleNamespace(api=SimpleNamespace(ingestion=_FailingIngestion()))
+    monkeypatch.setattr(
+        "relationship_quest_eval.turn_workflow._create_langfuse_client",
+        lambda _config: client,
+    )
+    argv = [
+        "turn-publish-score",
+        "--item",
+        str(_write(tmp_path / "item.json", item)),
+        "--judgment",
+        str(_write(tmp_path / "judgment.json", record)),
+        "--judge-spec",
+        str(_write(tmp_path / "spec.json", spec.as_dict())),
+        "--delivery-config",
+        str(
+            _write(
+                tmp_path / "delivery.json",
+                {
+                    "schemaVersion": "rqc-turn-score-delivery-config-v1",
+                    "configId": "score-config-v1",
+                    "environment": "synthetic-offline",
+                },
+            )
+        ),
+        "--output-dir",
+        str(output_dir),
+        "--execute",
+        "--langfuse-config",
+        str(
+            _write(
+                tmp_path / "langfuse.json",
+                {
+                    "schemaVersion": "rqc-turn-langfuse-execution-config-v1",
+                    "publicKey": "test-public",
+                    "secretKey": "test-secret",
+                    "baseUrl": "https://langfuse.test",
+                },
+            )
+        ),
+        "--submission-id",
+        "submission-failed-1",
+    ]
+
+    assert main(argv) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["scoreReference"]["transmissionStatus"] == "FAILED_UNCONFIRMED"
+    assert payload["scoreReference"]["reasonCode"] == "INGESTION_REQUEST_FAILED"
+    assert payload["qualityDecision"] == "HOLD"
+    result_files = list((output_dir / "submissions").glob("*.result.json"))
+    assert len(result_files) == 1
+    assert json.loads(result_files[0].read_text()) == payload
 
 
 def test_packaged_synthetic_example_matches_complete_core_outputs() -> None:

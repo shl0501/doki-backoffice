@@ -281,8 +281,14 @@ is descriptive and is not a guarantee against unseen rare errors.
 - Deployment/product approval: an independent operational and product decision. It is not
   emitted by these commands.
 
-A zero exit code means the requested local calculation or acknowledged submission path ran
-as designed. It does not imply Judge accuracy, `QUALITY_OK`, content publication, production
+Exit code `0` means the requested dry run or local calculation completed, or an executed
+model attempt completed without an `ERROR` judgment, or an executed score submission
+returned `API_ACCEPTED`. Valid `ABSTAIN` and `NOT_APPLICABLE` judgments still return `0`,
+including while quality remains `HOLD`. Exit code `1` means an executed model attempt
+persisted an `ERROR` judgment/provider failure, or an executed score submission persisted a
+status other than `API_ACCEPTED`, such as `FAILED_UNCONFIRMED`. Exit code `2` means command
+input or preflight validation failed. These codes do not imply Judge accuracy, `QUALITY_OK`,
+remote persistence beyond the recorded acknowledgement, content publication, production
 deployment, or product approval.
 
 ## Verification

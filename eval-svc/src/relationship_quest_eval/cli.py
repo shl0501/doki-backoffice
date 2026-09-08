@@ -393,6 +393,10 @@ def _turn_evaluate(args: argparse.Namespace) -> int:
         recorded_at=args.recorded_at,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if args.execute and (
+        result["judgment"]["status"] == "ERROR" or result["failure"] is not None
+    ):
+        return 1
     return 0
 
 
@@ -426,6 +430,11 @@ def _turn_publish_score(args: argparse.Namespace) -> int:
         submission_id=args.submission_id,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if (
+        args.execute
+        and result["scoreReference"]["transmissionStatus"] != "API_ACCEPTED"
+    ):
+        return 1
     return 0
 
 
