@@ -9,7 +9,7 @@ services:
       - "8788:8788"
     environment:
       API_TOKEN: ${API_TOKEN:-}
-      DATABASE_URL: postgres://fish:fish-local@postgres:5432/fish_backoffice
+      DATABASE_URL: postgres://dokilabs:dokilabs-local@postgres:5432/voice_svc_backoffice
       S3_BUCKET: voice-svc-runs
       S3_ENDPOINT: http://minio:9000
       S3_REGION: ap-northeast-2
@@ -45,15 +45,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: fish
-      POSTGRES_PASSWORD: fish-local
-      POSTGRES_DB: fish_backoffice
+      POSTGRES_USER: dokilabs
+      POSTGRES_PASSWORD: dokilabs-local
+      POSTGRES_DB: voice_svc_backoffice
     ports:
       - "5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fish -d fish_backoffice"]
+      test: ["CMD-SHELL", "pg_isready -U dokilabs -d voice_svc_backoffice"]
       interval: 3s
       timeout: 3s
       retries: 10
