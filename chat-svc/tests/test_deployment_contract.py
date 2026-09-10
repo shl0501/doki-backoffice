@@ -122,7 +122,7 @@ def test_local_example_uses_distinct_roles_on_the_same_chat_database() -> None:
         content.port,
         content.database,
     )
-    assert admin.database == "rqc"
+    assert admin.database == "chat_svc"
     assert values["RQC_ADMIN_BOOTSTRAP_OWNER_ID"] == "local-owner"
 
 
