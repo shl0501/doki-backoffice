@@ -82,7 +82,7 @@ export default function GenerationJobs() {
     return () => clearInterval(timer);
   }, [reload]);
 
-  // 성우·baseline 피커는 백오피스 원장(8788)에서 읽는다 — 발행 전 성우도 잡을 돌릴 수 있어야 한다.
+  // 성우·baseline 피커는 백오피스 API 의 Voice 제작 원장에서 읽는다 — 발행 전 성우도 잡을 돌릴 수 있어야 한다.
   useEffect(() => {
     runCatalog.listVoices().then(({ voices }) => {
       setVoiceOptions(voices);

@@ -1,8 +1,10 @@
 // 백오피스 원장 seed(database/seed-data/voices/*.json)의 모양 검증. DB 도 네트워크도 모른다.
 //
-// seed 는 voice-svc 의 seed v3 와 **같은 UUID** 를 쓴다 — voice_id, 감정 id(= 저쪽 voice_version_emotions.id),
+// seed 는 제품 저장소의 seed v3 와 **같은 UUID** 를 쓴다 — voice_id, 감정 id(= 저쪽 voice_version_emotions.id),
 // 감정 모델 id(= 저쪽 source_emotion_model_id), publication.voice_version_id(= 저쪽 voice_versions.id).
-// 그래서 두 원장이 같은 성우를 같은 식별자로 가리키고, 화면에서 이 성우에 후보를 붙여 재발행할 수 있다.
+// voice_id·감정 모델 id 는 publish 뒤에도 늘 같다. 감정 id 는 seed 로 만든 v1 에서만 같다 — publish 몸통에는 감정 id 가
+// 없고 제품 API 가 감정 사본 id 를 새로 발급한다. voice_version_id 는 publish 때 제품 API 가 발급해 응답으로 돌려준다.
+// 제품 seed 는 publish 를 거치지 않고 발행본을 직접 넣는다(설계 예외). 화면에서 이 성우에 후보를 붙여 재발행할 수 있다.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REFERENCE_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -67,7 +69,7 @@ export function validateVoiceSeed(config) {
   return config;
 }
 
-/** seed 한 벌이 voice-svc 로 보냈을 publish 몸통 — voice_publications.payload 에 그대로 남긴다. */
+/** seed 한 벌이 제품 API 로 보냈을 publish 몸통 — voice_publications.payload 에 그대로 남긴다. */
 export function seedPublishPayload(config) {
   return {
     name: config.name,

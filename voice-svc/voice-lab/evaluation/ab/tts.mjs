@@ -1,10 +1,10 @@
-// 평가 TTS — Fish 직접 호출. 요청 조립의 정본은 제품 API(8787)의 GET /tts/recipe다.
+// 평가 TTS — Fish 직접 호출. 요청 조립의 정본은 제품 API의 GET /tts/recipe다.
 // 레시피 계약과 호출자 규칙: docs/product-api-v1.md §GET /tts/recipe
 
 import { requestAudio } from "#shared";
 
 // 레시피 없이 Fish 요청 기본값을 지어내지 않는다.
-const RECIPE_MISSING = "제품 API(8787)가 TTS 레시피를 주지 않습니다(GET /api/v1/tts/recipe). "
+const RECIPE_MISSING = "제품 API가 TTS 레시피를 주지 않습니다(GET /api/v1/tts/recipe). "
   + "Voice Lab은 레시피 없이 Fish 요청 기본값을 지어내지 않습니다.";
 const KEY_MISSING = "이 저장소 .env에 FISH_AUDIO_API_KEY가 필요합니다.";
 
@@ -87,7 +87,7 @@ export function createTtsCaller({
         request: payload,
         outputPath,
       }));
-      // 오디오는 제품 asset이 아니라 백오피스 API(8788)가 받는다.
+      // 오디오는 백오피스 API가 받는다 — audio_asset_id는 비워 둔다.
       return { ...outcome, audio_asset_id: null, request: record ?? payload };
     },
   };

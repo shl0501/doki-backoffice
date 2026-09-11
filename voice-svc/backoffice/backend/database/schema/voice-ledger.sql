@@ -1,17 +1,16 @@
--- Voice 제작 원장. 이 백엔드(8788)가 단독 소유한다 — baseline·감정 정의·생성 잡 후보·검수·draft·발행 이력.
--- voice-svc(8787)에는 publish 로 넘긴 published 버전만 있고, Voice UUID 도 여기서 채번한다.
--- 설계: docs/DB-SCHEMA.md §8
+-- Voice 제작 원장. 백오피스 API 가 단독 소유한다 — baseline·감정 정의·생성 잡 후보·검수·draft·발행 이력.
+-- 제품 API 에는 publish 로 넘긴 published 버전만 있고, Voice UUID 도 여기서 채번한다.
+-- 설계: docs/DB-SCHEMA.md §6
 --
--- 옛 voice-svc 원장(migrations/0001 의 voices·voice_baseline_versions·voice_emotions·voice_emotion_models·
--- voice_versions)을 이식하되 voice_versions 를 둘로 나눴다 — 가변 draft(voice_drafts)와 publish 이력
--- (voice_publications). 버전 번호는 voice-svc 가 응답으로 준다.
+-- 가변 draft(voice_drafts)와 불변 publish 이력(voice_publications)은 다른 표다.
+-- 버전 번호는 제품 API 가 응답으로 준다.
 
 create table if not exists voices (
-  id                          uuid primary key,              -- 8788 이 채번(crypto.randomUUID). voice-svc 는 이 id 로 upsert 한다
+  id                          uuid primary key,              -- 백오피스 API 가 채번(crypto.randomUUID). 제품 API 는 이 id 로 upsert 한다
   name                        text not null unique check (length(trim(name)) between 1 and 64),
   publication_status          text not null default 'created'
-                              check (publication_status in ('created', 'active', 'inactive')), -- voice-svc 상태의 로컬 미러
-  published_version           int,                           -- voice-svc 가 돌려준 최신 version
+                              check (publication_status in ('created', 'active', 'inactive')), -- 제품 API 상태의 로컬 미러
+  published_version           int,                           -- 제품 API 가 돌려준 최신 version
   published_voice_version_id  uuid,
   published_at                timestamptz,
   provenance                  jsonb,
@@ -120,11 +119,11 @@ create table if not exists voice_draft_emotions (
     references voice_emotion_models(voice_id, baseline_id, voice_emotion_id, id) on delete restrict
 );
 
--- publish 이력. 행 하나 = voice-svc 로 보낸(보낼) 발행본 하나. payload 는 보낸 몸통 그대로라
+-- publish 이력. 행 하나 = 제품 API 로 보낸(보낼) 발행본 하나. payload 는 보낸 몸통 그대로라
 -- 재시도가 같은 바이트를 보내고, 화면의 "발행본" 은 이 스냅샷에서 파생된다.
--- version·voice_version_id 는 voice-svc 응답이다.
+-- version·voice_version_id 는 제품 API 응답이다.
 create table if not exists voice_publications (
-  id               uuid primary key,                          -- 8788 채번. voice-svc 멱등 키(source.publication_id)
+  id               uuid primary key,                          -- 백오피스 API 채번. 제품 API 멱등 키(source.publication_id)
   voice_id         uuid not null references voices(id) on delete cascade,
   draft_id         uuid references voice_drafts(id) on delete set null,
   baseline_id      uuid not null,

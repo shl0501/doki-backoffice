@@ -70,15 +70,15 @@ export function numberOption(args, key, fallback, min, max, { exclusiveMin = fal
 export function usageText({ defaultServer, defaultSet }) {
   return `Fish Audio A/B batch (baseline vs routed)
 
-Runs against the live product API (${defaultServer}) — start it in the fish-audio-tools repo first.
-(This repo's "pnpm.cmd serve" is the backoffice backend on 8788, not that API.)
+Runs against the product API (${defaultServer}) — start it from the product repository first.
+(This repo's "pnpm.cmd serve" starts the backoffice API, not the product API.)
 
 Usage:
   node ./voice-lab/tools/run-ab-batch.mjs [options]
 
 Options:
   --set <name>            Voice set from GET /voices (default: ${defaultSet})
-  --server <url>          Backend base URL (default: ${defaultServer}, env EMOTION_VOICE_SERVER)
+  --server <url>          Product API base URL (default: ${defaultServer}, env EMOTION_VOICE_SERVER)
   --text <text>           Script text
   --text-file <path>      UTF-8 script file (default: ./voice-lab/assets/emotion-coverage-script.txt)
   --repeat <1..10>        A/B repetitions (default: 1)
@@ -98,8 +98,8 @@ Options:
 
 TTS calls Fish from this process; the request recipe comes from GET /tts/recipe on the product API.
   FISH_AUDIO_API_KEY       this repo's .env — Fish billing lands on this key
-  API_TOKEN                backend bearer token (only if the backend sets one)
+  API_TOKEN                product API bearer token (only if the product API sets one)
   OPENAI_API_KEY           needed here for --generate-script only
-  RUN_CATALOG_SERVER       backoffice (8788) that stores run records in its own Postgres + S3
+  RUN_CATALOG_SERVER       backoffice API that stores run records in its own Postgres + S3
 `;
 }

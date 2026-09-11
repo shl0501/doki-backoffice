@@ -3,9 +3,9 @@
 // 결과는 프로필별 집계 + 레지스트리 battery 필드 갱신.
 //
 // 사용: node voice-lab/evaluation/eval-battery.mjs [--briefs=idx,idx,...] [--label=round1]
-//           [--set=1-ai] [--server=http://127.0.0.1:8787]
+//           [--set=1-ai] [--server=<제품 API 주소>]
 //
-// 실행 시 8787 제품 API와 8788 백오피스 카탈로그 API가 필요하다.
+// 실행 시 제품 API와 백오피스 API의 run 카탈로그가 필요하다.
 
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
@@ -23,7 +23,7 @@ import { closeRegistry, loadRegistry, saveRegistry, updateBattery } from "../lib
 
 const execFileAsync = promisify(execFile);
 const ROOT = join(PIPELINE_ROOT, "..");
-// 세트는 백엔드 진열 목록의 이름으로 고른다.
+// 세트는 제품 API `GET /voices`의 세트 이름으로 고른다.
 const DEFAULT_SET = "1-ai";
 const DEFAULT_SERVER = "http://127.0.0.1:8787";
 

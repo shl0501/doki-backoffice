@@ -353,7 +353,7 @@ export default function Studio() {
         if (!voices.has_openai_key) missing.push("OPENAI_API_KEY");
         if (missing.length) setStatus(`${missing.join(", ")}가 없습니다`, "error");
       })
-      .catch((error) => setStatus(error.message === "invalid or missing token" ? "API 토큰이 맞지 않습니다 (backoffice/.env 확인)" : "서버에서 캐릭터 목록을 읽지 못했습니다", "error"));
+      .catch((error) => setStatus(error.message === "invalid or missing token" ? "API 토큰이 맞지 않습니다 (backoffice/.env 확인)" : "서버에서 Voice 목록을 읽지 못했습니다", "error"));
   }, []);
 
   useEffect(() => { document.body.dataset.stage = stage; }, [stage]);
@@ -413,9 +413,9 @@ export default function Studio() {
           <h1>보이스 미리듣기</h1>
           <div className="controls">
             <label className="field inline">
-              <span className="field-label">캐릭터</span>
-              <select value={form.set} aria-label="캐릭터 보이스 세트"
-                onChange={(event) => { setForm((f) => ({ ...f, set: event.target.value })); if (lines.length) toast("캐릭터를 바꾸면 감정 분석부터 다시 해야 합니다."); }}>
+              <span className="field-label">목소리(Voice)</span>
+              <select value={form.set} aria-label="목소리(Voice)"
+                onChange={(event) => { setForm((f) => ({ ...f, set: event.target.value })); if (lines.length) toast("목소리를 바꾸면 감정 분석부터 다시 해야 합니다."); }}>
                 {(voiceData?.voices ?? []).map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}
               </select>
             </label>

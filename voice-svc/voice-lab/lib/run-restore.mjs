@@ -47,7 +47,7 @@ export async function materializeRunDir(runId, {
       profile_id: call.profile_id,
       status: call.status,
     };
-    // 제품 경유 런은 제품 API(8787)의 asset, 직접 모드 런은 백오피스 API(8788)의 객체에서 온다.
+    // 오디오는 `tts_via: "product"` 런이면 제품 API의 asset, 직접 모드 런이면 백오피스 API의 객체에서 온다.
     if (call.status === "passed" && (call.audio_asset_id || call.object_key)) {
       const directory = await ensureDirectory(join(runDir, "segments", call.letter, repeatId));
       const localPath = join(directory, `line-${lineId}.mp3`);

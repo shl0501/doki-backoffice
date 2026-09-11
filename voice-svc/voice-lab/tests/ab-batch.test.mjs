@@ -82,10 +82,10 @@ test("숫자 옵션은 범위 밖·정수 아님·상한 초과를 거부한다"
   assert.equal(numberOption({ temperature: "0" }, "temperature", 0.7, 0, 1), 0);
 });
 
-test("도움말은 제품 API 주소·옵션·이 저장소의 8788 serve와의 구분을 담는다", () => {
+test("도움말은 제품 API 주소·옵션·이 저장소 serve(백오피스 API)와의 구분을 담는다", () => {
   const text = usageText({ defaultServer: "http://127.0.0.1:8787", defaultSet: "1-ai" });
   assert.match(text, /voice-lab\/tools\/run-ab-batch\.mjs/);
-  assert.match(text, /pnpm\.cmd serve/, "pnpm.cmd serve가 8788 백오피스 백엔드임을 구분한다");
+  assert.match(text, /pnpm\.cmd serve/, "pnpm.cmd serve가 백오피스 API임을 구분한다");
   assert.match(text, /--set <name>/);
   assert.match(text, /127\.0\.0\.1:8787/);
   assert.doesNotMatch(text, /server\/bin\/run-router\.mjs/);

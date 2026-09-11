@@ -96,8 +96,8 @@
           <div class="card-head"><h3>새 세션</h3><button class="btn btn-sm btn-ghost" data-close>✕</button></div>
           <div class="card-body stack">
             <div class="field"><label>세션명 <span class="req">*</span></label><input class="input" value="9월 프로모션 안내"></div>
-            <div class="field"><label>캐릭터 <span class="req">*</span></label><select class="select"><option>루나 (char_luna)</option><option>카이 (char_kai)</option><option>미아 (char_mia)</option></select><span class="help">캐릭터를 고르면 현역 성우가 자동 선택됩니다</span></div>
-            <div class="field"><label>성우 (자동)</label><div class="input" style="background:var(--fill)">하늘 · v3 승인됨</div><span class="help">읽기 전용 — 현역 성우가 approved·active 가 아니면 세션을 만들 수 없습니다</span></div>
+            <div class="field"><label>캐릭터 <span class="req">*</span></label><select class="select"><option>루나 (char_luna)</option><option>카이 (char_kai)</option><option>미아 (char_mia)</option></select><span class="help">캐릭터를 고르면 api-svc <span class="mono">voiceId</span>의 Voice가 기본 선택됩니다</span></div>
+            <div class="field"><label>Voice (자동)</label><div class="input" style="background:var(--fill)">하늘 · v3 승인됨</div><span class="help">읽기 전용 — 캐릭터 <span class="mono">voiceId</span>가 비었거나 그 Voice가 approved·active 가 아니면 세션을 만들 수 없습니다</span></div>
             <div class="field"><label>분류 전략</label>
               <label class="check"><input type="radio" name="v5s" checked> full — 줄마다 전체 문맥</label>
               <label class="check"><input type="radio" name="v5s"> accum-last — 누적 문맥, 마지막 줄만</label>

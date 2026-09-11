@@ -86,7 +86,7 @@ observe를 둔 이유는 하나다 — **기준이 미완인 상태의 차단은
 청취로 +1st → +4st 보정하고 나서야 쓸 만해졌다.
 
 승격 기준치(예: 부호 일치율 ≥ 0.8 · `p_sign` < 0.05)는 아직 정해지지 않았다 —
-[보정 아티팩트 제안서](../../../docs/calibration-artifact-proposal.md) §7의 미결 질문 4번이 그 자리를 잡고 있다.
+[생성 파이프라인 설계](../generation/pipeline-design.md) §10의 감정 게이트 기준 세트 항목이 그 자리를 잡고 있다.
 
 ## 5. 측정 불가 = 통과
 
@@ -174,9 +174,8 @@ T_op = max(threshold_eer + margin, μ_diff + sigma_mult·σ_diff)     // margin 
 
 ## 9. 화자 보정 아티팩트
 
-> 이 절은 [`docs/calibration-artifact-proposal.md`](../../../docs/calibration-artifact-proposal.md) §3·§5에서
-> 이관했다. 제안서는 A(화자)·B(감정) 두 갈래의 제안 문서로 남고, **채택·구현된 A의 계약과 근거는 여기가
-> 정본이다.**
+> **화자 보정 아티팩트의 계약과 근거는 여기가 정본이다.** 감정 게이트 기준 세트는
+> [생성 파이프라인 설계](../generation/pipeline-design.md) §10의 열린 항목이다.
 
 ### 9-1. 왜 아티팩트인가
 
@@ -324,5 +323,5 @@ diff 쌍 샘플링은 시드 고정 난수(`mulberry32`)를 쓴다. 같은 clips
 
 - [감정 표현의 외부 기준](reference.md) — RAVDESS 측정 방법론과 결과 표, 코퍼스 현황
 - [감정이 소리로 갈리는가](audio-probe.md) — 첫 음향 측정, 지표별 근사의 근거, 억양 규칙
-- [보정 기준 아티팩트 제안](../../../docs/calibration-artifact-proposal.md) — B(감정 게이트 기준 세트)는 여전히 제안 상태다
+- [생성 파이프라인 설계](../generation/pipeline-design.md) §10 — 감정 게이트 기준 세트·아티팩트 실생성 등 열린 항목
 - `docs/JSON-FORMATS.md` — `state.json`의 `calibration`·`design` 블록 형식

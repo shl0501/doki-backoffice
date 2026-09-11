@@ -1,5 +1,5 @@
 // 감정 보이스 모델 레지스트리 — 버전 채번, 종합 점수, 감정별 활성 상한 프루닝.
-// 원장은 백오피스 API(8788)의 Voice 제작 원장이고, 이 모듈의 순수 함수는 레지스트리 문서 형태를 다룬다.
+// 원장은 백오피스 API의 Voice 제작 원장이고, 이 모듈의 순수 함수는 레지스트리 문서 형태를 다룬다.
 // 프루닝 정책: voice-lab/docs/generation/pipeline-design.md §9
 //
 // 쓰기 규칙: 새 모델 행을 만드는 것은 러너의 후보 등록(bulk)뿐이다. saveRegistry 는 이미 id 가 있는
@@ -37,7 +37,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value ?? null));
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**
- * 백오피스 API(8788)를 원장으로 쓰는 저장 포트. 키는 Voice UUID 또는 이름이다.
+ * 백오피스 API를 원장으로 쓰는 저장 포트. 키는 Voice UUID 또는 이름이다.
  * 테스트가 `api` 를 스텁으로 넣는다.
  */
 export function createRunCatalogRegistryStore({ api = createRunCatalogApi() } = {}) {

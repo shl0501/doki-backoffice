@@ -1,14 +1,16 @@
 # Fish Audio 공식 감정 태그 레퍼런스
 
-> `fish-audio-tools`(8787 제품 서버)의 `server/docs/reference/fish-emotion-tags.md`에서 복사한 스냅샷이다(2026-08-19 갱신). 정본은 그쪽이다.
+> 제품 저장소(`sm-doki-labs/voice-svc`)의 `server/docs/reference/fish-emotion-tags.md` 사본이다. 정본은 그쪽이다.
 
 출처: [docs.fish.audio — Emotions](https://docs.fish.audio/developer-guide/core-features/emotions) (2026-08-07 확인).
 이 문서가 이 저장소의 태그 어휘 기준이다. 실제 어휘는 DB `cue_vocabulary` 표에 있고
 (행은 `server/database/reference-data/cue-vocabulary.sql`) 아래 공식 태그만 포함한다.
-분류기·대본 생성·감정 루프가 모두 이 어휘를 쓰며, 밖으로는 `GET /voices`가 제공한다.
+분류기·대본 생성·감정 루프가 모두 이 어휘를 쓰며, 밖으로는 `GET /api/v1/voice-capabilities`(`cue_allowlist`)가 제공한다.
 
 표가 이 문서를 따라가는 것이지 그 반대가 아니다. Fish 문서가 바뀌면 이 문서를 먼저
 고치고, 그다음 reference SQL을 고친다.
+
+`EMOTION_ALLOWLIST`(분류기의 감정 분류 어휘)는 Fish 태그가 아니라 분류 체계이므로 이 어휘와 별개로 관리한다.
 
 ## 1. 사용 규칙 (S2 / S2.1 계열)
 
@@ -73,7 +75,3 @@
 | 화남                  | `[angry]`      | `[frustrated]` → `[angry][shouting]`                  |
 | 걱정/불안             | `[nervous]`    | `[worried]` → `[scared]` → `[anxious]`                |
 | 애정/친밀             | `[empathetic]` | `[soft tone]` → `[empathetic][soft tone]` → `[moved]` |
-
-## 9. 변경 이력 메모
-
-2026-08-07 이전에는 비공식 cue 6종(`affectionate`, `relieved`, `playful`, `laughing happily`, `sighing softly`, `interested`)이 어휘에 있었다. 공식 문서 대조 후 전부 공식 태그로 대체했다. 과거 런의 `classification.json`에는 구 cue가 남아 있을 수 있으며, 재사용하려면 cue를 공식 태그로 바꿔야 한다. `EMOTION_ALLOWLIST`(분류기의 감정 분류 어휘)는 Fish 태그가 아니라 분류 체계이므로 별개로 유지한다.

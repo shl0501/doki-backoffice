@@ -334,13 +334,13 @@ export function createPgCatalog(env = process.env) {
           started_at: summary.started_at ?? new Date().toISOString(),
           finished_at: new Date().toISOString(),
           status: summary.status === "ready" ? "passed" : summary.status,
-          // 8787 은 2026-09 부터 routing.voice_id(Voice UUID)만 보낸다. voice_set 은 outbox 에 남은 옛 요약용 폴백.
+          // 제품 API 는 routing.voice_id(Voice UUID)를 보낸다. voice_set 은 voice_id 가 없는 요약용 폴백이다.
           character_id: routing.voice_id ?? routing.voice_set ?? null, model: summary.model ?? "unknown",
           classifier: routing.classifier_model ? {
             model: routing.classifier_model, strategy: routing.classify_strategy,
             usage: routing.classifier_usage,
           } : null,
-          // voice_matching 은 더 채우지 않는다 — 8787 이 매핑 경위를 남기지 않는다(voice_id 직접 지정만 받는다).
+          // voice_matching 은 채우지 않는다 — 제품 API 는 voice_id 직접 지정만 받아 매핑 경위를 보내지 않는다.
         },
         lines: routing.lines ?? [],
       });

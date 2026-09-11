@@ -180,7 +180,7 @@ test("POST /runs/:id/evaluation은 저장한 행 수를 돌려주고 빈 rows를
   }
 });
 
-test("run 쓰기와 Studio 세션 수집은 백오피스 API(8788)의 멱등 PUT 면이다", async () => {
+test("run 쓰기와 Studio 세션 수집은 백오피스 API의 멱등 PUT 면이다", async () => {
   const { catalog, calls } = stubCatalog();
   const handler = handlerFor(catalog);
   const runBody = { run: { status: "running" }, lines: [] };

@@ -66,12 +66,12 @@
       <div class="content">
               <div class="page-head">
                 <div><h2>루나 <span class="badge fill">검수</span> <span class="mono">chr_0017</span></h2><p>목소리 면 — <span class="role">voice</span> 서비스가 소유하는 데이터입니다 · <a href="voice-actor-detail.html"><b>목소리 운영에서 보기 →</b></a></p></div>
-                <div class="row"><a class="btn" href="studio-session.html">Studio에서 열기</a><button class="btn btn-danger" data-open="#m-actor-swap">성우 교체 (admin)</button></div>
+                <div class="row"><a class="btn" href="studio-session.html">Studio에서 열기</a><button class="btn btn-danger" data-open="#m-actor-swap">Voice 교체 (admin)</button></div>
               </div>
               <div class="tabs"><a href="character-overview.html">개요</a><a href="character-chat.html">채팅</a><a href="character-voice.html" class="active">목소리</a><a href="character-video.html">영상</a><a href="character-history.html">운영 이력</a></div>
               <div class="grid grid-2-1">
                 <div class="card">
-                  <div class="card-head"><h3>소속 성우 · 서하윤</h3><span class="mono">act_0331</span></div>
+                  <div class="card-head"><h3>이 캐릭터가 쓰는 Voice · 서하윤</h3><span class="mono">act_0331</span></div>
                   <div class="card-body">
                     <div class="row between mb-16">
                       <div class="row"><span class="avatar lg">서</span><div><b>서하윤</b><br><small class="muted">여성 · 20대 · 표준어 · 등록 07-28</small></div></div>
@@ -132,8 +132,8 @@
                   <div class="card">
                     <div class="card-body stack" style="gap:8px">
                       <a class="btn btn-block" href="studio-session.html">Studio에서 열기</a>
-                      <button class="btn btn-danger btn-block" data-open="#m-actor-swap">성우 교체 (admin)</button>
-                      <small class="muted">교체는 되돌릴 수 있습니다. 이전 성우는 "미배정"으로 돌아갑니다.</small>
+                      <button class="btn btn-danger btn-block" data-open="#m-actor-swap">Voice 교체 (admin)</button>
+                      <small class="muted">교체는 이 캐릭터의 <span class="mono">voiceId</span>만 바꾸며(api-svc 어드민) 되돌릴 수 있습니다. 이전 Voice의 상태는 변하지 않고, 다른 캐릭터는 계속 그 Voice를 씁니다. <span class="mono">voiceId</span>를 비우면 통화는 자막만 나옵니다.</small>
                     </div>
                   </div>
                 </div>
@@ -143,16 +143,16 @@
   </div>
   <div class="scrim" id="scrim" data-close></div>
 <div class="modal" id="m-actor-swap">
-          <div class="card-head"><h3>성우 교체</h3><button class="btn btn-sm btn-ghost" data-close>✕</button></div>
+          <div class="card-head"><h3>Voice 교체</h3><button class="btn btn-sm btn-ghost" data-close>✕</button></div>
           <div class="card-body stack" style="gap:12px">
-            <p><b>루나</b>의 목소리를 <b>서하윤</b> → <b>김다은</b>으로 교체합니다.</p>
+            <p><b>루나</b>의 <span class="mono">voiceId</span>를 <b>서하윤</b> → <b>김다은</b>으로 바꿉니다(api-svc 어드민 <span class="mono">PATCH /api/v1/admin/characters/{character_id}</span>).</p>
             <dl class="dl">
-              <dt>현재 성우</dt><dd>서하윤 <span class="mono">act_0331</span> · 감정 5/7</dd>
-              <dt>새 성우</dt><dd>김다은 <span class="mono">act_0412</span> · approved · active · 감정 7/7</dd>
+              <dt>현재 Voice</dt><dd>서하윤 <span class="mono">act_0331</span> · 감정 5/7</dd>
+              <dt>새 Voice</dt><dd>김다은 <span class="mono">act_0412</span> · approved · active · 감정 7/7 · 카이도 사용 중</dd>
               <dt>교체 후 준비도</dt><dd>목소리 면 <span class="badge dark">✓ 충족</span>으로 변경</dd>
             </dl>
-            <div class="alert dash">진행 중 세션 <b>12건</b>은 끊기지 않고, <b>다음 발화부터</b> 새 목소리로 바뀝니다. 이미 생성된 오디오는 그대로 남습니다.</div>
-            <div class="alert">서하윤은 <b>미배정</b> 성우로 돌아가며 모델·음원은 삭제되지 않습니다. 이 작업은 되돌릴 수 있습니다.</div>
+            <div class="alert dash">진행 중 세션 <b>12건</b>은 끊기지 않고 연 시점의 Voice를 유지합니다. <b>새로 여는 통화부터</b> 김다은 Voice를 씁니다. 이미 생성된 오디오는 그대로 남습니다.</div>
+            <div class="alert">이 작업은 루나의 <span class="mono">voiceId</span>만 바꿉니다. 서하윤 Voice의 상태·발행본·모델·음원은 그대로이며 다른 캐릭터는 계속 쓸 수 있습니다. 이 작업은 되돌릴 수 있습니다.</div>
           </div>
           <div class="card-foot"><button class="btn" data-close>취소</button><button class="btn btn-primary">김다은으로 교체</button></div>
         </div>

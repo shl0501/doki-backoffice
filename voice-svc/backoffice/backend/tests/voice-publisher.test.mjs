@@ -1,6 +1,6 @@
-// 2단계 발행의 상태 전이. 원장과 voice-svc 는 호출을 기록하는 스텁이다 — 네트워크·DB 없음.
+// 2단계 발행의 상태 전이. 원장과 제품 API 클라이언트는 호출을 기록하는 스텁이다 — 네트워크·DB 없음.
 // 고정하는 것: 호출 순서(begin → publish(키=publication.id) → complete), 4xx 는 failed, 5xx·연결 실패는
-// pending 유지, retry 는 voice-svc 이력에서 같은 publication_id 를 먼저 찾는다.
+// pending 유지, retry 는 제품 API 이력에서 같은 publication_id 를 먼저 찾는다.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -31,7 +31,7 @@ function ledgerStub(overrides = {}) {
 }
 
 function upstreamError(status, body = "nope") {
-  const error = new Error(`voice-svc ${status}: ${body}`);
+  const error = new Error(`제품 API ${status}: ${body}`);
   error.status = 502; error.upstream_status = status; error.upstream_body = body;
   return error;
 }
@@ -63,7 +63,7 @@ test("4xx: failed 로 닫고 502 + upstream_status·outcome=failed", async () =>
 });
 
 test("5xx·연결 실패: pending 유지(retryable) 로 남기고 502 + outcome=pending", async () => {
-  for (const thrown of [upstreamError(503), Object.assign(new Error("voice-svc unreachable"), { status: 502 })]) {
+  for (const thrown of [upstreamError(503), Object.assign(new Error("제품 API 에 닿지 못했습니다"), { status: 502 })]) {
     const ledger = ledgerStub();
     const voiceSvc = { publish: async () => { throw thrown; } };
     await assert.rejects(createVoicePublisher({ ledger, voiceSvc }).publish(VOICE_ID), (error) => {
@@ -85,7 +85,7 @@ test("원격 오류 뒤 원장이 이미 terminal 이면 fail/retry 409를 그�
   }
 });
 
-test("retry: voice-svc 이력에 같은 publication_id 가 있으면 원격을 다시 부르지 않고 로컬만 닫는다", async () => {
+test("retry: 제품 API 이력에 같은 publication_id 가 있으면 원격을 다시 부르지 않고 로컬만 닫는다", async () => {
   const ledger = ledgerStub();
   let published = 0;
   const voiceSvc = {
@@ -117,7 +117,7 @@ test("retry: 이력에 없으면(404 포함) 같은 payload·키를 다시 보�
   await assert.rejects(missing.retry(VOICE_ID, PUBLICATION_ID), (error) => error.status === 404);
 });
 
-test("retire: durable preflight 뒤 voice-svc 성공을 로컬에 반영하고, 원격 404는 409", async () => {
+test("retire: durable preflight 뒤 제품 API 성공을 로컬에 반영하고, 원격 404는 409", async () => {
   const ledger = ledgerStub();
   const voiceSvc = { retire: async (id) => ({ voice_id: id, publication_status: "inactive" }) };
   const result = await createVoicePublisher({ ledger, voiceSvc }).retire(VOICE_ID);

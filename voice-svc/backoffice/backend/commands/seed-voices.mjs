@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 고정 UUID seed → 백오피스 Voice 제작 원장. 외부 API 호출 0 · 과금 0.
 //
-// voice-svc 의 seed v3 가 발행본 원장에 넣는 성우(1-ai·3-ai)를 **같은 UUID** 로 이 원장에도 만든다 —
+// 제품 저장소의 seed v3 가 제품 API 발행본 원장에 넣는 성우(1-ai·3-ai)를 **같은 UUID** 로 이 원장에도 만든다 —
 // 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). 이게 없으면 그 성우는 화면에 뜨지 않고
 // 후보 추가·재발행이 불가하다. 기존 행이 seed 와 다르면 덮어쓰지 않고 전체 롤백한다.
 //
@@ -56,11 +56,11 @@ for (const file of files) {
 console.log(`\n백오피스 Voice 원장 Seed ${dryRun ? "검증 완료 (dry-run — 아무것도 쓰지 않는다)" : "적재 시작"}\n`);
 for (const { file, config } of bundles) {
   console.log(`  Voice ${config.name} → ${config.voice_id} (${file})`);
-  console.log(`    published v${config.publication.version} → voice-svc version ${config.publication.voice_version_id}`);
+  console.log(`    published v${config.publication.version} → 제품 API voice_version_id ${config.publication.voice_version_id}`);
   console.log(`    감정 ${config.emotions.length}개 — ${config.emotions.map((entry) => entry.emotion).join(", ")}`);
 }
 console.log(`\n  합계 Voice ${bundles.length} · 감정 ${bundles.reduce((total, bundle) => total + bundle.config.emotions.length, 0)}`);
-console.log("  외부 API 호출 0 (Fish·voice-svc 를 부르지 않는다 — voice-svc 쪽 발행본은 그쪽 seed 가 만든다)\n");
+console.log("  외부 API 호출 0 (Fish·제품 API 를 부르지 않는다 — 제품 API 쪽 발행본은 제품 저장소의 seed 가 만든다)\n");
 
 if (dryRun) process.exit(0);
 if (!process.env.DATABASE_URL) {

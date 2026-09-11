@@ -179,7 +179,9 @@ platform sync는 `isActive`나 `chatEnabled`를 바꾸지 않는다. 현재 cata
 `chatReady=false`는 unavailable, incompatible, stale 또는 bounded wait 안에 미검증인 상태도 포함하며
 기존 `chatEnabled`나 `isActive`를 자동으로 끄지 않는다. 긴급 차단은 sole-field
 `{"chatEnabled":false}`로 catalog 호출 없이 수행하며, 응답 readiness는 보수적인 미검증 false다.
-platform sync 뒤 voice/media를 숫자 ID에 연결하고 별도 platform Admin 정책으로 활성화한다.
+platform sync 뒤 backoffice api-svc 어드민 `PATCH /api/v1/admin/characters/{character_id}`로
+`voiceId`(제품 API에 발행된 Voice UUID, 없으면 null=자막만)를 저장하고 media를 연결한 뒤 별도 platform
+Admin 정책으로 활성화한다.
 공개 profile, 모든 chapter, chat catalog, 실제 session을 확인한다. Content HEAD를 SQL UPDATE하거나
 기존 release/version을 수정하지 않는다.
 

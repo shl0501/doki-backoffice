@@ -175,7 +175,8 @@ held-out 최종 게이트까지 통과한다. 그 중립 클론은 **게이팅�
 `config.base.promotion === "neutral_clone"`이면 이 클론을 나머지 축의 base로 쓴다 —
 클립 TTS의 reference, centroid의 재료, 재앵커링의 앵커 전부.
 
-`promotion`을 생략하면 `direct`다. 기존 세트(`1ai`·`3ai`·`smoke`)의 동작은 바뀌지 않는다.
+`promotion`을 생략하면 `direct`다. 커밋된 세트 중 `neutral_clone`을 쓰는 것은 `anyvoice`뿐이고,
+`1ai`·`3ai`·`smoke`는 `direct`로 돈다.
 
 ### 왜 2단계(마킹 → 완료)인가
 
@@ -223,7 +224,7 @@ base를 갈아 끼운다**. 기준본이 승격 전 화자로 만들어져 있�
 | 추가 샘플링 `resample: n` | 목표 클립 수가 n만큼 **올라간다** |
 
 수집 루프의 목표는 `usableClips`(= 제외되지 않은 통과 클립) 기준이므로, 제외가 생기면
-루프가 자연히 부족분을 더 뽑는다. 검토가 꺼져 있으면 이 계산은 기존 동작과 같다.
+루프가 자연히 부족분을 더 뽑는다. 검토가 꺼져 있으면 제외가 없으므로 `usableClips`는 통과 클립 전부다.
 
 ### 재수집분도 반드시 사람을 거친다
 
@@ -247,9 +248,8 @@ base를 갈아 끼운다**. 기준본이 승격 전 화자로 만들어져 있�
 
 `resample`을 요청했는데 그 축의 `tts_used`가 이미 `per_emotion_tts_cap`에 도달했으면
 경고만 나가고 **실제로는 더 수집되지 않는다**. 수집 루프의 while 조건이 캡을 먼저 보기
-때문이다. 이 경우 config의 `per_emotion_tts_cap`을 올린 뒤 재개해야 한다.
-자동으로 캡을 올리지 않는 것은 캡이 과금 방어선이고, 사람의 재샘플 요청이 그 방어선을
-말없이 뚫으면 안 되기 때문이다. → ROADMAP의 후속 항목.
+때문이다. 이 경우 config의 `per_emotion_tts_cap`을 올린 뒤 재개한다.
+캡은 과금 방어선이라 사람의 재샘플 요청으로는 올라가지 않고, 올리는 것은 config를 고치는 사람이다(§10).
 
 ### 전달 경로
 
@@ -373,36 +373,47 @@ flat 제외 후 남는 클립이 2개 미만이어도 거절한다. 새 사이�
 
 ---
 
-## 9. 결정 기록
+## 9. 감정별 활성 모델 상한
 
-### D — 감정별 활성 모델 상한 5와 자동 비활성화는 **현행 정책이다**
+### 상한 5와 자동 비활성화
 
-- **상태**: 정책(부채 아님). 2026-08-20 기록.
 - **무엇**: `lib/registry.mjs`의 `MAX_ACTIVE_PER_EMOTION = 5`. 감정 클론이 최종 게이트를
   통과해 레지스트리에 등록될 때, 그 감정의 활성 모델이 5개를 넘으면
   `compositeScore` 최저부터 자동으로 `active: false`가 된다
   (`stages/30-emotion-loop.mjs`의 게이트 통과 분기).
 - **안전장치 둘**:
-  1. `protectedId` — 방금 등록한 모델은 절대 후보에 들지 않는다.
+  1. `protectedId` — 방금 등록한 모델은 후보에서 빠진다.
   2. `protectedReferenceIds()` — 백오피스 원장이 "지금 발행돼 서비스 중" 이라고 밝힌
-     reference_id(`GET /voices/:id` 의 `published.emotions[]`)는 건드리지 않는다.
-     **화면에 나가 있는 보이스가 자동으로 죽는 일은 없다.**
+     reference_id(`GET /voices/:id` 의 `published.emotions[]`)는 후보에서 빠진다.
+     **화면에 나가 있는 보이스는 활성 상태를 유지한다.**
 - **비활성화는 삭제가 아니다.** 레지스트리 행은 남고 `deleted_at`·사유만 붙는다.
   Fish 계정의 실제 모델 정리는 `tools/prune-registry.mjs`가 내는 후보 목록을 사람이
-  확인한 뒤 별도로 한다. 즉 자동으로 일어나는 것은 **원장의 active 플래그뿐**이다.
-- **원장은 백오피스 API(8788)다.** `saveRegistry` 는 id 있는 모델의 `active·notes·gate·stress·battery·acceptance`
+  확인한 뒤 별도로 한다. 즉 자동으로 바뀌는 것은 **원장의 active 플래그뿐**이다.
+- **원장은 백오피스 API다.** `saveRegistry` 는 id 있는 모델의 `active·notes·gate·stress·battery·acceptance`
   변화를 `PATCH /voice-emotion-models/:id` 로 되민다. 새 모델 행은 러너의 후보 등록(bulk)만 만든다 —
-  `addModel` 로 문서에 넣은 모델은 러너가 등록할 때까지 원장에 없다.
-- **왜 유지하는가**: 감정 하나에 활성 후보가 무한정 쌓이면 `bestActive` 선택이 흔들리고,
+  `addModel` 로 문서에 넣은 모델은 러너가 등록한 뒤에 원장에 생긴다.
+- **왜 상한을 두는가**: 감정 하나에 활성 후보가 무한정 쌓이면 `bestActive` 선택이 흔들리고,
   화면의 버전 목록이 읽을 수 없게 된다. 상한은 선택의 문제를 유한하게 만든다.
-- **열린 질문**: 문서 쪽에 "자동 프루닝 폐지"라고 적힌 서술이 남아 있었다.
-  폐지 여부는 [`docs/ROADMAP.md`](../../../docs/ROADMAP.md) §1.1이 계속 추적한다.
-  이 문서는 **코드의 현재 동작이 정책임을 기록**할 뿐 폐지 논의를 닫지 않는다.
 
 ---
 
 ## 10. 열린 항목
 
-- **`calibration.artifact`를 쓰는 커밋된 config가 아직 없다.** 로더와 검증기는 있고
-  `tools/build-speaker-calibration.mjs`가 아티팩트를 만들지만, 실생성과 런타임 보정 런과의
-  실측 비교가 남았다(ROADMAP §2.4).
+- **화자 보정 아티팩트 실생성과 실측 비교.** 로더·검증기와 생성 도구(`tools/build-speaker-calibration.mjs`)는
+  있지만 `voice-lab/data/calibration/`에 아티팩트가 없고, 커밋된 config 중 `calibration.artifact`를 쓰는 것이
+  없다. 아티팩트를 실생성한 뒤 런타임 보정 런과 T_op·재앵커링을 실측 비교한다
+  ([`../emotion/calibration.md`](../emotion/calibration.md) §9).
+- **감정 게이트 기준 세트.** `lib/emotion-gate.mjs`의 `min_delta`는 RAVDESS 중립 반복짝 48개에서 온
+  잠정값이다(`THRESHOLDS_ARE_PROVISIONAL = true`). 자가 생성 표본의 두 분포로 기준을 세우는 안이 미결이다 —
+  같은 보이스·같은 문장을 중립으로 두 번 만든 짝의 **잡음 분포**(`min_delta` 정본 후보)와, cue본 대 중립본의
+  **효과 분포**(방향 검증·스케일 파악, observe 축 승격의 근거). 표본 생성 방식(인기 보이스 + cue / 감정특화
+  클론 / 둘의 혼합)과 observe → enforce 승격 기준치(예: 부호 일치율 ≥ 0.8 · `p_sign` < 0.05)가 정해지지
+  않았다. 승격의 최종 판단은 사람 청취다.
+- **라벨 이름의 정의처.** `emotion-map`의 `label_ko`와 프로필 `display_name`이 같은 감정 축을 다른 이름으로
+  부른다(중립·평소, 걱정·불안·조심). 정리 방향은 정해져 있다 — 기준 이름은 화면 표기(중립·걱정·불안·애정),
+  정의처는 `voice-lab/lib/emotion-map.mjs`, 화면 이름은 프로필 `display_name`에서 가져온다. `display_name`
+  값은 분류 프롬프트에 들어가 라우팅 분포를 바꾸므로 그대로 둔다.
+- **캡에 닿은 축의 재샘플.** 검토에서 `resample`을 요청해도 그 축의 `tts_used`가 `per_emotion_tts_cap`에
+  닿았으면 수집되지 않고 `generation/clip-review.mjs`가 경고만 낸다(§4). 지금은 config의 캡을 올리고
+  재개한다. 화면이 캡 상향과 재개를 한 번에 제안하는 방식이 후보다.
+- **임의 base 세트 실런.** `anyvoice` 세트로 실런을 한 번 완주하고 승격 전후의 `t_op_final` 차이를 기록한다.

@@ -154,7 +154,7 @@ async function main() {
   };
   await writeJson(join(workDir, "prosody-report.json"), report);
 
-  // pg 엔진 런은 결과가 제 자리(run_prosody_segments)로도 들어간다 — 런 기록은 백오피스 API(8788)다.
+  // pg 엔진 런은 결과가 제 자리(run_prosody_segments)로도 들어간다 — 런 기록은 백오피스 API다.
   const pgRuns = runIds.filter((runId) => engines.get(runId) === "pg");
   if (pgRuns.length) {
     const api = createRunCatalogApi();

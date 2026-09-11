@@ -1,8 +1,37 @@
 #!/usr/bin/env node
+// 백오피스 DB·S3 이전 도구(pnpm.cmd storage:migrate) — 소스 PostgreSQL·S3 의 백오피스 소유 데이터(TABLES 의
+// 행과 runs/*·generation-jobs/* 객체)를 대상 PostgreSQL·S3 로 복사한다. 제품 API 가 소유하는
+// audio_asset_id 객체는 대상이 아니다.
+//
+// 환경변수
+//   필수: SOURCE_DATABASE_URL · SOURCE_S3_BUCKET · TARGET_DATABASE_URL · TARGET_S3_BUCKET
+//   선택(SOURCE_·TARGET_ 각각): _S3_ENDPOINT · _S3_REGION(기본 us-east-1) · _S3_ACCESS_KEY_ID ·
+//     _S3_SECRET_ACCESS_KEY(ACCESS_KEY_ID 를 주면 필수) · _S3_FORCE_PATH_STYLE("true"면 켠다)
+//
+// 모드
+//   (기본)          dry-run. 쓰지 않고 소스 테이블별 행 수와 이전 대상 객체 수를 보고한다.
+//   --execute       객체를 복사하고, 테이블을 한 트랜잭션으로 복사한 뒤 검증한다.
+//   --verify-only   쓰지 않고 소스·대상의 테이블별 행 수와 대상 객체의 존재·크기를 대조한다.
+//   둘을 함께 주면 거부한다. pnpm 으로 넘길 때는 `pnpm.cmd storage:migrate -- --execute`.
+//
+// 전제
+//   - 소스와 대상의 DATABASE_URL 이 달라야 하고, S3 는 엔드포인트와 버킷이 모두 같으면 거부한다.
+//   - --execute 는 대상 DB 의 TABLES 가 전부 비어 있어야 한다(행이 하나라도 있으면 거부).
+//     대상 스키마는 미리 적용해 둔다(DATABASE_URL 을 대상으로 두고 pnpm.cmd db:apply).
+//
+// 객체 목록(objectManifest)은 run_calls·run_outputs 의 object_key 행과 소스 버킷의 generation-jobs/
+// 접두 열거를 합쳐 키로 중복을 없앤 것이다 — 잡 청취 자산은 DB 행이 없어 접두로 센다. 그래서 보고되는
+// objects 는 DB 행 수의 합이 아니다. 같은 키에 크기가 다르게 기록돼 있으면 중단한다.
+// 객체 복사는 다시 돌려도 된다 — 대상에 같은 크기로 있으면 건너뛰고, 크기가 다르면 중단한다.
+//
+// json·jsonb 컬럼은 pg 가 파싱해 돌려준 값이라 그대로 넣으면 JS 배열이 Postgres 배열 리터럴로
+// 직렬화된다. 복사 루프가 dataTypeID 로 json 계열만 골라 JSON 문자열로 되돌려 싣는다(encodeColumn).
+
 import { pathToFileURL } from "node:url";
 
 // 이전 대상 테이블. 복사는 이 배열 순서대로 돈다(부모 → 자식).
-// 절차: docs/STORAGE-MIGRATION.md
+// 손으로 관리하는 목록이다 — database/schema/ 에 테이블을 더하면 여기도 함께 고친다. 빠진 테이블은
+// 오류 없이 남고, 검증도 목록에 없는 테이블은 세지 않는다.
 export const TABLES = [
   "runs",
   "run_lines",

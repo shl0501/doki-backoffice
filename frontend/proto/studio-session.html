@@ -72,7 +72,7 @@
               </div>
               <dl class="dl inline mb-16">
                 <div><dt>캐릭터</dt><dd><a href="character-overview.html">루나</a></dd></div>
-                <div><dt>성우</dt><dd>하늘 (현역)</dd></div>
+                <div><dt>Voice</dt><dd>하늘 (캐릭터 voiceId)</dd></div>
                 <div><dt>줄 수</dt><dd>12줄</dd></div>
               </dl>
               <div class="grid grid-2-1">
@@ -155,8 +155,8 @@
                   <div class="card">
                     <div class="card-head"><h3>설정</h3></div>
                     <div class="card-body stack">
-                      <div class="field"><label>캐릭터 <span class="req">*</span></label><select class="select"><option>루나 (char_luna)</option><option>카이 (char_kai)</option><option>미아 (char_mia)</option></select><span class="help">캐릭터를 고르면 현역 성우가 자동 선택됩니다</span></div>
-                      <div class="field"><label>성우 (자동)</label><div class="input" style="background:var(--fill)">하늘 · v3 승인됨 <span class="badge">현역</span></div><span class="help">읽기 전용 — 성우 교체는 캐릭터 상세에서</span></div>
+                      <div class="field"><label>캐릭터 <span class="req">*</span></label><select class="select"><option>루나 (char_luna)</option><option>카이 (char_kai)</option><option>미아 (char_mia)</option></select><span class="help">캐릭터를 고르면 api-svc <span class="mono">voiceId</span>의 Voice가 기본 선택됩니다</span></div>
+                      <div class="field"><label>Voice (자동)</label><div class="input" style="background:var(--fill)">하늘 · v3 승인됨 <span class="badge">voiceId</span></div><span class="help">읽기 전용 — 캐릭터 연결은 api-svc 어드민에서 바꿉니다</span></div>
                       <div class="field"><label>분류 전략</label>
                         <label class="check"><input type="radio" name="v1s" checked> full — 줄마다 전체 문맥</label>
                         <label class="check"><input type="radio" name="v1s"> accum-last — 누적 문맥, 마지막 줄만</label>
@@ -189,7 +189,7 @@
             <dl class="dl">
               <dt>호출</dt><dd>줄 12 × 테이크 1 = <b>Fish 12회</b></dd>
               <dt>캐릭터</dt><dd><a href="character-overview.html">루나</a> <span class="mono muted">char_luna</span></dd>
-              <dt>성우 (자동)</dt><dd>하늘 · 캐릭터 루나의 현역 성우 (감정별 현역 모델 v3)</dd>
+              <dt>Voice (자동)</dt><dd>하늘 · 캐릭터 루나의 <span class="mono">voiceId</span> (감정별 현역 모델 v3)</dd>
               <dt>분류</dt><dd>재실행 없음 — 현재 감정·강도 그대로 사용</dd>
               <dt>기존 테이크</dt><dd>유지됨 (새 테이크가 추가되며 선택은 바뀌지 않음)</dd>
               <dt>모드</dt><dd>force — 완료된 줄도 모두 다시 생성</dd>

@@ -1,4 +1,4 @@
-// 백오피스 원장 seed — 고정 UUID 와 voice-svc seed v3 와의 식별자 일치, CLI dry-run. DB 없음.
+// 백오피스 원장 seed — 고정 UUID 와 제품 저장소 seed v3 와의 식별자 일치, CLI dry-run. DB 없음.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { seedPublishPayload, validateVoiceSeed } from "../lib/voice-seed.mjs";
 
-// voice-svc 의 seed v3(server/database/seed-data/voice-profiles)와 같은 값이어야 한다 — 두 원장이 같은 성우를 가리킨다.
+// 제품 저장소의 seed v3(server/database/seed-data/voice-profiles)와 같은 값이어야 한다 — 두 원장이 같은 성우를 가리킨다.
 const FILES = {
   "1ai.json": { voiceId: "61a12029-bc92-4753-97b5-1eb3c71b962c", voiceVersionId: "b6eb6bcf-ad02-4610-a88f-4842c4abd3e8" },
   "3ai.json": { voiceId: "8c714355-5555-471e-a565-b09c7c2edb50", voiceVersionId: "7711ea50-e047-42e2-b2ca-3673f447a490" },
@@ -18,7 +18,7 @@ function load(file) {
   return JSON.parse(readFileSync(new URL(`../database/seed-data/voices/${file}`, import.meta.url), "utf8"));
 }
 
-test("seed 는 voice-svc seed v3 와 같은 voice_id·voice_version_id 를 쓰고 감정 7개가 전부 발행본이다", () => {
+test("seed 는 제품 저장소 seed v3 와 같은 voice_id·voice_version_id 를 쓰고 감정 7개가 전부 발행본이다", () => {
   const all = new Set();
   for (const [file, expected] of Object.entries(FILES)) {
     const seed = validateVoiceSeed(load(file));
@@ -36,7 +36,7 @@ test("seed 는 voice-svc seed v3 와 같은 voice_id·voice_version_id 를 쓰�
   }
 });
 
-test("seedPublishPayload 는 voice-svc publish 계약 모양이다 — source.publication_id 가 곧 멱등 키", () => {
+test("seedPublishPayload 는 제품 API publish 계약 모양이다 — source.publication_id 가 곧 멱등 키", () => {
   const seed = load("1ai.json");
   const payload = seedPublishPayload(seed);
   assert.equal(payload.name, "1-ai");

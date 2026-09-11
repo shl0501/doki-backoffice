@@ -3,13 +3,14 @@
 `backoffice/frontend`(React + Vite)의 **설계 원칙과 그 근거**를 적는다. 무엇이 어떻게 그려지는지는
 코드가 말하고, 이 문서는 "왜 이 형태를 골랐나"를 맡는다.
 
-화면은 두 백엔드에 붙는다 — 제품·성우 관리는 제품 API(8787, `VITE_EMOTION_VOICE_BASE`), 런 카탈로그와
-생성 잡은 백오피스 API(8788, `VITE_RUN_CATALOG_BASE`). 계약은 각 백엔드의 문서가 정한다
+화면은 두 백엔드에 붙는다 — Studio 는 제품 API(`VITE_EMOTION_VOICE_BASE`), Voice 제작 원장·런 카탈로그·
+생성 잡은 백오피스 API(`VITE_RUN_CATALOG_BASE`). 계약은 각 백엔드의 문서가 정한다
 (`backoffice/backend/docs/contract/v1.md`, `docs/product-api-v1.md`).
 
-제품 API(8787)는 다시 두 면으로 갈린다. 분류·TTS·asset·`GET /voice-actors`(active 고정)는
-제품 면(`/api/v1/…`, `docs/product-api-v1.md`)이고, 성우를 만들고 검수하고 운영하는 호출은
-backoffice 면(`/api/v1/backoffice/…`, `docs/backoffice-api-v1.md`)이다. 구 무접두 경로는 `404`다.
+화면이 제품 API 에서 부르는 것은 제품 면(`/api/v1/…`)뿐이다 — 어휘(`GET /tones`)·발행된 성우(`GET /voices`)·
+Studio 세션(`WS /tts/studio`)·TTS asset 재생(`backoffice/frontend/src/api/emotionVoice.js`). 제품 API 의 backoffice 면
+(`/api/v1/backoffice/…`, `docs/backoffice-api-v1.md`)은 부르지 않는다 — Voice publish·retire 는 백오피스 API 가 부르고,
+화면은 발행 결과를 백오피스 API 에서 받는다.
 
 ## 1. 골격 — 라우터를 두지 않는다
 
@@ -24,8 +25,9 @@ backoffice 면(`/api/v1/backoffice/…`, `docs/backoffice-api-v1.md`)이다. 구
 `RUN_VIEWS` 배열로 묶여 탭 하나를 공유한다 — 블라인드와 채점은 목록에서 들어가는 자리라
 독립 탭이 아니다.
 
-**탭 넷 중 셋(Voice 관리·런 기록·생성 잡)은 백오피스 API(8788)만 있으면 뜬다.** 제작실(Studio)만
-제품 API(8787)가 있어야 한다. Voice 관리가 8788 로 간 것은 제작 원장이 그쪽으로 옮겨 갔기 때문이다(§5).
+**탭 넷 중 셋(Voice 관리·런 기록·생성 잡)은 백오피스 API만 있으면 뜬다.** 제작실(Studio)만
+제품 API가 있어야 한다 — Voice 제작 원장이 백오피스 API 에 있기 때문이다(§5). 다만 블라인드 평가에서
+제품 API 를 거친 런의 오디오는 제품 API 에서 재생된다(§3).
 
 ### API 클라이언트가 둘인 이유
 
@@ -36,8 +38,8 @@ backoffice 면(`/api/v1/backoffice/…`, `docs/backoffice-api-v1.md`)이다. 구
 **토큰은 하나다** — 두 백엔드가 같은 `API_TOKEN`을 검사한다(`docs/ARCHITECTURE.md` §실행 경계).
 `VITE_API_TOKEN` 하나만 빌드에 박으면 양쪽에 붙는다.
 
-`backoffice/frontend/src/api/runCatalog.js`만 코드 기본값(`http://localhost:8788`)을 갖는다. base가 비면 vite dev 프록시가
-제품 API(8787)로 보내 404가 나기 때문이다. 컨테이너 빌드는 `backoffice/frontend/Dockerfile`의 ARG가 같은
+`backoffice/frontend/src/api/runCatalog.js`만 코드 기본값(로컬 백오피스 API 주소)을 갖는다. base가 비면 vite dev 프록시가
+제품 API로 보내 404가 나기 때문이다. 컨테이너 빌드는 `backoffice/frontend/Dockerfile`의 ARG가 같은
 값을 채우고, 배포에서는 실제 주소로 덮어쓴다 — **VITE_\*는 빌드 시점에 번들에 박히므로
 런타임 env로는 못 바꾼다.**
 
@@ -83,6 +85,10 @@ React 렌더 안에서 정하면 밝은 화면이 한 프레임 번쩍인 뒤 �
 
 `backoffice/frontend/src/views/Blind.jsx`는 `GET /runs/:id/blind`만 읽는다. 그 응답에는 `condition`·`profile_id`가
 구조적으로 없다(`runs_blind` 뷰에 컬럼 자체가 없다).
+
+클립 오디오의 출처는 둘이다. `audio_asset_id`가 있으면 제품 API의 TTS asset(`emotionVoice.assetUrl`),
+없으면 백오피스 API의 `GET /objects`(`runCatalog.objectUrl`)다. 그래서 제품 API 를 거친 런을 평가하려면
+제품 API 도 떠 있어야 한다.
 
 **그러나 이 화면은 완전한 블라인드가 아니다.** 두 가지 새는 곳이 있다:
 
@@ -156,35 +162,37 @@ React 렌더 안에서 정하면 밝은 화면이 한 프레임 번쩍인 뒤 �
 
 ## 5. Voices — 초안·발행·청취, 규칙은 서버가 갖는다
 
-`backoffice/frontend/src/views/Voices.jsx` 는 백오피스 API(8788)의 Voice 제작 원장만 부른다
-(`runCatalog.js` 의 "Voice 제작 원장" 절). 제품 API(8787)는 Studio 가 발행된 성우를 진열할 때만 본다.
+`backoffice/frontend/src/views/Voices.jsx` 는 백오피스 API의 Voice 제작 원장만 부른다
+(`runCatalog.js` 의 "Voice 제작 원장" 절). 제품 API는 Studio 가 발행된 성우를 진열할 때만 본다.
 막히는 요청(미승인 후보 발행·baseline 혼용·revision 충돌)은 **서버가 돌려준 문장을 그대로 띄운다.**
 화면이 규칙을 복사하면 한쪽만 고쳐졌을 때 "버튼은 있는데 눌리지 않는" 상태가 된다.
 `publicationLabel`·`publicationStatusLabel` 에 있는 것은 값의 **화면 표기**뿐이고, 모르는 값은 값 그대로 보여준다.
 
 화면의 순서가 곧 제작 순서다.
 
-1. **성우 등록** — 이름과 baseline reference. UUID 는 8788 이 채번한다. 제품 API 에는 아직 없다.
+1. **성우 등록** — 이름과 baseline reference. UUID 는 백오피스 API 가 채번한다. 제품 API 에는 발행 전까지 없다.
 2. **Baseline 이력** — 버전 추가, 듣기. 초안은 baseline 하나에 묶이므로 바꾸면 선택이 비워진다.
 3. **감정 정의** — 러너가 후보를 등록하면 감정 이름만으로 생기고, 분류 근거(설명·라벨·적합·부적합·cue)는
-   여기서 채운다. 비어 있으면 Publish 가 제품 API 에서 400 으로 거절된다 — 발행 뒤 분류가 터지는 것보다 낫다.
+   여기서 채운다. 비어 있으면 제품 API 가 Publish 를 400 으로 거절한다 — 발행 뒤 분류가 터지는 것보다 낫다.
+   백오피스 API 는 502 로 답하고 그 발행은 `거절됨`(`failed`)으로 남으며, 거절 사유(제품 API 의 400 과 본문)는 발행 이력의
+   오류 칸에 뜬다. 초안은 열린 채로 남는다.
 4. **후보 검수** — 승인/반려(사유 필수)/활성 토글/듣기. 체크박스는 approved 이고 active 인 후보만 열린다.
 5. **초안 저장 → Publish** — 초안은 `expected_revision` 으로 낙관 잠금. Publish 는 2단계 발행이라
    제품 API 가 답하지 않으면 502 와 함께 `pending` 이 남고, 상단의 재시도가 같은 payload 를 다시 보낸다.
    pending 이 있는 동안은 초안 저장·Publish 가 잠긴다.
-6. **발행 이력** — 상태·버전·시도·오류. 서비스 중지(retire)는 헤더에 있고, 되돌리려면 Publish 를 한 번 더 한다.
+6. **발행 이력** — 상태·버전·시도·오류. 서비스 중지(retire)는 헤더에 있다. 발행이 성공하면 초안이 닫히므로, 다시 올리려면
+   초안을 다시 저장한 뒤 Publish 한다(제품 API 에서 새 버전). retire 는 api-svc 의 캐릭터 연결을 확인하거나 바꾸지 않는다.
 
 ### 듣기는 과금이다
 
-"Baseline 듣기"·"듣기" 는 8788 의 `POST /voices/:id/audition` 이고 Fish 1회다. 발행 전 후보는 8788 의
-원장에만 있어 제품 API 가 대신 들려줄 수 없다. 응답은 MP3 blob 이고 저장하지 않는다. 8788 에 Fish 키가
-없으면 503 이 그대로 뜬다.
+"Baseline 듣기"·"듣기" 는 백오피스 API 의 `POST /voices/:id/audition` 이고 Fish 1회다. 발행 전 후보는
+백오피스 API 의 원장에만 있어 제품 API 가 대신 들려줄 수 없다. 응답은 MP3 blob 이고 저장하지 않는다.
+백오피스 API 에 Fish 키가 없으면 503 이 그대로 뜬다.
 
 ### 삭제가 없는 이유
 
-옛 화면의 삭제 셋(기록·Fish 원격 모델·음원)은 제품 API 의 옛 원장에 붙어 있었고 원장이 옮겨 오면서
-같이 사라졌다. 후보는 지우지 않고 `active` 를 끄거나 반려한다 — 되돌릴 수 있다. Fish 계정의 원격 모델
-정리는 `voice-lab/tools/prune-registry.mjs` 의 후보 목록을 보고 사람이 따로 한다.
+화면에는 지우는 버튼이 없다. 후보는 지우지 않고 `active` 를 끄거나 반려한다 — 둘 다 되돌릴 수 있다.
+Fish 계정의 원격 모델 정리는 `voice-lab/tools/prune-registry.mjs` 의 후보 목록을 보고 사람이 따로 한다.
 
 ## 6. Scores — 게이트 두 개를 나란히
 

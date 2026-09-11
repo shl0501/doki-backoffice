@@ -117,7 +117,7 @@ test("protectedReferenceIds: 진열 세트가 없으면 빈 집합", async () =>
   assert.equal(ids.size, 0);
 });
 
-// ── 8788 저장 포트 — 잃어버렸던 프루닝·증거 쓰기가 원장에 닿는다 ───────────────────
+// ── 백오피스 API 저장 포트 — 프루닝·증거 쓰기가 원장에 닿는다 ───────────────────
 
 test("createRunCatalogRegistryStore: id 있는 모델의 변화만 PATCH 하고, id 없는 새 모델은 건너뛴다", async () => {
   const patches = [];

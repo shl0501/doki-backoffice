@@ -58,10 +58,9 @@ Generation의 화자 동일성은 ECAPA-TDNN 임베딩 코사인 유사도로 �
 
 `py/setup-venv.ps1`이 까는 것들이 왜 그 조합인지:
 
-- **`speechbrain`의 기본 SYMLINK 페처 전략을 쓰지 않습니다.** Windows에서 심볼릭 링크
-  생성은 관리자 권한이 필요해 실패합니다. `LocalStrategy.COPY`로 모델 캐시를 복사합니다
-  (`py/speaker_embed.py`). 옛 speechbrain에는 이 인자가 없어 `TypeError`로 떨어지면
-  기본 전략으로 되돌립니다.
+- **`speechbrain` 모델 캐시는 `LocalStrategy.COPY`로 복사합니다**(`py/speaker_embed.py`).
+  기본 SYMLINK 페처 전략은 Windows에서 심볼릭 링크 생성에 관리자 권한이 필요해 실패합니다.
+  이 인자를 모르는 speechbrain 버전에서 `TypeError`가 나면 기본 전략으로 돌아갑니다.
 - **wav 읽기는 `torchaudio`가 아니라 `soundfile`입니다.** torchaudio 2.11+가 디코딩을
   `torchcodec`에 위임하는데, 그 의존을 더 끌어오는 것보다 soundfile로 직접 읽는 편이 가볍습니다.
   리샘플만 `torchaudio.functional.resample`을 씁니다(입력은 Node 전처리가 16kHz mono를
@@ -140,13 +139,13 @@ pnpm.cmd voice-lab:runner
 
 - `generation/artifacts/emotion-voices.<세트>.json` — base + 7감정 reference_id, 게이트 점수, 8×8 centroid 유사도 행렬 (커밋 대상). 경로는 `config.output_file`이 정합니다
 - `runs/<run-id>/report.json`, `similarity-report.md` — 보정 결과, 감정별 통과율, 예산 사용 내역
-- `data/calibration/speaker-calibration.<lang>.json` — 사전 생성 화자 보정 세트 (커밋 대상, `tools/build-speaker-calibration.mjs`)
+- `data/calibration/speaker-calibration.<lang>.json` — 사전 생성 화자 보정 세트. `tools/build-speaker-calibration.mjs`로 생성하면 이 경로에 두고 커밋하며, 런은 `calibration.artifact`로 참조합니다
 
 **이름 규칙.** 잡이 base를 덮으면(`--base-reference-id`) `set_name`과 `output_file`에
 `-b<reference_id 앞 8자>` 접미사가 붙습니다 — `3ai` → `3ai-babcd1234`,
 `emotion-voices.3ai.json` → `emotion-voices.3ai-babcd1234.json`. `set_name`이 검증 캐시와
 레지스트리 폴더를 가르므로, base가 다르면 세트도 달라야 산출물이 섞이지 않습니다.
-`voice_actor_name`은 파생하지 않습니다(원장에 실존해야 하므로 잡이 명시합니다).
+`voice_actor_name`은 원장에 실존해야 하는 이름이라 잡이 그대로 명시합니다.
 
 ## Evaluation
 
@@ -159,12 +158,11 @@ pnpm.cmd voice-lab:runner
 
 #### 실행
 
-배치 A/B는 분류를 **제품 API 8787**에 요청하고, 평가 TTS는 Fish를 직접 부릅니다.
-`pnpm.cmd serve`는 **백오피스 백엔드 8788**(런 카탈로그·생성 잡 우편함, 과금 0)입니다.
+배치 A/B는 분류를 **제품 API**에 요청하고, 평가 TTS는 Fish를 직접 부릅니다.
+제품 API는 제품 저장소(`sm-doki-labs/voice-svc`)에서 먼저 띄웁니다. 이 저장소의
+`pnpm.cmd serve`는 **백오피스 API**(런 카탈로그·생성 잡 우편함, 과금 0)를 띄웁니다.
 
 ```powershell
-# 터미널 1 (제품 API) → 8787
-
 # 호출 수만 확인 (과금 0)
 pnpm.cmd fish-voice-router -- --dry-run
 
@@ -185,27 +183,27 @@ pnpm.cmd fish-voice-router -- --classification-file=.\reviewed-classification.js
 
 ```
 
-백엔드 주소는 `--server` 또는 `EMOTION_VOICE_SERVER`, 기본 `http://127.0.0.1:8787`. 백엔드에 `API_TOKEN`이 설정돼 있으면 같은 값을 이쪽 `.env`에도 둔다.
+제품 API 주소는 `--server` 또는 `EMOTION_VOICE_SERVER`, 기본 `http://127.0.0.1:8787`. 제품 API에 `API_TOKEN`이 설정돼 있으면 같은 값을 이쪽 `.env`에도 둔다.
 
-Voice 제작 원장(성우·baseline·후보 등록·프루닝)은 **백오피스 API(8788)** 이고 `voice-lab/lib/run-catalog-api.mjs`와
+Voice 제작 원장(성우·baseline·후보 등록·프루닝)은 **백오피스 API**이고 `voice-lab/lib/run-catalog-api.mjs`와
 `lib/registry.mjs`가 부른다([`../backoffice/backend/docs/contract/v1.md`](../backoffice/backend/docs/contract/v1.md)
-§Voice 제작 원장). 제품 API(8787)는 `voice-lab/lib/product-api.mjs`가 부른다 — 분류·TTS·asset·`GET /voices`는
+§Voice 제작 원장). 제품 API는 `voice-lab/lib/product-api.mjs`가 부른다 — 분류·TTS·asset·`GET /voices`는
 제품 면(`/api/v1/…`, [`../docs/product-api-v1.md`](../docs/product-api-v1.md)), 오디오 삭제 큐만 backoffice 면
-(`/api/v1/backoffice/operations/…`)이다. 구 무접두 경로는 `404`다.
+(`/api/v1/backoffice/operations/…`)이다.
 
 ##### 평가 TTS — Fish 직접 호출, 조립 정본은 레시피
 
 평가 TTS는 Voice Lab 프로세스가 **이 저장소 `.env`의 `FISH_AUDIO_API_KEY`**로 Fish를 직접 부릅니다.
 요청 몸통의 고정값(`format`·`chunk_length`·`sample_rate`·prosody 기반값 등)과 `endpoint`·`model`은
-제품 API(8787)의 `GET /tts/recipe`가 주고, `reference_id`·`prosody`·`model_version_id`는 `GET /voices`의
+제품 API의 `GET /tts/recipe`가 주고, `reference_id`·`prosody`·`model_version_id`는 `GET /voices`의
 세트 스냅샷에서 옵니다(계약: [`../docs/product-api-v1.md`](../docs/product-api-v1.md) §`GET /tts/recipe`).
 최종 prosody는 `{ ...recipe.request.prosody, ...프로필.prosody }`로 키 단위 병합하고, `--temperature`·`--top-p`를
-생략하면 레시피의 `evaluation_defaults`를 씁니다. 레시피를 주지 않는 8787에서는 실행기가 멈춥니다 —
-**Voice Lab은 Fish 요청 기본값을 지어내지 않습니다.** 줄별 오디오는 백오피스 API(8788)의 `runs/*` 객체에 남습니다.
+생략하면 레시피의 `evaluation_defaults`를 씁니다. 레시피를 받지 못하면 실행기가 멈춥니다 —
+**Fish 요청 기본값은 레시피에서만 옵니다.** 줄별 오디오는 백오피스 API의 `runs/*` 객체에 남습니다.
 
 런의 호출 기록에는 `tts_via: "direct"`·`recipe_version`·`reference_id`·`model_version_id`가 남아,
-나중에 "제품과 다른 요청이었나"를 버전 차이로 따질 수 있습니다(과거 제품 경유 런은 `tts_via: "product"`,
-오디오는 제품 API(8787)의 asset).
+나중에 "제품과 다른 요청이었나"를 버전 차이로 따질 수 있습니다. `tts_via: "product"`로 기록된 런은
+오디오가 제품 API의 asset에 있고, 복원(`lib/run-restore.mjs`)도 그쪽에서 받습니다.
 
 `--generate-script`를 사용할 때만 Voice Lab 프로세스가 `OPENAI_API_KEY`로 평가 대본을 생성합니다.
 
@@ -226,7 +224,7 @@ pnpm.cmd fish-voice-router -- --generate-script --script-brief="오래 연락하
 
 #### 결과
 
-백오피스 API(8788)가 실행 기록과 산출물 카탈로그를 저장합니다. 줄별 오디오는 백오피스 API(8788)의 객체에 남습니다(과거 제품 경유 런은 제품 API(8787)의 asset). 실행 중 임시 파일과 복원 캐시는 `voice-lab/results/<실행시각>/`에 둡니다.
+백오피스 API가 실행 기록과 산출물 카탈로그를 저장합니다. 줄별 오디오는 백오피스 API의 객체에 남습니다(`tts_via: "product"` 런은 제품 API의 asset). 실행 중 임시 파일과 복원 캐시는 `voice-lab/results/<실행시각>/`에 둡니다.
 
 - `classification.json` — 줄별 감정·강도·cue·선택 성우 / `annotated-script.txt` — cue만 붙인 Fish 입력
 - `segments/A`, `segments/B` — 줄별 mp3 / `A-01.mp3`, `B-01.mp3` — 줄 사이 120ms를 넣은 합본
@@ -250,7 +248,7 @@ pnpm.cmd fish-voice-router -- --generate-script --script-brief="오래 연락하
 - `generation/promotion.mjs`, `generation/clip-review.mjs` — neutral→base 승격과 사람 클립 검토의 순수 상태 전이
 - `runner/serve-runner.mjs`, `runner/runner-lib.mjs` — 백오피스 잡을 폴링해 파이프라인을 자식 프로세스로 돌리는 러너(껍데기)와 그 판단(순수 함수). 프로토콜은 [runner-protocol.md](docs/generation/runner-protocol.md)
 - `lib/speaker-calibration.mjs`, `tools/build-speaker-calibration.mjs` — 화자 보정의 쌍 구성·아티팩트 검증과 아티팩트 생성 CLI
-- `data/calibration/` — 생성된 화자 보정 아티팩트(`speaker-calibration.<lang>.json`)
+- `data/calibration/` — 화자 보정 아티팩트(`speaker-calibration.<lang>.json`)를 생성하면 두는 자리
 - `evaluation/run-ab-batch.mjs`, `evaluation/ab/` — 배치 A/B 실행기와 순수 A/B 규칙
 - `evaluation/eval-battery.mjs` — 여러 시나리오의 A/B 실행과 통합 채점
 - `evaluation/analysis/` — 축 라벨링·검증, 임베딩 분류, 선형 프로브의 재사용 로직
@@ -263,19 +261,19 @@ pnpm.cmd fish-voice-router -- --generate-script --script-brief="오래 연락하
   ttft·first_line·total, [latency-bench.md](docs/classification/latency-bench.md)) ·
   `tools/classify-context-bench.mjs`(문맥 전략 full/accum-last/isolated 일치율 →
   [tagging-samples.md](data/classification/tagging-samples.md)). 어휘를 `GET /voices`에서 받으므로
-  **8787(제품 API) 백엔드가 떠 있어야 한다.** 질문지 조립기·응답 검사는 Voice Lab 내부 계약과
-  `GET /voices` snapshot을 사용하며 server 코드를 직접 import하지 않는다
+  **제품 API가 떠 있어야 한다.** 질문지 조립기·응답 검사는 Voice Lab 내부 계약과
+  `GET /voices` snapshot만 사용하고, 제품 저장소 코드와는 HTTP로만 연결된다
 - **모델 인수·정리** — `tools/accept-emotion-model.mjs`(인수 증거 수집: 전담 성우 vs 중립 성우
   같은 태그, 축당 Fish 36) · `tools/prosody-stress-test.mjs`(새 버전의 억양 위반율) ·
   `tools/prune-registry.mjs`(활성 상한 초과 모델의 정리 후보 목록) ·
   `tools/apply-asset-deletions.mjs`(삭제 결정을 실제 자산에 적용).
-  **인수 단계는 합불을 내지 않습니다** — 출력은 측정 리포트이고 판정은 사람 청취입니다
+  **인수 단계의 출력은 측정 리포트입니다** — 합불은 사람 청취가 정합니다
 - **감정 기준·프로브** — `tools/build-emotion-reference.mjs`(외부 코퍼스에서 감정 음향 기준값
   생성, [emotion/reference.md](docs/emotion/reference.md)) · `tools/probe-emotion-audio.mjs`
   (텍스트 통제 짝 비교, [emotion/audio-probe.md](docs/emotion/audio-probe.md)) ·
   `tools/axis-definition-kit.mjs`(축 정의 문서 조립)
 - **런 채점** — `tools/score-router-run.mjs`(화자 유사도) · `tools/score-prosody-run.mjs`(억양).
-  둘 다 `--run-id`로 DB 런을 백오피스 API(8788)에서 복원해 엽니다
+  둘 다 `--run-id`로 DB 런을 백오피스 API에서 복원해 엽니다
 - `lib/` — Generation과 Evaluation이 공유하는 API client, 경로, 설정 검증, 임베딩·운율·오디오 처리
 - `py/speaker_embed.py` — embed/centroid/score/calibrate/selftest
 - `assets/` — JA 보정 대본, KO 감정 대본, held-out 검증 대본,

@@ -89,18 +89,18 @@
                       </div>
                       <div class="divider-text">또는</div>
                       <label class="check" style="align-items:flex-start"><input type="radio" name="voice-mode">
-                        <span><b>미배정 성우 배정</b><br><small class="muted">소속 캐릭터가 없는 성우만 나옵니다. 배정하면 즉시 이 캐릭터에 귀속되고 다른 캐릭터에서는 선택할 수 없습니다.</small></span>
+                        <span><b>발행된 Voice 고르기</b><br><small class="muted">제품 API에 발행된 Voice가 나옵니다. 고르면 이 캐릭터의 <span class="mono">voiceId</span>로 저장됩니다(api-svc 어드민). Voice는 캐릭터에 귀속되지 않으므로 다른 캐릭터가 쓰는 Voice도 고를 수 있습니다. 건너뛰면 <span class="mono">voiceId</span>는 null이고 통화는 자막만 나옵니다.</small></span>
                       </label>
                       <div class="box" style="margin-left:22px">
                         <table class="table dense">
-                          <thead><tr><th class="check-col"></th><th>성우</th><th>단계</th><th>가용성</th><th class="num">감정 7축</th><th>들어보기</th></tr></thead>
+                          <thead><tr><th class="check-col"></th><th>Voice</th><th>단계</th><th>쓰는 캐릭터</th><th class="num">감정 7축</th><th>들어보기</th></tr></thead>
                           <tbody>
-                            <tr><td><input type="radio" name="pick" disabled></td><td><b>김다은</b><br><small class="mono">act_0412</small></td><td><span class="badge fill">approved</span></td><td><span class="badge">active</span></td><td class="num">7 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:06</small></div></td></tr>
-                            <tr><td><input type="radio" name="pick" disabled></td><td><b>윤태오</b><br><small class="mono">act_0388</small></td><td><span class="badge fill">verified</span></td><td><span class="badge dash">created</span></td><td class="num">7 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:08</small></div></td></tr>
-                            <tr><td><input type="radio" name="pick" disabled></td><td><b>노아린</b><br><small class="mono">act_0401</small></td><td><span class="badge">reviewing</span></td><td><span class="badge dash">created</span></td><td class="num">4 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:05</small></div></td></tr>
+                            <tr><td><input type="radio" name="pick" disabled></td><td><b>김다은</b><br><small class="mono">act_0412</small></td><td><span class="badge fill">approved</span></td><td>카이</td><td class="num">7 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:06</small></div></td></tr>
+                            <tr><td><input type="radio" name="pick" disabled></td><td><b>윤태오</b><br><small class="mono">act_0388</small></td><td><span class="badge fill">approved</span></td><td>—</td><td class="num">7 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:08</small></div></td></tr>
+                            <tr><td><input type="radio" name="pick" disabled></td><td><b>노아린</b><br><small class="mono">act_0401</small></td><td><span class="badge fill">approved</span></td><td>미아 · 도윤</td><td class="num">7 / 7</td><td><div class="audio"><span class="play">▶</span><span class="track"><i></i></span><small>0:05</small></div></td></tr>
                           </tbody>
                         </table>
-                        <div class="table-foot"><small>미배정 성우 3명 · 위 라디오를 "미배정 성우 배정"으로 바꾸면 선택할 수 있습니다</small></div>
+                        <div class="table-foot"><small>발행된 Voice 3개 · 위 라디오를 "발행된 Voice 고르기"로 바꾸면 선택할 수 있습니다</small></div>
                       </div>
                     </div>
                   </div>

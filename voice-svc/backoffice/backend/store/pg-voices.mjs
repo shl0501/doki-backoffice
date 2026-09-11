@@ -1,5 +1,5 @@
 // Voice 제작 원장의 PostgreSQL 읽기·쓰기. 스키마 정본은 database/schema/voice-ledger.sql,
-// 설계는 docs/DB-SCHEMA.md §8. 오류는 `status` 를 실어 던진다(400·404·409) — 라우터가 그 코드로 답한다.
+// 설계는 docs/DB-SCHEMA.md §6. 오류는 `status` 를 실어 던진다(400·404·409) — 라우터가 그 코드로 답한다.
 //
 // publish 는 두 단계다(services/voice-publisher.mjs): 여기서는 pending 행을 만들고(beginPublication),
 // 원격 결과를 받아 닫는다(completePublication / failPublication / retryablePublication).
@@ -41,7 +41,7 @@ function stringArray(value, field) {
 const json = (value) => (value == null ? null : JSON.stringify(value));
 const normalizedJson = (value) => (value == null ? null : JSON.parse(JSON.stringify(value)));
 
-/** publish 몸통 — voice-svc 계약(Part 0)의 모양. payload 가 곧 발행본 스냅샷이다. */
+/** publish 몸통 — 제품 API backoffice 면 계약(docs/backoffice-api-v1.md)의 모양. payload 가 곧 발행본 스냅샷이다. */
 function buildPayload({ voice, baseline, emotions, publicationId, draft, publishedBy }) {
   return {
     name: voice.name,
@@ -438,7 +438,7 @@ export function createPgVoiceLedger(env = process.env, executor = null) {
     /** publish 3단계(성공) — 응답의 version 을 기록하고 voice 미러·draft 를 닫는다. */
     async completePublication(publicationId, response) {
       if (!new Set(["active", "inactive"]).has(response?.publication_status)) {
-        throw fail(502, "voice-svc returned an unknown publication status");
+        throw fail(502, "product API returned an unknown publication status");
       }
       const remotelyInactive = response.publication_status === "inactive";
       return transact(async (tx) => {

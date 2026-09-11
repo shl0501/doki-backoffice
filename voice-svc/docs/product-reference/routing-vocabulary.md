@@ -1,25 +1,24 @@
 # 라우팅 어휘 — 감정 · 성우 · cue
 
-> `fish-audio-tools`(8787 제품 서버)의 `server/docs/reference/routing-vocabulary.md`에서 복사한 스냅샷이다(2026-08-19 갱신). 정본은 그쪽이다.
+> 제품 저장소(`sm-doki-labs/voice-svc`)의 `server/docs/reference/routing-vocabulary.md` 사본이다. 정본은 그쪽이다.
 
-[`fish-emotion-tags.md`](fish-emotion-tags.md)가 Fish 태그의 기준 문서라면, 이 문서는 라우팅
+[fish-emotion-tags.md](fish-emotion-tags.md)가 Fish 태그의 기준 문서라면, 이 문서는 라우팅
 어휘의 기준 문서다.
 
-이 저장소에는 감정을 가리키는 목록이 셋 있고 서로 다른 역할을 한다. 이 관계가 문서화되지
-않았던 시기에 "세 목록이 서로 안 맞는다"는 오진이 반복해서 나왔다. 실제로는 안 맞는 것이
-정상이다.
+이 저장소에는 감정을 가리키는 목록이 셋 있고 서로 다른 역할을 한다. 그래서 세 목록의 개수와
+항목이 서로 다른 것이 정상이다.
 
 ## 1. 세 목록은 독립이다
 
 | 목록 | 개수 | 무엇을 정하는가 | 어디에 실리는가 | 정의처 |
 |---|---:|---|---|---|
 | `EMOTION_ALLOWLIST` | 23 | 이 줄이 무엇을 느끼는가 | `primary_emotion` | 코드 (`server/domain/voices/vocabulary.mjs`) |
-| 프로필 (`labels` 등) | 7 | 누가 연기하는가 | `profile_id` | DB (`voice_actor_emotions`) |
+| 프로필 (`labels` 등) | 7 | 누가 연기하는가 | `profile_id` (제품 면 응답에서는 `emotion`) | DB (`voice_version_emotions`) |
 | cue 어휘 | 66 | Fish에 무엇을 지시하는가 | `cues` → `annotated_text` | DB (`cue_vocabulary`) |
 
 정의처가 셋 다 다른 것도 정상이다. 감정 어휘는 릴리스로만 바뀌고, 프로필은 배포마다
 다르며, cue는 배포가 끌 수 있다(`enabled = false`, 서비스에 맞지 않는 태그를 빼는 용도).
-cue 어휘가 코드 상수에서 표로 이관된 것이 2026-08-16이고, 소비자는 `GET /voices`만 본다.
+외부 소비자는 켜진 cue 어휘를 `GET /api/v1/voice-capabilities`(`cue_allowlist`)로 본다.
 
 ```
 대본 한 줄
@@ -64,7 +63,7 @@ Fish에 도달하는 것은 `profile_id`(성우)와 `cues`(태그) 둘뿐이다.
 > 이탈률을 잴 때는 런 시대를 확인해야 한다. 전체 880줄로 재면 35.6%가 나오지만, 55런 중
 > 53런이 `wistful` 신설(`5429a8c`, 2026-08-08) 이전이라 `regretful`이 갈 곳이 없었던
 > 탓이다. 7축이 완비된 런은 `20260808-011759`·`20260808-011934` 둘뿐이다.
-> (런 데이터는 별도 `voice-svc/voice-lab/runs`에 있다.)
+> (런 데이터는 백오피스 API의 run 카탈로그에 있다.)
 
 ## 3. cue 어휘는 Fish 공식 목록과 동일하다
 
@@ -74,9 +73,8 @@ cue_vocabulary (켜진 것)                        = 66
 차집합 양방향 모두 (없음)
 ```
 
-특수효과 5개(`[break]`, `[audience laughing]` 등)만 의도적으로 제외했다. 이 목록은
-직접 수정하지 않는다. 기준은 [`fish-emotion-tags.md`](fish-emotion-tags.md)이고 Fish 문서가
-바뀔 때만 따라간다.
+특수효과 5개(`[break]`, `[audience laughing]` 등)는 어휘에 넣지 않는다. 이 목록의
+기준은 [fish-emotion-tags.md](fish-emotion-tags.md)이고, Fish 문서가 바뀔 때 그 문서를 따라간다.
 
 ## 4. `EMOTION_ALLOWLIST`는 공식 태그의 파생물이다
 
@@ -130,7 +128,7 @@ LLM이 읽는다.
 전부 동일하다. 다른 것은 `reference_id`와 `display_name`뿐이다.
 
 즉 이 필드들은 "1-ai의 걱정 목소리는 이렇다"가 아니라 "걱정 축이란 이런 것이다"를
-적는다. 새 화자로 세트를 만들 때 다섯 개를 그대로 복사한다.
+적는다. 새 화자로 Voice 를 만들 때 다섯 개를 그대로 복사한다.
 
 ## 6. `labels`는 담당 감정을 적는 자연어 칸이다 (어휘 제한 없음)
 
@@ -138,40 +136,32 @@ LLM이 읽는다.
 `voice_description`·`best_for`·`avoid_for`와 같은 급으로 분류 프롬프트의 후보 설명에
 그대로 실리며, 이 값을 대조하거나 매칭하는 코드는 없다.
 
-어휘 제한은 2026-08-16에 제거했다. 그전에는 `validateVoiceProfiles`가
-`labels ⊆ EMOTION_ALLOWLIST`를 강제했다. 제거 사유는 다음과 같다.
+`labels`의 단어는 `EMOTION_ALLOWLIST`에 묶이지 않는 자유 서술이다. 이유는 다음과 같다.
 
-- 참조 무결성이 아니라 문장 취향 규칙이었음. 깨져도 데이터가 어긋나지 않고 프롬프트
-  문장이 나빠질 뿐임
-- 옆 네 칸은 자유인데 이 칸만 23단어로 묶는 것이 비일관적이었음
-- 파일 경로에만 있고 API 등록 경로(현 `server/adapters/persistence/postgres/voice-actors.mjs`)에는
-  애초에 없었던 반쪽 규칙이었음
+- 참조 무결성이 아니라 문장 취향의 문제다. 어휘 밖 단어가 들어가도 데이터가 어긋나지 않고
+  프롬프트 문장이 나빠질 뿐이다
+- 옆 네 칸(`voice_description`·`best_for`·`avoid_for`·`default_cues`)과 같은 급의 설명 칸이다
 
-> 규칙이 있던 시절의 사건: `neutral.labels`에 `daily`·`narration`이 들어 있었다(두 세트
-> 동일). `neutral.best_for`가 이미 `일상 대화 · 설명`으로 같은 내용을 담고 있어 제거했고
-> 정보 손실은 없었다. 지금 기준으로는 오류가 아니라 중복이다. 라우팅이 이상하면
-> 프롬프트에 실리는 다섯 칸을 사람이 읽고 고친다.
+라우팅이 이상하면 프롬프트에 실리는 다섯 칸을 사람이 읽고 고친다.
 
 `EMOTION_ALLOWLIST`에 남은 용도는 `primary_emotion`의 enum 하나다(7절).
 
 ## 7. `primary_emotion` 필드의 존치 사유
 
 읽는 코드가 없다. 서버 안에 소비자가 없고, 스튜디오 클라이언트도 이 필드를 되돌려
-보내지 않는다(`synthesize.lines[]`에는 `index·text·selected_profile_id·cues`만 담는다).
-분리 전의 voice-lab·realtime-ui에서도 0건이었다.
+보내지 않는다(`synthesize.lines[]`에는 `index·text·emotion·cues`만 담는다).
 
 그런데도 지워서는 안 된다. 이것이 라우팅 판정의 유일한 구조화된 기록이기 때문이다.
 `reason`은 자유 서술이라 집계할 수 없지만 `primary_emotion`은 enum이라 집계된다. 이
-문서의 2절 수치(`surprised` 36 대 19, 이탈률 18.8%)가 전부 런의 `manifest.json`(현재
-별도 `voice-svc/voice-lab/runs` 소유)에 쌓인 이 필드를 교차집계해서 나왔다.
+문서의 2절 수치(`surprised` 36 대 19, 이탈률 18.8%)가 전부 런 매니페스트(백오피스 API의
+run 카탈로그 소유)에 쌓인 이 필드를 교차집계해서 나왔다.
 
 즉 "성우가 맡겠다고 선언한 감정과 분류기가 실제로 인지한 감정이 일치하는가"를 사후에
 물을 수 있는 유일한 수단이다.
 
-서버가 이 필드를 클라이언트가 덮지 못하게 막는 이유도 같다. 한때 전 런의
-`primary_emotion`이 `neutral`로 덮인 적이 있는데, 성우와 cue는 온전해서 소리로는 알 수
-없는 기록의 손실이었다. 스튜디오 세션에서는
-`mergeClassification`(`server/domain/studio/takes.mjs`)이 그것을 막는다.
+서버가 이 필드를 보관본에서만 가져오는 이유도 같다. 클라이언트 값으로 덮이면 성우와 cue는
+온전해서 소리로는 알 수 없는 채 기록만 잃는다. 스튜디오 세션에서는
+`mergeClassification`(`server/domain/studio/takes.mjs`)이 판정 필드를 보관본에서 가져온다.
 
 ## 8. 요약: 고치기 전에 확인할 것
 

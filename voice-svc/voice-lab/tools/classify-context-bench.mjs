@@ -127,7 +127,7 @@ async function main() {
   console.log(`호출 ${repeat}×(1+${lines.length}×2) = ${repeat * perRep}회 · Fish 0회\n`);
   if (args.dry_run) return;
 
-  // 벤치 스키마의 enum에 쓸 cue·감정 허용 목록을 백엔드에서 받는다.
+  // 벤치 스키마의 enum에 쓸 cue·감정 허용 목록을 제품 API에서 받는다.
   VOCAB = await loadVocabulary({ base: args.server ? String(args.server) : DEFAULT_SERVER });
 
   const { default: OpenAI } = await import("openai");

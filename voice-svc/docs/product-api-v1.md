@@ -1,15 +1,14 @@
-# 제품 API 계약 v1 (스냅샷)
+# Product API v1 — Voice 계약
 
-> voice-svc(8787 제품 서버)의 `server/docs/contract/product-api-v1.md`에서 복사한 소비자용 스냅샷이다(2026-09-08 갱신 — 202 응답·`script-start` 프레임의 `voice_set`·`matching` 이 `voice_id`·`voice_version_id`·`voice_version` 으로 정리됐고, 평가 요청은 `voice_id`·`emotion` 만 받는다). 실제 배포 동작과 충돌하면 제품 서버(8787)의 최신 계약이 우선한다.
-
+> 제품 저장소(`sm-doki-labs/voice-svc`)의 `server/docs/contract/product-api-v1.md` 사본이다. 정본은 그쪽이다.
 
 ## 요약
 
 - 제품은 성우 이름이나 provider reference가 아니라 영구 UUID인 `voice_id`를 저장한다.
 - 제품 요청은 항상 해당 Voice의 현재 published 버전을 사용한다.
-- 한 published Voice 버전의 모든 감정 모델은 같은 baseline 버전에서 파생되어야 한다.
-- baseline과 특정 candidate/model을 직접 지정해 들어보는 기능은 이 서버에 없다 — 후보는 backoffice DB 에 살고 청취는 backoffice API(8788)가 한다.
-- `voice_actor`, `voice_actor_id`, `set`, `voice_set`, `profile_id`, `selected_profile_id`는 호환 별칭 없이 제거됐다.
+- 한 published Voice 버전의 모든 감정 모델은 같은 baseline 버전에서 파생된다. 이 불변식은 백오피스 원장이 draft·publish에서 강제하고, 이 서버는 받은 발행본을 버전으로 쌓는다.
+- 제품 API는 현재 published 버전으로만 합성한다. baseline과 특정 candidate/model을 지정한 청취는 백오피스 API가 맡는다(후보는 백오피스 DB에 있다).
+- 다음 필드는 `400`이다: `voice_actor_id`, `set`, `voice_set`, `profile_id`, `selected_profile_id`, 그리고 정확 타깃 지목(`baseline_version_id`, `emotion_model_id`, `model_id`).
 
 모든 REST 요청은 `Authorization: Bearer <API_TOKEN>`을 사용한다. 오류는 `{ "error": "..." }`이다.
 
@@ -17,7 +16,7 @@
 
 ### `GET /api/v1/voices`
 
-현재 사용할 수 있는 active Voice만 반환한다. provider reference는 노출하지 않는다.
+현재 사용할 수 있는 active Voice만 반환한다. provider reference는 노출하지 않는다. `emotions[].model.id`는 백오피스 원장의 emotion model UUID다 — 같은 Fish 모델을 다시 발행해도 같은 값이다.
 
 ```json
 {
@@ -142,9 +141,9 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 
 - 요청 몸통 = `recipe.request` + `{ text, reference_id, temperature, top_p }` + 위의
   prosody 병합. `model`은 헤더.
-- `reference_id`는 backoffice 면에서 가져온다 — 제품 면은 provider reference를 노출하지 않는다.
+- `reference_id`는 제품 API의 backoffice 면에서 가져온다 — 제품 면은 provider reference를 노출하지 않는다.
 - 런 기록에 `recipe_version`·`voice_id`·`voice_version_id`·`emotion_model_id`를 남긴다.
-- 레시피가 `404`면 `POST /api/v1/tts/evaluation` 경유로 폴백한다. 기본값을 지어내지 않는다.
+- 레시피를 받지 못하면 평가를 중단한다. 기본값을 지어내지 않는다.
 
 ### `POST /api/v1/tts/delivery/stream`
 
@@ -250,13 +249,14 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 - `GET /api/v1/tts/assets/:asset_id` — 위 `assets[]` 원소와 같은 모양에 `delivery_id`·`sha256`·`model` 이 더해진다. `404` 는 없는 asset.
 - `GET /api/v1/tts/assets/:asset_id/content` — `status` 가 `stored` 일 때만 `200` 으로 원본 바이트(`content_type` 그대로) 를 스트리밍한다. 아직 저장 중이면 `409`. 인증은 `Authorization: Bearer` 또는 `?token=` 쿼리(둘 다 `API_TOKEN`·`BACKOFFICE_TOKEN` 허용).
 
-제품 면은 provider reference(`reference_id`)·S3 키를 내지 않는다. 자산의 목소리 귀속은 `voice_id`·`voice_version_id` 하나다(옛 `voice_set` 컬럼은 0008 에서 표에서도 사라졌다).
+제품 면은 provider reference(`reference_id`)·S3 키를 내지 않는다. 자산의 목소리 귀속은 `voice_id`·`voice_version_id` 하나다.
 
 ## 저작 오프닝 자산
 
-캐릭터가 세션을 여는 첫 마디(turn 0). 사용자에 종속되지 않은 **캐릭터 단위 합성 요청 하나**라, 소리는
-일반 발화와 같은 파이프라인이 만든다 — `POST /tts/openings` 가 evaluation 과 같은 몸통으로 Fish 를 한 번
-부르고 `source: "opening"` 자산(`tts_audio_assets`)을 남긴다. 발행은 backoffice 면
+캐릭터가 세션을 여는 첫 마디(turn 0). 사용자에 종속되지 않은 **캐릭터 단위 합성 요청 하나**이고, 소리는
+**일반 발화와 똑같은 과정**으로 만든다 — `POST /tts/openings` 가 줄바꿈으로 줄을 나눠 분류기를 한 번 돌리고,
+줄마다 그 감정으로 합성해 120ms 무음으로 이어 붙인 뒤 mp3 로 인코딩해 `source: "opening"` 자산
+(`tts_audio_assets`)을 남긴다. 발행은 backoffice 면
 (`PUT /api/v1/backoffice/openings/:opening_id/publish`, backoffice 계약 문서)이 한다: 그 자산의 객체를 CDN
 공개 하위 접두사 `voice-svc/public/openings/<opening_id>.mp3` 로 복사하고 발행 기록(`opening_assets`)을 만든다.
 
@@ -264,30 +264,57 @@ chat-svc 챕터 콘텐츠가 문장과 함께 발행 기록의 UUID 를 `opening
 `opening:stream` 중계 때 여기서 객체 키를 받아 자기 CDN base 에 붙여 앱에 `audioUrl` 로 내준다. 실시간
 합성 자산과 달리 **객체가 CDN 공개 하위 접두사**에 있으므로 `object_key` 를 낸다. 키는 표에 없고
 `opening_id` 에서 계산된다. 문장·목소리·감정·bytes 는 `asset_id` 로 `GET /tts/assets/:asset_id` 에서 본다.
-0006 당시 seed(`pnpm ops:db:seed-openings`, 고정 UUID 15개)가 만든 사람 제작 mp3 행은 `asset_id` 가 `null` 이다.
+seed 파일(`pnpm ops:db:seed-openings`)이 고정 UUID로 소유한 오프닝 15자리의 발행 행은 `asset_id` 가 `null` 이다.
 
 ### `POST /api/v1/tts/openings`
 
-몸통은 `POST /tts/evaluation` 과 **완전히 같다**(`voice_id`, `emotion`, `text`, `model`, `temperature`,
-`top_p`; 구 어휘·정확 타깃 지목은 `400`). 다른 점은 산출물이다 — 오디오를 응답에 흘리지 않고
-`source: "opening"` mp3 자산 하나를 만든다. 호출자가 연결을 끊어도 캡처는 끝까지 한다.
+```json
+{ "voice_id": "61a12029-…", "text": "기다리는 동안 바람 소리가 꽤 좋았어요.
+오래 기다렸어요?" }
+```
+
+몸통은 **발화 발행(`POST /tts/delivery/clients/:id/utterances`)과 같은 규칙**을 따른다. 받는 필드는
+`voice_id`, `text`, 그리고 선택으로 `model`·`sample_rate`·`speed`·`temperature`·`top_p`·`classifier_model`·
+`service_tier`·`classify_strategy` 다. **`emotion` 은 `400`** — 감정은 줄마다 분류기가 고른다. 첫 마디만
+호출자가 감정 하나를 정하면 그 소리가 이어지는 발화와 갈린다. `set`·`profile_id`·`voice_actor_id`와
+정확 타깃 지목, 그 밖의 모르는 필드도 `400` 이다.
+
+과정과 과금: **분류기(Gemini) 1회 + Fish 줄 수만큼**. 줄 나누기·줄 상한(32)·분류·생성 계획은 발화 경로와
+같은 코드(`application/delivery/script.mjs` 의 `prepare`)를 탄다. 합본은 스트리밍 저장본과 같은 120ms 무음을
+끼우고, mp3 인코딩은 이미지에 ffmpeg 가 없으므로 순수 JS 인코더로 한다(비트레이트는
+`config/tts-defaults.json` 의 `defaults.mp3_bitrate`).
+
+산출물은 오디오가 아니라 자산 하나다 — 오디오를 응답에 흘리지 않는다.
 
 ```json
 {
   "asset_id": "asset_2dcb40ce-52cd-487e-ab25-ee3421d48dee",
   "status": "pending_upload", "source": "opening",
-  "text": "기다리는 동안 바람 소리가 꽤 좋았어요.",
-  "model": "s2.1-pro-free",
+  "text": "기다리는 동안 바람 소리가 꽤 좋았어요.
+오래 기다렸어요?",
+  "annotated_text": "(부드럽게) 기다리는 동안 바람 소리가 꽤 좋았어요.
+(장난스럽게) 오래 기다렸어요?",
+  "lines": [
+    { "index": 0, "text": "기다리는 동안 바람 소리가 꽤 좋았어요.", "annotated_text": "…",
+      "emotion": "calm", "primary_emotion": "calm", "intensity": 2, "cues": ["부드럽게"] },
+    { "index": 1, "text": "오래 기다렸어요?", "annotated_text": "…",
+      "emotion": "playful", "primary_emotion": "joy", "intensity": 3, "cues": ["장난스럽게"] }
+  ],
+  "classifier": { "model": "gemini-2.5-flash", "tier": "default", "strategy": "full", "usage": { "total_tokens": 412 } },
+  "model": "s2.1-pro-free", "sample_rate": 44100, "inter_line_gap_ms": 120,
   "voice_id": "…", "voice_version_id": "…", "voice_version": 3,
-  "emotion": "neutral", "emotion_model_id": "…", "emotion_model_version": 1,
+  "emotion": null, "emotion_model_id": null, "emotion_model_version": null,
   "content_path": "/api/v1/tts/assets/asset_2dcb40ce-52cd-487e-ab25-ee3421d48dee/content"
 }
 ```
 
 - `201`. 업로드 워커가 S3 에 올리면 `GET /tts/assets/:asset_id` 의 `status` 가 `stored` 가 된다 — 발행은 그 뒤에만
   된다(`409`). 청취는 `content_path`(+ `?token=`).
-- `text` 는 실제 합성에 들어간 문장이다. chat-svc `opening.text`(자막)와 대조하는 근거다.
-- `501` 은 audio asset 저장소 미배선(스트리밍 폴백이 없다). Fish 거절은 `502`(`upstream_status` 동봉).
+- `text` 는 실제 합성에 들어간 문장이다(줄바꿈 포함). chat-svc `opening.text`(자막)와 대조하는 근거다.
+- 줄별 감정은 `lines[]` 가 답한다. 최상위 `emotion`·`emotion_model_*` 은 **줄 감정이 전부 같을 때만** 값이 있다 —
+  자산 표의 감정 컬럼이 하나뿐이라, 섞인 경우 첫 줄을 적으면 거짓 귀속이 된다.
+- 줄 하나라도 합성이 실패하면 자산은 `failed` 로 닫히고 `502` 다. 반쪽 오디오를 발행 후보로 남기지 않는다.
+- `501` 은 자산 저장소나 mp3 인코더 미배선(스트리밍 폴백이 없다). Fish 거절은 `502`(`upstream_status` 동봉).
 
 ### `GET /api/v1/openings/:opening_id`
 
@@ -354,8 +381,8 @@ Authorization: Bearer <API_TOKEN>       →  101 Switching Protocols
 - 같은 `client_id`로 새 연결이 오면 나중 것이 이긴다. 앞의 것은 진행 중 발화를
   취소하고 닫힘 코드 `4001`(superseded)로 닫힌다. 게이트웨이가 이것을 망 오류와
   구분해야 재연결 폭풍에 빠지지 않는다
-- 서버는 아는 capability만 `attached.capabilities`로 되돌린다. 기존 GW는 빈 배열로
-  접속해 단일 발화만 받고, 대본 API는 `script-delivery-v1` 회선만 받는다
+- 서버는 아는 capability만 `attached.capabilities`로 되돌린다. 빈 배열로 접속한 GW는
+  단일 발화만 받고, 대본 API는 `script-delivery-v1` 회선만 받는다
 
 ### 발화 (서버 → 게이트웨이)
 
@@ -438,9 +465,6 @@ POST한다. `retrying: true`인 중간 실패는 callback하지 않는다. 최�
 성공한 줄별 asset은 그대로 유지된다. 줄별 asset과 합본 asset은 관계만 기록하며 어느 한쪽의
 생명주기가 다른 쪽을 연쇄 삭제하지 않는다.
 
-큐에 넣을 때 기록한 `voice_version_id`가 pull 시점의 current 버전과 다르면 `409`로
-중단한다. 다른 버전으로 조용히 재라우팅하지 않는다.
-
 ### 게이트웨이 → 서버
 
 ```jsonc
@@ -468,13 +492,3 @@ pong은 선택이 아니다. 반쯤 죽은 소켓이 `client_id`를 붙들고 �
 20ms 실시간 페이싱이라 앞서 보내면 큐만 쌓이기 때문이다. 대본 경로는 모든 줄의 Fish
 생성을 병렬로 시작하지만, 각 결과는 자기 순서가 올 때까지 GW로 내보내지 않는다. GW 출력은
 끝까지 직렬이며 약 512KB가 밀리면 현재 줄 소비가 멈춘다.
-
-## Breaking cutover
-
-다음 예전 경로와 필드는 `404` 또는 `400`이며 별칭이 없다.
-
-- `/api/v1/voice-actors`, `/api/v1/voice-actors/validate`
-- `voice_actor_id`, `set`, `voice_set`, `profile_id`, `selected_profile_id`
-- product 요청의 `baseline_version_id`, `emotion_model_id`, `model_id`
-- 0003(published 원장): `GET /voices` 의 `current_version` 에서 `baseline_version_id`·`baseline_version` 이 사라졌다.
-  `emotions[].model.id` 는 backoffice 원장의 emotion model UUID 다 — 같은 Fish 모델을 다시 발행해도 같은 값이다.

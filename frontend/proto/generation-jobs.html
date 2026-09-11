@@ -103,8 +103,8 @@
               <label class="check"><input type="checkbox" checked> 임의 base 사용</label>
               <div class="form-grid cols-2">
                 <div class="field"><label>base_reference_id <span class="req">*</span></label><input class="input mono" value="ref_4a9c"></div>
-                <div class="field"><label>캐릭터 <span class="req">*</span></label><select class="select"><option>루나 (char_luna)</option><option>카이 (char_kai)</option></select><span class="help">캐릭터를 고르면 현역 성우가 자동 선택됩니다</span></div>
-                <div class="field"><label>voice_actor_name <span class="req">*</span></label><input class="input" placeholder="예: 한서윤"><span class="error">필수 — 임의 base를 쓰면 성우 이름이 필요합니다</span><span class="help">캐릭터의 현역 성우 — 캐릭터 상세에서 교체</span></div>
+                <div class="field"><label>캐릭터 <span class="req">*</span></label><select class="select"><option>루나 (char_luna)</option><option>카이 (char_kai)</option></select><span class="help">캐릭터를 고르면 api-svc <span class="mono">voiceId</span>의 Voice가 기본 선택됩니다(null이면 선택 없음)</span></div>
+                <div class="field"><label>voice_actor_name <span class="req">*</span></label><input class="input" placeholder="예: 한서윤"><span class="error">필수 — 임의 base를 쓰면 Voice 이름이 필요합니다</span><span class="help">기본값은 캐릭터 <span class="mono">voiceId</span>의 Voice — 캐릭터 연결은 api-svc 어드민에서 바꿉니다</span></div>
               </div>
               <div class="switch-row"><div><b>auto_select</b><small>design-base 후보를 점수로 자동 선택. 끄면 후보 선택 멈춤(사람 대기) 발생</small></div><span class="switch on"></span></div>
               <div class="field"><label>per_emotion_tts_cap</label><input class="input w-160" value="24"><span class="help">축당 TTS 상한 (1~200)</span></div>

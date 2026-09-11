@@ -9,7 +9,7 @@ const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), 
   headers: { "content-type": "application/json" },
 });
 
-test("product client는 run 쓰기를 노출하지 않고 제품 명령만 제품 API(8787)로 보낸다", async () => {
+test("product client는 run 쓰기를 노출하지 않고 제품 명령만 제품 API로 보낸다", async () => {
   const seen = [];
   const api = createProductApi({
     base: "http://product:8787/",
@@ -24,7 +24,7 @@ test("product client는 run 쓰기를 노출하지 않고 제품 명령만 제�
   assert.equal(api.saveRun, undefined);
 });
 
-test("product client 는 제품 조회와 운영 작업 큐만 안다 — Voice 제작 원장은 8788 의 일이다", async () => {
+test("product client 는 제품 조회와 운영 작업 큐만 안다 — Voice 제작 원장은 백오피스 API 의 일이다", async () => {
   const seen = [];
   const api = createProductApi({
     base: "http://product:8787",
@@ -44,7 +44,7 @@ test("product client 는 제품 조회와 운영 작업 큐만 안다 — Voice 
   for (const gone of ["adminVoices", "voice", "registerEmotionCandidates"]) assert.equal(api[gone], undefined, gone);
 });
 
-test("catalog client 가 Voice 제작 원장의 네 경로를 백오피스 API(8788)로 보낸다", async () => {
+test("catalog client 가 Voice 제작 원장의 네 경로를 백오피스 API로 보낸다", async () => {
   const seen = [];
   const api = createRunCatalogApi({
     base: "http://catalog:8788",
@@ -70,7 +70,7 @@ test("catalog client 가 Voice 제작 원장의 네 경로를 백오피스 API(8
   assert.equal(api.saveGenerationJobModelResults, undefined, "후보 행이 잡 id 를 직접 가지므로 model-results 는 없다");
 });
 
-test("catalog client가 run 바이너리와 메타데이터를 백오피스 API(8788)에 쓴다", async () => {
+test("catalog client가 run 바이너리와 메타데이터를 백오피스 API에 쓴다", async () => {
   let request;
   const api = createRunCatalogApi({
     base: "http://catalog:8788",
@@ -98,13 +98,13 @@ test("레시피는 GET /tts/recipe에서 오고 404를 포함한 모든 오류�
   });
 
   assert.deepEqual(await api.recipe(), recipe);
-  // 레시피를 안 주는 8787에서는 평가를 돌리지 않는다 — 기본값을 지어내지 않는다.
+  // 레시피를 안 주는 제품 API에서는 평가를 돌리지 않는다 — 기본값을 지어내지 않는다.
   await assert.rejects(api.recipe(), /404/);
   await assert.rejects(api.recipe(), /500/);
   assert.deepEqual(new Set(seen), new Set(["http://product:8787/api/v1/tts/recipe"]));
 });
 
-test("catalog client가 직접 모드 call 오디오를 백오피스 API(8788)에 올린다", async () => {
+test("catalog client가 직접 모드 call 오디오를 백오피스 API에 올린다", async () => {
   let request;
   const api = createRunCatalogApi({
     base: "http://catalog:8788",
@@ -122,7 +122,7 @@ test("catalog client가 직접 모드 call 오디오를 백오피스 API(8788)�
   assert.deepEqual(saved, { object_key: "runs/r1/calls/01-A-0.mp3", bytes: 4 });
 });
 
-test("catalog client는 백오피스 API(8788) 읽기 경로를 사용한다", async () => {
+test("catalog client는 백오피스 API 읽기 경로를 사용한다", async () => {
   const seen = [];
   const api = createRunCatalogApi({
     base: "http://catalog:8788",
@@ -140,7 +140,7 @@ test("catalog client는 백오피스 API(8788) 읽기 경로를 사용한다", a
   ]);
 });
 
-test("catalog client가 생성 잡 우편함의 세 경로를 백오피스 API(8788)로 보낸다", async () => {
+test("catalog client가 생성 잡 우편함의 세 경로를 백오피스 API로 보낸다", async () => {
   const seen = [];
   const api = createRunCatalogApi({
     base: "http://catalog:8788",

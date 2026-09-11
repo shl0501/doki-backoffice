@@ -74,7 +74,7 @@ async function main() {
   const report = { run_dir: runDir, profile: profilePath, skipped, scores, summary };
   await writeJson(join(workDir, "speaker-score-report.json"), report);
 
-  // pg 런은 점수를 run_speaker_scores에 기록하고 로컬 리포트도 남긴다. 런 기록은 백오피스 API(8788)다.
+  // pg 런은 점수를 run_speaker_scores에 기록하고 로컬 리포트도 남긴다. 런 기록은 백오피스 API다.
   if (source.engine === "pg") {
     const api = createRunCatalogApi();
     await api.saveSpeakerScores(runId, scores, profilePath);

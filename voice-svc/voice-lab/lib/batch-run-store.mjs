@@ -22,7 +22,7 @@ export function createBatchRunStore({ runId, runDir, characterId, client, voiceS
         "audio/mpeg",
       );
     } catch (error) {
-      throw new Error(`call 오디오를 백오피스 API(8788)에 올리지 못했습니다 (run ${runId}, ${key}): ${error.message}`, { cause: error });
+      throw new Error(`call 오디오를 백오피스 API에 올리지 못했습니다 (run ${runId}, ${key}): ${error.message}`, { cause: error });
     }
     uploaded.add(key);
   }

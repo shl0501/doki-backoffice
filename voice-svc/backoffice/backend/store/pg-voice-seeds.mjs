@@ -2,7 +2,7 @@
 // 각 행은 id 로 찾아 "있으면 검증, 없으면 삽입" 한다. 있는데 seed 와 다르면 덮어쓰지 않고 던진다 —
 // 전부 한 트랜잭션이라 하나라도 충돌하면 아무것도 남지 않는다.
 //
-// 이 seed 가 만든 성우는 voice-svc 의 seed v3 가 만든 발행본과 같은 UUID 를 가진다. 그래서 voice-svc 쪽에
+// 이 seed 가 만든 성우는 제품 저장소의 seed v3 가 만든 발행본과 같은 UUID 를 가진다. 그래서 제품 API 쪽에
 // 이미 있는 version 1 을 "이 원장이 발행한 것" 으로 기록하고(voice_publications, status published),
 // 화면은 그 성우에 후보를 붙여 v2 를 발행할 수 있다.
 

@@ -9,9 +9,9 @@ Fish는 같은 음성을 세 가지 방식으로 제공한다. 응답의 형태�
 
 |                        | 엔드포인트                           | 응답                                                   | 이 저장소에서 쓰는 곳                 |
 | ---------------------- | ------------------------------------ | ------------------------------------------------------ | ------------------------------------- |
-| 일반 (REST)            | `POST /v1/tts`                       | 오디오 바이트 하나                                     | `api-tests single` · 제품 서버(별도 `fish-audio-tools`)           |
+| 일반 (REST)            | `POST /v1/tts`                       | 오디오 바이트 하나                                     | `api-tests single` · 제품 저장소      |
 | SSE 스트리밍           | `POST /v1/tts/stream/with-timestamp` | 오디오 조각 + 단어 타임스탬프                          | `api-tests stream-sse`                |
-| 실시간 (WebSocket)     | `wss://api.fish.audio/v1/tts/live`   | 오디오 조각만. 대신 텍스트를 나눠 밀어넣을 수 있음     | `api-tests stream-ws` · 제품 서버(실시간 경로) |
+| 실시간 (WebSocket)     | `wss://api.fish.audio/v1/tts/live`   | 오디오 조각만. 대신 텍스트를 나눠 밀어넣을 수 있음     | `api-tests stream-ws` · 제품 저장소(실시간 경로) |
 
 ### 1.1 일반 (REST)
 
@@ -44,7 +44,7 @@ Fish는 같은 음성을 세 가지 방식으로 제공한다. 응답의 형태�
 
 msgpack 프레임으로 `start` → `text`… → `stop`을 보내면 서버가 `audio_chunk`로 답한다.
 타임스탬프는 없다. 대신 텍스트를 나눠 밀어넣을 수 있어서 LLM이 토큰을 뱉는 대로 말을
-시작할 수 있다. 제품 서버(별도 `fish-audio-tools` 저장소, `server/adapters/fish/live.mjs`)의 실시간 경로가 이 경로를 쓴다.
+시작할 수 있다. 제품 저장소(`sm-doki-labs/voice-svc`)의 실시간 경로(`server/adapters/outbound/fish/live.mjs`)가 이 경로를 쓴다.
 
 한 연결에 성우 하나다(`start`에 `reference_id`가 고정됨). 줄마다 성우가 바뀌면 연결도
 갈아야 한다.
@@ -67,7 +67,7 @@ msgpack 프레임으로 `start` → `text`… → `stop`을 보내면 서버가 
 - `fish-tts-tests.json`: 기본 요청값과 스트리밍 설정
 - `tts-input.txt`: 기본 대본
 - `tests/`: 자동 테스트
-- `outputs/`: 단일 생성 MP3와 과거 테스트 음성
+- `outputs/`: 단일 생성 MP3
 - `results/`: 종합 테스트 보고서와 스트리밍 결과
 
 API 키는 상위 저장소 루트(`voice-svc/.env`)에서 읽는다.
@@ -127,22 +127,11 @@ node .\api-tests\fish-tts-probe.mjs stream-ws --reference-id=MODEL_ID
 같은 규칙을 voice-lab이 자기 복사본(`voice-lab/lib/internal/fish-tts-lib.mjs`)으로 쓴다 —
 `voice-lab/README.md` §환경 파일에 표가 있다.
 
-### 3.3 변경 이력 — 제거된 서브커맨드
+### 3.3 서브커맨드
 
-탐침 CLI에는 한때 서브커맨드가 여덟 있었다. 지금 남은 것은 `single` · `stream-sse` ·
-`stream-ws` 셋이고, `determinism` · `sampling` · `emotion` · `prosody` · `all` 다섯이 제거됐다.
-
-제거한 이유는 그 다섯이 **플래그 조합의 별명**이었기 때문이다. `determinism`은
-`--temperature=0 --top-p=0.01 --repeat=N`이고, `sampling`은 온도·top_p를 바꿔가며 도는
-루프였다. 알고 싶은 축을 플래그로 직접 넘기는 쪽이 조합이 자유롭고, 서브커맨드마다 굳어 있던
-"이 축은 이렇게 재야 한다"는 가정이 사라진다(이 문서 §3의 예시가 그 방식이다).
-`emotion`·`prosody`가 하던 감정·억양 평가는 voice-lab의 평가 도구가 제대로 맡는다.
-
-`all`은 위 넷을 한 번에 돌리는 명령이라 **예정 호출 수를 모르는 채로 과금**됐다. 지금은
-호출 수를 `--dry-run`으로 먼저 확인하는 것이 규약이다.
-
-제거된 이름은 조용히 무시되지 않고 **명시적으로 거부된다.** 옛 명령을 그대로 붙여넣으면
-알 수 없는 명령이라는 오류로 멈춘다 — `tests/fish-tts.test.mjs`가 이 동작을 지킨다.
+탐침 CLI는 `single` · `stream-sse` · `stream-ws`만 받고, 다른 이름은 알 수 없는 명령 오류로
+거절한다(`tests/fish-tts.test.mjs`). 파라미터 조합은 플래그로 넘기고(§3의 예시), 예정 호출 수는
+`--dry-run`으로 먼저 확인한다.
 
 ## 4. 응답 확인 방법
 

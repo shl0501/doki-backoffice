@@ -1,9 +1,9 @@
-// voice-svc(8787) 클라이언트 — publish·retire·발행 조회(backoffice 면)와 TTS 레시피(제품 면).
-// 계약: docs/backoffice-api-v1.md · docs/product-api-v1.md
+// 제품 API 클라이언트 — publish·retire·발행 조회(제품 API의 backoffice 면 `/api/v1/backoffice`)와
+// TTS 레시피(제품 면). 계약: docs/backoffice-api-v1.md · docs/product-api-v1.md
 //
-// 토큰 하나(VOICE_SVC_BACKOFFICE_TOKEN)로 네 경로를 다 부른다 — voice-svc 의 backoffice 토큰은
+// 토큰 하나(VOICE_SVC_BACKOFFICE_TOKEN)로 네 경로를 다 부른다 — 제품 API 의 backoffice 토큰은
 // 제품 면도 통과하는 superset 이다. 오류에는 `status`(이 서버가 답할 코드, 502)와
-// `upstream_status`(voice-svc 가 답한 코드)를 함께 싣는다 — 4xx 와 5xx 를 publisher 가 갈라 다룬다.
+// `upstream_status`(제품 API 가 답한 코드)를 함께 싣는다 — 4xx 와 5xx 를 publisher 가 갈라 다룬다.
 
 const RECIPE_TTL_MS = 60_000;
 
@@ -24,7 +24,7 @@ export function createVoiceSvcClient({
     } catch {
       detail = (await response.text().catch(() => "")).slice(0, 500);
     }
-    const error = new Error(`voice-svc ${response.status} (${url}): ${detail}`);
+    const error = new Error(`제품 API ${response.status} (${url}): ${detail}`);
     error.status = 502;
     error.upstream_status = response.status;
     error.upstream_body = detail;
@@ -43,7 +43,7 @@ export function createVoiceSvcClient({
       });
     } catch (cause) {
       // 연결 실패·타임아웃 — upstream_status 없음. publisher 는 이걸 "재시도 가능" 으로 본다.
-      const error = new Error(`voice-svc unreachable (${url}): ${cause?.message ?? cause}`);
+      const error = new Error(`제품 API 에 닿지 못했습니다 (${url}): ${cause?.message ?? cause}`);
       error.status = 502;
       error.cause = cause;
       throw error;

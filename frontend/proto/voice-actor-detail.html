@@ -71,7 +71,7 @@
                 <div class="row"><button class="btn">기본 정보 수정</button><a class="btn" href="character-overview.html">캐릭터 '루나' 열기</a><a class="btn" href="studio-session.html">Studio에서 열기</a></div>
               </div>
               <dl class="dl inline mb-16">
-                <div><dt>소속 캐릭터</dt><dd><a href="#">루나</a> <span class="badge">현역 성우</span></dd></div>
+                <div><dt>쓰는 캐릭터</dt><dd><a href="character-overview.html">루나</a> · <a href="character-overview.html">세라</a> <span class="badge">voiceId 2</span></dd></div>
                 <div><dt>프로필</dt><dd>여 · 20대</dd></div>
                 <div><dt>생성</dt><dd>2026-05-11</dd></div>
                 <div><dt>갱신</dt><dd>2026-08-20 14:02</dd></div>
@@ -112,15 +112,15 @@
                 </div>
                 <div class="stack">
                   <div class="card">
-                    <div class="card-head"><h3>소속 캐릭터</h3><a href="character-overview.html" class="muted">캐릭터 상세 →</a></div>
+                    <div class="card-head"><h3>이 Voice를 쓰는 캐릭터</h3><a href="character-overview.html" class="muted">캐릭터 상세 →</a></div>
                     <div class="card-body">
                       <div class="dl">
-                        <dt>캐릭터</dt><dd><a href="character-overview.html">루나</a> <span class="mono muted">char_luna</span></dd>
-                        <dt>현역 여부</dt><dd><span class="badge fill">현역 성우</span> 2026-07-28부터</dd>
+                        <dt>캐릭터</dt><dd><a href="character-overview.html">루나</a> <span class="mono muted">char_luna</span> · <a href="character-overview.html">세라</a> <span class="mono muted">chr_0051</span></dd>
+                        <dt>연결</dt><dd>api-svc <span class="mono">character.voice_id</span> (캐릭터당 하나, 여러 캐릭터가 공유 가능)</dd>
                         <dt>담당자</dt><dd>김운영</dd>
                       </div>
                       <div class="divider"></div>
-                      <small class="muted">성우 교체는 캐릭터 상세에서 합니다. 교체하면 이 성우는 미배정으로 돌아갑니다.</small>
+                      <small class="muted">캐릭터의 Voice 교체는 api-svc 어드민(캐릭터 상세)에서 <span class="mono">voiceId</span>를 바꿔서 합니다. 교체해도 이 Voice의 상태는 변하지 않습니다.</small>
                     </div>
                   </div>
                   <div class="card">
@@ -140,8 +140,9 @@
                   <div class="card">
                     <div class="card-head"><h3>가용성</h3></div>
                     <div class="card-body">
-                      <div class="switch-row"><div><b>서비스 중 (active)</b><small>소속 캐릭터 '루나'의 채팅·영상 면에서 사용됨</small></div><span class="switch on"></span></div>
-                      <div class="switch-row"><div><b>내림 (inactive)으로 전환</b><small>기존 세션은 유지, 신규 선택 불가</small></div><button class="btn btn-sm">내리기</button></div>
+                      <div class="switch-row"><div><b>서비스 중 (active)</b><small>캐릭터 '루나'·'세라'가 <span class="mono">voiceId</span>로 사용 중</small></div><span class="switch on"></span></div>
+                      <div class="switch-row"><div><b>서비스 중지 (retire → inactive)</b><small>제품 API에 retire를 보냅니다. 기존 세션은 유지, 신규 선택 불가</small></div><button class="btn btn-sm">내리기</button></div>
+                      <div class="alert dash"><div><b>계획(구현 전) · 서비스 중지 불가</b> 이 Voice를 쓰는 캐릭터: 루나, 세라 — api-svc 어드민에서 먼저 바꾸세요.</div></div>
                     </div>
                   </div>
                   <div class="card">

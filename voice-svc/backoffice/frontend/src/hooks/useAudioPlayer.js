@@ -2,7 +2,7 @@
 // 설계: docs/BACKOFFICE-UI.md §4
 import { useEffect, useRef, useState } from "react";
 
-// 줄 사이 무음(ms). 서버 합본과 같은 값이다 — 계약: docs/product-api-v1.md §6.4
+// 줄 사이 무음(ms). 제품 API 합본과 같은 값이다 — 계약: docs/product-api-v1.md §저작 오프닝 자산
 const LINE_GAP_MS = 120;
 
 export function useAudioPlayer() {

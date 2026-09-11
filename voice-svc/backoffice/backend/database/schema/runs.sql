@@ -9,7 +9,7 @@ create table if not exists runs (
   started_at          timestamptz not null,
   finished_at         timestamptz,
   status              text not null,           -- running|passed|failed|classified_only|aborted
-  character_id        text,                    -- 성우(프로필) 세트 이름 (1-ai / 3-ai)
+  character_id        text,                    -- 목소리 식별자 — 배치 런은 세트 이름(1-ai / 3-ai), Studio 세션은 Voice UUID. 등장인물 아님(DB-SCHEMA §2)
   profile_file        text,
   voice_snapshot      jsonb,
   model               text not null,
@@ -25,7 +25,7 @@ create table if not exists runs (
   metrics             jsonb,                   -- realtime 런의 계측
   timeline            jsonb,                   -- realtime 런의 이벤트 타임라인
 
-  voice_matching      jsonb                    -- 옛 Studio 런에만 값이 있다. 2026-09 이후 8787 은 매핑 경위를 보내지 않는다
+  voice_matching      jsonb                    -- Studio 세션 수집은 채우지 않는다. 제품 API 는 매핑 경위를 보내지 않는다(DB-SCHEMA §2)
 );
 
 alter table runs add column if not exists voice_snapshot jsonb;

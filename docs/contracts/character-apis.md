@@ -157,7 +157,9 @@ catalog를 다시 검증한다. 반대로 제공 활성화는 `{"isActive":true,
 ## Platform activation
 
 platform은 숫자 ID와 UUID ledger를 소유한다. 신규 행은 비활성으로 만든다. promotion과 platform
-sync 뒤 voice/media를 숫자 ID에 붙이고 별도 activation한다. 3+1은 기본 template일 뿐이며, 실제
+sync 뒤 backoffice api-svc 어드민 `PATCH /api/v1/admin/characters/{character_id}`로 `voiceId`(제품 API에
+발행된 Voice UUID, 없으면 null=자막만)를 저장하고 media를 연결한 뒤 별도 activation한다. 3+1은 기본
+template일 뿐이며, 실제
 nonempty contiguous ledger와 catalog 전체의 UID, mode, entryStage, nullable turnLimit, revision과
 chat projection이 일치해야 한다. content readiness는 per-user runtime eligibility가 아니다.
 FREE_CHAT-only content는 저작·검수·발행할 수 있지만, 현재 runtime은 owner history 또는

@@ -166,7 +166,7 @@ test("publish·retry·retire 는 publisher 로 가고, 502 는 upstream_status·
   assert.equal(retired.status, 200);
   assert.deepEqual(stub.calls.map((entry) => entry.slice(0, 2)), [["publish", VOICE_ID], ["retry", VOICE_ID], ["retire", VOICE_ID]]);
 
-  const upstream = new Error("voice-svc 가 발행을 거절했습니다 (400)");
+  const upstream = new Error("제품 API 가 발행을 거절했습니다 (400)");
   Object.assign(upstream, { status: 502, upstream_status: 400, publication_id: PUBLICATION_ID, outcome: "failed" });
   const failed = await call(handlerFor(stubs({ publisher: { publish: async () => { throw upstream; } } })), { method: "POST", url: `/api/v1/voices/${VOICE_ID}/publish`, body: {} });
   assert.equal(failed.status, 502);

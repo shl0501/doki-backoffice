@@ -327,7 +327,7 @@ async function main() {
   console.log(`OpenAI 호출 ${plannedCalls}회 · Fish 0회\n`);
   if (args.dry_run) return;
 
-  // 어휘는 백엔드가 정의처다. 여기서 받아야 벤치의 스키마가 제품의 스키마와 같다.
+  // 어휘는 제품 API가 정의처다. 여기서 받아야 벤치의 스키마가 제품의 스키마와 같다.
   // 처리 큐 허용값도 같은 응답에서 받는다.
   VOCAB = await loadVocabulary({ base: args.server ? String(args.server) : DEFAULT_SERVER });
   for (const tier of tiers) {

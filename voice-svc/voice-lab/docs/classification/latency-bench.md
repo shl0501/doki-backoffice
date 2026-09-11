@@ -1,12 +1,12 @@
 # 분류 지연 실측 기록 — 벤치 설계와 결과 표
 
 > **지연 실측 표는 여기가 유일한 자리다.** 코드가 기본값의 근거로 이 문서를 가리킨다
-> (fish-audio-tools의 `domain/classification.mjs`·`defaults.mjs`, 그리고 이 저장소
+> (제품 저장소의 `domain/classification.mjs`·`defaults.mjs`, 그리고 이 저장소
 > `backoffice/frontend/src/views/Studio.jsx`의 화면 툴팁). 재측정은
 > `node voice-lab/tools/classify-latency-bench.mjs`.
 
 > **교차 저장소 주의.** `domain/`·`server/`로 시작하는 경로는 **제품 저장소
-> `fish-audio-tools`의 것이고 이 저장소에는 없다.** 이 저장소에 있는 것은
+> (`sm-doki-labs/voice-svc`)의 것이고 이 저장소에는 없다.** 이 저장소에 있는 것은
 > `voice-lab/tools/`의 벤치와 `backoffice/`의 화면이다.
 
 감정 분류(OpenAI) 지연에 관한 **모든 실측이 이 문서에 산다.** 결론은 코드(기본값)에,
@@ -56,7 +56,7 @@ usage 필드 (Responses API, 실측 확인): `output_tokens_details.reasoning_to
 
 **스트리밍 파싱은 JSON 파서를 붙이지 않는다.** 두 스키마 다 `{ key: [ {줄}, {줄}, … ] }` 모양이라 **문자열 안인지와 괄호 깊이만** 세면 된다 — depth 3→2로 닫히는 `}`가 줄 하나의 완성이다. `첫줄` 지표가 이 감지에 걸려 있다.
 
-**Gemini는 OpenAI 호환층(chat.completions)으로 붙인다** — Responses API가 없다. 변환기·판별기·usage 정규화는 **서버 실경로와 같은 것**(fish-audio-tools의 `domain/classification.mjs`)을 쓴다. 벤치와 Studio가 같은 요청을 보내야 비교가 유효하기 때문이다. `service_tier`·`prompt_cache_key`는 OpenAI 전용이라 Gemini에는 보내지 않는다(그래서 Gemini의 `cached`는 항상 0으로 찍힌다 — 캐시가 없다는 뜻이 아니다).
+**Gemini는 OpenAI 호환층(chat.completions)으로 붙인다** — Responses API가 없다. 변환기·판별기·usage 정규화는 **서버 실경로와 같은 것**(제품 저장소의 `domain/classification.mjs`)을 쓴다. 벤치와 Studio가 같은 요청을 보내야 비교가 유효하기 때문이다. `service_tier`·`prompt_cache_key`는 OpenAI 전용이라 Gemini에는 보내지 않는다(그래서 Gemini의 `cached`는 항상 0으로 찍힌다 — 캐시가 없다는 뜻이 아니다).
 
 **비용**: 호출 수 = 변형 × 모델 × 큐 × repeat, Fish 0회. **`fast` 큐는 토큰 단가에 프리미엄이 붙는다** — 큐 비교를 반복 횟수 크게 돌리기 전에 알고 있어야 하는 값이다.
 

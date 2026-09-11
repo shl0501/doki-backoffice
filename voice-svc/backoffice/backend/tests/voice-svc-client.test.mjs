@@ -1,4 +1,4 @@
-// voice-svc 클라이언트 — URL·메서드·헤더·오류 모양. fetch 는 스텁이다.
+// 제품 API 클라이언트(adapters/voice-svc.mjs) — URL·메서드·헤더·오류 모양. fetch 는 스텁이다.
 
 import assert from "node:assert/strict";
 import test from "node:test";

@@ -3,7 +3,7 @@
 **이 문서가 답하는 질문**: "왜 임베딩인가, 어디까지 되고 어디부터 안 되나, 왜 이 형태인가?"
 **답하지 않는 질문**: 실측 수치([분류 지연 실측 기록](latency-bench.md)).
 
-> **교차 저장소 주의.** 이 문서가 인용하는 `server/`·`domain/`·`routes.mjs`·`socket.mjs` 경로는 **제품 저장소 `fish-audio-tools`의 것이고 이 저장소에는 없다.** 이 저장소(`voice-svc`)에 있는 것은 `voice-lab/`의 측정 도구와 `backoffice/`뿐이다. 아래에서는 그런 경로에 "fish-audio-tools의"를 붙여 구분한다.
+> **교차 저장소 주의.** 이 문서가 인용하는 `server/`·`domain/`·`routes.mjs`·`socket.mjs` 경로는 **제품 저장소(`sm-doki-labs/voice-svc`)의 것이고 이 저장소에는 없다.** 이 저장소(`sm-doki-labs/backoffice`의 `voice-svc/`)에 있는 것은 `voice-lab/`의 측정 도구와 `backoffice/`뿐이다. 아래에서는 그런 경로에 "제품 저장소의"를 붙여 구분한다.
 
 작업 상태는 산다. 이 문서는 **판단의 근거**만 담는다 — 근거가 어디에도 안 적히면 다음 사람이 같은 오진을 반복하기 때문이다. [routing-vocabulary.md](../../../docs/product-reference/routing-vocabulary.md)가 존재하는 이유와 같다.
 
@@ -11,7 +11,7 @@
 
 ## 0. 무엇을 사려는 것인가
 
-현행 분류는 생성 모델 1회 호출로 줄마다 `profile_id`·`cues`·`primary_emotion`·`intensity`·`reason`을 받는다(fish-audio-tools의 `server/domain/classification.mjs`). 세 가지 문제가 **실측으로** 확인돼 있고, 셋 다 남은 레버가 없다.
+현행 분류는 생성 모델 1회 호출로 줄마다 `profile_id`·`cues`·`primary_emotion`·`intensity`·`reason`을 받는다(제품 저장소의 `server/domain/classification.mjs`). 세 가지 문제가 **실측으로** 확인돼 있고, 셋 다 남은 레버가 없다.
 
 | 문제      | 실측                                                                                         | 상태                                                      |
 | --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -59,7 +59,7 @@ ashamed         1  ▏
 
 53종 출현, 꼬리는 1샘플. 새로 만들어도 **이 모양은 같다** — 자연스러운 연기 지시가 롱테일인 것이지 수집이 부족한 게 아니다.
 
-**그래서 분류가 아니라 검색으로 푼다.** DB `cue_vocabulary`의 각 행이 태그와 영어 설명을 함께 갖고 있고(2026-08-16 이관 전에는 fish-audio-tools의 `domain/vocabulary.mjs`에 있던 상수 두 벌이었다), `GET /voices`의 `cue_descriptions`로 나온다. 여기에 [fish-emotion-tags.md](../../../docs/product-reference/fish-emotion-tags.md)의 한국어 뜻을 이어붙이면 태그마다 이중언어 앵커가 된다.
+**그래서 분류가 아니라 검색으로 푼다.** DB `cue_vocabulary`의 각 행이 태그와 영어 설명을 함께 갖고 있고(2026-08-16 이관 전에는 제품 저장소의 `domain/vocabulary.mjs`에 있던 상수 두 벌이었다), `GET /voices`의 `cue_descriptions`로 나온다. 여기에 [fish-emotion-tags.md](../../../docs/product-reference/fish-emotion-tags.md)의 한국어 뜻을 이어붙이면 태그마다 이중언어 앵커가 된다.
 
 ```
 score(줄, 태그) = cos( P·x , v_태그 )
@@ -214,7 +214,7 @@ cue·감정 어휘의 정의처는 **제품 DB(`cue_vocabulary`)**이고, 이 �
 
 **시드 판(`SEED_VERSION`)과 축 순서 시드(`AXIS_SHUFFLE_BASE`)를 일부러 분리한다.** 묶어 두면 시드 판을 올릴 때마다 축 순서까지 바뀌어, *"같은 장면·같은 축 순서에서 화자 카드만 더했을 때 무엇이 달라지는가"*를 볼 수 없게 된다. 판이 바뀌어도 축 자리는 고정이다. `SEED_VERSION`은 산출물에 박혀 어느 생성 규칙으로 만든 셋인지 식별한다. 같은 시드가 항상 같은 순서를 내므로 `--dry-run`과 본 실행의 축 배치가 일치한다.
 
-**LLM 재시도는 비대칭이다.** 4xx는 요청 자체가 잘못된 것이라 즉시 포기하고, 파싱·스키마 실패(`!error.status`)만 다시 묻는다 — 같은 요청을 되풀이해도 4xx는 안 풀리고 과금만 는다. 반대로 파싱 실패는 다시 물으면 대개 풀린다. 대본 하나가 통째로 날아가면 다시 뽑는 비용이 크므로 초기 1 + 재시도 2(`DRAFT_ATTEMPTS = 3`)를 준다. 이 규칙은 제품 분류 경로(fish-audio-tools의 `classification.mjs`의 `sendClassifierRequest`)와 같은 것을 쓴다 — 요청을 Responses 모양으로 짓고 Gemini일 때만 chat.completions로 변환하는 경로까지 같다. 동시성 4는 제공자 rate limit에 맞춘 값이고 `ACCUM_LAST_CONCURRENCY`와 같다.
+**LLM 재시도는 비대칭이다.** 4xx는 요청 자체가 잘못된 것이라 즉시 포기하고, 파싱·스키마 실패(`!error.status`)만 다시 묻는다 — 같은 요청을 되풀이해도 4xx는 안 풀리고 과금만 는다. 반대로 파싱 실패는 다시 물으면 대개 풀린다. 대본 하나가 통째로 날아가면 다시 뽑는 비용이 크므로 초기 1 + 재시도 2(`DRAFT_ATTEMPTS = 3`)를 준다. 이 규칙은 제품 분류 경로(제품 저장소의 `classification.mjs`의 `sendClassifierRequest`)와 같은 것을 쓴다 — 요청을 Responses 모양으로 짓고 Gemini일 때만 chat.completions로 변환하는 경로까지 같다. 동시성 4는 제공자 rate limit에 맞춘 값이고 `ACCUM_LAST_CONCURRENCY`와 같다.
 
 **커밋되는 산출물에는 저장소 상대경로만 적는다.** 절대경로를 쓰면 만든 사람의 홈 디렉터리가 파일에 같이 박힌다. 초안 문서는 프로필 스냅샷도 경로가 아니라 `{ set, sha256, captured_at }`로 남겨 어떤 프로필로 만든 셋인지 검증 가능하게 한다. 라벨 파일에 대사 원문을 같이 적는 것(위)도 같은 계열의 장치다 — 파일 하나만 보고 무엇으로 만들어졌는지 알 수 있어야 한다.
 
@@ -241,12 +241,12 @@ cue·감정 어휘의 정의처는 **제품 DB(`cue_vocabulary`)**이고, 이 �
 
 ### 5-1. 왜 아카이브를 안 쓰는가
 
-fish-audio-tools의 `server/results/`에 80개 `classification.json`, 1,269줄(unique 942)이 **있었다** (2026-08-11 실측 — 이하 수치는 그 시점의 것이고, 현재 그 디렉터리는 비어 있다. 어차피 쓰지 않기로 한 데이터라 소실이 결론을 바꾸지 않는다). **학습에도 라벨링에도 쓰지 않는다.**
+제품 저장소의 `server/results/`에 80개 `classification.json`, 1,269줄(unique 942)이 **있었다** (2026-08-11 실측 — 이하 수치는 그 시점의 것이고, 현재 그 디렉터리는 비어 있다. 어차피 쓰지 않기로 한 데이터라 소실이 결론을 바꾸지 않는다). **학습에도 라벨링에도 쓰지 않는다.**
 
 | 이유                          | 실측                                                                                         |
 | ----------------------------- | -------------------------------------------------------------------------------------------- |
 | 라벨 공간이 시계열로 바뀌었다 | 폐기된 성우 어휘(`subdued`·`bright`·`intense`·`annoyed`)가 **272줄 = 21%**                   |
-| cue 어휘가 교체됐다           | 2026-08-07 이전 런에 비공식 cue 6종 ([fish-emotion-tags.md 변경 이력](../../../docs/product-reference/fish-emotion-tags.md)) |
+| cue 어휘가 교체됐다           | 2026-08-07 이전 런에 비공식 cue 6종 ([fish-emotion-tags.md](../../../docs/product-reference/fish-emotion-tags.md)) |
 | `wistful` 축이 신설 직후다    | `5429a8c`(2026-08-08) 이전 런은 그 축이 갈 곳이 없어 분포가 왜곡                             |
 | **소프트 분포가 없다**        | 1,269줄 / unique 942줄 = 평균 **1.35회**. 대부분 단일 라벨이라 분포를 만들 수 없다           |
 
@@ -321,14 +321,14 @@ cue의 정답을 만드는 유일하게 정직한 방법은 **듣는 것**이다
 
 | 자리                 | 무엇을 알고 있나                                                             |
 | -------------------- | ---------------------------------------------------------------------------- |
-| fish-audio-tools의 `socket.mjs:141` | `activeStrategy === "accum-last" ? classifyAccumLast : streamClassification` |
-| fish-audio-tools의 `socket.mjs:116` | `calls: activeStrategy === "accum-last" ? lines.length : 1`                  |
-| fish-audio-tools의 `routes.mjs:174` | `strategy === "accum-last" ? classifyAccumLast : requestClassification`      |
-| ~~fish-audio-tools의 `run-router.mjs`~~ | 배치가 직접 고르던 두 자리(`requestClassification` 고정 · `planned_classifier_calls` 하드코딩). **2026-08-16에 사라졌다** — 배치가 `POST /classify` 소비자가 되면서 전략 선택이 `routes.mjs` 한 곳으로 흡수됐다 |
+| 제품 저장소의 `socket.mjs:141` | `activeStrategy === "accum-last" ? classifyAccumLast : streamClassification` |
+| 제품 저장소의 `socket.mjs:116` | `calls: activeStrategy === "accum-last" ? lines.length : 1`                  |
+| 제품 저장소의 `routes.mjs:174` | `strategy === "accum-last" ? classifyAccumLast : requestClassification`      |
+| ~~제품 저장소의 `run-router.mjs`~~ | 배치가 직접 고르던 두 자리(`requestClassification` 고정 · `planned_classifier_calls` 하드코딩). **2026-08-16에 사라졌다** — 배치가 `POST /classify` 소비자가 되면서 전략 선택이 `routes.mjs` 한 곳으로 흡수됐다 |
 
 **호출 수가 함수 선택과 다른 자리에 산다는 게 핵심이다.** 전략을 하나 더하면 고쳐야 할 곳이 3이 아니라 5고, 둘 중 하나만 고치면 **동작은 맞는데 과금 표시가 틀리는** 조용한 버그가 난다. 과금 고지가 사용자 통제의 근거인 저장소에서 이건 그냥 버그가 아니다.
 
-그래서 fish-audio-tools의 `server/domain/classify-strategy.mjs`로 뽑고, **호출 수를 포트가 스스로 답하게** 한다.
+그래서 제품 저장소의 `server/domain/classify-strategy.mjs`로 뽑고, **호출 수를 포트가 스스로 답하게** 한다.
 
 ```js
 selectClassifier(strategy) → {
@@ -344,7 +344,7 @@ selectClassifier(strategy) → {
 
 ### 7-1. 구현하며 정정한 것 두 가지
 
-**① `full`은 구현이 하나가 아니라 둘이다.** 설계 때 놓쳤다 — fish-audio-tools의 `socket.mjs`는 `streamClassification`을, 같은 저장소의 `routes.mjs`(와 당시의 배치 실행기)는 `requestClassification`을 쓴다. 같은 전략, 다른 전송이다.
+**① `full`은 구현이 하나가 아니라 둘이다.** 설계 때 놓쳤다 — 제품 저장소의 `socket.mjs`는 `streamClassification`을, 같은 저장소의 `routes.mjs`(와 당시의 배치 실행기)는 `requestClassification`을 쓴다. 같은 전략, 다른 전송이다.
 
 포트는 이걸 **`onLine` 유무로** 흡수한다:
 
@@ -353,13 +353,13 @@ full.run = (args) =>
   args.onLine ? streamClassification(args) : requestClassification(args);
 ```
 
-미리보기를 소비할 사람이 있을 때만 스트리밍한다는 뜻이고, 세 호출부의 기존 선택과 정확히 일치한다(socket은 `onLine`을 주고 나머지 둘은 안 준다). 배치가 비스트리밍인 것은 의도이므로 그대로 보존된다. fish-audio-tools의 `domain.test.mjs`의 "full은 onLine을 주면 스트리밍, 안 주면 비스트리밍으로 돈다"가 이 대응을 고정한다.
+미리보기를 소비할 사람이 있을 때만 스트리밍한다는 뜻이고, 세 호출부의 기존 선택과 정확히 일치한다(socket은 `onLine`을 주고 나머지 둘은 안 준다). 배치가 비스트리밍인 것은 의도이므로 그대로 보존된다. 제품 저장소의 `domain.test.mjs`의 "full은 onLine을 주면 스트리밍, 안 주면 비스트리밍으로 돈다"가 이 대응을 고정한다.
 
 **② `capabilities`에서 `streaming`·`deterministic`을 뺐다.** 소비자가 없다. `streaming`은 ①의 `onLine` 규약으로 흡수됐고, `deterministic`은 임베딩이 붙기 전까지 아무도 안 읽는다. **공개 표면은 의도적으로 넓힌다**는 규칙에 따라, 읽는 코드가 생길 때 넣는다. 죽은 필드를 검사하는 테스트는 아무것도 검사하지 않는다.
 
 ### 7-2. 전략 목록이 두 곳에 사는 문제
 
-`CLASSIFY_STRATEGIES`(fish-audio-tools의 `defaults.mjs`, 계약 enum)와 레지스트리 키(같은 저장소의 `classify-strategy.mjs`, 구현)가 갈리면 두 가지로 터진다 — 허용됐는데 구현이 없거나, 구현이 있는데 화면이 못 고른다.
+`CLASSIFY_STRATEGIES`(제품 저장소의 `defaults.mjs`, 계약 enum)와 레지스트리 키(같은 저장소의 `classify-strategy.mjs`, 구현)가 갈리면 두 가지로 터진다 — 허용됐는데 구현이 없거나, 구현이 있는데 화면이 못 고른다.
 
 레지스트리에서 enum을 파생시키는 게 자연스럽지만 **순환이다**: `defaults → classifier → classification → defaults`(`ACCUM_LAST_CONCURRENCY`). 그래서 둘을 따로 두고 **테스트가 일치를 강제**한다.
 
@@ -479,7 +479,7 @@ openai 쪽 예측이 크게 빗나갔고, 그 빗나감이 ③의 발견으로 �
 
 ### 구현 메모
 
-`gemini-embedding-001`은 OpenAI 호환층에서 **`index`가 0일 때 그 필드를 생략한다**(protobuf 기본값 생략). 배열 위치 폴백을 넣었고, 배치 상한도 100이라 제공자별로 나눴다 — fish-audio-tools의 `server/embedding/text-embedder.mjs`, 이 저장소 쪽 같은 대응은 `voice-lab/lib/text-embed-client.mjs`.
+`gemini-embedding-001`은 OpenAI 호환층에서 **`index`가 0일 때 그 필드를 생략한다**(protobuf 기본값 생략). 배열 위치 폴백을 넣었고, 배치 상한도 100이라 제공자별로 나눴다 — 제품 저장소의 `server/embedding/text-embedder.mjs`, 이 저장소 쪽 같은 대응은 `voice-lab/lib/text-embed-client.mjs`.
 
 폴백은 **위치로 대신하되 `index`가 오면 그것을 믿는다.** 재정렬 방어를 통째로 빼는 선택지도 있었지만, 배치 API가 순서를 바꾸는 날 **라벨이 통째로 어긋나고 그 사고는 눈으로 안 보인다** — 점수가 조금 낮게 나올 뿐이라 버그가 아니라 "임베딩이 약하다"로 오진된다. 같은 이유로 응답 개수가 요청 개수와 다르면 즉시 던지고, 채워지지 않은 자리가 하나라도 있으면 몇 번째인지 밝혀 던진다.
 
@@ -681,7 +681,7 @@ informed 분포: affectionate 38 · anxious 22 · wistful 16 · sad 14 · angry 
 
 ## 관련 문서
 
-- 이 설계의 채택 경위는 git 이력에 있다 (fish-audio-tools 저장소에서 `git log -p server/domain/classify-strategy.mjs`)
+- 이 설계의 채택 경위는 git 이력에 있다 (제품 저장소에서 `git log -p server/domain/classify-strategy.mjs`)
 - [분류 지연 실측 기록](latency-bench.md) — 실험 5·6(모델 비교), 9·10·10-2(문맥 전략), 그리고 이 작업의 측정 결과
 - [routing-vocabulary.md](../../../docs/product-reference/routing-vocabulary.md) — 감정 어휘 3벌의 역할 분담. 임베딩도 같은 3벌을 그대로 쓴다
 - [fish-emotion-tags.md](../../../docs/product-reference/fish-emotion-tags.md) — cue 66종의 뜻과 감정 축↔태그 사다리. cue 프로토타입의 한국어 앵커가 여기서 온다

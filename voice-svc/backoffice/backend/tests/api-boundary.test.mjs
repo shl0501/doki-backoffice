@@ -90,7 +90,7 @@ test("백엔드는 화면 의존성도 화면 코드도 import하지 않는다",
   assert.deepEqual(bad, [], "backend에는 react·recharts·vite도 frontend/·voice-lab 경로도 없다");
 });
 
-// 제품 저장소(fish-audio-server)와의 코드 접점 0.
+// 백오피스는 제품 저장소와 HTTP로만 연결된다 — 제품 저장소 패키지와 server/ 경로를 import하지 않는다.
 test("백오피스는 제품 저장소 코드를 import하지 않는다", async () => {
   const bad = await offenders(BACKOFFICE, (specifier) =>
     specifier === "fish-audio-server"
@@ -98,7 +98,7 @@ test("백오피스는 제품 저장소 코드를 import하지 않는다", async 
     || specifier.includes("../server/")
     || specifier.includes("/server/store/")
     || specifier.includes("/server/http/"));
-  assert.deepEqual(bad, [], "fish-audio-server도 server/ 경로도 참조하지 않는다");
+  assert.deepEqual(bad, [], "제품 저장소 패키지도 server/ 경로도 참조하지 않는다");
 });
 
 // ── 백엔드가 정적으로 쓰는 외부 의존 ───────────────────────────────────────

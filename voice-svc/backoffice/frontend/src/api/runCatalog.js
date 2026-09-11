@@ -1,4 +1,4 @@
-// 백오피스 API(8788, 런 카탈로그·생성 잡·Voice 제작 원장 백엔드)의 엔드포인트 바인딩.
+// 백오피스 API(런 카탈로그·생성 잡·Voice 제작 원장)의 엔드포인트 바인딩.
 // 계약: backoffice/backend/docs/contract/v1.md
 //
 // base가 비어 있을 때의 코드 기본값을 이 바인딩만 갖는다.
@@ -45,7 +45,7 @@ export const runCatalog = {
     apiUrl(`/api/v1/objects?key=${encodeURIComponent(key)}${apiToken ? `&token=${encodeURIComponent(apiToken)}` : ""}`),
 
   // ── Voice 제작 원장 ─────────────────────────────────────
-  // 성우·baseline·감정 정의·후보 검수·draft·publish 는 전부 이 백엔드의 원장이다. 제품 API(8787)에는
+  // 성우·baseline·감정 정의·후보 검수·draft·publish 는 전부 이 백엔드의 원장이다. 제품 API 에는
   // publish 로 넘긴 발행본만 있다. 설계: docs/BACKOFFICE-UI.md §5
 
   listVoices: () => getJson("/api/v1/voices"),

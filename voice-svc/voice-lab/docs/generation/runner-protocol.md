@@ -1,4 +1,4 @@
-# 러너 프로토콜 — 백오피스 API(8788)와 파이프라인 사이
+# 러너 프로토콜 — 백오피스 API와 파이프라인 사이
 
 > 잡 행의 HTTP 계약은 [`backoffice/backend/docs/contract/v1.md`](../../../backoffice/backend/docs/contract/v1.md)
 > §생성 잡, 실행 경계는 [`docs/ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md#생성-잡),
@@ -8,16 +8,16 @@
 껍데기 `voice-lab/runner/serve-runner.mjs` (폴링·spawn·파일 감시) ·
 판단 `voice-lab/runner/runner-lib.mjs` (순수 함수) · 실행 `pnpm voice-lab:runner`
 
-**한 줄**: 러너는 백오피스 API(8788)의 우편함에서 잡을 하나씩 꺼내 생성 파이프라인을
-자식 프로세스로 돌리고, 디스크의 `state.json`을 백오피스 API(8788)로 되밀어 준다.
+**한 줄**: 러너는 백오피스 API의 우편함에서 잡을 하나씩 꺼내 생성 파이프라인을
+자식 프로세스로 돌리고, 디스크의 `state.json`을 백오피스 API로 되밀어 준다.
 
 ---
 
 ## 1. 왜 러너가 따로 있는가
 
-**생성을 돌리는 것은 이 프로세스뿐이다.** 8788(백오피스 백엔드)은 잡을 저장·중계만 하고, 생성·평가를
-위해 Fish 를 부르는 것은 러너가 띄운 자식이다. 8788 이 Fish 를 부르는 경로는 후보 청취(audition) 하나이고
-그것도 사람이 화면에서 누를 때뿐이다 — 백엔드를 로컬 밖에 열어도 생성 과금 사고는 나지 않는다.
+**생성을 돌리는 것은 이 프로세스뿐이다.** 백오피스 API는 잡을 저장·중계하고, 생성·평가를
+위해 Fish 를 부르는 것은 러너가 띄운 자식이다. 백오피스 API가 Fish 를 부르는 경로는 후보 청취(audition) 하나이고
+그것도 사람이 화면에서 누를 때뿐이다 — 백오피스 API를 로컬 밖에 열어도 생성 과금은 러너 기계에서만 일어난다.
 
 러너는 운영자 기계에 산다. 그 기계에만 Python venv·ffmpeg·Fish 키가 있고,
 생성 오디오도 그 디스크에만 쌓인다.
@@ -28,14 +28,14 @@
 `state.json`에 적어 가며 세는데, 둘이 같은 런을 밀면 그 셈이 깨진다. 다른 런이라도
 같은 기계의 Fish 레이트리밋과 CPU(임베딩·prosody)를 나눠 쓰므로 병렬의 이득이 적다.
 
-여러 러너가 동시에 폴링하는 것은 안전하다 — 백오피스 API(8788)의 claim이
+여러 러너가 동시에 폴링하는 것은 안전하다 — 백오피스 API의 claim이
 `for update skip locked`라 같은 잡을 두 번 집지 않는다.
 
 ### 판단과 껍데기의 분리
 
-`runner-lib.mjs`는 **디스크도 네트워크도 자식 프로세스도 만지지 않는다.**
+`runner-lib.mjs`에는 **순수 함수만 둔다** — 디스크·네트워크·자식 프로세스는 껍데기(`serve-runner.mjs`)가 다룬다.
 "잡을 어떤 argv로 옮기는가", "종료코드와 state.json을 어떤 상태로 읽는가",
-"무엇을 백오피스 API(8788)에 실어 보내는가" 셋이 전부 순수 함수라서, 자식을 띄우지 않고 시험된다
+"무엇을 백오피스 API에 실어 보내는가" 셋이 전부 순수 함수라서, 자식을 띄우지 않고 시험된다
 (`voice-lab/tests/runner.test.mjs`).
 
 ---
@@ -46,8 +46,8 @@
 VOICE_LAB_RUNNER_ID=workstation-1   # 없으면 os.hostname()
 ```
 
-**이름에 pid를 섞지 않는다.** 섞으면 재시작한 러너가 **자기가 남긴** `running` 잡을
-알아보지 못한다. 그러면 그 잡은 화면에서 영원히 도는 것처럼 보이고, 아무도 닫아 주지 않는다.
+**이름은 기계마다 고정이다.** pid가 섞이면 재시작한 러너가 **자기가 남긴** `running` 잡을
+알아보지 못하고, 그 잡은 화면에서 계속 도는 것처럼 보인 채 닫힐 곳을 잃는다.
 이름이 기계에 고정되어야 시작 복구(§7)가 성립한다.
 
 ---
@@ -85,8 +85,7 @@ VOICE_LAB_RUNNER_ID=workstation-1   # 없으면 os.hostname()
 
 ### base 오버라이드는 새 런에만
 
-재개 잡에는 오버라이드 플래그를 얹지 않는다. 그 런의 `state.base_override`가
-같은 값을 스스로 재적용한다. 두 경로가 있으면 어긋날 수 있고, 어긋남은 산출물이
+재개 잡의 base는 그 런의 `state.base_override`가 같은 값으로 재적용한다. 두 경로가 있으면 어긋날 수 있고, 어긋남은 산출물이
 나온 뒤에야 보인다.
 
 ### 클립 결정은 파일로 전달한다
@@ -112,14 +111,14 @@ VOICE_LAB_RUNNER_ID=workstation-1   # 없으면 os.hostname()
   경로로 내려가는 유일한 자리라 형식 검사가 `runner-lib`에 산다.
 - 형식만 보면 `1ai`처럼 생겼지만 이 기계에 없는 세트가 통과한다. 그래서 형식과 실존을
   한자리에서 본다. 돌릴 수 있는 세트 목록은 매 폴링마다 디렉터리를 다시 읽는다 —
-  설정 파일을 추가하고 러너를 재시작하지 않아도 된다.
+  설정 파일을 추가하면 다음 폴링부터 그 세트를 받는다.
 - `voice_actor_name`의 `=` 금지는 argv `--voice-actor-name=<값>` 파싱이 깨지기 때문이다.
 
 거절은 `status: "failed"` + 사람이 읽을 문장(`note`) + `finished: true`다.
 
 ### 원장 실존 제약
 
-잡은 `voice_id`·`baseline_version_id` 로 백오피스 원장(8788)의 성우·baseline 을 가리킨다. 러너는 실행 전에
+잡은 `voice_id`·`baseline_version_id` 로 백오피스 API의 Voice 제작 원장에 있는 성우·baseline 을 가리킨다. 러너는 실행 전에
 `GET /voices/:id` 로 둘을 대조하고, 거기서 `base_reference_id`(baseline 의 Fish 참조)와 `voice_actor_name`
 (성우 이름)을 **파생**해 파이프라인 argv 로 넘긴다. 파이프라인은 `VOICE_ID` 로 레지스트리를 읽고
 (`lib/registry.mjs`, 없는 성우면 `원장에 없는 Voice입니다: <키>`), 게이트를 통과한 모델은 러너가
@@ -132,11 +131,11 @@ VOICE_LAB_RUNNER_ID=workstation-1   # 없으면 os.hostname()
 ### 진실의 방향
 
 ```
-디스크 state.json  ──(러너가 읽어 그대로 실음)──▶  8788(백오피스 API) snapshot.state  ──▶  화면
+디스크 state.json  ──(러너가 읽어 그대로 실음)──▶  백오피스 API snapshot.state  ──▶  화면
 ```
 
-**백오피스 API(8788)에 있는 것은 사본이다.** 보고가 실패해도 자식은 계속 돈다 — 네트워크가 끊겼다고
-생성을 멈출 이유가 없고, 다음 보고가 최신 상태를 다시 싣는다.
+**백오피스 API에 있는 것은 사본이다.** 보고가 실패해도 자식은 계속 돈다 — 네트워크가 끊겨도
+생성은 이어지고, 다음 보고가 최신 상태를 다시 싣는다.
 
 보고 주기는 `state.json`의 mtime을 2초마다 보고 바뀌었을 때다. 상태가 안 바뀌어도
 30초마다 keepalive 보고를 한 번 낸다 — 화면이 "멈춘 것"과 "조용한 것"을 구분해야 한다.
@@ -148,8 +147,8 @@ VOICE_LAB_RUNNER_ID=workstation-1   # 없으면 os.hostname()
 ### 취소는 응답으로 온다
 
 **상태 보고 응답의 `cancel_requested`가 취소가 러너에 닿는 유일한 경로다.**
-백오피스 API(8788)는 러너에게 연결을 걸 수 없고(러너는 NAT 뒤 운영자 기계에 있다)
-프로세스를 죽일 수단도 없다. 그래서 취소는 폴링의 반대 방향에 얹어 보낸다.
+연결을 거는 쪽도 자식을 죽이는 쪽도 언제나 러너다(러너는 NAT 뒤 운영자 기계에 있다).
+그래서 취소는 폴링의 반대 방향에 얹어 보낸다.
 
 취소를 받으면 자식을 `kill`한다. win32에서 `kill`은 사실상 강제 종료지만
 `state.json`이 임시 파일 + `rename`으로 갈아 끼워지므로 반쪽짜리 파일이 남지 않는다.
@@ -176,18 +175,18 @@ mapResultToStatus(state, exitCode)
   "log_tail": "…" }
 ```
 
-`state`는 **손대지 않는다.** 그 스키마의 주인은 `voice-lab/generation/run-state.mjs`이고
-백엔드도 화면도 해석하지 않는다. 필드가 늘어도 이 계약은 안 바뀐다.
+`state`는 **디스크에서 읽은 그대로 싣는다.** 그 스키마의 주인은 `voice-lab/generation/run-state.mjs`이고,
+필드가 늘어도 이 계약은 그대로다.
 
 로그만 손댄다. 자식의 stdout에 키가 섞여 나올 수 있고 이 스냅샷은 **DB에 남기** 때문이다
-(`redactSecrets`). 백오피스 API(8788)로 가는 것은 마지막 200줄뿐이고, 전문은 러너 기계의
+(`redactSecrets`). 백오피스 API로 가는 것은 마지막 200줄뿐이고, 전문은 러너 기계의
 `state/<run-id>/runner.log`에만 남는다.
 
 ---
 
 ## 6. 청취 자산
 
-후보 오디오와 검토 대상 클립은 **러너 기계의 디스크에만** 있고 화면은 백오피스 API(8788)만 본다.
+후보 오디오와 검토 대상 클립은 **러너 기계의 디스크에** 있고 화면은 백오피스 API만 본다.
 사람이 들어 보고 결정해야 하는 두 멈춤 지점(§[pipeline-design](pipeline-design.md) 5)이
 성립하려면 그 오디오가 화면까지 가야 한다. 그래서 러너가 잡 자산으로 올린다.
 
@@ -205,15 +204,14 @@ PUT /generation-jobs/:id/assets/:name   → { object_key: "generation-jobs/<job>
 
 ### object_key는 스냅샷 사본에만 접목한다
 
-`withCandidateAssets` / `withClipReviewAssets`는 **원본 state를 변형하지 않는다.**
-`{...state}` 사본에만 `object_key`를 달아 스냅샷에 싣는다. 디스크에서 읽은 그대로가
-진실이고, 러너는 그 파일의 스키마를 소유하지 않는다.
+`withCandidateAssets` / `withClipReviewAssets`는 `{...state}` **사본에만** `object_key`를 달아
+스냅샷에 싣는다. 디스크에서 읽은 원본이 진실이고, 그 파일의 스키마는 파이프라인이 소유한다.
 
 - 후보: `state.design.candidates[].object_key`
 - 클립: `state.emotions.<축>.passed_clips[].object_key` (검토 대기 축만)
 
 업로드 기록(`{자산 이름 → object_key}`)은 **잡마다 새로 든다.** 같은 이름을 두 번
-올리지 않기 위한 메모리 안의 표일 뿐이라 프로세스 밖으로 나가지 않는다.
+올리지 않기 위한 러너 프로세스 메모리 안의 표다.
 
 ### 실패는 비치명이다
 
@@ -236,8 +234,8 @@ PUT /generation-jobs/:id/assets/:name   → { object_key: "generation-jobs/<job>
 이미 죽었으므로 화면이 계속 도는 것으로 보지 않게 `failed` + `"runner 재시작으로
 중단 — resume 가능"`으로 닫는다. `state.json`은 남아 있으니 사람은 그대로 재개할 수 있다.
 
-이 첫 목록 호출은 **백오피스 API(8788)에 닿는지 확인하는 일**도 겸한다. 못 닿으면 폴링을 시작하지
-않고 여기서 끝난다 — 닿지 않는 러너가 조용히 도는 것보다 즉시 실패하는 게 낫다.
+이 첫 목록 호출은 **백오피스 API에 닿는지 확인하는 일**도 겸한다. 못 닿으면 폴링을 시작하기
+전에 여기서 끝난다 — 닿지 않는 러너가 조용히 도는 것보다 즉시 실패하는 게 낫다.
 
 ### 정지
 
@@ -249,7 +247,7 @@ PUT /generation-jobs/:id/assets/:name   → { object_key: "generation-jobs/<job>
 | 변수 | 없으면 |
 |---|---|
 | `FISH_AUDIO_API_KEY` | **부팅 실패.** 파이프라인을 실제로 돌리는 것은 이 프로세스다 |
-| `API_TOKEN` | 경고만. 인증을 끈 로컬 백오피스 API(8788)에만 붙는다 |
+| `API_TOKEN` | 경고만. 인증을 끈 로컬 백오피스 API에만 붙는다 |
 | `VOICE_LAB_RUNNER_ID` | 호스트명을 쓴다 |
 
 폴링은 5초 간격이다. 단 **잡을 하나 처리했으면 곧바로 다음을 본다** — 큐가 쌓여 있을 수 있다.

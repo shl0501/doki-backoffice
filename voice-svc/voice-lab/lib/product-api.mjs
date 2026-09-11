@@ -1,7 +1,7 @@
-// 8787 제품 API 클라이언트 — 제품 면(`/api/v1`)과 backoffice 면의 운영 작업 큐(asset-deletions).
+// 제품 API 클라이언트 — 제품 면(`/api/v1`)과 backoffice 면(`/api/v1/backoffice`)의 운영 작업 큐(asset-deletions).
 // Evaluation의 분류, 프로필 조회, 평가 TTS가 제품과 같은 성우 해석·합성 경로를
 // 사용하도록 HTTP 계약을 캡슐화한다. 인증은 API_TOKEN으로 전달한다.
-// Voice 제작 원장(성우·baseline·후보 등록)은 여기 없다 — 백오피스 API(8788), run-catalog-api.mjs 다.
+// Voice 제작 원장(성우·baseline·후보 등록)은 백오피스 API가 맡는다 — 클라이언트는 run-catalog-api.mjs다.
 // 계약: docs/product-api-v1.md · docs/backoffice-api-v1.md
 
 const API_PREFIX = "/api/v1";
@@ -77,7 +77,7 @@ export function createProductApi({ base, token = null, fetchImpl = fetch, timeou
     recipe: () => getJson(endpoint("/tts/recipe")),
     pendingAssetDeletions: () => getJson(backoffice("/operations/asset-deletions")),
     completeAssetDeletion: (id, removed) => postJson(backoffice(`/operations/asset-deletions/${id}/complete`), { removed }),
-    /** 대본 → 줄별 성우·cue. OpenAI 1회(백엔드에서). */
+    /** 대본 → 줄별 성우·cue. OpenAI 1회(제품 API에서). */
     classify: (body) => postJson(endpoint("/classify"), body),
   };
 }

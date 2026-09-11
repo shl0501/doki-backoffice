@@ -1,4 +1,4 @@
-// 앱 골격 — 제작실(Studio, 제품 API 8787) · Voice 관리(Voices, 백오피스 API 8788) · 런 카탈로그(Runs → Blind·Scores)
+// 앱 골격 — 제작실(Studio, 제품 API) · Voice 관리(Voices, 백오피스 API) · 런 카탈로그(Runs → Blind·Scores)
 // · 생성 잡(GenerationJobs). 상태 하나로 화면을 고른다.
 // 설계: docs/BACKOFFICE-UI.md §1
 import { useState } from "react";

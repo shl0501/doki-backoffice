@@ -1,5 +1,5 @@
-// 러너의 판단 함수들 — 잡 검증, 잡 → argv 변환, 종료 상태 판정, 백오피스 API(8788)에 보낼 스냅샷 조립.
-// 디스크도 네트워크도 자식 프로세스도 만지지 않는다.
+// 러너의 판단 함수들 — 잡 검증, 잡 → argv 변환, 종료 상태 판정, 백오피스 API에 보낼 스냅샷 조립.
+// 순수 함수만 둔다 — 디스크·네트워크·자식 프로세스는 serve-runner.mjs가 다룬다.
 // 프로토콜: voice-lab/docs/generation/runner-protocol.md
 
 import { redactSecrets } from "#shared";
@@ -87,7 +87,7 @@ export function mapResultToStatus(state, exitCode) {
 }
 
 /**
- * 백오피스 API(8788)에 실어 보낼 스냅샷 `{ state, budget_caps, log_tail }`.
+ * 백오피스 API에 실어 보낼 스냅샷 `{ state, budget_caps, log_tail }`.
  * state는 받은 그대로 싣고, 로그만 키를 가려(redactSecrets) 한 문자열로 잇는다.
  */
 export function buildSnapshot({

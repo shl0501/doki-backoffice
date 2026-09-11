@@ -5,7 +5,7 @@
 예시의 배열은 지면상 1~2개 항목으로 줄였고 `…`는 생략 표시다.
 
 목차
-- [보이스 프로필 시드](#보이스-프로필)
+- [보이스 프로필 스냅샷](#보이스-프로필)
 - [분류 결과: classification.json](#분류-결과)
 - [런 매니페스트: manifest.json](#런-매니페스트)
 - [호출 증거: calls.jsonl](#호출-증거)
@@ -22,15 +22,16 @@
 
 ## 보이스 프로필
 
-`server/database/seed-data/voice-profiles/1ai.json` / `3ai.json`. 둘 다 7프로필이고 감정 축은 같으며, 다른 것은 화자뿐이다.
-이 파일은 새 PostgreSQL 원장을 채우는 초기 데이터다. 런타임 라우터는 파일을 읽지 않고 DB에서 같은 설명 필드를 조회해 OpenAI 분류기에 전달한다.
+`voice-lab/lib/voice-catalog.mjs`가 만드는 보이스 프로필 스냅샷의 `payload`다. `loadVoiceProfileSnapshot`이 제품 API `GET /voices`에서 세트 하나를 골라 이 모양으로 옮기고,
+`{ captured_at, sha256, set, payload }`로 감싸 돌려준다 — A/B 런은 이것을 `runs.voice_snapshot`에 남긴다. 도구에 프로필 파일 경로를 주면(`loadVoiceProfiles({ path })`) 같은 모양의 파일을 읽고 `source_file`을 덧붙인다.
+발행본 원장의 seed(제품 저장소)와는 다른 형식이다.
 검증: `voice-lab/lib/internal/voice-profiles.mjs`의 `validateVoiceProfiles` (`character_id`·baseline 존재, id 유일·형식, 다섯 설명 칸이 문자열/문자열 배열). **`labels`에 어휘 제한은 없고 프로필 개수도 고정하지 않는다.**
 설명 필드는 **통제 슬롯**(`labels`·`default_cues` — enum 값만)과 **자유 슬롯**(`best_for`·`avoid_for`·`voice_description` — 한국어 서술)으로 갈린다. 감정 어휘와 성우가 왜 일대일이 아닌지까지 [routing-vocabulary.md](product-reference/routing-vocabulary.md)에 있다.
 
 ```jsonc
 {
   "version": 1,                       // 스키마 버전 (1 고정)
-  "character_id": "3-ai",             // 캐릭터(화자) 식별자. backoffice Studio 화면이 세트 이름·화면 표기로 읽는다
+  "character_id": "3-ai",             // 세트 이름(GET /voices의 set). 런의 runs.character_id가 되어 런 기록의 세트 표기와 채점 기준선(T_OP) 선택에 쓰인다
   "baseline_profile_id": "neutral",   // A/B의 baseline 조건에 쓰일 프로필 id
   "profiles": [
     {
@@ -77,27 +78,31 @@
 
 ## 런 매니페스트
 
-> **저장 엔진은 하나다.** 런은 백오피스 전용 **Postgres 행 + S3 객체**로 남는다 — 정본은
+> **런의 정본은 DB·S3다.** 런은 백오피스 전용 **Postgres 행 + S3 객체**로 남는다 — 스키마는
 > `backoffice/backend/database/schema/`이며 테이블마다 파일 하나다(`runs.sql`·`run-*.sql`·`generation-jobs.sql`).
 > 제품 자산(audio asset)의 계약은 [product-api-v1.md](product-api-v1.md)에 있고 HTTP로만 참조한다.
-> 아래 파일 구조와 1:1로 대응한다: manifest.results[] ↔ `run_calls`의 계약 컬럼, calls.jsonl ↔ 증거 컬럼,
+> 파일과 표는 1:1로 대응한다: manifest.results[] ↔ `run_calls`의 계약 컬럼, calls.jsonl ↔ 증거 컬럼,
 > answer-key ↔ `run_blind_mappings`, evaluation.csv ↔ `run_evaluations`.
-> 채점 도구는 `--run-id`로 DB 런을 백오피스 API(8788)로 로컬에 복원해 연다(`restored_from` 표식).
-> ⚠ 아래는 **폐지된 파일 엔진**의 형식이다(2026-08-16). 옛 산출물을 읽을 일이 있을 때를 위해 남긴다.
+> 지금 코드가 디스크에 쓰는 것은 `manifest.json`뿐이다. `calls.jsonl`·`answer-key.json`은 쓰는 코드가 없고,
+> 그 파일이 있는 옛 런 폴더를 읽을 때를 위해 형식을 남긴다.
 
-`voice-lab/results/<런ID>/manifest.json`. 라우터 A/B 런의 로컬 scratch **목차** — 정본은 PostgreSQL+S3이며, 런 설정·대본과 "어느 오디오가 어느 조건·프로필인가"의 대응표를 담는다.
-채점 도구 3종(`score-router-run`, `score-prosody-run`, `eval-battery`)이 이 파일을 읽는다.
+`voice-lab/results/<런ID>/manifest.json`. 채점 도구 3종(`score-router-run`, `score-prosody-run`, `eval-battery`)이 `--run-id`로 DB 런을 열 때
+`voice-lab/lib/run-restore.mjs`가 백오피스 API의 export와 오디오를 내려받아 만드는 로컬 **목차**다(`restored_from` 표식). 이미 있으면 다시 받지 않는다.
+런 설정·대본과 "어느 오디오가 어느 조건·프로필인가"의 대응표를 담고, 채점 도구 3종이 이 파일을 읽는다.
 
 `version: 2`부터의 구조다.
 
 ```jsonc
 {
-  "version": 2,
+  "version": 2,                       // runs.schema_version (없으면 2)
+  "restored_from": "run-catalog-api", // 복원 표식 — 이 파일이 DB 런의 복원 캐시라는 뜻
   "started_at": "2026-08-08T01:19:34.212Z",
   "status": "passed",                 // passed | failed | classified_only
   "profile_file": "…fish-voice-profiles.3ai.json",
+  "voice_snapshot": { /* runs.voice_snapshot — 위 '보이스 프로필 스냅샷' */ },
   "model": "s2.1-pro-free",           // Fish TTS 모델 (헤더로 전달)
   "temperature": 0.3, "top_p": 0.4,
+  "repetitions": 1,
   "planned_fish_calls": 32,           // 줄 수 × 2(A/B)
   "baseline_profile_id": "neutral",
   "lines": [ /* classification.json의 lines와 동일 구조 */ ],
@@ -117,9 +122,9 @@
 }
 ```
 
-위 계약 필드는 코드의 `voice-lab/lib/run-record.mjs`에 고정되어 있다. **계측이 늘어도 매니페스트는 얇게 유지된다.** `run_calls` 컬럼의 정본은 `backoffice/backend/database/schema/run-calls.sql`이며 제품 API(8787) 경유 호출은 `audio_asset_id`로 그쪽 원본을 참조한다.
+위 계약 필드는 코드의 `voice-lab/lib/run-record.mjs`에 고정되어 있다. **계측이 늘어도 매니페스트는 얇게 유지된다.** `run_calls` 컬럼의 정본은 `backoffice/backend/database/schema/run-calls.sql`이며 제품 API 경유 호출은 `audio_asset_id`로 그쪽 원본을 참조한다.
 
-Fish를 직접 부른 호출은 `audio_asset_id`가 없다. 줄별 오디오를 백오피스 API(8788)의 call 오디오 PUT으로 올리면 **서버가** `run_calls.object_key`·`bytes`·`sha256`·`content_type`을 채운다 — 매니페스트의 `output`은 실행 중 로컬 경로 그대로다.
+Fish를 직접 부른 호출은 `audio_asset_id`가 없다. 줄별 오디오를 백오피스 API의 call 오디오 PUT으로 올리면 **서버가** `run_calls.object_key`·`bytes`·`sha256`·`content_type`을 채운다 — 매니페스트의 `output`은 복원한 로컬 파일 경로다.
 
 ### v1과의 차이
 
@@ -137,8 +142,8 @@ Fish를 직접 부른 호출은 `audio_asset_id`가 없다. 줄별 오디오를 
 
 ## 호출 증거
 
-`voice-lab/results/<런ID>/calls.jsonl`. Fish 호출 **1건 = 1줄**. 성공·실패 모두 남는다.
-호출 직후 한 줄씩 덧붙이므로(append) 도중에 죽어도 그때까지의 실측이 온전하다.
+`voice-lab/results/<런ID>/calls.jsonl`. 옛 런 폴더의 형식이다 — 쓰는 코드가 없고 같은 내용이 `run_calls`의 증거 컬럼에 있다.
+Fish 호출 **1건 = 1줄**. 성공·실패 모두 남고, 호출 직후 한 줄씩 덧붙이는(append) 형식이라 도중에 죽은 런도 그때까지의 실측이 온전하다.
 
 읽는 코드는 없다 — **나중에 따져보기 위한 기록**이다. "같은 요청인데 왜 결과가 달랐나"를 물을 수 있는 유일한 자리이고, 저장소에서 하중이 가장 큰 실측("Fish에 seed가 없다")이 바로 이 종류의 데이터였다.
 
@@ -166,7 +171,7 @@ Fish를 직접 부른 호출은 `audio_asset_id`가 없다. 줄별 오디오를 
 ## 블라인드 답안지
 
 `voice-lab/results/<런ID>/answer-key.json`. A/B 라벨이 어느 조건이었는지. **평가를 마치기 전에 열지 않는다.**
-읽는 코드는 없다 — 사람이 채점을 끝낸 뒤 눈으로 대조하는 파일이다.
+옛 런 폴더의 형식이다 — 읽는 코드도 쓰는 코드도 없고, 지금 답안지는 `run_blind_mappings`(`GET /runs/:id/answer-key`)에 있다.
 
 ```jsonc
 {
@@ -408,7 +413,7 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
 ```
 
 > **이 파일의 스키마 주인은 `voice-lab/generation/run-state.mjs`다.** 러너도 백오피스 백엔드도
-> 화면도 해석하거나 편집하지 않는다. 러너가 다는 `object_key` 둘은 **백오피스 API(8788)로
+> 화면도 해석하거나 편집하지 않는다. 러너가 다는 `object_key` 둘은 **백오피스 API로
 > 보내는 스냅샷 사본**에만 있고 디스크의 파일에는 없다. 규약은
 > [runner-protocol.md](../voice-lab/docs/generation/runner-protocol.md), 흐름 설계는
 > [pipeline-design.md](../voice-lab/docs/generation/pipeline-design.md).
@@ -538,7 +543,7 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
 
 ## 생성 잡
 
-백오피스 API(8788)의 `generation_jobs` 행 (계약: `backoffice/backend/docs/contract/v1.md`의 생성 잡 절). 화면이 등록하고 러너(`voice-lab/runner`)가 실행·보고한다. DB 행은 화면용 미러이고 디스크의 `state.json`이 진실이다.
+백오피스 API의 `generation_jobs` 행 (계약: `backoffice/backend/docs/contract/v1.md`의 생성 잡 절). 화면이 등록하고 러너(`voice-lab/runner`)가 실행·보고한다. DB 행은 화면용 미러이고 디스크의 `state.json`이 진실이다.
 
 ```jsonc
 {

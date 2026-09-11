@@ -1,5 +1,5 @@
-// Voice 관리 — 제작 원장(백오피스 API 8788)의 화면. 성우 등록 → baseline → (생성 잡이 만든) 후보 검수·청취
-// → 감정 정의 → 초안 → publish. 제품 API(8787)에는 publish 로 넘긴 발행본만 있다.
+// Voice 관리 — 백오피스 API 의 Voice 제작 원장 화면. 성우 등록 → baseline → (생성 잡이 만든) 후보 검수·청취
+// → 감정 정의 → 초안 → publish. 제품 API 에는 publish 로 넘긴 발행본만 있다.
 // 규칙은 서버가 갖는다 — 막히는 요청은 서버가 돌려준 문장을 그대로 띄운다. 설계: docs/BACKOFFICE-UI.md §5
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { runCatalog } from "../api/runCatalog.js";
@@ -147,7 +147,7 @@ function VoiceDetail({ voiceId, onBack }) {
           {publicationLabel[voice.publication_status] ?? voice.publication_status}
           {published ? ` · v${published.version}` : " · 발행 전"}
         </span>
-        {voice.publication_status === "active" && <button className="ghost-button" onClick={() => act(() => runCatalog.retireVoice(voiceId), "서비스에서 내렸습니다. 다시 올리려면 Publish 를 한 번 더 합니다.")}>서비스 중지</button>}
+        {voice.publication_status === "active" && <button className="ghost-button" onClick={() => act(() => runCatalog.retireVoice(voiceId), "서비스에서 내렸습니다. 다시 올리려면 초안을 다시 저장한 뒤 Publish 합니다(제품 API 에서 새 버전).")}>서비스 중지</button>}
       </div>
       {error && <p className="error-note">{error}</p>}{note && <p className="assist">{note}</p>}
       {pending && (

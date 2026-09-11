@@ -2,8 +2,8 @@
 // 배치 A/B 실행기.
 // 같은 대본을 baseline(중립 성우 + 원문)과 routed(감정 성우 + cue)로 생성하고,
 // 반복별 블라인드 배정·오디오 계측·합본·런 기록을 구성한다.
-// 분류는 8787 제품 API, 런 기록은 8788 백오피스 카탈로그 API를 사용한다.
-// TTS는 8787의 GET /tts/recipe로 조립해 Fish를 직접 부른다 (evaluation/ab/tts.mjs).
+// 분류는 제품 API, 런 기록은 백오피스 API의 run 카탈로그를 사용한다.
+// TTS는 제품 API의 GET /tts/recipe로 조립해 Fish를 직접 부른다 (evaluation/ab/tts.mjs).
 
 import { mkdir, readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
@@ -155,7 +155,7 @@ async function main() {
   const voiceSet = pickSet(voices, setName);
   const profileIds = voiceSet.profiles.map((profile) => profile.id);
   if (!voices.has_openai_key && !classificationPath) {
-    throw new Error("백엔드에 OPENAI_API_KEY가 없습니다. server 쪽 .env를 확인하세요.");
+    throw new Error("제품 API에 OPENAI_API_KEY가 없습니다. 제품 API의 .env를 확인하세요.");
   }
   const model = args.model || voices.model;
 

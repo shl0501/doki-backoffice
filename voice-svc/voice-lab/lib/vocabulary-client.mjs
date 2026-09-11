@@ -17,12 +17,12 @@ export async function loadVocabulary({ base = DEFAULT_SERVER, token = process.en
     voices = await createProductApi({ base, token }).voices();
   } catch (error) {
     throw new Error(
-      `어휘를 받으려면 백엔드가 떠 있어야 합니다 (${base}). \`pnpm.cmd serve\`를 먼저 띄우세요.\n원인: ${error.message}`,
+      `어휘를 받으려면 제품 API가 떠 있어야 합니다 (${base}).\n원인: ${error.message}`,
     );
   }
   const missing = REQUIRED.filter((key) => !voices[key]);
   if (missing.length) {
-    throw new Error(`GET /voices 응답에 ${missing.join(", ")}가 없습니다 — 백엔드가 옛 버전입니다.`);
+    throw new Error(`GET /voices 응답에 ${missing.join(", ")}가 없습니다 — 제품 API가 옛 버전입니다.`);
   }
   return {
     emotionAllowlist: voices.emotion_allowlist,

@@ -1,14 +1,18 @@
 # DB 스키마 설계
 
-백오피스 백엔드(8788)가 단독 소유하는 PostgreSQL 스키마의 **설계 근거**를 적는다.
+백오피스 API가 단독 소유하는 PostgreSQL 스키마의 **설계 근거**를 적는다.
 컬럼의 정본은 `backoffice/backend/database/schema/*.sql`이고, 이 문서는 "왜 이 모양인가"를 맡는다.
-서빙 경로의 SQL은 `backoffice/backend/store/pg-catalog.mjs`가 전담한다. 그 밖에 SQL을 실행하는
-코드는 스키마 적용기(`commands/apply-database.mjs`)와 이전 도구(`commands/migrate-storage.mjs`)
-둘뿐이고, 둘 다 서버 프로세스가 아니라 운영자가 손으로 돌리는 CLI다.
+서버 프로세스의 SQL은 저장 계층 둘이 전담한다 — 런·채점·생성 잡은 `backoffice/backend/store/pg-catalog.mjs`,
+Voice 제작 원장은 `backoffice/backend/store/pg-voices.mjs`. 그 밖에 SQL을 실행하는 코드는 운영자가 손으로
+돌리는 CLI 셋이다 — 스키마 적용기(`commands/apply-database.mjs`), 성우 seed 적재(`commands/seed-voices.mjs`가
+`store/pg-voice-seeds.mjs`를 부른다), 이전 도구(`commands/migrate-storage.mjs`).
 
 적용은 `pnpm.cmd db:apply`(`backoffice/backend/commands/apply-database.mjs`)로 한다.
 파일은 FK 순서에 맞춰 `runs.sql` → `run-lines.sql` → `run-blind-mappings.sql` → `run-calls.sql`
 → `run-outputs.sql` 순으로 먼저 돌고, 나머지는 이름 순이다.
+
+테이블을 더하면 이전 도구의 `TABLES`(`commands/migrate-storage.mjs`)에도 넣는다 — 손으로 관리하는 목록이라
+빠진 테이블은 오류 없이 이전에서 빠진다.
 
 ## 테이블 한눈에
 
@@ -34,9 +38,8 @@
 
 `run_*` 테이블은 전부 `runs(id)`로 `on delete cascade` FK를 건다. 런을 지우면 딸린 것이 함께 사라진다.
 
-채점 결과(`run_speaker_scores`·`run_prosody_segments`)도 여기 산다. voice-lab이 남의 런 폴더에
-파일로 써넣던 것을 백오피스 API(8788)가 소유하는 표로 끌어온 것이고, 그래서 채점을 다시 돌려도 같은 칸이
-덮어써질 뿐 행이 늘지 않는다(둘 다 `(run_id, clip_id)` PK의 upsert다).
+채점 결과(`run_speaker_scores`·`run_prosody_segments`)도 여기 산다. 채점 도구가 백오피스 API로 올리고,
+둘 다 `(run_id, clip_id)` PK의 upsert라 채점을 다시 돌려도 같은 칸이 덮어써질 뿐 행이 늘지 않는다.
 
 ## 1. 계약 필드 vs 증거 jsonb
 
@@ -61,14 +64,14 @@ repetition · letter · condition · line_index · profile_id · status · outpu
 > **매니페스트의 `output`은 DB에서 `object_key` 컬럼이다.** 매니페스트는 "산출물"이라는 뜻으로
 > `output`을 썼고 DB는 S3 객체 키라는 실체 이름을 골랐다. `run_calls`에 `output`이라는 컬럼은 없다.
 
-`object_key`를 채우는 것은 매니페스트가 아니라 **백오피스 API(8788)의 call 오디오 PUT**이다.
+`object_key`를 채우는 것은 매니페스트가 아니라 **백오피스 API의 call 오디오 PUT**이다.
 `PUT /runs/:id/calls/:rep/:letter/:line/audio`가 몸통을 전용 S3에 올리고 그 행의
 `object_key`·`bytes`·`sha256`·`content_type`을 채운다 — 키는 서버가 짓는다. `upsertCall`
 (JSON 쓰기)은 `call.object_key`가 실려 오면 받지만, 직접 호출 런은 여기에 아무것도 싣지 않고
 오디오 PUT에 맡긴다. 그래서 **JSON 쓰기가 오디오 PUT보다 먼저** 와야 한다(없는 행이면 404).
 
-`audio_asset_id`는 제품 API(8787)가 소유하는 TTS asset의 ID이고, 제품 API(8787)를 거친 런에만
-있다. 제품 API(8787)가 만든 오디오는 이 저장소가 복제하지 않고 ID로만 기록한다
+`audio_asset_id`는 제품 API가 소유하는 TTS asset의 ID이고, 제품 API를 거친 런에만
+있다. 제품 API가 만든 오디오는 이 저장소가 복제하지 않고 ID로만 기록한다
 (`docs/ARCHITECTURE.md` §실행 경계). `object_key`는 반대로 이 저장소가 직접 만들어 전용 S3에
 올린 것의 키다. 한 행에 둘 다 실릴 수도, 한쪽만 실릴 수도 있다.
 
@@ -83,19 +86,19 @@ null로 밀어내지 않게 하려는 것이다.
 ## 2. `character_id`는 이 저장소에서 두 뜻으로 산다
 
 - `runs.character_id` — 실체는 **목소리 식별자**다. voice-lab 배치 런은 세트 이름(`1-ai`, `3-ai`)을,
-  Studio 세션 수집(`saveStudioSession`)은 8787 이 보내는 `routing.voice_id`(Voice UUID)를 넣는다
+  Studio 세션 수집(`saveStudioSession`)은 제품 API 가 보내는 `routing.voice_id`(Voice UUID)를 넣는다
   (`pg-catalog.mjs`의 `upsertRun`은 `run.character_id ?? run.voice_set`). 즉 이 컬럼은
   **voice 컬럼**이지 등장인물 컬럼이 아니다.
-- `runs.voice_matching`(jsonb) — 옛 Studio 런에만 값이 있다. 2026-09 이후 8787 은 `voice_id` 직접
-  지정만 받아 매핑 경위를 남기지 않으므로 이 컬럼은 더 채워지지 않는다. 등장인물 ↔ Voice 매핑의
-  정의처는 플랫폼 api-svc(캐릭터의 `voice_id` 컬럼)다.
+- `runs.voice_matching`(jsonb) — Studio 세션 수집은 채우지 않는다. 제품 API 는 `voice_id` 직접 지정만
+  받아 매핑 경위를 보내지 않기 때문이고, 값이 있는 행은 그 전에 저장된 Studio 런이다. 등장인물 ↔ Voice
+  매핑의 정의처는 플랫폼 api-svc(캐릭터의 `voice_id` 컬럼)다.
 
 한 런에 둘이 나란히 실릴 수 있으므로 질의할 때 `runs.character_id`와
 `runs.voice_matching->>'character_id'`를 헷갈리지 않는다.
 
-**왜 개명하지 않았나.** 이름이 디스크 산출물(런 폴더·매니페스트·리포트)과 DB 양쪽에 이미 박혀
-있어서, 컬럼만 바꾸면 옛 산출물을 읽는 경로가 전부 갈린다. 개명은 산출물 이행(migration)과
-한 묶음이라야 하고 그 값이 지금 비용보다 크지 않다고 판단했다. 대신 뜻을 이 문서에 적어 둔다.
+**이름을 바꾸지 않는 이유.** 이름이 디스크 산출물(런 폴더·매니페스트·리포트)과 DB 양쪽에 박혀 있어서,
+컬럼만 바꾸면 옛 산출물을 읽는 경로가 전부 갈린다. 바꾸려면 산출물 이행과 한 묶음이어야 하므로
+뜻을 이 문서에 적어 두는 쪽을 택한다.
 
 ## 3. 테이크는 왜 `run_outputs`에 쌓이나
 
@@ -138,7 +141,7 @@ create or replace view runs_blind as
 
 ## 5. `generation_jobs`는 큐일 뿐 실행이 아니다
 
-백오피스 API(8788)는 잡을 **저장·중계만** 하고 Fish를 부르지 않는다(과금 0 — `docs/ARCHITECTURE.md` §생성 잡).
+백오피스 API는 잡을 **저장·중계만** 하고 잡 경로에서 Fish를 부르지 않는다(`docs/ARCHITECTURE.md` §생성 잡).
 그래서:
 
 - `queued`는 "실행 중"이 아니라 **"아직 아무도 집어 가지 않았다"**는 뜻이다. 러너가 꺼져 있으면
@@ -177,8 +180,7 @@ where id = (select id from generation_jobs where status='queued'
   `base_reference_id`, `voice_actor_name`
 - `voice_id`·`baseline_version_id`: 이 DB 의 `voices.id`·`voice_baselines.id` 다. **FK 는 아니다** — 우편함 행이
   원장 삭제를 막으면 안 되기 때문이고, 없는 id 로 잡을 넣는 실수는 `PUT /generation-jobs/:id` 가 원장을
-  대조해 400 으로 잡는다. 잡이 만든 후보는 `voice_emotion_models.generation_job_id` 로 잡을 가리키므로
-  잡→후보 미러 표(`generation_job_model_results`)는 없다
+  대조해 400 으로 잡는다. 잡이 만든 후보는 `voice_emotion_models.generation_job_id` 로 잡을 가리킨다
 - `review`: `{ decisions: { <축>: { approved, rejected, resample } } }` — 클립 검토 결정.
   화면이 넣고 러너가 claim에서 받아 파일로 파이프라인에 전달한다.
 
@@ -190,20 +192,19 @@ where id = (select id from generation_jobs where status='queued'
 "러너가 살아 있나"를 화면이 물어볼 자리가 된다. `config_sets`는 그 러너가 돌릴 수 있는 config
 세트 목록이며, 화면의 세트 드롭다운은 이 값만 보여준다 — 목록을 지어내지 않는다.
 
-## 8. Voice 제작 원장 — 제작은 여기, 발행본은 제품
+## 6. Voice 제작 원장 — 제작은 여기, 발행본은 제품
 
-스키마 파일은 `backoffice/backend/database/schema/voice-ledger.sql`. 제품 API(8787)의 옛 원장
-(`voices`·`voice_baseline_versions`·`voice_emotions`·`voice_emotion_models`·`voice_versions`)을 이식했고,
-제품 API 에는 이제 publish 로 넘긴 발행본(`voices`·`voice_versions`·`voice_version_emotions`)만 남았다.
+스키마 파일은 `backoffice/backend/database/schema/voice-ledger.sql`. 성우 한 명의 제작 전 과정(UUID·baseline·
+감정 정의·감정 모델 후보와 검수·초안·발행 이력)이 여기 있고, 제품 API 에는 publish 로 넘긴 발행본
+(`voices`·`voice_versions`·`voice_version_emotions`)만 있다.
 
 **Voice UUID 는 이 백엔드가 채번한다.** `POST /voices` 가 `crypto.randomUUID()` 로 만들고, 제품 API 는
 publish 몸통의 id 로 upsert 한다. 정본이 둘이 되지 않는 이유는 제품 쪽 행이 publish 의 **결과**이지 독립된
 원장이 아니기 때문이다 — 제품 API 는 이 id 를 만들지도 고치지도 않는다.
 
-**`voice_versions` 를 둘로 나눴다.** 옛 제품 원장은 draft 와 published 를 한 표의 `status` 로 갈랐다.
-여기서는 가변인 것(`voice_drafts` — 성우당 열린 초안 하나, 낙관 잠금 `revision`)과 불변 이력
-(`voice_publications` — 보낸 payload 와 응답 version)을 나눈다. 버전 번호를 제품 API 가 매기므로
-이 표의 `version` 은 응답이 오기 전엔 null 이다.
+**초안과 발행 이력은 다른 표다.** 가변인 것(`voice_drafts` — 성우당 열린 초안 하나, 낙관 잠금 `revision`)과
+불변 이력(`voice_publications` — 보낸 payload 와 응답 version)을 한 표의 `status` 로 가르지 않는다.
+버전 번호를 제품 API 가 매기므로 이 표의 `version` 은 응답이 오기 전엔 null 이다.
 
 **`payload` 는 보낸 몸통 그대로다.** 재시도가 같은 바이트를 보내야 제품 API 의 멱등 키
 (`source.publication_id`)가 뜻을 갖고, 화면의 "발행본"(`published`)도 이 스냅샷에서 파생된다 —
@@ -213,69 +214,31 @@ publish 몸통의 id 로 upsert 한다. 정본이 둘이 되지 않는 이유는
 묶는다. 발행 흐름(2단계)은 `docs/ARCHITECTURE.md` §발행은 2단계다.
 
 **같은 baseline 강제는 FK 다.** `voice_draft_emotions` 가 `(voice_id, baseline_id, voice_emotion_id, emotion_model_id)`
-복합 FK 로 `voice_emotion_models` 를 가리키므로 다른 baseline 의 모델을 초안에 넣을 수 없다 — 옛 제품
-원장과 같은 불변식이다. 초안의 baseline 을 바꾸면 감정 선택은 비워진다(FK 가 먼저 막는다).
+복합 FK 로 `voice_emotion_models` 를 가리키므로 다른 baseline 의 모델을 초안에 넣을 수 없다.
+초안의 baseline 을 바꾸면 감정 선택은 비워진다(FK 가 먼저 막는다).
 
 **후보 등록은 감정 정의를 만든다.** 러너의 bulk 등록에 없는 감정이 오면 이름만으로 `voice_emotions` 행을
 만든다. 분류 근거(설명·라벨·적합·부적합·cue)는 화면에서 채우고, 비어 있으면 제품 API 가 publish 를
 400 으로 거절한다 — 발행 뒤 분류가 터지는 것보다 낫다.
 
-**seed 가 voice-svc 와 같은 UUID 로 두 성우를 만든다.** `backoffice/backend/database/seed-data/voices/*.json` 을
-`pnpm db:seed-voices` 가 적재한다 — 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). voice-svc 의 seed v3 가
+**seed 가 제품 API 의 seed 와 같은 UUID 로 두 성우를 만든다.** `backoffice/backend/database/seed-data/voices/*.json` 을
+`pnpm db:seed-voices` 가 적재한다 — 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). 제품 저장소의 seed 가
 발행본 원장에 만드는 1-ai·3-ai 와 voice_id·감정 id·모델 id·voice_version_id 가 같아서, 이 원장에서 후보를 붙여 v2 를
-발행할 수 있다. 두 seed 는 서로를 부르지 않고 각자 자기 DB 만 쓴다(`migrate → seed` 를 양쪽에서 각각).
+발행할 수 있다. voice_id·감정 모델 id 는 publish 뒤에도 늘 같지만 감정 id 는 seed 로 만든 v1 에서만 같다 — publish 몸통에는
+감정 id 가 없고 제품 API 가 감정 사본 id 를 새로 발급한다. voice_version_id 는 publish 때 제품 API 가 발급해 응답으로 돌려주고
+`voice_publications.voice_version_id` 에 남는다. 제품 seed 는 publish 를 거치지 않고 발행본을 직접 넣는다 — 제품 쪽 행이
+publish 의 결과라는 위 규칙의 설계 예외다. 두 seed 는 서로를 부르지 않고 각자 자기 DB 만 쓴다(`migrate → seed` 를 양쪽에서 각각).
 기존 행이 seed 와 다르면 덮어쓰지 않고 전체 롤백한다.
 
 **`active` 와 `review_status` 는 다른 축이다.** 검수는 사람이(승인/반려), 활성은 voice-lab 의 프루닝
 (`PATCH /voice-emotion-models/:id`)이 만진다. 발행에는 둘 다 필요하다(approved · active · retired 아님).
 
-## 6. 살아 있는 DB에 손으로 적용해야 하는 ALTER
-
-스키마 파일은 `create table if not exists`라서 **이미 있는 테이블에 컬럼을 더하지 않는다.**
-새로 만든 DB는 `pnpm.cmd db:apply` 한 번으로 최신이지만, 이미 데이터가 있는 DB는 컬럼 추가가
-따로 필요하다. 지금 이 상태에 해당하는 것이 둘이다.
-
-### 6.1 `run_outputs.line_index` · `run_outputs.take_position`
-
-줄별 테이크 저장을 도입하면서 추가됐다. 스키마 파일에는 `create table` 안에만 있으므로 이미
-있는 테이블에는 아래를 손으로 쳐야 하고, **`run_outputs_line_idx` 인덱스 생성보다 먼저**
-적용해야 한다 — 인덱스가 그 두 컬럼을 참조하기 때문이다.
-
-```sql
-alter table run_outputs
-  add column if not exists line_index int,
-  add column if not exists take_position int;
-```
-
-### 6.2 `generation_jobs.review`
-
-클립 검토 결정이 실리는 칸이다. `generation-jobs.sql`이 `alter table … add column if not exists`
-형태로 들고 있으므로 **`db:apply`를 다시 돌리면 자동으로 적용된다.**
-
-```sql
-alter table generation_jobs add column if not exists review jsonb;
-```
-
-미적용 DB에서는 클립 검토 재개 경로가 500으로 떨어진다 — `enqueueGenerationJob`의 INSERT가
-없는 컬럼을 쓰기 때문이다. 잡 등록 자체가 실패하므로 증상은 "검토를 제출했는데 잡이 안 선다"로
-보인다.
-
-### 6.3 절차
-
-1. 대상 DB에 위 ALTER를 적용한다(`if not exists`라 여러 번 돌려도 안전하다).
-2. `pnpm.cmd db:apply`를 돌려 나머지 스키마·인덱스를 맞춘다.
-3. 로컬 개발 환경은 볼륨을 지우고 다시 만드는 쪽이 빠르다 —
-   `docker compose down -v` 후 `docker compose up -d postgres minio minio-init` + `pnpm.cmd db:apply`.
-
-> 이 저장소가 `runs`·`run_*`·`generation_*` 테이블의 단독 소유자다. 살아 있는 DB의 ALTER도
-> 여기 일이다. 추적 항목은 `docs/ROADMAP.md` §1.2에 있다.
-
 ## 7. 지금 아무 코드도 쓰지 않는 컬럼
 
 스키마에는 있으나 이 저장소의 어떤 코드도 값을 넣지 않는 칸이 있다. 읽는 코드도 없다.
 스키마를 읽는 사람이 "이건 늘 null인데 버그인가"를 묻지 않도록 목록으로 둔다.
-(확인 방법: 컬럼 이름으로 저장소 전체를 grep 한다. 아래 셋은 `.sql`과 `docs/JSON-FORMATS.md`
-예시 밖에서는 걸리지 않는다.)
+(확인 방법: `take_total`·`overridden_from`·`text_edited`는 이름으로 코드를 grep 하면 `.sql` 밖에서
+걸리지 않는다. 이름이 흔한 나머지는 아래 쓰기 목록으로 확인한다.)
 
 | 컬럼 | 스키마 | 뜻 | 상태 |
 |---|---|---|---|
@@ -295,7 +258,6 @@ alter table generation_jobs add column if not exists review jsonb;
 - `saveOutput`은 `(run_id, name, object_key, bytes)` 넷만 쓴다. 따라서
   **`run_outputs_line_idx` 인덱스도 지금은 늘 빈 값 위에 서 있다.**
 
-이 칸들은 제품 서버(8787)의 Studio 저장 경로가 줄별 테이크·사람 개입 기록을 백오피스 API(8788)로 올리기
-시작하면 채워질 자리다. 지금은 **스키마가 먼저 서 있고 생산자가 아직 없는** 상태다 — 컬럼을 지우는 대신 생산자를
-기다리기로 했다. nullable이라 지금 경로에 부담이 없고, 나중에 살아 있는 DB에 ALTER를 다시
-치는 비용이 더 크기 때문이다.
+이 칸들은 Studio 저장 경로가 줄별 테이크·사람 개입 기록을 백오피스 API로 올리면 채워질 자리다 —
+**스키마가 먼저 서 있고 생산자가 없다.** 컬럼을 남겨 두는 이유는 nullable이라 지금 경로에 부담이 없고,
+나중에 살아 있는 DB에 ALTER를 다시 치는 비용이 더 크기 때문이다.

@@ -12,7 +12,7 @@ create table if not exists run_calls (
   take_position  int,                          -- 몇 번째 테이크가 최종본인가 (realtime)
   take_total     int,                          -- 쌓인 테이크 총수 (realtime)
   object_key     text,                         -- S3 객체 키
-  audio_asset_id text,                         -- 제품 API(8787)가 소유하는 TTS audio asset ID
+  audio_asset_id text,                         -- 제품 API가 소유하는 TTS audio asset ID
   error          jsonb,
   started_at     timestamptz,
   request        jsonb,

@@ -1,6 +1,6 @@
-// 외부 제품 API(8787, 제품 백엔드)의 제품 면 바인딩 — Studio·Blind 가 쓴다.
+// 제품 API 의 제품 면 바인딩 — Studio 와 Blind(제품 API 를 거친 런의 오디오)가 쓴다.
 // 제품 면 계약: docs/product-api-v1.md
-// Voice 제작(성우·baseline·후보·검수·draft·publish·청취)은 여기 없다 — 백오피스 API(8788), runCatalog.js 다.
+// Voice 제작(성우·baseline·후보·검수·draft·publish·청취)은 백오피스 API 바인딩인 runCatalog.js 가 맡는다.
 import { apiToken, createClient } from "./client.js";
 
 const { apiUrl, getJson, socketUrl } = createClient({

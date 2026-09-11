@@ -2,14 +2,14 @@
 //
 // voice-lab 의 fish-tts-lib 를 import 하지 않는 이유: 그쪽은 파일로 받아 ffprobe/ffmpeg 로 계측하는
 // 경로이고 이 이미지에는 ffmpeg 도 voice-lab 소스도 없다(Dockerfile 이 backend/ 만 담는다).
-// 요청 몸통의 정본은 voice-svc `GET /api/v1/tts/recipe` 다 — 여기서 기본값을 지어내지 않는다.
+// 요청 몸통의 정본은 제품 API `GET /api/v1/tts/recipe` 다 — 여기서 기본값을 지어내지 않는다.
 
 /**
  * 레시피 + 청취 입력 → Fish TTSRequest.
  * `recipe.request` 가 몸통의 바닥(포맷·정규화 등), `evaluation_defaults` 가 온도·top_p 기본값이다.
  */
 export function buildAuditionRequest({ recipe, text, referenceId, temperature, topP, prosody = {} }) {
-  if (!recipe?.request || !recipe?.model || !recipe?.endpoint) throw new Error("TTS 레시피가 불완전합니다 — voice-svc 의 GET /tts/recipe 를 확인하세요.");
+  if (!recipe?.request || !recipe?.model || !recipe?.endpoint) throw new Error("TTS 레시피가 불완전합니다 — 제품 API 의 GET /tts/recipe 를 확인하세요.");
   if (typeof text !== "string" || !text.trim()) throw new Error("text is required");
   const defaults = recipe.evaluation_defaults ?? {};
   const request = {

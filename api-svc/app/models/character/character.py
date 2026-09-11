@@ -34,7 +34,8 @@ class Character(Base):
     #: voice-svc 의 영구 Voice UUID — 캐릭터→성우 매핑의 정본. 통화 세션을 열 때 chat-svc 에
     #: `voiceId` 로 실려 run 에 pin 되고, chat-svc 가 발화 접수의 voice_id 로 나른다.
     #: NULL 이면 그 캐릭터의 통화는 음성 없이(자막만) 돈다. voice-svc 는 다른 DB 라 FK 는
-    #: 없다(060). 값의 정본은 시드 번들(data/seed/content.json)이다.
+    #: 없다(060). 처음 값은 시드 번들(data/seed/content.json)이 싣고, 이후 정본은 이 DB 다
+    #: (어드민 `voiceId` 로 수정 — 배포의 seed load 는 이미 있는 행을 덮지 않는다).
     voice_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid(as_uuid=True), nullable=True)
     name: Mapped[Optional[str]] = mapped_column(String(255))
     handle: Mapped[Optional[str]] = mapped_column(String(100), unique=True)

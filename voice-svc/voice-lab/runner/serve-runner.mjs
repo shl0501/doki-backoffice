@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 백오피스 API(8788)의 잡을 폴링해 생성 파이프라인을 자식 프로세스로 한 번에 하나씩 띄우고,
-// 디스크의 state.json을 감시해 백오피스 API(8788)로 되밀어 준다. 판단은 runner-lib.mjs에 있다.
+// 백오피스 API의 잡을 폴링해 생성 파이프라인을 자식 프로세스로 한 번에 하나씩 띄우고,
+// 디스크의 state.json을 감시해 백오피스 API로 되밀어 준다. 판단은 runner-lib.mjs에 있다.
 // 프로토콜: voice-lab/docs/generation/runner-protocol.md
 //
 // 사용:
@@ -40,7 +40,7 @@ const SECRETS = () => [process.env.FISH_AUDIO_API_KEY, process.env.OPENAI_API_KE
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-// 잡 우편함과 Voice 제작 원장은 같은 백오피스 API(8788)다 — 사전 점검·후보 등록도 이 클라이언트로 간다.
+// 잡 우편함과 Voice 제작 원장은 같은 백오피스 API다 — 사전 점검·후보 등록도 이 클라이언트로 간다.
 const api = createRunCatalogApi();
 let stopping = false;
 let active = null; // 지금 도는 잡 하나 (동시 실행은 하나) — { job, runId, child, exited, cancel() }
@@ -58,7 +58,7 @@ async function discoverConfigSets() {
 
 const configPathFor = (set) => join(GENERATION_CONFIG_ROOT, `pipeline-config.${set}.json`);
 
-// ── 백오피스 API(8788) 보고 ──────────────────────────────────────────────────
+// ── 백오피스 API 보고 ──────────────────────────────────────────────────
 
 /**
  * 상태 보고 한 번. 응답에 실려 오는 `cancel_requested`가 취소를 전달한다.
@@ -147,7 +147,7 @@ async function runJob(job, configSets) {
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-  // 마지막 LOG_TAIL_LINES줄만 백오피스 API(8788)로 간다. 전문은 이 기계의 runner.log에 쌓인다.
+  // 마지막 LOG_TAIL_LINES줄만 백오피스 API로 간다. 전문은 이 기계의 runner.log에 쌓인다.
   const tail = [];
   const pushLine = (line) => {
     tail.push(line);
@@ -283,7 +283,7 @@ function requireEnv() {
     throw new Error(".env에 FISH_AUDIO_API_KEY가 필요합니다 — 파이프라인을 실제로 돌리는 것은 이 프로세스입니다.");
   }
   if (!process.env.API_TOKEN) {
-    console.warn("⚠ API_TOKEN이 없습니다 — 인증을 끈 로컬 백오피스 API(8788)에만 붙습니다.");
+    console.warn("⚠ API_TOKEN이 없습니다 — 인증을 끈 로컬 백오피스 API에만 붙습니다.");
   }
 }
 
@@ -323,11 +323,11 @@ async function shutdown() {
 
 async function main() {
   requireEnv();
-  // 첫 목록 호출이 백오피스 API(8788) 연결 확인도 겸한다 — 못 닿으면 폴링을 시작하지 않고 끝낸다.
+  // 첫 목록 호출이 백오피스 API 연결 확인도 겸한다 — 못 닿으면 폴링을 시작하지 않고 끝낸다.
   try {
     await recoverLeftovers();
   } catch (error) {
-    throw new Error(`백오피스 API(8788)에 닿지 못했습니다 (${api.base}): ${serializeError(error, SECRETS()).message}`);
+    throw new Error(`백오피스 API에 닿지 못했습니다 (${api.base}): ${serializeError(error, SECRETS()).message}`);
   }
   console.log(`러너 ${RUNNER_ID} 시작 — ${api.base} / 세트 ${(await discoverConfigSets()).join(", ")}`);
 
