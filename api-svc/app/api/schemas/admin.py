@@ -169,3 +169,16 @@ class AdminCharacterResponse(BaseModel):
 
 class AdminCharacterListResponse(BaseModel):
     items: list[AdminCharacterResponse]
+
+
+class AdminVoiceCharacterItem(BaseModel):
+    """어떤 Voice 를 쓰는 캐릭터 한 줄. retire 가드가 운영자에게 보여 줄 만큼만 싣는다."""
+    id: int
+    # 컬럼이 nullable 이라 옛 행이면 null 일 수 있다(어드민 생성은 둘 다 필수).
+    name: str | None
+    handle: str | None
+
+
+class AdminVoiceCharacterListResponse(BaseModel):
+    # 비어 있으면 그 Voice 를 쓰는 캐릭터가 없다.
+    items: list[AdminVoiceCharacterItem]

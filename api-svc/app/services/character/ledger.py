@@ -65,6 +65,21 @@ async def list_characters(db: AsyncSession) -> list[Character]:
     return list(rows)
 
 
+async def list_characters_using_voice(db: AsyncSession, voice_id: UUID) -> list:
+    """`character.voice_id` 가 이 Voice UUID 인 캐릭터의 (id, name, handle), id 오름차순.
+
+    백오피스 voice-svc 가 Voice 를 retire 하기 전에 사용처를 묻는 용도라 활성 여부와
+    무관하게 전부 돌려준다 — 꺼 둔 캐릭터도 다시 켜면 그 Voice 로 통화한다. 목록 화면용
+    `list_characters` 와 달리 단계·chat-ready 를 계산하지 않는 가벼운 SELECT 한 번이다.
+    """
+    result = await db.execute(
+        select(Character.id, Character.name, Character.handle)
+        .where(Character.voice_id == voice_id)
+        .order_by(Character.id)
+    )
+    return list(result.all())
+
+
 async def current_chat_ready(
     character: Character, slots: Sequence[CharacterStage]
 ) -> bool:

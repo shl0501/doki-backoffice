@@ -645,6 +645,106 @@ async def test_user_access_token_is_not_admin(client, s3_on):
     assert r.status_code == 401
 
 
+# ---------------- Voice 사용처 조회(retire 가드용) ----------------
+VOICE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+VOICE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+
+
+async def test_voice_characters_requires_admin_token(client):
+    r = await client.get(f"/api/v1/admin/voices/{VOICE_A}/characters")
+    assert r.status_code == 401
+
+
+async def test_voice_characters_rejects_non_uuid(client, admin_pw):
+    token = await _token(client)
+    r = await client.get(
+        "/api/v1/admin/voices/not-a-uuid/characters", headers=_auth(token)
+    )
+    assert r.status_code == 422
+
+
+async def test_voice_characters_empty_for_unused_voice(client, db, admin_pw):
+    from uuid import UUID
+
+    from app.services.character import ledger
+
+    await ledger.create_character(
+        db, name="다른 목소리", handle="voice-unused-other", voice_id=UUID(VOICE_B)
+    )
+    await db.commit()
+    token = await _token(client)
+
+    r = await client.get(
+        f"/api/v1/admin/voices/{VOICE_A}/characters", headers=_auth(token)
+    )
+
+    assert r.status_code == 200, r.text
+    assert r.json() == {"items": []}
+
+
+async def test_voice_characters_lists_only_characters_using_that_voice(
+    client, db, admin_pw
+):
+    from uuid import UUID
+
+    from app.services.character import ledger
+
+    first = await ledger.create_character(
+        db, name="첫째", handle="voice-shared-1", voice_id=UUID(VOICE_A)
+    )
+    await ledger.create_character(
+        db, name="다른 목소리", handle="voice-other", voice_id=UUID(VOICE_B)
+    )
+    await ledger.create_character(db, name="자막만", handle="voice-null")
+    second = await ledger.create_character(
+        db, name="둘째", handle="voice-shared-2", voice_id=UUID(VOICE_A)
+    )
+    await db.commit()
+    token = await _token(client)
+
+    r = await client.get(
+        f"/api/v1/admin/voices/{VOICE_A}/characters", headers=_auth(token)
+    )
+
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "items": [
+            {"id": first.id, "name": "첫째", "handle": "voice-shared-1"},
+            {"id": second.id, "name": "둘째", "handle": "voice-shared-2"},
+        ]
+    }
+
+
+async def test_voice_characters_includes_inactive_characters(client, db, admin_pw):
+    from uuid import UUID
+
+    from app.services.character import ledger
+
+    active = await ledger.create_character(
+        db,
+        name="활성",
+        handle="voice-active",
+        voice_id=UUID(VOICE_A),
+        is_active=True,
+    )
+    inactive = await ledger.create_character(
+        db,
+        name="비활성",
+        handle="voice-inactive",
+        voice_id=UUID(VOICE_A),
+        is_active=False,
+    )
+    await db.commit()
+    token = await _token(client)
+
+    r = await client.get(
+        f"/api/v1/admin/voices/{VOICE_A}/characters", headers=_auth(token)
+    )
+
+    assert r.status_code == 200, r.text
+    assert [item["id"] for item in r.json()["items"]] == [active.id, inactive.id]
+
+
 # ---------------- character-scoped media CRUD ----------------
 async def test_upload_list_delete_scoped_to_character_and_category(client, admin_pw, s3_on):
     tok = await _token(client)

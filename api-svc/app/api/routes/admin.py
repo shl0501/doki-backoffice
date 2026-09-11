@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -22,6 +23,8 @@ from app.api.schemas.admin import (
     AdminCharacterUpdate,
     AdminLoginRequest,
     AdminTokenResponse,
+    AdminVoiceCharacterItem,
+    AdminVoiceCharacterListResponse,
     DeleteResponse,
     MediaAsset,
     MediaListResponse,
@@ -208,6 +211,29 @@ async def get_authoring_ledger(character_id: int, db: AsyncSession = Depends(get
             status_code=status.HTTP_404_NOT_FOUND, detail="캐릭터를 찾을 수 없습니다."
         )
     return AuthoringLedgerResponse.model_validate(ledger)
+
+
+@router.get(
+    "/voices/{voice_id}/characters",
+    response_model=AdminVoiceCharacterListResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def list_voice_characters(
+    voice_id: uuid.UUID, db: AsyncSession = Depends(get_db)
+):
+    """이 Voice UUID 를 `voice_id` 로 쓰는 캐릭터 목록(활성 여부 무관, id 순).
+
+    백오피스 voice-svc 가 Voice 를 retire 하기 전에 호출한다. items 가 비어 있지 않거나
+    호출이 실패하면 retire 는 막히고, 운영자는 여기 어드민에서 캐릭터의 `voiceId` 를 먼저
+    바꾼다(api-svc ADR-0018). 캐릭터가 없는 UUID 도 404 가 아니라 빈 목록이다.
+    """
+    rows = await ledger_service.list_characters_using_voice(db, voice_id)
+    return AdminVoiceCharacterListResponse(
+        items=[
+            AdminVoiceCharacterItem(id=row.id, name=row.name, handle=row.handle)
+            for row in rows
+        ]
+    )
 
 
 async def _admin_character_response(
