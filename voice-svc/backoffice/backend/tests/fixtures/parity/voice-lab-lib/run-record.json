@@ -1,0 +1,386 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\run-record.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "constants": {
+    "MANIFEST_CALL_FIELDS": [
+      "repetition",
+      "letter",
+      "condition",
+      "line_index",
+      "profile_id",
+      "status",
+      "output",
+      "audio_asset_id",
+      "error"
+    ]
+  },
+  "functions": {
+    "splitCallRecord": {
+      "cases": [
+        {
+          "name": "passed call (test)",
+          "input": [
+            1,
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad",
+              "text": "[sad] 줄."
+            },
+            {
+              "status": "passed",
+              "output": "…/segments/B/01/line-001.mp3",
+              "started_at": "2026-08-09T00:00:00.000Z",
+              "request": {
+                "text": "[sad] 줄.",
+                "set": "1-ai",
+                "profile_id": "sad",
+                "temperature": 0.3
+              },
+              "bytes": 1234,
+              "sha256": "deadbeef",
+              "probe": {
+                "duration_seconds": 1.5
+              }
+            }
+          ],
+          "output": {
+            "entry": {
+              "repetition": 1,
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad",
+              "status": "passed",
+              "output": "…/segments/B/01/line-001.mp3"
+            },
+            "evidence": {
+              "repetition": 1,
+              "letter": "B",
+              "line_index": 0,
+              "started_at": "2026-08-09T00:00:00.000Z",
+              "request": {
+                "text": "[sad] 줄.",
+                "set": "1-ai",
+                "profile_id": "sad",
+                "temperature": 0.3
+              },
+              "bytes": 1234,
+              "sha256": "deadbeef",
+              "probe": {
+                "duration_seconds": 1.5
+              }
+            }
+          }
+        },
+        {
+          "name": "failed call keeps error in entry (test)",
+          "input": [
+            2,
+            {
+              "letter": "A",
+              "condition": "baseline",
+              "line_index": 3,
+              "profile_id": "neutral"
+            },
+            {
+              "status": "failed",
+              "output": "…/line-004.mp3",
+              "request": {
+                "text": "줄.",
+                "set": "1-ai",
+                "profile_id": "neutral"
+              },
+              "error": {
+                "name": "Error",
+                "message": "502",
+                "status": 502
+              }
+            }
+          ],
+          "output": {
+            "entry": {
+              "repetition": 2,
+              "letter": "A",
+              "condition": "baseline",
+              "line_index": 3,
+              "profile_id": "neutral",
+              "status": "failed",
+              "output": "…/line-004.mp3",
+              "error": {
+                "name": "Error",
+                "message": "502",
+                "status": 502
+              }
+            },
+            "evidence": {
+              "repetition": 2,
+              "letter": "A",
+              "line_index": 3,
+              "request": {
+                "text": "줄.",
+                "set": "1-ai",
+                "profile_id": "neutral"
+              }
+            }
+          }
+        },
+        {
+          "name": "outcome overrides job fields; job.text not copied",
+          "input": [
+            1,
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad",
+              "text": "[sad] 줄."
+            },
+            {
+              "letter": "Z",
+              "profile_id": "override",
+              "status": "passed",
+              "audio_asset_id": null,
+              "total_ms": 12.5
+            }
+          ],
+          "output": {
+            "entry": {
+              "repetition": 1,
+              "letter": "Z",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "override",
+              "status": "passed",
+              "audio_asset_id": null
+            },
+            "evidence": {
+              "repetition": 1,
+              "letter": "B",
+              "line_index": 0,
+              "total_ms": 12.5
+            }
+          }
+        },
+        {
+          "name": "undefined values are skipped (incl. job fields)",
+          "input": [
+            3,
+            {
+              "letter": "A"
+            },
+            {
+              "status": "passed",
+              "output": {
+                "$undefined": true
+              },
+              "extra": {
+                "$undefined": true
+              },
+              "content_type": "audio/mpeg"
+            }
+          ],
+          "output": {
+            "entry": {
+              "repetition": 3,
+              "letter": "A",
+              "status": "passed"
+            },
+            "evidence": {
+              "repetition": 3,
+              "letter": "A",
+              "content_type": "audio/mpeg"
+            }
+          }
+        },
+        {
+          "name": "outcome with repetition key overrides entry repetition but evidence keeps arg",
+          "input": [
+            4,
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad",
+              "text": "[sad] 줄."
+            },
+            {
+              "repetition": 9,
+              "status": "passed"
+            }
+          ],
+          "output": {
+            "entry": {
+              "repetition": 9,
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad",
+              "status": "passed"
+            },
+            "evidence": {
+              "repetition": 4,
+              "letter": "B",
+              "line_index": 0
+            }
+          }
+        },
+        {
+          "name": "job null -> error",
+          "input": [
+            1,
+            null,
+            {
+              "status": "passed"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "호출 기록을 가르려면 job이 필요합니다."
+          }
+        },
+        {
+          "name": "outcome string -> error",
+          "input": [
+            1,
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad",
+              "text": "[sad] 줄."
+            },
+            "passed"
+          ],
+          "error": {
+            "name": "Error",
+            "message": "호출 기록을 가르려면 outcome이 필요합니다."
+          }
+        },
+        {
+          "name": "outcome undefined -> error",
+          "input": [
+            1,
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad",
+              "text": "[sad] 줄."
+            },
+            {
+              "$undefined": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "호출 기록을 가르려면 outcome이 필요합니다."
+          }
+        }
+      ]
+    },
+    "markdownSummary": {
+      "cases": [
+        {
+          "name": "passed (test)",
+          "input": [
+            {
+              "started_at": "2026-08-10T00:00:00.000Z",
+              "lines": [
+                {
+                  "index": 0
+                },
+                {
+                  "index": 1
+                }
+              ],
+              "repetitions": 1,
+              "planned_fish_calls": 4,
+              "classifier": {
+                "model": "gpt-5.6-luna"
+              },
+              "results": [
+                {
+                  "status": "passed"
+                },
+                {
+                  "status": "passed"
+                },
+                {
+                  "status": "failed"
+                }
+              ],
+              "status": "passed"
+            }
+          ],
+          "output": "# Fish Voice Router A/B Validation\n\n- Started: 2026-08-10T00:00:00.000Z\n- Status: passed\n- Lines: 2\n- Repetitions: 1\n- Planned Fish calls: 4\n- Successful Fish calls: 2\n- Classifier: gpt-5.6-luna\n\nListen only to the anonymized A/B files and enter scores in `evaluation.csv` before opening `answer-key.json`.\n"
+        },
+        {
+          "name": "classified_only (test)",
+          "input": [
+            {
+              "started_at": "2026-08-10T00:00:00.000Z",
+              "lines": [
+                {
+                  "index": 0
+                },
+                {
+                  "index": 1
+                }
+              ],
+              "repetitions": 1,
+              "planned_fish_calls": 4,
+              "classifier": {
+                "model": "gpt-5.6-luna"
+              },
+              "results": [
+                {
+                  "status": "passed"
+                },
+                {
+                  "status": "passed"
+                },
+                {
+                  "status": "failed"
+                }
+              ],
+              "status": "classified_only"
+            }
+          ],
+          "output": "# Fish Voice Router A/B Validation\n\n- Started: 2026-08-10T00:00:00.000Z\n- Status: classified_only\n- Lines: 2\n- Repetitions: 1\n- Planned Fish calls: 4\n- Successful Fish calls: 2\n- Classifier: gpt-5.6-luna\n\nReview `annotated-script.txt` and `classification.json` before running Fish TTS.\n"
+        },
+        {
+          "name": "failed, no results",
+          "input": [
+            {
+              "started_at": "2026-08-10T00:00:00.000Z",
+              "lines": [
+                {
+                  "index": 0
+                },
+                {
+                  "index": 1
+                }
+              ],
+              "repetitions": 1,
+              "planned_fish_calls": 4,
+              "classifier": {
+                "model": "gpt-5.6-luna"
+              },
+              "results": [],
+              "status": "failed"
+            }
+          ],
+          "output": "# Fish Voice Router A/B Validation\n\n- Started: 2026-08-10T00:00:00.000Z\n- Status: failed\n- Lines: 2\n- Repetitions: 1\n- Planned Fish calls: 4\n- Successful Fish calls: 0\n- Classifier: gpt-5.6-luna\n\nListen only to the anonymized A/B files and enter scores in `evaluation.csv` before opening `answer-key.json`.\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,898 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\internal\\voice-profiles.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Private PROFILE_ID_PATTERN = /^[a-z0-9][a-z0-9_-]*$/i and REFERENCE_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/ are exercised through validateVoiceProfiles."
+  ],
+  "functions": {
+    "validateVoiceProfiles": {
+      "cases": [
+        {
+          "name": "valid with prosody",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  }
+                },
+                {
+                  "id": "sad",
+                  "reference_id": "ref-sad",
+                  "display_name": "sad",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "speed": 0.95
+                  }
+                }
+              ]
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "case-insensitive id 'Neutral_2'",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                },
+                {
+                  "id": "Neutral_2",
+                  "reference_id": "ref-Neutral_2",
+                  "display_name": "Neutral_2",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "null",
+          "input": [
+            null
+          ],
+          "error": {
+            "name": "Error",
+            "message": "프로필 설정은 JSON 객체여야 합니다."
+          }
+        },
+        {
+          "name": "version 2",
+          "input": [
+            {
+              "version": 2,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "voice profile version은 1이어야 합니다."
+          }
+        },
+        {
+          "name": "character_id blank",
+          "input": [
+            {
+              "version": 1,
+              "character_id": " ",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "character_id가 필요합니다. 화면이 이 값으로 세트를 식별하고 표기합니다."
+          }
+        },
+        {
+          "name": "profiles not array",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": "x"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "voice profile은 배열이어야 합니다."
+          }
+        },
+        {
+          "name": "id starts with '-'",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "-x",
+                  "reference_id": "ref--x",
+                  "display_name": "-x",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "잘못된 profile id입니다: -x"
+          }
+        },
+        {
+          "name": "id with space",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "a b",
+                  "reference_id": "ref-a b",
+                  "display_name": "a b",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "잘못된 profile id입니다: a b"
+          }
+        },
+        {
+          "name": "id missing",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": {
+                    "$undefined": true
+                  },
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "잘못된 profile id입니다: undefined"
+          }
+        },
+        {
+          "name": "duplicate id",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                },
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "중복 profile id입니다: neutral"
+          }
+        },
+        {
+          "name": "reference_id invalid",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "한글",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.reference_id는 Fish Audio 모델 ID 형식이어야 합니다."
+          }
+        },
+        {
+          "name": "reference_id 128 ok, 129 bad",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                },
+                {
+                  "id": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "display_name": "sad",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "sad.reference_id는 Fish Audio 모델 ID 형식이어야 합니다."
+          }
+        },
+        {
+          "name": "display_name blank",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": " ",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.display_name가 필요합니다."
+          }
+        },
+        {
+          "name": "voice_description missing",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": {
+                    "$undefined": true
+                  },
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.voice_description가 필요합니다."
+          }
+        },
+        {
+          "name": "labels not array",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": "calm",
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.labels는 문자열 배열이어야 합니다."
+          }
+        },
+        {
+          "name": "best_for has number",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "a",
+                    1
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.best_for는 문자열 배열이어야 합니다."
+          }
+        },
+        {
+          "name": "prosody null",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": null
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.prosody는 객체여야 합니다."
+          }
+        },
+        {
+          "name": "prosody array",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": []
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.prosody는 객체여야 합니다."
+          }
+        },
+        {
+          "name": "speed 0.4",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "speed": 0.4
+                  }
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.prosody.speed는 0.5~2 범위여야 합니다."
+          }
+        },
+        {
+          "name": "speed 2 ok",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "speed": 2
+                  }
+                }
+              ]
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "speed 2.1",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "speed": 2.1
+                  }
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.prosody.speed는 0.5~2 범위여야 합니다."
+          }
+        },
+        {
+          "name": "speed numeric string",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "speed": "1"
+                  }
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.prosody.speed는 0.5~2 범위여야 합니다."
+          }
+        },
+        {
+          "name": "volume -21",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "volume": -21
+                  }
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.prosody.volume은 -20~20 범위여야 합니다."
+          }
+        },
+        {
+          "name": "normalize_loudness string",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "normalize_loudness": "true"
+                  }
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.prosody.normalize_loudness는 boolean이어야 합니다."
+          }
+        },
+        {
+          "name": "prosody {} empty",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {}
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral.prosody에 하나 이상의 설정이 필요합니다."
+          }
+        },
+        {
+          "name": "prosody with only unknown key passes",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "neutral",
+                  "reference_id": "ref-neutral",
+                  "display_name": "neutral",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "prosody": {
+                    "pitch": 3
+                  }
+                }
+              ]
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "baseline_profile_id missing",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": [
+                {
+                  "id": "sad",
+                  "reference_id": "ref-sad",
+                  "display_name": "sad",
+                  "voice_description": "desc",
+                  "labels": [],
+                  "best_for": [
+                    "x"
+                  ],
+                  "avoid_for": [],
+                  "default_cues": [
+                    "calm"
+                  ]
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "baseline_profile_id가 profiles에 존재하지 않습니다."
+          }
+        },
+        {
+          "name": "profiles empty",
+          "input": [
+            {
+              "version": 1,
+              "character_id": "1-ai",
+              "baseline_profile_id": "neutral",
+              "profiles": []
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "baseline_profile_id가 profiles에 존재하지 않습니다."
+          }
+        }
+      ]
+    }
+  }
+}

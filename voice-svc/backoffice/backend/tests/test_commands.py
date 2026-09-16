@@ -1,0 +1,456 @@
+"""db-apply, seed-voices and migrate-storage without a database or S3."""
+
+import hashlib
+import io
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app import cli
+from app.commands import db_apply, migrate_storage, seed_voices
+from app.commands.migrate_storage import (
+    GENERATION_JOB_PREFIX,
+    TABLES,
+    MigrationError,
+    encode_column,
+    merge_object_rows,
+    migration_mode,
+    plan_migration,
+    run_migration,
+)
+from app.config import Settings
+from app.db.voice_seeds import VoiceSeedConflict
+from app.resources import SCHEMA_DIR, VOICE_SEED_DIR
+
+# SHA-256 of the Node-era originals at commit 3721603 — backend/database/{schema,seed-data/voices}/,
+# deleted by Task 7 after this table was taken from them. Task 2 copied the files byte for byte;
+# this pins them so a later edit to the copies is a deliberate, visible change.
+LEGACY_SCHEMA_SHA256 = {
+    "generation-jobs.sql": "d6395e331922df59654bbcb96ad8f902ccdb691a79f16270ce66c6ada4ee8345",
+    "run-blind-mappings.sql": "2de69cee74a35d35a64b9c20c9097f3641a77a94eb6b32fafb2d096024f6f916",
+    "run-calls.sql": "30f68d75224d7e6f5c6e933b2eb2b4432ed304f166a14418174e7cf78370bb17",
+    "run-evaluations.sql": "f3ba1faeaef281db4c215a233248a9ee2bfd290b1c2d6e94aad63a44e69fd43e",
+    "run-lines.sql": "1c226406d9d4cd25af7c19b61cd775de6472339b0f5761458c3d8eba5c214c52",
+    "run-outputs.sql": "6cccdf6141ef7025bbb8aa7ff76cc026cd04b59ba2f86069f942e4c7046ad0d4",
+    "run-prosody-segments.sql": "2d5085240f641869d35dfe08f2b4b9a3b31ada8ebbb572b9d35be403be113a63",
+    "run-speaker-scores.sql": "7868389ebde1b9be163c7fbe8b93ae29bd3e395939cdf3f68919e6e29992af3c",
+    "runs-blind.view.sql": "f78d6f57e9222d1ff56c5191d6c70bf33c5bf6cff862d4195ee7ad69adb28527",
+    "runs.sql": "d0fc320f18b372cf062508d888617d6f76247deebfdd88d8769c2f93d9f3dd00",
+    "voice-ledger.sql": "b7029a213048b49e74f1f25c8ab0a8af0346086942630b21346593f85983e9ca",
+}
+LEGACY_SEED_SHA256 = {
+    "1ai.json": "b8c0ec25e4019fd29f586138759b02bcea543f2965df5b34973f50c45176e07b",
+    "3ai.json": "6e570625f414e42ee1c93e9e05eaf6808cbd2ca9297cf735358f55e74e46bb27",
+}
+
+# Order produced by the legacy apply-database.mjs (priority list, then localeCompare).
+LEGACY_ORDER = [
+    "runs.sql",
+    "run-lines.sql",
+    "run-blind-mappings.sql",
+    "run-calls.sql",
+    "run-outputs.sql",
+    "generation-jobs.sql",
+    "run-evaluations.sql",
+    "run-prosody-segments.sql",
+    "run-speaker-scores.sql",
+    "runs-blind.view.sql",
+    "voice-ledger.sql",
+]
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_copied_schema_and_seed_files_are_byte_identical() -> None:
+    for expected, copied_dir, pattern in (
+        (LEGACY_SCHEMA_SHA256, SCHEMA_DIR, "*.sql"),
+        (LEGACY_SEED_SHA256, VOICE_SEED_DIR, "*.json"),
+    ):
+        copied = {path.name: sha256(path) for path in copied_dir.glob(pattern)}
+        assert copied == expected
+
+
+# ── db-apply ──────────────────────────────────────────────────────────────────
+
+
+def test_schema_files_follow_the_legacy_order() -> None:
+    assert [path.name for path in db_apply.schema_files()] == LEGACY_ORDER
+
+
+class FakeConn:
+    def __init__(self, fail_on: str | None = None) -> None:
+        self.scripts: list[str] = []
+        self.closed = False
+        self.fail_on = fail_on
+
+    async def execute(self, script: str) -> None:
+        if self.fail_on and self.fail_on in script:
+            raise RuntimeError("syntax error")
+        self.scripts.append(script)
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+async def test_apply_schema_runs_each_file_once_on_one_connection() -> None:
+    conn = FakeConn()
+    dsns: list[str] = []
+
+    async def connect(dsn: str) -> FakeConn:
+        dsns.append(dsn)
+        return conn
+
+    out = io.StringIO()
+    files = db_apply.schema_files()
+    applied = await db_apply.apply_schema(
+        "postgres://u:p@localhost:5434/db", files, out=out, connect=connect
+    )
+
+    assert applied == LEGACY_ORDER
+    assert dsns == ["postgresql://u:p@localhost:5434/db"]
+    assert conn.scripts == [path.read_text(encoding="utf-8") for path in files]
+    assert out.getvalue().splitlines() == [f"  적용 {name}" for name in LEGACY_ORDER]
+    assert conn.closed
+
+
+async def test_apply_schema_closes_the_connection_on_failure() -> None:
+    conn = FakeConn(fail_on="create or replace view runs_blind")
+
+    async def connect(_dsn: str) -> FakeConn:
+        return conn
+
+    with pytest.raises(RuntimeError):
+        await db_apply.apply_schema(
+            "postgres://h/db", db_apply.schema_files(), out=io.StringIO(), connect=connect
+        )
+    assert conn.closed and len(conn.scripts) == LEGACY_ORDER.index("runs-blind.view.sql")
+
+
+def test_db_apply_without_database_url_exits_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "get_settings", lambda: Settings())
+    assert cli.main(["db-apply"]) == 1
+    assert capsys.readouterr().err.strip() == "DATABASE_URL이 없습니다."
+
+
+# ── seed-voices ───────────────────────────────────────────────────────────────
+
+
+def no_settings() -> Settings:
+    raise AssertionError("dry-run must not need settings")
+
+
+def test_seed_dry_run_validates_without_a_database(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "get_settings", no_settings)
+    assert cli.main(["seed-voices", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "검증 완료 (dry-run — 아무것도 쓰지 않는다)" in out
+    assert "61a12029-bc92-4753-97b5-1eb3c71b962c" in out
+    assert "8c714355-5555-471e-a565-b09c7c2edb50" in out
+    assert "합계 Voice 2 · 감정 14" in out
+    assert "  Voice 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (1ai.json)" in out
+
+
+def test_seed_files_option_selects_files(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "get_settings", no_settings)
+    assert cli.main(["seed-voices", "--dry-run", "--files=1ai.json"]) == 0
+    assert "합계 Voice 1 · 감정 7" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("files", ["../1ai.json", "1ai.txt", "a b.json"])
+def test_seed_files_option_rejects_paths(files: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["seed-voices", "--dry-run", f"--files={files}"]) == 1
+    assert capsys.readouterr().err.strip() == seed_voices.BAD_FILES_ARG
+
+
+def test_seed_without_database_url_exits_1_after_the_plan(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "get_settings", lambda: Settings())
+    assert cli.main(["seed-voices"]) == 1
+    captured = capsys.readouterr()
+    assert "적재 시작" in captured.out
+    assert captured.err.strip() == seed_voices.MISSING_DATABASE_URL
+
+
+def test_seed_conflict_exits_1_with_the_conflict(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        cli, "get_settings", lambda: Settings(database_url="postgres://u:p@localhost:5434/db")
+    )
+
+    async def conflicting(_url: str, _bundles: Any) -> Any:
+        raise VoiceSeedConflict('1ai.json:voice.name: DB="x", seed="1-ai"')
+
+    monkeypatch.setattr(seed_voices, "load_seed", conflicting)
+    assert cli.main(["seed-voices"]) == 1
+    assert capsys.readouterr().err.startswith("voice seed conflict: 1ai.json:voice.name")
+
+
+def test_seed_success_prints_results(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        cli, "get_settings", lambda: Settings(database_url="postgres://u:p@localhost:5434/db")
+    )
+
+    async def loaded(url: str, bundles: Any) -> Any:
+        assert url == "postgres://u:p@localhost:5434/db"
+        return [
+            {
+                "id": b.config["voice_id"],
+                "name": b.config["name"],
+                "version": 1,
+                "emotions": 7,
+                "created": i == 0,
+            }
+            for i, b in enumerate(bundles)
+        ]
+
+    monkeypatch.setattr(seed_voices, "load_seed", loaded)
+    assert cli.main(["seed-voices"]) == 0
+    out = capsys.readouterr().out
+    assert "  생성 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (published v1, 감정 7)" in out
+    assert "  검증 3-ai → 8c714355-5555-471e-a565-b09c7c2edb50 (published v1, 감정 7)" in out
+    assert "완료. 원장 확인: GET /api/v1/voices" in out
+
+
+def test_duplicate_uuid_across_seed_files_is_refused(tmp_path: Path) -> None:
+    text = (VOICE_SEED_DIR / "1ai.json").read_text(encoding="utf-8")
+    (tmp_path / "a.json").write_text(text, encoding="utf-8")
+    (tmp_path / "b.json").write_text(text, encoding="utf-8")
+    files = seed_voices.select_seed_files(tmp_path, None)
+    with pytest.raises(seed_voices.SeedCommandError) as raised:
+        seed_voices.load_bundles(tmp_path, files)
+    assert str(raised.value) == (
+        "Seed UUID가 중복됩니다: 61a12029-bc92-4753-97b5-1eb3c71b962c (a.json:voice, b.json:voice)"
+    )
+
+
+# ── migrate-storage ───────────────────────────────────────────────────────────
+
+
+def test_migration_defaults_to_dry_run_and_needs_explicit_writes() -> None:
+    assert migration_mode([]) == "dry-run"
+    assert migration_mode(["--execute"]) == "execute"
+    assert migration_mode(["--verify-only"]) == "verify"
+    with pytest.raises(MigrationError, match="함께 사용할 수 없습니다"):
+        migration_mode(["--execute", "--verify-only"])
+
+
+def test_object_manifest_dedupes_keys_and_refuses_size_conflicts() -> None:
+    assert merge_object_rows(
+        [
+            {"object_key": "runs/b.mp3", "bytes": 2},
+            {"object_key": "runs/a.mp3", "bytes": "1"},
+            {"object_key": "runs/a.mp3", "bytes": 1},
+            {"object_key": None, "bytes": 3},
+            {"object_key": "runs/c.mp3", "bytes": None},
+        ]
+    ) == [
+        {"key": "runs/a.mp3", "bytes": 1},
+        {"key": "runs/b.mp3", "bytes": 2},
+        {"key": "runs/c.mp3", "bytes": None},
+    ]
+    with pytest.raises(MigrationError, match="서로 다른 크기"):
+        merge_object_rows(
+            [{"object_key": "runs/a.mp3", "bytes": 1}, {"object_key": "runs/a.mp3", "bytes": 2}]
+        )
+
+
+def test_tables_include_the_job_mailbox_and_ledger_in_fk_order() -> None:
+    assert "generation_jobs" in TABLES and "generation_runners" in TABLES
+    ledger = [
+        "voices",
+        "voice_baselines",
+        "voice_emotions",
+        "voice_emotion_models",
+        "voice_drafts",
+        "voice_draft_emotions",
+        "voice_publications",
+    ]
+    assert [table for table in TABLES if table in ledger] == ledger
+    assert TABLES.index("runs") < TABLES.index("run_calls")
+    assert GENERATION_JOB_PREFIX == "generation-jobs/"
+
+
+def test_json_columns_are_sent_as_json_text() -> None:
+    assert encode_column(["a", "b"], True) == '["a","b"]'
+    assert encode_column({"resume": True}, True) == '{"resume":true}'
+    assert encode_column('{"already":"text"}', True) == '{"already":"text"}'
+    assert encode_column(None, True) is None
+    assert encode_column(["a"], False) == ["a"]
+
+
+def env(**overrides: str) -> dict[str, str]:
+    values = {
+        "SOURCE_DATABASE_URL": "postgres://src_user:fake-src-pass@localhost:5434/source",
+        "TARGET_DATABASE_URL": "postgres://dst_user:fake-dst-pass@localhost:5434/target",
+        "SOURCE_S3_BUCKET": "source-bucket",
+        "TARGET_S3_BUCKET": "target-bucket",
+    }
+    values.update(overrides)
+    return {key: value for key, value in values.items() if value}
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"SOURCE_DATABASE_URL": ""}, "SOURCE_DATABASE_URL이 없습니다."),
+        ({"TARGET_S3_BUCKET": ""}, "TARGET_S3_BUCKET이 없습니다."),
+        (
+            {"TARGET_DATABASE_URL": "postgres://src_user:fake-src-pass@localhost:5434/source"},
+            "소스와 대상 DATABASE_URL이 같습니다.",
+        ),
+        ({"TARGET_S3_BUCKET": "source-bucket"}, "소스와 대상 S3 버킷이 같습니다."),
+        ({"SOURCE_S3_ACCESS_KEY_ID": "fake-id"}, "SOURCE_S3_SECRET_ACCESS_KEY이 없습니다."),
+    ],
+)
+def test_migration_safety_checks(overrides: dict[str, str], message: str) -> None:
+    with pytest.raises(MigrationError) as raised:
+        plan_migration(env(**overrides), [])
+    assert str(raised.value) == message
+
+
+def test_same_bucket_on_different_endpoints_is_allowed() -> None:
+    plan = plan_migration(
+        env(TARGET_S3_BUCKET="source-bucket", TARGET_S3_ENDPOINT="http://localhost:9010"),
+        ["--verify-only"],
+    )
+    assert plan.mode == "verify" and plan.target.endpoint == "http://localhost:9010"
+    assert "fake-src-pass" not in repr(plan)
+
+
+def test_cli_prints_failures_as_json_without_secrets(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for key, value in env(
+        TARGET_DATABASE_URL="postgres://src_user:fake-src-pass@localhost:5434/source"
+    ).items():
+        monkeypatch.setenv(key, value)
+    assert cli.main(["migrate-storage"]) == 1
+    captured = capsys.readouterr()
+    failure = json.loads(captured.err)
+    assert failure == {
+        "name": "MigrationError",
+        "message": "소스와 대상 DATABASE_URL이 같습니다.",
+        "verification": None,
+    }
+    assert "fake-src-pass" not in captured.err + captured.out
+
+
+class FakePg:
+    def __init__(self, counts: dict[str, int], object_rows: list[dict[str, Any]]) -> None:
+        self.counts = counts
+        self.object_rows = object_rows
+        self.closed = False
+
+    async def fetchval(self, sql: str) -> int:
+        table = sql.split('"')[1]
+        return self.counts.get(table, 0)
+
+    async def fetch(self, _sql: str) -> list[dict[str, Any]]:
+        return self.object_rows
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class FakeS3:
+    def __init__(self, objects: dict[str, int]) -> None:
+        self.objects = objects
+        self.uploads: list[str] = []
+        self.closed = False
+
+    def list_objects_v2(self, **request: Any) -> dict[str, Any]:
+        keys = sorted(key for key in self.objects if key.startswith(request["Prefix"]))
+        start = int(request.get("ContinuationToken", 0))
+        page = keys[start : start + 1]
+        truncated = start + 1 < len(keys)
+        return {
+            "Contents": [{"Key": key, "Size": self.objects[key]} for key in page],
+            "IsTruncated": truncated,
+            "NextContinuationToken": str(start + 1) if truncated else None,
+        }
+
+    def head_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3 names
+        from botocore.exceptions import ClientError
+
+        if Key not in self.objects:
+            raise ClientError(
+                {"Error": {"Code": "404"}, "ResponseMetadata": {"HTTPStatusCode": 404}},
+                "HeadObject",
+            )
+        return {"ContentLength": self.objects[Key], "ContentType": "audio/wav"}
+
+    def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:  # noqa: N803 - boto3 names
+        return {"Body": io.BytesIO(b"x" * self.objects[Key])}
+
+    def upload_fileobj(self, body: Any, bucket: str, key: str, ExtraArgs: dict[str, str]) -> None:  # noqa: N803
+        self.objects[key] = len(body.read())
+        self.uploads.append(key)
+
+    def close(self) -> None:
+        self.closed = True
+
+
+async def test_dry_run_counts_rows_and_objects_without_writing() -> None:
+    source_pg = FakePg(
+        {"runs": 2, "run_calls": 3}, [{"object_key": "runs/r/calls/1-A-0.mp3", "bytes": 5}]
+    )
+    target_pg = FakePg({}, [])
+    connections = iter([source_pg, target_pg])
+    source_s3 = FakeS3(
+        {"generation-jobs/j/a.wav": 4, "generation-jobs/j/b.wav": 6, "runs/r/calls/1-A-0.mp3": 5}
+    )
+    target_s3 = FakeS3({})
+    clients = iter([source_s3, target_s3])
+
+    async def connect(_dsn: str) -> FakePg:
+        return next(connections)
+
+    report = await run_migration(
+        env(), [], connect=connect, client_factory=lambda _config: next(clients)
+    )
+
+    assert report["mode"] == "dry-run" and report["writes"] is False
+    assert report["objects"] == 3
+    assert report["sourceCounts"]["runs"] == 2 and list(report["sourceCounts"]) == TABLES
+    assert target_s3.uploads == []
+    assert source_pg.closed and target_pg.closed and source_s3.closed and target_s3.closed
+
+
+def test_copy_objects_skips_same_size_and_refuses_different_size() -> None:
+    source = plan_migration(env(), []).source
+    target = plan_migration(env(), []).target
+    src = FakeS3({"runs/a.mp3": 3, "runs/b.mp3": 4})
+    dst = FakeS3({"runs/a.mp3": 3})
+    result = migrate_storage.copy_objects(
+        src,
+        dst,
+        source,
+        target,
+        [{"key": "runs/a.mp3", "bytes": 3}, {"key": "runs/b.mp3", "bytes": 4}],
+    )
+    assert result == {"copied": 1, "skipped": 1} and dst.uploads == ["runs/b.mp3"]
+
+    with pytest.raises(MigrationError, match="대상 객체의 크기가 다릅니다"):
+        migrate_storage.copy_objects(
+            src, FakeS3({"runs/a.mp3": 9}), source, target, [{"key": "runs/a.mp3", "bytes": 3}]
+        )
+    with pytest.raises(MigrationError, match="DB와 S3의 객체 크기가 다릅니다"):
+        migrate_storage.copy_objects(src, dst, source, target, [{"key": "runs/a.mp3", "bytes": 7}])
+    with pytest.raises(MigrationError, match="소스 객체가 없습니다"):
+        migrate_storage.copy_objects(
+            src, dst, source, target, [{"key": "runs/zzz.mp3", "bytes": None}]
+        )

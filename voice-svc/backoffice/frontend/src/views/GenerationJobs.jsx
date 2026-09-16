@@ -1,6 +1,6 @@
 // 생성 파이프라인 우편함 화면 — 잡을 넣고, 진행을 보고, 멈춘 자리에 답하고, 취소를 요청한다.
 // 파이프라인 실행은 운영자 기계의 러너가 맡고, 이 화면은 대기열만 다룬다.
-// snapshot.state는 voice-lab의 state.json 사본이라 모든 필드를 없을 수 있다고 보고 읽는다.
+// snapshot.state는 worker 기계 디스크의 state.json 사본이라 모든 필드를 없을 수 있다고 보고 읽는다.
 // 설계: docs/BACKOFFICE-UI.md §7
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { runCatalog } from "../api/runCatalog.js";

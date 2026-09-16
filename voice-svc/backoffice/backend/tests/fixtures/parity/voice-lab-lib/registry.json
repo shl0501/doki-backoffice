@@ -1,0 +1,2124 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\registry.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Pure registry-document functions plus createRunCatalogRegistryStore / protectedReferenceIds driven by a recording fake api (no network).",
+    "Timestamps from new Date() are '<NOW>'. Mutating functions record output.mutated_args.",
+    "loadRegistry / saveRegistry (module-level store, VOICE_ID env) are not captured."
+  ],
+  "constants": {
+    "MAX_ACTIVE_PER_EMOTION": 5
+  },
+  "functions": {
+    "voiceActorNameFor": {
+      "cases": [
+        {
+          "name": "explicit (test)",
+          "input": [
+            {
+              "voice_actor_name": "3-ai"
+            }
+          ],
+          "output": "3-ai"
+        },
+        {
+          "name": "trimmed",
+          "input": [
+            {
+              "voice_actor_name": "  3-ai "
+            }
+          ],
+          "output": "3-ai"
+        },
+        {
+          "name": "missing (test)",
+          "input": [
+            {}
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.voice_actor_name이 없습니다 — 제작 이력이 달릴 원장의 성우 이름을 설정이 명시합니다."
+          }
+        },
+        {
+          "name": "set_name only (test)",
+          "input": [
+            {
+              "set_name": "3ai"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.voice_actor_name이 없습니다 — 제작 이력이 달릴 원장의 성우 이름을 설정이 명시합니다."
+          }
+        },
+        {
+          "name": "blank",
+          "input": [
+            {
+              "voice_actor_name": " "
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.voice_actor_name이 없습니다 — 제작 이력이 달릴 원장의 성우 이름을 설정이 명시합니다."
+          }
+        },
+        {
+          "name": "undefined config",
+          "input": [
+            {
+              "$undefined": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.voice_actor_name이 없습니다 — 제작 이력이 달릴 원장의 성우 이름을 설정이 명시합니다."
+          }
+        }
+      ]
+    },
+    "setNameFor": {
+      "cases": [
+        {
+          "name": "1ai (test)",
+          "input": [
+            {
+              "set_name": "1ai"
+            }
+          ],
+          "output": "1ai"
+        },
+        {
+          "name": "not trimmed",
+          "input": [
+            {
+              "set_name": " 3ai "
+            }
+          ],
+          "output": " 3ai "
+        },
+        {
+          "name": "missing (test)",
+          "input": [
+            {}
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.set_name이 없습니다 — 세트 이름은 설정이 명시합니다(파일명에서 유추하지 않습니다)."
+          }
+        },
+        {
+          "name": "undefined (test)",
+          "input": [
+            {
+              "$undefined": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.set_name이 없습니다 — 세트 이름은 설정이 명시합니다(파일명에서 유추하지 않습니다)."
+          }
+        },
+        {
+          "name": "output_file not used (test)",
+          "input": [
+            {
+              "output_file": "emotion-voices.3ai.json"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.set_name이 없습니다 — 세트 이름은 설정이 명시합니다(파일명에서 유추하지 않습니다)."
+          }
+        },
+        {
+          "name": "empty",
+          "input": [
+            {
+              "set_name": ""
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.set_name이 없습니다 — 세트 이름은 설정이 명시합니다(파일명에서 유추하지 않습니다)."
+          }
+        }
+      ]
+    },
+    "nextVersion": {
+      "cases": [
+        {
+          "name": "max+1 regardless of active (test)",
+          "input": [
+            {
+              "version": 1,
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 3,
+                    "reference_id": "b",
+                    "title": "t3",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": false,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad"
+          ],
+          "output": 4
+        },
+        {
+          "name": "empty emotion -> 1 (test)",
+          "input": [
+            {
+              "version": 1,
+              "emotions": {
+                "sad": []
+              }
+            },
+            "happy"
+          ],
+          "output": 1
+        }
+      ]
+    },
+    "activeModels": {
+      "cases": [
+        {
+          "name": "filters active truthy",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "b",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": false,
+                    "notes": null
+                  },
+                  {
+                    "version": 3,
+                    "reference_id": "c",
+                    "title": "t3",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": 1,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad"
+          ],
+          "output": [
+            {
+              "version": 1,
+              "reference_id": "a",
+              "title": "t1",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.9,
+                "min": 0.88,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            },
+            {
+              "version": 3,
+              "reference_id": "c",
+              "title": "t3",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.9,
+                "min": 0.88,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": 1,
+              "notes": null
+            }
+          ]
+        }
+      ]
+    },
+    "compositeScore": {
+      "cases": [
+        {
+          "name": "gate only (test)",
+          "input": [
+            {
+              "version": 1,
+              "reference_id": "a",
+              "title": "t1",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.95,
+                "min": 0.9299999999999999,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            }
+          ],
+          "output": 0.95
+        },
+        {
+          "name": "battery wins, violation penalty (test)",
+          "input": [
+            {
+              "version": 2,
+              "reference_id": "b",
+              "title": "t2",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.99,
+                "min": 0.97,
+                "prosody_violations": 0
+              },
+              "battery": {
+                "speaker_mean": 0.8,
+                "judged": 10,
+                "prosody_violations": 1
+              },
+              "active": true,
+              "notes": null
+            }
+          ],
+          "output": 0.6000000000000001
+        },
+        {
+          "name": "no gate no battery -> 0",
+          "input": [
+            {
+              "version": 1
+            }
+          ],
+          "output": 0
+        },
+        {
+          "name": "battery without speaker_mean falls back to gate; judged 0 -> no penalty",
+          "input": [
+            {
+              "gate": {
+                "mean": 0.7
+              },
+              "battery": {
+                "judged": 0,
+                "prosody_violations": 3
+              }
+            }
+          ],
+          "output": 0.7
+        },
+        {
+          "name": "speaker_mean 0 is kept (?? not ||)",
+          "input": [
+            {
+              "gate": {
+                "mean": 0.9
+              },
+              "battery": {
+                "speaker_mean": 0,
+                "judged": 4,
+                "prosody_violations": 1
+              }
+            }
+          ],
+          "output": -0.5
+        }
+      ]
+    },
+    "pruneCandidates": {
+      "cases": [
+        {
+          "name": "within cap -> [] (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "b",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            {}
+          ],
+          "output": []
+        },
+        {
+          "name": "keep 5 of 7 (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "worst",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.8,
+                      "min": 0.78,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "low",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.85,
+                      "min": 0.83,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 3,
+                    "reference_id": "mid",
+                    "title": "t3",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 4,
+                    "reference_id": "good",
+                    "title": "t4",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.93,
+                      "min": 0.91,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 5,
+                    "reference_id": "better",
+                    "title": "t5",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.95,
+                      "min": 0.9299999999999999,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 6,
+                    "reference_id": "best",
+                    "title": "t6",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.97,
+                      "min": 0.95,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 7,
+                    "reference_id": "extra",
+                    "title": "t7",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.96,
+                      "min": 0.94,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            {
+              "keep": 5
+            }
+          ],
+          "output": [
+            {
+              "version": 1,
+              "reference_id": "worst",
+              "title": "t1",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.8,
+                "min": 0.78,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            },
+            {
+              "version": 2,
+              "reference_id": "low",
+              "title": "t2",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.85,
+                "min": 0.83,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            }
+          ]
+        },
+        {
+          "name": "protected worst (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "worst",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.8,
+                      "min": 0.78,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "low",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.85,
+                      "min": 0.83,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 3,
+                    "reference_id": "mid",
+                    "title": "t3",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 4,
+                    "reference_id": "good",
+                    "title": "t4",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.93,
+                      "min": 0.91,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 5,
+                    "reference_id": "better",
+                    "title": "t5",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.95,
+                      "min": 0.9299999999999999,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 6,
+                    "reference_id": "best",
+                    "title": "t6",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.97,
+                      "min": 0.95,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 7,
+                    "reference_id": "extra",
+                    "title": "t7",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.96,
+                      "min": 0.94,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            {
+              "keep": 5,
+              "protectedId": "worst"
+            }
+          ],
+          "output": [
+            {
+              "version": 2,
+              "reference_id": "low",
+              "title": "t2",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.85,
+                "min": 0.83,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            },
+            {
+              "version": 3,
+              "reference_id": "mid",
+              "title": "t3",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.9,
+                "min": 0.88,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            }
+          ]
+        },
+        {
+          "name": "ties keep insertion order (stable sort)",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "t1",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "t2",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 3,
+                    "reference_id": "t3",
+                    "title": "t3",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 4,
+                    "reference_id": "t4",
+                    "title": "t4",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            {
+              "keep": 2
+            }
+          ],
+          "output": [
+            {
+              "version": 1,
+              "reference_id": "t1",
+              "title": "t1",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.9,
+                "min": 0.88,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            },
+            {
+              "version": 2,
+              "reference_id": "t2",
+              "title": "t2",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.9,
+                "min": 0.88,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            }
+          ]
+        },
+        {
+          "name": "keep 0",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "worst",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.8,
+                      "min": 0.78,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "low",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.85,
+                      "min": 0.83,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 3,
+                    "reference_id": "mid",
+                    "title": "t3",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            {
+              "keep": 0
+            }
+          ],
+          "output": [
+            {
+              "version": 1,
+              "reference_id": "worst",
+              "title": "t1",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.8,
+                "min": 0.78,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            },
+            {
+              "version": 2,
+              "reference_id": "low",
+              "title": "t2",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.85,
+                "min": 0.83,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            },
+            {
+              "version": 3,
+              "reference_id": "mid",
+              "title": "t3",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.9,
+                "min": 0.88,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            }
+          ]
+        },
+        {
+          "name": "default keep 5 with 6 active and inactive ignored",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "worst",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.8,
+                      "min": 0.78,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "low",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.85,
+                      "min": 0.83,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 3,
+                    "reference_id": "mid",
+                    "title": "t3",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 4,
+                    "reference_id": "good",
+                    "title": "t4",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.93,
+                      "min": 0.91,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 5,
+                    "reference_id": "better",
+                    "title": "t5",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.95,
+                      "min": 0.9299999999999999,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 6,
+                    "reference_id": "best",
+                    "title": "t6",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.97,
+                      "min": 0.95,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 9,
+                    "reference_id": "off",
+                    "title": "t9",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.1,
+                      "min": 0.08,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": false,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad"
+          ],
+          "output": [
+            {
+              "version": 1,
+              "reference_id": "worst",
+              "title": "t1",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.8,
+                "min": 0.78,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            }
+          ]
+        },
+        {
+          "name": "options omitted entirely",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "worst",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.8,
+                      "min": 0.78,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "low",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.85,
+                      "min": 0.83,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 3,
+                    "reference_id": "mid",
+                    "title": "t3",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 4,
+                    "reference_id": "good",
+                    "title": "t4",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.93,
+                      "min": 0.91,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 5,
+                    "reference_id": "better",
+                    "title": "t5",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.95,
+                      "min": 0.9299999999999999,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 6,
+                    "reference_id": "best",
+                    "title": "t6",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.97,
+                      "min": 0.95,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 7,
+                    "reference_id": "extra",
+                    "title": "t7",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.96,
+                      "min": 0.94,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad"
+          ],
+          "output": [
+            {
+              "version": 1,
+              "reference_id": "worst",
+              "title": "t1",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.8,
+                "min": 0.78,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            },
+            {
+              "version": 2,
+              "reference_id": "low",
+              "title": "t2",
+              "created_at": "2026-08-12T00:00:00Z",
+              "gate": {
+                "mean": 0.85,
+                "min": 0.83,
+                "prosody_violations": 0
+              },
+              "battery": null,
+              "active": true,
+              "notes": null
+            }
+          ]
+        }
+      ]
+    },
+    "bestActive": {
+      "cases": [
+        {
+          "name": "highest (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "b",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.95,
+                      "min": 0.9299999999999999,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad"
+          ],
+          "output": {
+            "version": 2,
+            "reference_id": "b",
+            "title": "t2",
+            "created_at": "2026-08-12T00:00:00Z",
+            "gate": {
+              "mean": 0.95,
+              "min": 0.9299999999999999,
+              "prosody_violations": 0
+            },
+            "battery": null,
+            "active": true,
+            "notes": null
+          }
+        },
+        {
+          "name": "all inactive -> null (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": false,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad"
+          ],
+          "output": null
+        },
+        {
+          "name": "tie -> first inserted",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "first",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "second",
+                    "title": "t2",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad"
+          ],
+          "output": {
+            "version": 1,
+            "reference_id": "first",
+            "title": "t1",
+            "created_at": "2026-08-12T00:00:00Z",
+            "gate": {
+              "mean": 0.9,
+              "min": 0.88,
+              "prosody_violations": 0
+            },
+            "battery": null,
+            "active": true,
+            "notes": null
+          }
+        }
+      ]
+    },
+    "addModel": {
+      "cases": [
+        {
+          "name": "into empty registry",
+          "input": [
+            {
+              "version": 1,
+              "emotions": {}
+            },
+            "sad",
+            {
+              "version": 1,
+              "reference_id": "m0",
+              "title": "t0",
+              "gate": {
+                "mean": 0.9
+              }
+            }
+          ],
+          "output": {
+            "return": {
+              "$input_ref": 0
+            },
+            "mutated_args": {
+              "0": {
+                "version": 1,
+                "emotions": {
+                  "sad": [
+                    {
+                      "version": 1,
+                      "reference_id": "m0",
+                      "title": "t0",
+                      "created_at": "<NOW>",
+                      "gate": {
+                        "mean": 0.9
+                      },
+                      "battery": null,
+                      "active": true,
+                      "notes": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "notes/gate omitted -> null",
+          "input": [
+            {
+              "version": 1,
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            {
+              "version": 2,
+              "reference_id": "b",
+              "title": "t2"
+            }
+          ],
+          "output": {
+            "return": {
+              "$input_ref": 0
+            },
+            "mutated_args": {
+              "0": {
+                "version": 1,
+                "emotions": {
+                  "sad": [
+                    {
+                      "version": 1,
+                      "reference_id": "a",
+                      "title": "t1",
+                      "created_at": "2026-08-12T00:00:00Z",
+                      "gate": {
+                        "mean": 0.9,
+                        "min": 0.88,
+                        "prosody_violations": 0
+                      },
+                      "battery": null,
+                      "active": true,
+                      "notes": null
+                    },
+                    {
+                      "version": 2,
+                      "reference_id": "b",
+                      "title": "t2",
+                      "created_at": "<NOW>",
+                      "gate": null,
+                      "battery": null,
+                      "active": true,
+                      "notes": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "updateBattery": {
+      "cases": [
+        {
+          "name": "merge into existing battery",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": {
+                      "speaker_mean": 0.7,
+                      "runs": 1
+                    },
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            "a",
+            {
+              "speaker_mean": 0.8,
+              "judged": 10,
+              "prosody_violations": 1
+            }
+          ],
+          "output": {
+            "return": {
+              "$input_ref": 0
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": [
+                    {
+                      "version": 1,
+                      "reference_id": "a",
+                      "title": "t1",
+                      "created_at": "2026-08-12T00:00:00Z",
+                      "gate": {
+                        "mean": 0.9,
+                        "min": 0.88,
+                        "prosody_violations": 0
+                      },
+                      "battery": {
+                        "speaker_mean": 0.8,
+                        "runs": 1,
+                        "judged": 10,
+                        "prosody_violations": 1,
+                        "updated_at": "<NOW>"
+                      },
+                      "active": true,
+                      "notes": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown reference -> no-op",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            "zzz",
+            {
+              "speaker_mean": 1
+            }
+          ],
+          "output": {
+            "return": {
+              "$input_ref": 0
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": [
+                    {
+                      "version": 1,
+                      "reference_id": "a",
+                      "title": "t1",
+                      "created_at": "2026-08-12T00:00:00Z",
+                      "gate": {
+                        "mean": 0.9,
+                        "min": 0.88,
+                        "prosody_violations": 0
+                      },
+                      "battery": null,
+                      "active": true,
+                      "notes": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "markInactive": {
+      "cases": [
+        {
+          "name": "appends reason to notes (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": "원래 메모"
+                  }
+                ]
+              }
+            },
+            "sad",
+            "a",
+            "상한 초과"
+          ],
+          "output": {
+            "return": {
+              "$input_ref": 0
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": [
+                    {
+                      "version": 1,
+                      "reference_id": "a",
+                      "title": "t1",
+                      "created_at": "2026-08-12T00:00:00Z",
+                      "gate": {
+                        "mean": 0.9,
+                        "min": 0.88,
+                        "prosody_violations": 0
+                      },
+                      "battery": null,
+                      "active": false,
+                      "notes": "원래 메모 | 상한 초과",
+                      "deleted_at": "<NOW>"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "notes null + reason null -> notes ''",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t1",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9,
+                      "min": 0.88,
+                      "prosody_violations": 0
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  }
+                ]
+              }
+            },
+            "sad",
+            "a",
+            null
+          ],
+          "output": {
+            "return": {
+              "$input_ref": 0
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": [
+                    {
+                      "version": 1,
+                      "reference_id": "a",
+                      "title": "t1",
+                      "created_at": "2026-08-12T00:00:00Z",
+                      "gate": {
+                        "mean": 0.9,
+                        "min": 0.88,
+                        "prosody_violations": 0
+                      },
+                      "battery": null,
+                      "active": false,
+                      "notes": "",
+                      "deleted_at": "<NOW>"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown emotion -> no-op",
+          "input": [
+            {
+              "emotions": {}
+            },
+            "sad",
+            "a",
+            "x"
+          ],
+          "output": {
+            "return": {
+              "$input_ref": 0
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "createRunCatalogRegistryStore": {
+      "cases": [
+        {
+          "name": "load by name, mutate, save patches only id'd changed models, second save none (test)",
+          "input": {
+            "api": {
+              "listVoices": {
+                "voices": [
+                  {
+                    "id": "v-uuid",
+                    "name": "1-ai"
+                  }
+                ]
+              },
+              "voice": {
+                "emotion_models": [
+                  {
+                    "id": "m-1",
+                    "emotion": "sad",
+                    "version": 1,
+                    "provider_reference_id": "ref-1",
+                    "active": true,
+                    "notes": null,
+                    "gate": {
+                      "mean": 0.9
+                    },
+                    "created_at": "2026-08-12T00:00:00Z"
+                  },
+                  {
+                    "id": "m-2",
+                    "emotion": "sad",
+                    "version": 2,
+                    "provider_reference_id": "ref-2",
+                    "active": true,
+                    "notes": "메모",
+                    "gate": {
+                      "mean": 0.95
+                    },
+                    "created_at": "2026-08-13T00:00:00Z"
+                  }
+                ]
+              },
+              "updateEmotionModel": "returns {id}"
+            },
+            "steps": [
+              "loadRegistry('1-ai')",
+              "markInactive(sad, ref-1, '상한 초과')",
+              "updateBattery(sad, ref-2, {speaker_mean:0.8,judged:10,prosody_violations:1})",
+              "addModel(sad, {version:3, reference_id:'ref-new', title:'t3', gate:{mean:0.99}})",
+              "saveRegistry('1-ai')",
+              "saveRegistry('1-ai') again"
+            ]
+          },
+          "output": {
+            "loaded": {
+              "version": 1,
+              "emotions": {
+                "sad": [
+                  {
+                    "id": "m-1",
+                    "version": 1,
+                    "reference_id": "ref-1",
+                    "title": null,
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "gate": {
+                      "mean": 0.9
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "id": "m-2",
+                    "version": 2,
+                    "reference_id": "ref-2",
+                    "title": null,
+                    "created_at": "2026-08-13T00:00:00Z",
+                    "gate": {
+                      "mean": 0.95
+                    },
+                    "battery": null,
+                    "active": true,
+                    "notes": "메모"
+                  }
+                ]
+              }
+            },
+            "saved_patched": [
+              "m-1",
+              "m-2"
+            ],
+            "again_patched": [],
+            "load_after_save_returns_cached_document": true,
+            "calls": [
+              {
+                "method": "listVoices",
+                "args": []
+              },
+              {
+                "method": "voice",
+                "args": [
+                  "v-uuid"
+                ]
+              },
+              {
+                "method": "updateEmotionModel",
+                "args": [
+                  "m-1",
+                  {
+                    "active": false,
+                    "notes": "상한 초과",
+                    "reason": "상한 초과"
+                  }
+                ]
+              },
+              {
+                "method": "updateEmotionModel",
+                "args": [
+                  "m-2",
+                  {
+                    "battery": {
+                      "speaker_mean": 0.8,
+                      "judged": 10,
+                      "prosody_violations": 1,
+                      "updated_at": "<NOW>"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "UUID key reads voice directly (no listVoices)",
+          "input": {
+            "key": "61a12029-bc92-4753-97b5-1eb3c71b962c",
+            "api": {
+              "voice": {
+                "emotion_models": [
+                  {
+                    "id": "m-9",
+                    "emotion": "happy",
+                    "version": 2,
+                    "provider_reference_id": "r9",
+                    "active": false,
+                    "retired_at": "2026-08-01T00:00:00.000Z",
+                    "notes": "x",
+                    "gate": null,
+                    "stress": {
+                      "a": 1
+                    },
+                    "acceptance": null,
+                    "created_at": "2026-08-01T00:00:00.000Z"
+                  },
+                  {
+                    "id": "m-8",
+                    "emotion": "happy",
+                    "version": 1,
+                    "provider_reference_id": "r8",
+                    "active": true,
+                    "created_at": "2026-07-01T00:00:00.000Z"
+                  }
+                ]
+              }
+            }
+          },
+          "output": {
+            "registry": {
+              "version": 1,
+              "emotions": {
+                "happy": [
+                  {
+                    "id": "m-8",
+                    "version": 1,
+                    "reference_id": "r8",
+                    "title": null,
+                    "created_at": "2026-07-01T00:00:00.000Z",
+                    "gate": null,
+                    "battery": null,
+                    "active": true,
+                    "notes": null
+                  },
+                  {
+                    "id": "m-9",
+                    "version": 2,
+                    "reference_id": "r9",
+                    "title": null,
+                    "created_at": "2026-08-01T00:00:00.000Z",
+                    "gate": null,
+                    "battery": null,
+                    "active": false,
+                    "notes": "x",
+                    "stress": {
+                      "a": 1
+                    },
+                    "deleted_at": "2026-08-01T00:00:00.000Z"
+                  }
+                ]
+              }
+            },
+            "calls": [
+              {
+                "method": "voice",
+                "args": [
+                  "61a12029-bc92-4753-97b5-1eb3c71b962c"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown name -> error (test)",
+          "input": {
+            "key": "nobody",
+            "api": {
+              "listVoices": {
+                "voices": []
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "원장에 없는 Voice입니다: nobody"
+              }
+            },
+            "calls": [
+              {
+                "method": "listVoices",
+                "args": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "reactivation: patch active true with no reason; notes change only",
+          "input": {
+            "note": "loaded model inactive -> set active true and change notes"
+          },
+          "output": {
+            "patched": [
+              "m-1",
+              "m-2"
+            ],
+            "calls": [
+              {
+                "method": "listVoices",
+                "args": []
+              },
+              {
+                "method": "voice",
+                "args": [
+                  "v"
+                ]
+              },
+              {
+                "method": "updateEmotionModel",
+                "args": [
+                  "m-1",
+                  {
+                    "active": true
+                  }
+                ]
+              },
+              {
+                "method": "updateEmotionModel",
+                "args": [
+                  "m-2",
+                  {
+                    "active": false,
+                    "notes": "new | reason one",
+                    "reason": "reason one"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "protectedReferenceIds": {
+      "cases": [
+        {
+          "name": "only published voices, published emotions (test)",
+          "input": {
+            "listVoices": {
+              "voices": [
+                {
+                  "id": "v1",
+                  "published_version": 2
+                },
+                {
+                  "id": "v2",
+                  "published_version": null
+                }
+              ]
+            },
+            "voice_v1": {
+              "published": {
+                "version": 2,
+                "emotions": [
+                  {
+                    "emotion": "sad",
+                    "emotion_model_id": "m1",
+                    "provider_reference_id": "ref-sad"
+                  },
+                  {
+                    "emotion": "happy",
+                    "emotion_model_id": "m2",
+                    "provider_reference_id": "ref-happy"
+                  }
+                ]
+              },
+              "emotion_models": [
+                {
+                  "id": "draft-only",
+                  "provider_reference_id": "not-protected"
+                }
+              ]
+            }
+          },
+          "output": {
+            "ids": {
+              "$set": [
+                "ref-sad",
+                "ref-happy"
+              ]
+            },
+            "calls": [
+              {
+                "method": "listVoices",
+                "args": []
+              },
+              {
+                "method": "voice",
+                "args": [
+                  "v1"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "no voices -> empty set (test)",
+          "input": {
+            "listVoices": {
+              "voices": []
+            }
+          },
+          "output": {
+            "ids": {
+              "$set": []
+            },
+            "calls": [
+              {
+                "method": "listVoices",
+                "args": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "published_version 0 treated as unpublished; missing reference skipped; duplicates collapse",
+          "input": {
+            "voices": [
+              {
+                "id": "a",
+                "published_version": 0
+              },
+              {
+                "id": "b",
+                "published_version": 1
+              },
+              {
+                "id": "c",
+                "published_version": 3
+              }
+            ]
+          },
+          "output": {
+            "ids": {
+              "$set": [
+                "dup",
+                "c-only"
+              ]
+            },
+            "calls": [
+              {
+                "method": "listVoices",
+                "args": []
+              },
+              {
+                "method": "voice",
+                "args": [
+                  "b"
+                ]
+              },
+              {
+                "method": "voice",
+                "args": [
+                  "c"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

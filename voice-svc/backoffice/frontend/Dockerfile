@@ -6,9 +6,9 @@ FROM node:24-alpine AS build
 RUN npm install -g pnpm@10
 WORKDIR /app
 
+# 워크스페이스 매니페스트 — api-tests 는 화면 빌드에 필요 없어 --filter 로 걸러진다.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY backoffice/package.json backoffice/
-COPY voice-lab/package.json voice-lab/package.json
 RUN pnpm install --frozen-lockfile --filter voice-svc
 
 COPY backoffice/ backoffice/

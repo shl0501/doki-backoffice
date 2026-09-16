@@ -1,0 +1,281 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\ffmpeg-client.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Pure argument builders only (buildConcatArgs, safeFileId). Functions that exec ffmpeg/ffprobe are not captured."
+  ],
+  "functions": {
+    "buildConcatArgs": {
+      "cases": [
+        {
+          "name": "3 inputs, 2 silence gaps (test)",
+          "input": [
+            [
+              "one.mp3",
+              "two.mp3",
+              "three.mp3"
+            ],
+            "out.mp3"
+          ],
+          "output": [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            "one.mp3",
+            "-f",
+            "lavfi",
+            "-t",
+            "0.12",
+            "-i",
+            "anullsrc=r=44100:cl=mono",
+            "-i",
+            "two.mp3",
+            "-f",
+            "lavfi",
+            "-t",
+            "0.12",
+            "-i",
+            "anullsrc=r=44100:cl=mono",
+            "-i",
+            "three.mp3",
+            "-filter_complex",
+            "[0:a][1:a][2:a][3:a][4:a]concat=n=5:v=0:a=1[out]",
+            "-map",
+            "[out]",
+            "-ar",
+            "44100",
+            "-ac",
+            "1",
+            "-b:a",
+            "128k",
+            "out.mp3"
+          ]
+        },
+        {
+          "name": "single input: no gap",
+          "input": [
+            [
+              "only.mp3"
+            ],
+            "o.mp3"
+          ],
+          "output": [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            "only.mp3",
+            "-filter_complex",
+            "[0:a]concat=n=1:v=0:a=1[out]",
+            "-map",
+            "[out]",
+            "-ar",
+            "44100",
+            "-ac",
+            "1",
+            "-b:a",
+            "128k",
+            "o.mp3"
+          ]
+        },
+        {
+          "name": "custom gap 0.5",
+          "input": [
+            [
+              "a.mp3",
+              "b.mp3"
+            ],
+            "o.mp3",
+            0.5
+          ],
+          "output": [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            "a.mp3",
+            "-f",
+            "lavfi",
+            "-t",
+            "0.5",
+            "-i",
+            "anullsrc=r=44100:cl=mono",
+            "-i",
+            "b.mp3",
+            "-filter_complex",
+            "[0:a][1:a][2:a]concat=n=3:v=0:a=1[out]",
+            "-map",
+            "[out]",
+            "-ar",
+            "44100",
+            "-ac",
+            "1",
+            "-b:a",
+            "128k",
+            "o.mp3"
+          ]
+        },
+        {
+          "name": "gap 0 -> '0'",
+          "input": [
+            [
+              "a.mp3",
+              "b.mp3"
+            ],
+            "o.mp3",
+            0
+          ],
+          "output": [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            "a.mp3",
+            "-f",
+            "lavfi",
+            "-t",
+            "0",
+            "-i",
+            "anullsrc=r=44100:cl=mono",
+            "-i",
+            "b.mp3",
+            "-filter_complex",
+            "[0:a][1:a][2:a]concat=n=3:v=0:a=1[out]",
+            "-map",
+            "[out]",
+            "-ar",
+            "44100",
+            "-ac",
+            "1",
+            "-b:a",
+            "128k",
+            "o.mp3"
+          ]
+        },
+        {
+          "name": "Windows paths with spaces untouched",
+          "input": [
+            [
+              "C:\\a b\\1.mp3",
+              "C:\\a b\\2.mp3"
+            ],
+            "C:\\out dir\\A-01.mp3"
+          ],
+          "output": [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            "C:\\a b\\1.mp3",
+            "-f",
+            "lavfi",
+            "-t",
+            "0.12",
+            "-i",
+            "anullsrc=r=44100:cl=mono",
+            "-i",
+            "C:\\a b\\2.mp3",
+            "-filter_complex",
+            "[0:a][1:a][2:a]concat=n=3:v=0:a=1[out]",
+            "-map",
+            "[out]",
+            "-ar",
+            "44100",
+            "-ac",
+            "1",
+            "-b:a",
+            "128k",
+            "C:\\out dir\\A-01.mp3"
+          ]
+        },
+        {
+          "name": "empty -> error",
+          "input": [
+            [],
+            "o.mp3"
+          ],
+          "error": {
+            "name": "Error",
+            "message": "결합할 오디오 파일이 없습니다."
+          }
+        },
+        {
+          "name": "non-array -> error",
+          "input": [
+            "a.mp3",
+            "o.mp3"
+          ],
+          "error": {
+            "name": "Error",
+            "message": "결합할 오디오 파일이 없습니다."
+          }
+        }
+      ]
+    },
+    "safeFileId": {
+      "cases": [
+        {
+          "name": "hangul and punctuation",
+          "input": [
+            "안녕 hello!"
+          ],
+          "output": "___hello_"
+        },
+        {
+          "name": "empty -> clip",
+          "input": [
+            ""
+          ],
+          "output": "clip"
+        },
+        {
+          "name": "long > 80 truncated",
+          "input": [
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          "output": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "name": "path separators",
+          "input": [
+            "a/b\\c:d"
+          ],
+          "output": "a_b_c_d"
+        },
+        {
+          "name": "null -> 'null'",
+          "input": [
+            null
+          ],
+          "output": "null"
+        },
+        {
+          "name": "allowed chars kept",
+          "input": [
+            "Az09_-"
+          ],
+          "output": "Az09_-"
+        },
+        {
+          "name": "emoji (2 code units -> 2 underscores)",
+          "input": [
+            "😀"
+          ],
+          "output": "__"
+        }
+      ]
+    }
+  }
+}

@@ -3,11 +3,15 @@
 > 제품 저장소(`sm-doki-labs/voice-svc`)의 `server/docs/contract/backoffice-api-v1.md`를 요약한 스냅샷이다.
 > 실제 배포 동작과 충돌하면 제품 저장소의 최신 계약이 우선한다.
 
-**이 면의 호출자는 경로마다 다르다** — Voice publish·retire·발행 이력 조회는 백오피스 API(`backoffice/backend/adapters/voice-svc.mjs`)가,
-운영 큐(asset-deletions)는 Voice Lab `voice-lab/tools/apply-asset-deletions.mjs`가, 오프닝 발행은 제품 저장소 운영 CLI
+**이 면의 호출자는 경로마다 다르다** — Voice publish·retire·발행 이력 조회는 백오피스 API
+(`backoffice/backend/app/clients/voice_svc.py`)가, 오프닝 발행은 제품 저장소 운영 CLI
 (`ops:openings:reissue`)가 부른다. 브라우저는 이 면을 부르지 않는다. 인증은 `Authorization: Bearer <BACKOFFICE_TOKEN>` 이다.
-백오피스 API 는 `VOICE_SVC_BACKOFFICE_TOKEN` 으로 보내고(비어 있으면 `API_TOKEN` 폴백 + 부팅 경고, 배포에서는 `API_TOKEN` 과
-다른 값으로 둔다), Voice Lab 의 운영 큐 도구는 `API_TOKEN` 으로 보낸다.
+백오피스 API 는 `VOICE_SVC_BACKOFFICE_TOKEN` 으로 보낸다(비어 있으면 `API_TOKEN` 폴백 + 부팅 경고, 배포에서는 `API_TOKEN` 과
+다른 값으로 둔다).
+
+**오디오 삭제 대기열(`/operations/asset-deletions`)은 이 저장소에서 폐기했다** — 부르던 도구
+(`voice-lab/tools/apply-asset-deletions.mjs`)를 이식하지 않았고 대체 명령도 만들지 않았다.
+제품 저장소 쪽 경로 제거는 그쪽 일이다.
 
 Voice **제작**(UUID 발급·baseline·감정 정의·후보·검수·draft·후보 청취)은 이 면에 없다 — 이 저장소의 원장이고
 계약은 [`backoffice/backend/docs/contract/v1.md`](../backoffice/backend/docs/contract/v1.md) §Voice 제작 원장이다.
@@ -18,13 +22,12 @@ Voice **제작**(UUID 발급·baseline·감정 정의·후보·검수·draft·�
 
 | Method | Path | 설명 | 호출자 |
 |---|---|---|---|
-| `PUT` | `/voices/:voice_id/publish` | 발행본 전체를 받아 불변 버전 생성, 번호 부여. 멱등 | 백오피스 API `services/voice-publisher.mjs` |
-| `POST` | `/voices/:voice_id/retire` | 서비스 중지(`inactive`). 멱등 | 백오피스 API `services/voice-publisher.mjs` |
-| `GET` | `/voices/:voice_id` | 발행 이력 — 각 버전의 `source.publication_id` 로 재시도가 대조한다 | 백오피스 API `services/voice-publisher.mjs`(retry) |
+| `PUT` | `/voices/:voice_id/publish` | 발행본 전체를 받아 불변 버전 생성, 번호 부여. 멱등 | 백오피스 API `app/services/voice_publisher.py` |
+| `POST` | `/voices/:voice_id/retire` | 서비스 중지(`inactive`). 멱등 | 백오피스 API `app/services/voice_publisher.py` |
+| `GET` | `/voices/:voice_id` | 발행 이력 — 각 버전의 `source.publication_id` 로 재시도가 대조한다 | 백오피스 API `app/services/voice_publisher.py`(retry) |
 | `GET` | `/voices` | 발행된 Voice 목록(inactive 포함) | (운영 확인용) |
 | `PUT` | `/openings/:opening_id/publish` | 오프닝 합성 자산을 CDN 공개 접두사로 복사해 자리(`character_ref`·`label`)에 낸다. 같은 자리의 이전 발행은 `retired` 로. 멱등 | 제품 저장소 운영 CLI(`ops:openings:reissue`) |
 | `POST` | `/openings/:opening_id/retire` | 오프닝 발행 거둠(`status = retired`). 멱등 | (두 저장소에 부르는 코드 없음) |
-| `GET`·`POST` | `/operations/asset-deletions[/:id/complete]` | 오디오 삭제 요청 큐 | `voice-lab/tools/apply-asset-deletions.mjs` |
 | `GET` | `/tts/delivery/clients` | 붙어 있는 delivery 회선 | (운영 확인용) |
 
 ## `PUT /voices/:voice_id/publish`

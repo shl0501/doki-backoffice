@@ -1,0 +1,624 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\batch-run-store.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Driven by a recording fake run-catalog client. This is where A/B blind sealing (saveBlindMappings) and manifest/evidence ordering live.",
+    "writeEvaluationCsv and writeSummary are no-ops in this (only) store: evaluation.csv / summary are NOT persisted at 3721603.",
+    "Uploaded audio bytes are recorded as {\"$bytes\": base64}. Local paths under the capture scratch dir are shown as <SCRATCH>."
+  ],
+  "functions": {
+    "createBatchRunStore": {
+      "cases": [
+        {
+          "name": "static fields and no-op writers",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            }
+          },
+          "output": {
+            "engine": "http",
+            "runId": "20260101-000000",
+            "calls": []
+          }
+        }
+      ]
+    },
+    "saveManifest": {
+      "cases": [
+        {
+          "name": "running: finished_at null; lines from recordClassification; failed + already-asset calls not uploaded",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            },
+            "steps": [
+              "recordClassification({lines})",
+              "appendCallEvidence(e1)",
+              "saveManifest(running, [failed call, passed call with audio_asset_id])"
+            ]
+          },
+          "output": {
+            "calls": [
+              {
+                "method": "saveRun",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "run": {
+                      "version": 2,
+                      "started_at": "2026-01-01T00:00:00.000Z",
+                      "status": "running",
+                      "voice_set": "1-ai",
+                      "results": [
+                        {
+                          "repetition": 1,
+                          "letter": "A",
+                          "condition": "baseline",
+                          "line_index": 0,
+                          "profile_id": "neutral",
+                          "status": "failed",
+                          "output": "x.mp3",
+                          "error": {
+                            "message": "502"
+                          }
+                        },
+                        {
+                          "repetition": 1,
+                          "letter": "B",
+                          "condition": "routed",
+                          "line_index": 0,
+                          "profile_id": "sad",
+                          "status": "passed",
+                          "output": "y.mp3",
+                          "audio_asset_id": "asset-1"
+                        }
+                      ],
+                      "combined_outputs": [],
+                      "kind": "batch_ab",
+                      "character_id": "1-ai",
+                      "finished_at": null
+                    },
+                    "lines": [
+                      {
+                        "index": 0,
+                        "text": "줄."
+                      }
+                    ],
+                    "voice_snapshot": {
+                      "captured_at": "2026-01-01T00:00:00.000Z",
+                      "set": "1-ai",
+                      "payload": {
+                        "set": "1-ai"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "method": "saveRunCall",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "repetition": 1,
+                    "letter": "A",
+                    "condition": "baseline",
+                    "line_index": 0,
+                    "profile_id": "neutral",
+                    "status": "failed",
+                    "output": "x.mp3",
+                    "error": {
+                      "message": "502"
+                    }
+                  },
+                  {
+                    "repetition": 1,
+                    "letter": "A",
+                    "line_index": 0,
+                    "request": {
+                      "text": "줄."
+                    },
+                    "bytes": 10
+                  }
+                ]
+              },
+              {
+                "method": "saveRunCall",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "repetition": 1,
+                    "letter": "B",
+                    "condition": "routed",
+                    "line_index": 0,
+                    "profile_id": "sad",
+                    "status": "passed",
+                    "output": "y.mp3",
+                    "audio_asset_id": "asset-1"
+                  },
+                  {}
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "finished_at for status passed",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            },
+            "status": "passed"
+          },
+          "output": {
+            "run_payload": {
+              "run": {
+                "version": 2,
+                "started_at": "2026-01-01T00:00:00.000Z",
+                "status": "passed",
+                "voice_set": "1-ai",
+                "results": [],
+                "combined_outputs": [],
+                "kind": "batch_ab",
+                "character_id": "1-ai",
+                "finished_at": "<NOW>"
+              },
+              "lines": [],
+              "voice_snapshot": {
+                "captured_at": "2026-01-01T00:00:00.000Z",
+                "set": "1-ai",
+                "payload": {
+                  "set": "1-ai"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "finished_at for status failed",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            },
+            "status": "failed"
+          },
+          "output": {
+            "run_payload": {
+              "run": {
+                "version": 2,
+                "started_at": "2026-01-01T00:00:00.000Z",
+                "status": "failed",
+                "voice_set": "1-ai",
+                "results": [],
+                "combined_outputs": [],
+                "kind": "batch_ab",
+                "character_id": "1-ai",
+                "finished_at": "<NOW>"
+              },
+              "lines": [],
+              "voice_snapshot": {
+                "captured_at": "2026-01-01T00:00:00.000Z",
+                "set": "1-ai",
+                "payload": {
+                  "set": "1-ai"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "finished_at for status classified_only",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            },
+            "status": "classified_only"
+          },
+          "output": {
+            "run_payload": {
+              "run": {
+                "version": 2,
+                "started_at": "2026-01-01T00:00:00.000Z",
+                "status": "classified_only",
+                "voice_set": "1-ai",
+                "results": [],
+                "combined_outputs": [],
+                "kind": "batch_ab",
+                "character_id": "1-ai",
+                "finished_at": "<NOW>"
+              },
+              "lines": [],
+              "voice_snapshot": {
+                "captured_at": "2026-01-01T00:00:00.000Z",
+                "set": "1-ai",
+                "payload": {
+                  "set": "1-ai"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "finished_at for status stopped",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            },
+            "status": "stopped"
+          },
+          "output": {
+            "run_payload": {
+              "run": {
+                "version": 2,
+                "started_at": "2026-01-01T00:00:00.000Z",
+                "status": "stopped",
+                "voice_set": "1-ai",
+                "results": [],
+                "combined_outputs": [],
+                "kind": "batch_ab",
+                "character_id": "1-ai",
+                "finished_at": null
+              },
+              "lines": [],
+              "voice_snapshot": {
+                "captured_at": "2026-01-01T00:00:00.000Z",
+                "set": "1-ai",
+                "payload": {
+                  "set": "1-ai"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "passed call without asset uploads local file once across repeated saveManifest; evidence keyed by repetition/letter/line_index",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            },
+            "steps": [
+              "appendCallEvidence",
+              "saveManifest x2 with same passed call"
+            ]
+          },
+          "output": {
+            "calls": [
+              {
+                "method": "saveRun",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "run": {
+                      "version": 2,
+                      "started_at": "2026-01-01T00:00:00.000Z",
+                      "status": "running",
+                      "voice_set": "1-ai",
+                      "results": [
+                        {
+                          "repetition": 2,
+                          "letter": "B",
+                          "condition": "routed",
+                          "line_index": 5,
+                          "profile_id": "sad",
+                          "status": "passed",
+                          "output": "<SCRATCH>/line-001.mp3"
+                        }
+                      ],
+                      "combined_outputs": [],
+                      "kind": "batch_ab",
+                      "character_id": "1-ai",
+                      "finished_at": null
+                    },
+                    "lines": [],
+                    "voice_snapshot": {
+                      "captured_at": "2026-01-01T00:00:00.000Z",
+                      "set": "1-ai",
+                      "payload": {
+                        "set": "1-ai"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "method": "saveRunCall",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "repetition": 2,
+                    "letter": "B",
+                    "condition": "routed",
+                    "line_index": 5,
+                    "profile_id": "sad",
+                    "status": "passed",
+                    "output": "<SCRATCH>/line-001.mp3"
+                  },
+                  {
+                    "repetition": 2,
+                    "letter": "B",
+                    "line_index": 5,
+                    "sha256": "abc"
+                  }
+                ]
+              },
+              {
+                "method": "uploadCallAudio",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "repetition": 2,
+                    "letter": "B",
+                    "lineIndex": 5
+                  },
+                  {
+                    "$bytes": "SUQzAQID"
+                  },
+                  "audio/mpeg"
+                ]
+              },
+              {
+                "method": "saveRun",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "run": {
+                      "version": 2,
+                      "started_at": "2026-01-01T00:00:00.000Z",
+                      "status": "passed",
+                      "voice_set": "1-ai",
+                      "results": [
+                        {
+                          "repetition": 2,
+                          "letter": "B",
+                          "condition": "routed",
+                          "line_index": 5,
+                          "profile_id": "sad",
+                          "status": "passed",
+                          "output": "<SCRATCH>/line-001.mp3"
+                        }
+                      ],
+                      "combined_outputs": [],
+                      "kind": "batch_ab",
+                      "character_id": "1-ai",
+                      "finished_at": "<NOW>"
+                    },
+                    "lines": [],
+                    "voice_snapshot": {
+                      "captured_at": "2026-01-01T00:00:00.000Z",
+                      "set": "1-ai",
+                      "payload": {
+                        "set": "1-ai"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "method": "saveRunCall",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "repetition": 2,
+                    "letter": "B",
+                    "condition": "routed",
+                    "line_index": 5,
+                    "profile_id": "sad",
+                    "status": "passed",
+                    "output": "<SCRATCH>/line-001.mp3"
+                  },
+                  {
+                    "repetition": 2,
+                    "letter": "B",
+                    "line_index": 5,
+                    "sha256": "abc"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "upload failure wraps message with run id and key",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "call 오디오를 백오피스 API에 올리지 못했습니다 (run 20260101-000000, 1/A/0): 404 row missing",
+                "cause": {
+                  "name": "Error",
+                  "message": "404 row missing"
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "saveRun",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "run": {
+                      "version": 2,
+                      "started_at": "2026-01-01T00:00:00.000Z",
+                      "status": "running",
+                      "voice_set": "1-ai",
+                      "results": [
+                        {
+                          "repetition": 1,
+                          "letter": "A",
+                          "line_index": 0,
+                          "status": "passed",
+                          "output": "<SCRATCH>/line-001.mp3"
+                        }
+                      ],
+                      "combined_outputs": [],
+                      "kind": "batch_ab",
+                      "character_id": "1-ai",
+                      "finished_at": null
+                    },
+                    "lines": [],
+                    "voice_snapshot": {
+                      "captured_at": "2026-01-01T00:00:00.000Z",
+                      "set": "1-ai",
+                      "payload": {
+                        "set": "1-ai"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "method": "saveRunCall",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "repetition": 1,
+                    "letter": "A",
+                    "line_index": 0,
+                    "status": "passed",
+                    "output": "<SCRATCH>/line-001.mp3"
+                  },
+                  {}
+                ]
+              },
+              {
+                "method": "uploadCallAudio",
+                "args": [
+                  "20260101-000000",
+                  {
+                    "repetition": 1,
+                    "letter": "A",
+                    "lineIndex": 0
+                  },
+                  {
+                    "$bytes": "SUQzAQID"
+                  },
+                  "audio/mpeg"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "sealBlind": {
+      "cases": [
+        {
+          "name": "saveBlindMappings(runId, mappings) verbatim",
+          "input": {
+            "runId": "20260101-000000",
+            "runDir": "<SCRATCH>/run",
+            "characterId": "1-ai",
+            "voiceSnapshot": {
+              "captured_at": "2026-01-01T00:00:00.000Z",
+              "set": "1-ai",
+              "payload": {
+                "set": "1-ai"
+              }
+            },
+            "mappings": [
+              {
+                "repetition": 1,
+                "A": "baseline",
+                "B": "routed"
+              },
+              {
+                "repetition": 2,
+                "A": "routed",
+                "B": "baseline"
+              }
+            ]
+          },
+          "output": {
+            "calls": [
+              {
+                "method": "saveBlindMappings",
+                "args": [
+                  "20260101-000000",
+                  [
+                    {
+                      "repetition": 1,
+                      "A": "baseline",
+                      "B": "routed"
+                    },
+                    {
+                      "repetition": 2,
+                      "A": "routed",
+                      "B": "baseline"
+                    }
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

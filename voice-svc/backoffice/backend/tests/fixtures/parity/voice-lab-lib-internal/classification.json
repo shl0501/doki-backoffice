@@ -1,0 +1,3070 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\internal\\classification.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "constants": {
+    "EMOTION_ALLOWLIST": [
+      "neutral",
+      "calm",
+      "curious",
+      "happy",
+      "excited",
+      "playful",
+      "delighted",
+      "grateful",
+      "affectionate",
+      "sad",
+      "lonely",
+      "disappointed",
+      "regretful",
+      "angry",
+      "frustrated",
+      "nervous",
+      "scared",
+      "surprised",
+      "embarrassed",
+      "confused",
+      "relieved",
+      "sarcastic",
+      "determined"
+    ]
+  },
+  "functions": {
+    "splitScriptIntoLines": {
+      "cases": [
+        {
+          "name": "LF",
+          "input": [
+            "첫 줄\n둘째 줄"
+          ],
+          "output": [
+            {
+              "index": 0,
+              "text": "첫 줄"
+            },
+            {
+              "index": 1,
+              "text": "둘째 줄"
+            }
+          ]
+        },
+        {
+          "name": "CRLF with blank lines",
+          "input": [
+            "a\r\n\r\nb\n"
+          ],
+          "output": [
+            {
+              "index": 0,
+              "text": "a"
+            },
+            {
+              "index": 1,
+              "text": "b"
+            }
+          ]
+        },
+        {
+          "name": "only whitespace -> error",
+          "input": [
+            "  \n "
+          ],
+          "error": {
+            "name": "Error",
+            "message": "분류할 대본이 비어 있습니다."
+          }
+        },
+        {
+          "name": "empty -> error",
+          "input": [
+            ""
+          ],
+          "error": {
+            "name": "Error",
+            "message": "분류할 대본이 비어 있습니다."
+          }
+        },
+        {
+          "name": "non-string -> error",
+          "input": [
+            5
+          ],
+          "error": {
+            "name": "Error",
+            "message": "분류할 대본이 비어 있습니다."
+          }
+        },
+        {
+          "name": "lone CR not split",
+          "input": [
+            "x\ry"
+          ],
+          "output": [
+            {
+              "index": 0,
+              "text": "x\ry"
+            }
+          ]
+        },
+        {
+          "name": "leading spaces preserved",
+          "input": [
+            "  들여쓴 줄\n\t탭"
+          ],
+          "output": [
+            {
+              "index": 0,
+              "text": "  들여쓴 줄"
+            },
+            {
+              "index": 1,
+              "text": "\t탭"
+            }
+          ]
+        }
+      ]
+    },
+    "buildClassifierPrompt": {
+      "cases": [
+        {
+          "name": "profiles stripped to routing fields",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": {
+            "instructions": "You classify each Korean TTS line and choose one human-curated voice profile.\nAnalyze the complete script for context, but return exactly one result per input index.\nNever rewrite, quote, merge, split, translate, or normalize the original text.\nChoose one primary emotion, one intensity, and one or two compatible S2 bracket cues.\nCues are delivery directions only. Do not put dialogue text inside cues.\nPrefer one clear emotion per line and avoid conflicting or excessive acting directions.",
+            "input": "{\"candidates\":[{\"id\":\"neutral\",\"display_name\":\"중립\",\"labels\":[\"calm\"],\"voice_description\":\"차분\",\"best_for\":[\"설명\"],\"avoid_for\":[\"격한 감정\"],\"default_cues\":[\"calm\"]},{\"id\":\"sad\",\"display_name\":\"슬픔\",\"labels\":[\"sad\"],\"voice_description\":\"가라앉은\",\"best_for\":[\"위로\"],\"avoid_for\":[],\"default_cues\":[\"sad\"]}],\"allowed_cues\":[\"calm\",\"sad\",\"happy\",\"angry\",\"soft tone\",\"sighing\"],\"lines\":[{\"index\":0,\"text\":\"괜찮아.\"},{\"index\":1,\"text\":\"왜 이제 왔어.\"}]}"
+          }
+        },
+        {
+          "name": "allowedCues missing",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            {
+              "$undefined": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "허용 cue 어휘가 필요합니다 — 엔트리가 cue_vocabulary에서 읽어 넘깁니다."
+          }
+        },
+        {
+          "name": "allowedCues empty",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            []
+          ],
+          "error": {
+            "name": "Error",
+            "message": "허용 cue 어휘가 필요합니다 — 엔트리가 cue_vocabulary에서 읽어 넘깁니다."
+          }
+        }
+      ]
+    },
+    "buildClassificationRequest": {
+      "cases": [
+        {
+          "name": "no service tier",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            "gpt-5.6-luna",
+            null,
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": {
+            "model": "gpt-5.6-luna",
+            "reasoning": {
+              "effort": "low"
+            },
+            "store": false,
+            "instructions": "You classify each Korean TTS line and choose one human-curated voice profile.\nAnalyze the complete script for context, but return exactly one result per input index.\nNever rewrite, quote, merge, split, translate, or normalize the original text.\nChoose one primary emotion, one intensity, and one or two compatible S2 bracket cues.\nCues are delivery directions only. Do not put dialogue text inside cues.\nPrefer one clear emotion per line and avoid conflicting or excessive acting directions.",
+            "input": "{\"candidates\":[{\"id\":\"neutral\",\"display_name\":\"중립\",\"labels\":[\"calm\"],\"voice_description\":\"차분\",\"best_for\":[\"설명\"],\"avoid_for\":[\"격한 감정\"],\"default_cues\":[\"calm\"]},{\"id\":\"sad\",\"display_name\":\"슬픔\",\"labels\":[\"sad\"],\"voice_description\":\"가라앉은\",\"best_for\":[\"위로\"],\"avoid_for\":[],\"default_cues\":[\"sad\"]}],\"allowed_cues\":[\"calm\",\"sad\",\"happy\",\"angry\",\"soft tone\",\"sighing\"],\"lines\":[{\"index\":0,\"text\":\"괜찮아.\"},{\"index\":1,\"text\":\"왜 이제 왔어.\"}]}",
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "fish_tts_emotion_routing",
+                "description": "Line-by-line emotion cues and Fish voice profile routing without rewriting dialogue.",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lines"
+                  ],
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "index",
+                          "profile_id",
+                          "primary_emotion",
+                          "intensity",
+                          "cues",
+                          "reason"
+                        ],
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "sad"
+                            ]
+                          },
+                          "primary_emotion": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "calm",
+                              "curious",
+                              "happy",
+                              "excited",
+                              "playful",
+                              "delighted",
+                              "grateful",
+                              "affectionate",
+                              "sad",
+                              "lonely",
+                              "disappointed",
+                              "regretful",
+                              "angry",
+                              "frustrated",
+                              "nervous",
+                              "scared",
+                              "surprised",
+                              "embarrassed",
+                              "confused",
+                              "relieved",
+                              "sarcastic",
+                              "determined"
+                            ]
+                          },
+                          "intensity": {
+                            "type": "string",
+                            "enum": [
+                              "low",
+                              "medium",
+                              "high"
+                            ]
+                          },
+                          "cues": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 2,
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "calm",
+                                "sad",
+                                "happy",
+                                "angry",
+                                "soft tone",
+                                "sighing"
+                              ]
+                            }
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "service tier fast",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            "gpt-5.6-luna",
+            "fast",
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": {
+            "model": "gpt-5.6-luna",
+            "service_tier": "fast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "store": false,
+            "instructions": "You classify each Korean TTS line and choose one human-curated voice profile.\nAnalyze the complete script for context, but return exactly one result per input index.\nNever rewrite, quote, merge, split, translate, or normalize the original text.\nChoose one primary emotion, one intensity, and one or two compatible S2 bracket cues.\nCues are delivery directions only. Do not put dialogue text inside cues.\nPrefer one clear emotion per line and avoid conflicting or excessive acting directions.",
+            "input": "{\"candidates\":[{\"id\":\"neutral\",\"display_name\":\"중립\",\"labels\":[\"calm\"],\"voice_description\":\"차분\",\"best_for\":[\"설명\"],\"avoid_for\":[\"격한 감정\"],\"default_cues\":[\"calm\"]},{\"id\":\"sad\",\"display_name\":\"슬픔\",\"labels\":[\"sad\"],\"voice_description\":\"가라앉은\",\"best_for\":[\"위로\"],\"avoid_for\":[],\"default_cues\":[\"sad\"]}],\"allowed_cues\":[\"calm\",\"sad\",\"happy\",\"angry\",\"soft tone\",\"sighing\"],\"lines\":[{\"index\":0,\"text\":\"괜찮아.\"},{\"index\":1,\"text\":\"왜 이제 왔어.\"}]}",
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "fish_tts_emotion_routing",
+                "description": "Line-by-line emotion cues and Fish voice profile routing without rewriting dialogue.",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lines"
+                  ],
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "index",
+                          "profile_id",
+                          "primary_emotion",
+                          "intensity",
+                          "cues",
+                          "reason"
+                        ],
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "sad"
+                            ]
+                          },
+                          "primary_emotion": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "calm",
+                              "curious",
+                              "happy",
+                              "excited",
+                              "playful",
+                              "delighted",
+                              "grateful",
+                              "affectionate",
+                              "sad",
+                              "lonely",
+                              "disappointed",
+                              "regretful",
+                              "angry",
+                              "frustrated",
+                              "nervous",
+                              "scared",
+                              "surprised",
+                              "embarrassed",
+                              "confused",
+                              "relieved",
+                              "sarcastic",
+                              "determined"
+                            ]
+                          },
+                          "intensity": {
+                            "type": "string",
+                            "enum": [
+                              "low",
+                              "medium",
+                              "high"
+                            ]
+                          },
+                          "cues": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 2,
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "calm",
+                                "sad",
+                                "happy",
+                                "angry",
+                                "soft tone",
+                                "sighing"
+                              ]
+                            }
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "serviceTier '' omitted",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            "m",
+            "",
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": {
+            "model": "m",
+            "reasoning": {
+              "effort": "low"
+            },
+            "store": false,
+            "instructions": "You classify each Korean TTS line and choose one human-curated voice profile.\nAnalyze the complete script for context, but return exactly one result per input index.\nNever rewrite, quote, merge, split, translate, or normalize the original text.\nChoose one primary emotion, one intensity, and one or two compatible S2 bracket cues.\nCues are delivery directions only. Do not put dialogue text inside cues.\nPrefer one clear emotion per line and avoid conflicting or excessive acting directions.",
+            "input": "{\"candidates\":[{\"id\":\"neutral\",\"display_name\":\"중립\",\"labels\":[\"calm\"],\"voice_description\":\"차분\",\"best_for\":[\"설명\"],\"avoid_for\":[\"격한 감정\"],\"default_cues\":[\"calm\"]},{\"id\":\"sad\",\"display_name\":\"슬픔\",\"labels\":[\"sad\"],\"voice_description\":\"가라앉은\",\"best_for\":[\"위로\"],\"avoid_for\":[],\"default_cues\":[\"sad\"]}],\"allowed_cues\":[\"calm\",\"sad\",\"happy\",\"angry\",\"soft tone\",\"sighing\"],\"lines\":[{\"index\":0,\"text\":\"괜찮아.\"},{\"index\":1,\"text\":\"왜 이제 왔어.\"}]}",
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "fish_tts_emotion_routing",
+                "description": "Line-by-line emotion cues and Fish voice profile routing without rewriting dialogue.",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lines"
+                  ],
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "index",
+                          "profile_id",
+                          "primary_emotion",
+                          "intensity",
+                          "cues",
+                          "reason"
+                        ],
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "sad"
+                            ]
+                          },
+                          "primary_emotion": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "calm",
+                              "curious",
+                              "happy",
+                              "excited",
+                              "playful",
+                              "delighted",
+                              "grateful",
+                              "affectionate",
+                              "sad",
+                              "lonely",
+                              "disappointed",
+                              "regretful",
+                              "angry",
+                              "frustrated",
+                              "nervous",
+                              "scared",
+                              "surprised",
+                              "embarrassed",
+                              "confused",
+                              "relieved",
+                              "sarcastic",
+                              "determined"
+                            ]
+                          },
+                          "intensity": {
+                            "type": "string",
+                            "enum": [
+                              "low",
+                              "medium",
+                              "high"
+                            ]
+                          },
+                          "cues": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 2,
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "calm",
+                                "sad",
+                                "happy",
+                                "angry",
+                                "soft tone",
+                                "sighing"
+                              ]
+                            }
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "formatAnnotatedLine": {
+      "cases": [
+        {
+          "name": "one cue",
+          "input": [
+            "괜찮아.",
+            [
+              "calm"
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": "[calm] 괜찮아."
+        },
+        {
+          "name": "two cues",
+          "input": [
+            "괜찮아.",
+            [
+              "sad",
+              "sighing"
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": "[sad][sighing] 괜찮아."
+        },
+        {
+          "name": "zero cues",
+          "input": [
+            "x",
+            [],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "감정 cue는 1~2개여야 합니다."
+          }
+        },
+        {
+          "name": "three cues",
+          "input": [
+            "x",
+            [
+              "sad",
+              "calm",
+              "happy"
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "감정 cue는 1~2개여야 합니다."
+          }
+        },
+        {
+          "name": "duplicate",
+          "input": [
+            "x",
+            [
+              "sad",
+              "sad"
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "허용되지 않았거나 중복된 감정 cue가 있습니다."
+          }
+        },
+        {
+          "name": "not allowed",
+          "input": [
+            "x",
+            [
+              "whisper"
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "허용되지 않았거나 중복된 감정 cue가 있습니다."
+          }
+        },
+        {
+          "name": "empty text",
+          "input": [
+            "",
+            [
+              "sad"
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "감정 cue를 적용할 원문이 비어 있습니다."
+          }
+        },
+        {
+          "name": "allowedCues missing",
+          "input": [
+            "x",
+            [
+              "sad"
+            ],
+            {
+              "$undefined": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "허용 cue 어휘가 필요합니다 — 엔트리가 cue_vocabulary에서 읽어 넘깁니다."
+          }
+        },
+        {
+          "name": "cues not array",
+          "input": [
+            "x",
+            "sad",
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "감정 cue는 1~2개여야 합니다."
+          }
+        }
+      ]
+    },
+    "validateClassification": {
+      "cases": [
+        {
+          "name": "valid, reason trimmed, out-of-order items",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 0,
+                  "profile_id": "neutral",
+                  "primary_emotion": "calm",
+                  "intensity": "low",
+                  "cues": [
+                    "calm",
+                    "soft tone"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": [
+            {
+              "index": 0,
+              "text": "괜찮아.",
+              "annotated_text": "[calm][soft tone] 괜찮아.",
+              "selected_profile_id": "neutral",
+              "primary_emotion": "calm",
+              "intensity": "low",
+              "cues": [
+                "calm",
+                "soft tone"
+              ],
+              "reason": "이유"
+            },
+            {
+              "index": 1,
+              "text": "왜 이제 왔어.",
+              "annotated_text": "[sad] 왜 이제 왔어.",
+              "selected_profile_id": "sad",
+              "primary_emotion": "sad",
+              "intensity": "medium",
+              "cues": [
+                "sad"
+              ],
+              "reason": "이유"
+            }
+          ]
+        },
+        {
+          "name": "count mismatch",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "분류 결과의 줄 수가 입력과 일치하지 않습니다."
+          }
+        },
+        {
+          "name": "payload null",
+          "input": [
+            null,
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "분류 결과의 줄 수가 입력과 일치하지 않습니다."
+          }
+        },
+        {
+          "name": "duplicate index",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "분류 결과 index가 잘못되었습니다."
+          }
+        },
+        {
+          "name": "string index",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": "0",
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "분류 결과 index가 잘못되었습니다."
+          }
+        },
+        {
+          "name": "missing index 1 (has 2)",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 2,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 1의 분류 결과가 없습니다."
+          }
+        },
+        {
+          "name": "bad profile",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 1,
+                  "profile_id": "ghost",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 1의 profile_id가 잘못되었습니다."
+          }
+        },
+        {
+          "name": "bad emotion",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "annoyed",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 1의 primary_emotion이 잘못되었습니다."
+          }
+        },
+        {
+          "name": "bad intensity",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "extreme",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 1의 intensity가 잘못되었습니다."
+          }
+        },
+        {
+          "name": "blank reason",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": "  "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 1의 분류 설명이 누락되었습니다."
+          }
+        },
+        {
+          "name": "reason missing",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": {
+                    "$undefined": true
+                  }
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 1의 분류 설명이 누락되었습니다."
+          }
+        },
+        {
+          "name": "cue not allowed",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "whisper"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "허용되지 않았거나 중복된 감정 cue가 있습니다."
+          }
+        }
+      ]
+    },
+    "validateProvidedClassification": {
+      "cases": [
+        {
+          "name": "selected_profile_id accepted; matching text/annotated_text",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "text": "괜찮아.",
+                  "selected_profile_id": "neutral",
+                  "primary_emotion": "calm",
+                  "intensity": "low",
+                  "cues": [
+                    "calm"
+                  ],
+                  "reason": "r",
+                  "annotated_text": "[calm] 괜찮아."
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "high",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": "r2"
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": [
+            {
+              "index": 0,
+              "text": "괜찮아.",
+              "annotated_text": "[calm] 괜찮아.",
+              "selected_profile_id": "neutral",
+              "primary_emotion": "calm",
+              "intensity": "low",
+              "cues": [
+                "calm"
+              ],
+              "reason": "r"
+            },
+            {
+              "index": 1,
+              "text": "왜 이제 왔어.",
+              "annotated_text": "[sad] 왜 이제 왔어.",
+              "selected_profile_id": "sad",
+              "primary_emotion": "sad",
+              "intensity": "high",
+              "cues": [
+                "sad"
+              ],
+              "reason": "r2"
+            }
+          ]
+        },
+        {
+          "name": "text differs from script",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "text": "다른",
+                  "profile_id": "neutral",
+                  "primary_emotion": "calm",
+                  "intensity": "low",
+                  "cues": [
+                    "calm"
+                  ],
+                  "reason": "r"
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 0의 제공된 text가 입력 대본과 다릅니다."
+          }
+        },
+        {
+          "name": "profile_id vs selected_profile_id conflict",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 ",
+                  "selected_profile_id": "neutral"
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 0의 profile_id와 selected_profile_id가 서로 다릅니다."
+          }
+        },
+        {
+          "name": "annotated_text mismatch",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 ",
+                  "annotated_text": "[sad]괜찮아."
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 0의 annotated_text가 text와 cues로 계산한 값과 다릅니다."
+          }
+        },
+        {
+          "name": "lines not array",
+          "input": [
+            {
+              "lines": "x"
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "제공된 분류 파일에는 lines 배열이 필요합니다."
+          }
+        },
+        {
+          "name": "duplicate index",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "제공된 분류의 index가 잘못되었거나 중복되었습니다."
+          }
+        },
+        {
+          "name": "called with 3 args as evaluation/run-ab-batch.mjs:198 does (allowedCues undefined) -> throws",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 1,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "허용 cue 어휘가 필요합니다 — 엔트리가 cue_vocabulary에서 읽어 넘깁니다."
+          }
+        },
+        {
+          "name": "index not in source lines -> validateClassification count/missing error",
+          "input": [
+            {
+              "lines": [
+                {
+                  "index": 0,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                },
+                {
+                  "index": 5,
+                  "profile_id": "sad",
+                  "primary_emotion": "sad",
+                  "intensity": "medium",
+                  "cues": [
+                    "sad"
+                  ],
+                  "reason": " 이유 "
+                }
+              ]
+            },
+            [
+              {
+                "index": 0,
+                "text": "괜찮아."
+              },
+              {
+                "index": 1,
+                "text": "왜 이제 왔어."
+              }
+            ],
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 1의 분류 결과가 없습니다."
+          }
+        }
+      ]
+    },
+    "buildLastLineRequest": {
+      "cases": [
+        {
+          "name": "context + target",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "앞 줄."
+              }
+            ],
+            {
+              "index": 1,
+              "text": "마지막 줄."
+            },
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            "gpt-5.6-luna",
+            "fast",
+            [
+              "calm",
+              "sad",
+              "happy",
+              "angry",
+              "soft tone",
+              "sighing"
+            ]
+          ],
+          "output": {
+            "model": "gpt-5.6-luna",
+            "service_tier": "fast",
+            "reasoning": {
+              "effort": "low"
+            },
+            "store": false,
+            "instructions": "You classify each Korean TTS line and choose one human-curated voice profile.\nAnalyze the complete script for context, but return exactly one result per input index.\nNever rewrite, quote, merge, split, translate, or normalize the original text.\nChoose one primary emotion, one intensity, and one or two compatible S2 bracket cues.\nCues are delivery directions only. Do not put dialogue text inside cues.\nPrefer one clear emotion per line and avoid conflicting or excessive acting directions.\nReturn exactly ONE result: the classification of the LAST line (index 1).\nThe earlier lines are context only. Do not classify them.",
+            "input": "{\"candidates\":[{\"id\":\"neutral\",\"display_name\":\"중립\",\"labels\":[\"calm\"],\"voice_description\":\"차분\",\"best_for\":[\"설명\"],\"avoid_for\":[\"격한 감정\"],\"default_cues\":[\"calm\"]},{\"id\":\"sad\",\"display_name\":\"슬픔\",\"labels\":[\"sad\"],\"voice_description\":\"가라앉은\",\"best_for\":[\"위로\"],\"avoid_for\":[],\"default_cues\":[\"sad\"]}],\"allowed_cues\":[\"calm\",\"sad\",\"happy\",\"angry\",\"soft tone\",\"sighing\"],\"lines\":[{\"index\":0,\"text\":\"앞 줄.\"},{\"index\":1,\"text\":\"마지막 줄.\"}]}",
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "fish_tts_emotion_routing_last",
+                "description": "Emotion cues and Fish voice profile for the last line only, with earlier lines as context.",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "lines"
+                  ],
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "index",
+                          "profile_id",
+                          "primary_emotion",
+                          "intensity",
+                          "cues",
+                          "reason"
+                        ],
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "sad"
+                            ]
+                          },
+                          "primary_emotion": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "calm",
+                              "curious",
+                              "happy",
+                              "excited",
+                              "playful",
+                              "delighted",
+                              "grateful",
+                              "affectionate",
+                              "sad",
+                              "lonely",
+                              "disappointed",
+                              "regretful",
+                              "angry",
+                              "frustrated",
+                              "nervous",
+                              "scared",
+                              "surprised",
+                              "embarrassed",
+                              "confused",
+                              "relieved",
+                              "sarcastic",
+                              "determined"
+                            ]
+                          },
+                          "intensity": {
+                            "type": "string",
+                            "enum": [
+                              "low",
+                              "medium",
+                              "high"
+                            ]
+                          },
+                          "cues": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 2,
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "calm",
+                                "sad",
+                                "happy",
+                                "angry",
+                                "soft tone",
+                                "sighing"
+                              ]
+                            }
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "minItems": 1,
+                      "maxItems": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "allowedCues missing",
+          "input": [
+            [],
+            {
+              "index": 0,
+              "text": "x"
+            },
+            [
+              {
+                "id": "neutral",
+                "display_name": "중립",
+                "labels": [
+                  "calm"
+                ],
+                "voice_description": "차분",
+                "best_for": [
+                  "설명"
+                ],
+                "avoid_for": [
+                  "격한 감정"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "reference_id": "ref-n",
+                "prosody": {
+                  "speed": 1
+                }
+              },
+              {
+                "id": "sad",
+                "display_name": "슬픔",
+                "labels": [
+                  "sad"
+                ],
+                "voice_description": "가라앉은",
+                "best_for": [
+                  "위로"
+                ],
+                "avoid_for": [],
+                "default_cues": [
+                  "sad"
+                ],
+                "reference_id": "ref-s"
+              }
+            ],
+            "m",
+            null,
+            {
+              "$undefined": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "허용 cue 어휘가 필요합니다 — 엔트리가 cue_vocabulary에서 읽어 넘깁니다."
+          }
+        }
+      ]
+    }
+  }
+}

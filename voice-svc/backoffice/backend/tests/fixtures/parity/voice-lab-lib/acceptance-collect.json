@@ -1,0 +1,897 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\acceptance-collect.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Pure parts only: acceptancePlan (paths; anchor cache id = sha1(JSON.stringify({reference_id,cues,model,defaults,text})).slice(0,16)) and recordAcceptanceOnRegistry.",
+    "Paths: PIPELINE_ROOT replaced by <PIPELINE_ROOT>, separators normalized to '/'."
+  ],
+  "functions": {
+    "acceptancePlan": {
+      "cases": [
+        {
+          "name": "3ai sad v2 with 3 neutral + 2 emotional lines",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "emotion": {
+                "id": "sad",
+                "label_ko": "슬픔",
+                "title_ko": "슬픔",
+                "cover_color": "0x4A6FA5",
+                "cue_ladder": [
+                  [
+                    "sad"
+                  ],
+                  [
+                    "lonely"
+                  ],
+                  [
+                    "regretful"
+                  ],
+                  [
+                    "sad",
+                    "sighing"
+                  ]
+                ]
+              },
+              "model": {
+                "version": 2,
+                "reference_id": "ref-sad"
+              },
+              "anchor": {
+                "reference_id": "ref-neutral",
+                "version": 1
+              },
+              "lines": [
+                "첫 문장.",
+                "둘째 문장.",
+                "셋째 문장."
+              ],
+              "emotionalLines": [
+                "감정 문장 하나.",
+                "감정 문장 둘."
+              ]
+            }
+          ],
+          "output": {
+            "workRoot": "<PIPELINE_ROOT>/runs/acceptance-3ai",
+            "anchorDir": "<PIPELINE_ROOT>/runs/acceptance-3ai/anchor",
+            "dir": "<PIPELINE_ROOT>/runs/acceptance-3ai/sad-v2",
+            "cues": [
+              "sad"
+            ],
+            "targetClips": [
+              {
+                "index": 0,
+                "text": "첫 문장.",
+                "id": "l00",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/sad-v2/mp3/l00.mp3"
+              },
+              {
+                "index": 1,
+                "text": "둘째 문장.",
+                "id": "l01",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/sad-v2/mp3/l01.mp3"
+              },
+              {
+                "index": 2,
+                "text": "셋째 문장.",
+                "id": "l02",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/sad-v2/mp3/l02.mp3"
+              }
+            ],
+            "anchorClips": [
+              {
+                "index": 0,
+                "text": "첫 문장.",
+                "id": "9e7ab9e859d31dbb",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/anchor/mp3/9e7ab9e859d31dbb.mp3"
+              },
+              {
+                "index": 1,
+                "text": "둘째 문장.",
+                "id": "51c64d38f8cb2560",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/anchor/mp3/51c64d38f8cb2560.mp3"
+              },
+              {
+                "index": 2,
+                "text": "셋째 문장.",
+                "id": "c3f18abf9a83ace1",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/anchor/mp3/c3f18abf9a83ace1.mp3"
+              }
+            ],
+            "emotionalTargetClips": [
+              {
+                "index": 0,
+                "text": "감정 문장 하나.",
+                "id": "e00",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/sad-v2/mp3/e00.mp3"
+              },
+              {
+                "index": 1,
+                "text": "감정 문장 둘.",
+                "id": "e01",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/sad-v2/mp3/e01.mp3"
+              }
+            ],
+            "emotionalAnchorClips": [
+              {
+                "index": 0,
+                "text": "감정 문장 하나.",
+                "id": "2385a80ec69b8f66",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/anchor/mp3/2385a80ec69b8f66.mp3"
+              },
+              {
+                "index": 1,
+                "text": "감정 문장 둘.",
+                "id": "02ab06dac1ed1407",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/anchor/mp3/02ab06dac1ed1407.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "same text+cues+anchor -> same anchor id across plans; emotionalLines default []",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "emotion": {
+                "id": "angry",
+                "label_ko": "화남",
+                "title_ko": "화남",
+                "cover_color": "0xC94F4F",
+                "cue_ladder": [
+                  [
+                    "angry"
+                  ],
+                  [
+                    "frustrated"
+                  ],
+                  [
+                    "angry",
+                    "shouting"
+                  ]
+                ]
+              },
+              "model": {
+                "version": 10,
+                "reference_id": "r"
+              },
+              "anchor": {
+                "reference_id": "ref-neutral"
+              },
+              "lines": [
+                "첫 문장."
+              ]
+            }
+          ],
+          "output": {
+            "workRoot": "<PIPELINE_ROOT>/runs/acceptance-3ai",
+            "anchorDir": "<PIPELINE_ROOT>/runs/acceptance-3ai/anchor",
+            "dir": "<PIPELINE_ROOT>/runs/acceptance-3ai/angry-v10",
+            "cues": [
+              "angry"
+            ],
+            "targetClips": [
+              {
+                "index": 0,
+                "text": "첫 문장.",
+                "id": "l00",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/angry-v10/mp3/l00.mp3"
+              }
+            ],
+            "anchorClips": [
+              {
+                "index": 0,
+                "text": "첫 문장.",
+                "id": "bca6fa4dd574506d",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-3ai/anchor/mp3/bca6fa4dd574506d.mp3"
+              }
+            ],
+            "emotionalTargetClips": [],
+            "emotionalAnchorClips": []
+          }
+        },
+        {
+          "name": "committed acceptance-script-ko lines, 1ai config",
+          "input": [
+            {
+              "set_name": "1ai",
+              "voice_actor_name": "1-ai",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "124422217cc34d65ba068c15495a8044",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.1ai.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "title_template": "1-ai-{title_ko}{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 2000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "emotion": {
+                "id": "wistful",
+                "label_ko": "아쉬움",
+                "title_ko": "아쉬움",
+                "cover_color": "0x6A8CAF",
+                "cue_ladder": [
+                  [
+                    "disappointed"
+                  ],
+                  [
+                    "regretful"
+                  ],
+                  [
+                    "upset"
+                  ],
+                  [
+                    "sighing"
+                  ]
+                ]
+              },
+              "model": {
+                "version": 1,
+                "reference_id": "r1"
+              },
+              "anchor": {
+                "reference_id": "124422217cc34d65ba068c15495a8044"
+              },
+              "lines": [
+                "새로 생긴 정류장은 병원 정문 바로 앞이라, 이제는 길을 건너지 않아도 돼. 안내 방송도 어제부터 나오기 시작했어.",
+                "도서관 삼 층 열람실은 이번 주까지 공사 중이라, 이 층 자료실을 대신 쓰면 돼. 콘센트는 벽 쪽 자리에만 있어.",
+                "주문한 책상은 다음 주 화요일 오전에 도착한다고 문자가 왔어. 조립 기사님이 함께 오시니까 따로 부를 필요는 없어.",
+                "세탁기는 예약 버튼을 두 번 누르면 새벽에 돌아가도록 맞출 수 있어. 설명서는 서랍 맨 위 칸에 넣어 뒀어.",
+                "이번 달 전기 요금은 지난달보다 조금 줄었다고 고지서에 나와 있어. 자동 이체는 이십오 일에 빠져나가.",
+                "화분은 일주일에 두 번, 흙이 마른 것을 보고 물을 주면 돼. 창가 쪽으로 조금 돌려 두면 잎이 고르게 자라.",
+                "회의 자료는 어제 보낸 메일에 첨부해 뒀고, 인쇄본은 회의실 앞 선반에 올려 뒀어. 여분도 세 부 준비했어.",
+                "버스 정기권은 이번 주 금요일까지 충전해야 다음 달에도 할인이 적용돼. 충전은 역 안에 있는 기계에서도 돼.",
+                "약국은 건물 일 층으로 자리를 옮겨서 이제 계단을 오르지 않아도 돼. 영업시간은 예전과 똑같아.",
+                "우체국 소포 접수는 평일 여섯 시까지지만, 토요일에는 한 시에 마감이 돼. 상자는 창구 옆에서 살 수 있어.",
+                "프린터 잉크는 사무용품 함 두 번째 칸에 종류별로 정리되어 있어. 다 쓴 카트리지는 옆 상자에 모아 두면 돼.",
+                "내일 오전에는 수도 점검 때문에 한 시간 정도 물이 잠깐 끊길 수 있대. 미리 받아 둘 물통은 세면대 아래에 있어."
+              ],
+              "emotionalLines": [
+                "마지막 버스를 눈앞에서 놓치고 나서야, 정작 하고 싶었던 말이 뒤늦게 생각나더라.",
+                "그때 그 동아리에 들어갔더라면 지금 내 옆에 다른 풍경이 있었을까, 요즘도 가끔 생각해.",
+                "편의점에서 네가 좋아하던 과자를 보고 한참을 서 있다가, 결국 그냥 빈손으로 나왔어.",
+                "일 년만 더 젊었더라면 그 제안을 받았을 텐데. 지나고 나서야 그 생각이 문득문득 난다.",
+                "축제 마지막 날 불꽃이 다 꺼지고 나서도, 왠지 모르게 한동안 그 자리를 뜨지 못했어.",
+                "졸업앨범을 덮고 나니까, 그때는 몰랐던 순간들의 소중함이 이제야 하나씩 보이더라."
+              ]
+            }
+          ],
+          "output": {
+            "workRoot": "<PIPELINE_ROOT>/runs/acceptance-1ai",
+            "anchorDir": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor",
+            "dir": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1",
+            "cues": [
+              "disappointed"
+            ],
+            "targetClips": [
+              {
+                "index": 0,
+                "text": "새로 생긴 정류장은 병원 정문 바로 앞이라, 이제는 길을 건너지 않아도 돼. 안내 방송도 어제부터 나오기 시작했어.",
+                "id": "l00",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l00.mp3"
+              },
+              {
+                "index": 1,
+                "text": "도서관 삼 층 열람실은 이번 주까지 공사 중이라, 이 층 자료실을 대신 쓰면 돼. 콘센트는 벽 쪽 자리에만 있어.",
+                "id": "l01",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l01.mp3"
+              },
+              {
+                "index": 2,
+                "text": "주문한 책상은 다음 주 화요일 오전에 도착한다고 문자가 왔어. 조립 기사님이 함께 오시니까 따로 부를 필요는 없어.",
+                "id": "l02",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l02.mp3"
+              },
+              {
+                "index": 3,
+                "text": "세탁기는 예약 버튼을 두 번 누르면 새벽에 돌아가도록 맞출 수 있어. 설명서는 서랍 맨 위 칸에 넣어 뒀어.",
+                "id": "l03",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l03.mp3"
+              },
+              {
+                "index": 4,
+                "text": "이번 달 전기 요금은 지난달보다 조금 줄었다고 고지서에 나와 있어. 자동 이체는 이십오 일에 빠져나가.",
+                "id": "l04",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l04.mp3"
+              },
+              {
+                "index": 5,
+                "text": "화분은 일주일에 두 번, 흙이 마른 것을 보고 물을 주면 돼. 창가 쪽으로 조금 돌려 두면 잎이 고르게 자라.",
+                "id": "l05",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l05.mp3"
+              },
+              {
+                "index": 6,
+                "text": "회의 자료는 어제 보낸 메일에 첨부해 뒀고, 인쇄본은 회의실 앞 선반에 올려 뒀어. 여분도 세 부 준비했어.",
+                "id": "l06",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l06.mp3"
+              },
+              {
+                "index": 7,
+                "text": "버스 정기권은 이번 주 금요일까지 충전해야 다음 달에도 할인이 적용돼. 충전은 역 안에 있는 기계에서도 돼.",
+                "id": "l07",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l07.mp3"
+              },
+              {
+                "index": 8,
+                "text": "약국은 건물 일 층으로 자리를 옮겨서 이제 계단을 오르지 않아도 돼. 영업시간은 예전과 똑같아.",
+                "id": "l08",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l08.mp3"
+              },
+              {
+                "index": 9,
+                "text": "우체국 소포 접수는 평일 여섯 시까지지만, 토요일에는 한 시에 마감이 돼. 상자는 창구 옆에서 살 수 있어.",
+                "id": "l09",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l09.mp3"
+              },
+              {
+                "index": 10,
+                "text": "프린터 잉크는 사무용품 함 두 번째 칸에 종류별로 정리되어 있어. 다 쓴 카트리지는 옆 상자에 모아 두면 돼.",
+                "id": "l10",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l10.mp3"
+              },
+              {
+                "index": 11,
+                "text": "내일 오전에는 수도 점검 때문에 한 시간 정도 물이 잠깐 끊길 수 있대. 미리 받아 둘 물통은 세면대 아래에 있어.",
+                "id": "l11",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/l11.mp3"
+              }
+            ],
+            "anchorClips": [
+              {
+                "index": 0,
+                "text": "새로 생긴 정류장은 병원 정문 바로 앞이라, 이제는 길을 건너지 않아도 돼. 안내 방송도 어제부터 나오기 시작했어.",
+                "id": "50b4675787f9fa52",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/50b4675787f9fa52.mp3"
+              },
+              {
+                "index": 1,
+                "text": "도서관 삼 층 열람실은 이번 주까지 공사 중이라, 이 층 자료실을 대신 쓰면 돼. 콘센트는 벽 쪽 자리에만 있어.",
+                "id": "f992611b70758ebe",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/f992611b70758ebe.mp3"
+              },
+              {
+                "index": 2,
+                "text": "주문한 책상은 다음 주 화요일 오전에 도착한다고 문자가 왔어. 조립 기사님이 함께 오시니까 따로 부를 필요는 없어.",
+                "id": "1e884b1bee4389ad",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/1e884b1bee4389ad.mp3"
+              },
+              {
+                "index": 3,
+                "text": "세탁기는 예약 버튼을 두 번 누르면 새벽에 돌아가도록 맞출 수 있어. 설명서는 서랍 맨 위 칸에 넣어 뒀어.",
+                "id": "5ddab6093eba4f41",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/5ddab6093eba4f41.mp3"
+              },
+              {
+                "index": 4,
+                "text": "이번 달 전기 요금은 지난달보다 조금 줄었다고 고지서에 나와 있어. 자동 이체는 이십오 일에 빠져나가.",
+                "id": "151b076ff27e4171",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/151b076ff27e4171.mp3"
+              },
+              {
+                "index": 5,
+                "text": "화분은 일주일에 두 번, 흙이 마른 것을 보고 물을 주면 돼. 창가 쪽으로 조금 돌려 두면 잎이 고르게 자라.",
+                "id": "a06e81f024170161",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/a06e81f024170161.mp3"
+              },
+              {
+                "index": 6,
+                "text": "회의 자료는 어제 보낸 메일에 첨부해 뒀고, 인쇄본은 회의실 앞 선반에 올려 뒀어. 여분도 세 부 준비했어.",
+                "id": "00141432879dfc49",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/00141432879dfc49.mp3"
+              },
+              {
+                "index": 7,
+                "text": "버스 정기권은 이번 주 금요일까지 충전해야 다음 달에도 할인이 적용돼. 충전은 역 안에 있는 기계에서도 돼.",
+                "id": "278878a96064e65b",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/278878a96064e65b.mp3"
+              },
+              {
+                "index": 8,
+                "text": "약국은 건물 일 층으로 자리를 옮겨서 이제 계단을 오르지 않아도 돼. 영업시간은 예전과 똑같아.",
+                "id": "13bb2526965b9c52",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/13bb2526965b9c52.mp3"
+              },
+              {
+                "index": 9,
+                "text": "우체국 소포 접수는 평일 여섯 시까지지만, 토요일에는 한 시에 마감이 돼. 상자는 창구 옆에서 살 수 있어.",
+                "id": "9e87e3d319a5fef7",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/9e87e3d319a5fef7.mp3"
+              },
+              {
+                "index": 10,
+                "text": "프린터 잉크는 사무용품 함 두 번째 칸에 종류별로 정리되어 있어. 다 쓴 카트리지는 옆 상자에 모아 두면 돼.",
+                "id": "005493ae802ee11f",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/005493ae802ee11f.mp3"
+              },
+              {
+                "index": 11,
+                "text": "내일 오전에는 수도 점검 때문에 한 시간 정도 물이 잠깐 끊길 수 있대. 미리 받아 둘 물통은 세면대 아래에 있어.",
+                "id": "839571d332ccb26c",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/839571d332ccb26c.mp3"
+              }
+            ],
+            "emotionalTargetClips": [
+              {
+                "index": 0,
+                "text": "마지막 버스를 눈앞에서 놓치고 나서야, 정작 하고 싶었던 말이 뒤늦게 생각나더라.",
+                "id": "e00",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/e00.mp3"
+              },
+              {
+                "index": 1,
+                "text": "그때 그 동아리에 들어갔더라면 지금 내 옆에 다른 풍경이 있었을까, 요즘도 가끔 생각해.",
+                "id": "e01",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/e01.mp3"
+              },
+              {
+                "index": 2,
+                "text": "편의점에서 네가 좋아하던 과자를 보고 한참을 서 있다가, 결국 그냥 빈손으로 나왔어.",
+                "id": "e02",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/e02.mp3"
+              },
+              {
+                "index": 3,
+                "text": "일 년만 더 젊었더라면 그 제안을 받았을 텐데. 지나고 나서야 그 생각이 문득문득 난다.",
+                "id": "e03",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/e03.mp3"
+              },
+              {
+                "index": 4,
+                "text": "축제 마지막 날 불꽃이 다 꺼지고 나서도, 왠지 모르게 한동안 그 자리를 뜨지 못했어.",
+                "id": "e04",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/e04.mp3"
+              },
+              {
+                "index": 5,
+                "text": "졸업앨범을 덮고 나니까, 그때는 몰랐던 순간들의 소중함이 이제야 하나씩 보이더라.",
+                "id": "e05",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/wistful-v1/mp3/e05.mp3"
+              }
+            ],
+            "emotionalAnchorClips": [
+              {
+                "index": 0,
+                "text": "마지막 버스를 눈앞에서 놓치고 나서야, 정작 하고 싶었던 말이 뒤늦게 생각나더라.",
+                "id": "8c716edd9a217950",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/8c716edd9a217950.mp3"
+              },
+              {
+                "index": 1,
+                "text": "그때 그 동아리에 들어갔더라면 지금 내 옆에 다른 풍경이 있었을까, 요즘도 가끔 생각해.",
+                "id": "18b9de5d1cf3a3e0",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/18b9de5d1cf3a3e0.mp3"
+              },
+              {
+                "index": 2,
+                "text": "편의점에서 네가 좋아하던 과자를 보고 한참을 서 있다가, 결국 그냥 빈손으로 나왔어.",
+                "id": "54527b04fffb0c07",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/54527b04fffb0c07.mp3"
+              },
+              {
+                "index": 3,
+                "text": "일 년만 더 젊었더라면 그 제안을 받았을 텐데. 지나고 나서야 그 생각이 문득문득 난다.",
+                "id": "f212708cbf203f1e",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/f212708cbf203f1e.mp3"
+              },
+              {
+                "index": 4,
+                "text": "축제 마지막 날 불꽃이 다 꺼지고 나서도, 왠지 모르게 한동안 그 자리를 뜨지 못했어.",
+                "id": "d70ff5069c36b47c",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/d70ff5069c36b47c.mp3"
+              },
+              {
+                "index": 5,
+                "text": "졸업앨범을 덮고 나니까, 그때는 몰랐던 순간들의 소중함이 이제야 하나씩 보이더라.",
+                "id": "ac5d2200d26fa530",
+                "mp3": "<PIPELINE_ROOT>/runs/acceptance-1ai/anchor/mp3/ac5d2200d26fa530.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config without set_name -> error",
+          "input": [
+            {
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              }
+            },
+            {
+              "emotion": {
+                "id": "sad",
+                "label_ko": "슬픔",
+                "title_ko": "슬픔",
+                "cover_color": "0x4A6FA5",
+                "cue_ladder": [
+                  [
+                    "sad"
+                  ],
+                  [
+                    "lonely"
+                  ],
+                  [
+                    "regretful"
+                  ],
+                  [
+                    "sad",
+                    "sighing"
+                  ]
+                ]
+              },
+              "model": {
+                "version": 1
+              },
+              "anchor": {
+                "reference_id": "a"
+              },
+              "lines": []
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config.set_name이 없습니다 — 세트 이름은 설정이 명시합니다(파일명에서 유추하지 않습니다)."
+          }
+        }
+      ]
+    },
+    "recordAcceptanceOnRegistry": {
+      "cases": [
+        {
+          "name": "entry found -> true, acceptance written",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "reference_id": "ref-1"
+                  },
+                  {
+                    "reference_id": "ref-2",
+                    "acceptance": {
+                      "old": true
+                    }
+                  }
+                ]
+              }
+            },
+            "sad",
+            {
+              "reference_id": "ref-2",
+              "cues": [
+                "sad"
+              ],
+              "evidence": {
+                "flags": [
+                  "f1"
+                ]
+              },
+              "prosody_violations": 2
+            }
+          ],
+          "output": {
+            "return": true,
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": [
+                    {
+                      "reference_id": "ref-1"
+                    },
+                    {
+                      "reference_id": "ref-2",
+                      "acceptance": {
+                        "verdict_by": "human",
+                        "human_verdict": null,
+                        "cues": [
+                          "sad"
+                        ],
+                        "flags": [
+                          "f1"
+                        ],
+                        "prosody_violations": 2,
+                        "updated_at": "<NOW>"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "no entry -> false",
+          "input": [
+            {
+              "emotions": {}
+            },
+            "sad",
+            {
+              "reference_id": "ref-2",
+              "cues": [
+                "sad"
+              ],
+              "evidence": {
+                "flags": [
+                  "f1"
+                ]
+              },
+              "prosody_violations": 2
+            }
+          ],
+          "output": {
+            "return": false,
+            "mutated_args": {
+              "0": {
+                "emotions": {}
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

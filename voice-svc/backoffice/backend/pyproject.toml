@@ -1,0 +1,71 @@
+[project]
+name = "voice-backoffice"
+version = "0.1.0"
+description = "Voice backoffice API, generation worker and operational CLI (run catalog, generation jobs, voice ledger)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "asyncpg>=0.30.0",
+    "boto3>=1.35.0",
+    "fastapi>=0.115.0",
+    "httpx>=0.27.0",
+    "openai>=1.50.0",
+    "pydantic-settings>=2.7.0",
+    "sqlalchemy[asyncio]>=2.0.36,<3",
+    "uvicorn[standard]>=0.30.0",
+]
+
+[project.optional-dependencies]
+# Operator-PC only (worker, pipeline, scoring). The API image never installs this extra.
+ml = [
+    # app.clients.fish.tts_inline_reference encodes the inline reference as msgpack (the Fish SDK did this internally).
+    "msgpack>=1.0",
+    "numpy>=1.26.0",
+    "praat-parselmouth>=0.4.5",
+    "scikit-learn>=1.5.0",
+    # app.ml.speaker_embed reads wav files with soundfile before handing them to torch.
+    "soundfile>=0.12.1",
+    "speechbrain>=1.0.0",
+    "torch>=2.4.0",
+    "torchaudio>=2.4.0",
+]
+
+[project.scripts]
+voice-backoffice = "app.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.14.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+module-root = ""
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]
+# tests/ also holds Task 0 parity fixtures and the legacy_oracles copies — neither is collected.
+python_files = ["test_*.py"]
+norecursedirs = [".*", "*.egg", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}", "fixtures", "legacy_oracles"]
+markers = ["pg: requires a disposable PostgreSQL database"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Never linted, never reformatted:
+#   archive/            — voice-svc/archive/voice-lab-research-*/ , the Node-era research material.
+#                         It already sits outside this project root; the pattern holds if ruff is
+#                         ever pointed at the repository root instead.
+#   tests/legacy_oracles/ — byte-identical copies of the deleted voice-lab/py/ scripts, kept as the
+#                         numeric oracle for the app.ml tests. Editing them voids the comparison.
+extend-exclude = ["archive", "tests/legacy_oracles"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

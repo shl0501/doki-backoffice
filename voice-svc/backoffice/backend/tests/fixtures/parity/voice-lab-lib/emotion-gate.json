@@ -1,0 +1,1277 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\emotion-gate.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "constants": {
+    "AROUSAL_CUES": [
+      {
+        "metric": "f0_median_hz",
+        "min_delta": 5.24
+      },
+      {
+        "metric": "intensity_mean_db",
+        "min_delta": 0.85
+      },
+      {
+        "metric": "voiced_rate_hz",
+        "min_delta": 0.27
+      }
+    ],
+    "THRESHOLDS_ARE_PROVISIONAL": true,
+    "REQUIRED_AGREEMENT": 2,
+    "AXIS_GATE_MODE": {
+      "angry": "enforce",
+      "happy": "enforce",
+      "anxious": "enforce",
+      "sad": "observe",
+      "affectionate": "observe",
+      "wistful": "observe",
+      "neutral": "off"
+    },
+    "AXIS_AROUSAL": {
+      "angry": {
+        "direction": 1,
+        "family": "고활성 — 분노",
+        "f0_range_hint": 1
+      },
+      "happy": {
+        "direction": 1,
+        "family": "고활성 — 기쁨",
+        "f0_range_hint": 1
+      },
+      "anxious": {
+        "direction": 1,
+        "family": "고활성 — 공포/불안",
+        "f0_range_hint": -1
+      },
+      "sad": {
+        "direction": -1,
+        "family": "저활성 — 슬픔",
+        "f0_range_hint": -1
+      },
+      "wistful": {
+        "direction": -1,
+        "family": "저활성 — 아쉬움/회상",
+        "f0_range_hint": -1
+      },
+      "affectionate": {
+        "direction": -1,
+        "family": "저활성 — 다정함",
+        "f0_range_hint": -1
+      }
+    }
+  },
+  "functions": {
+    "judgeEmotion": {
+      "cases": [
+        {
+          "name": "angry strong: 3 agree (test)",
+          "input": [
+            "angry",
+            {
+              "f0_median_hz": 250,
+              "intensity_mean_db": 66,
+              "voiced_rate_hz": 3.9
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "ok",
+            "agreed": 3,
+            "need": 2,
+            "direction": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 30,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 1,
+                "agreed": true
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0.4,
+                "agreed": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "angry lone f0: flat (test)",
+          "input": [
+            "angry",
+            {
+              "f0_median_hz": 250,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": false,
+            "verdict": "flat",
+            "agreed": 1,
+            "need": 2,
+            "direction": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 30,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 0,
+                "agreed": false
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0,
+                "agreed": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "sad quiet passes (test)",
+          "input": [
+            "sad",
+            {
+              "f0_median_hz": 205,
+              "intensity_mean_db": 64,
+              "voiced_rate_hz": 3.3
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "ok",
+            "agreed": 2,
+            "need": 2,
+            "direction": -1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 15,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 1,
+                "agreed": true
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0.2,
+                "agreed": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "sad wailing fails (test)",
+          "input": [
+            "sad",
+            {
+              "f0_median_hz": 250,
+              "intensity_mean_db": 66,
+              "voiced_rate_hz": 3.7
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": false,
+            "verdict": "flat",
+            "agreed": 0,
+            "need": 2,
+            "direction": -1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": -30,
+                "agreed": false
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": -1,
+                "agreed": false
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": -0.2,
+                "agreed": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "target null -> unmeasured (test)",
+          "input": [
+            "angry",
+            null,
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "unmeasured",
+            "note": "기준 클립이 없다"
+          }
+        },
+        {
+          "name": "neutral null -> unmeasured (test)",
+          "input": [
+            "angry",
+            {
+              "f0_median_hz": 250,
+              "intensity_mean_db": 66,
+              "voiced_rate_hz": 3.7
+            },
+            null
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "unmeasured",
+            "note": "기준 클립이 없다"
+          }
+        },
+        {
+          "name": "axis neutral -> no-rule (test)",
+          "input": [
+            "neutral",
+            {
+              "f0_median_hz": 250,
+              "intensity_mean_db": 66,
+              "voiced_rate_hz": 3.7
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "no-rule",
+            "note": "neutral는 게이트 대상이 아니다"
+          }
+        },
+        {
+          "name": "unknown axis annoyed -> no-rule",
+          "input": [
+            "annoyed",
+            {
+              "f0_median_hz": 250,
+              "intensity_mean_db": 66,
+              "voiced_rate_hz": 3.7
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "no-rule",
+            "note": "annoyed는 게이트 대상이 아니다"
+          }
+        },
+        {
+          "name": "one metric measurable -> unmeasured with cues (test)",
+          "input": [
+            "angry",
+            {
+              "f0_median_hz": 250
+            },
+            {
+              "f0_median_hz": 220
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "unmeasured",
+            "agreed": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 30,
+                "agreed": true
+              }
+            ],
+            "note": "지표가 부족하다"
+          }
+        },
+        {
+          "name": "no metric measurable -> unmeasured '측정값이 없다'",
+          "input": [
+            "happy",
+            {
+              "x": 1
+            },
+            {
+              "x": 2
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "unmeasured",
+            "note": "측정값이 없다"
+          }
+        },
+        {
+          "name": "float boundary: f0 +5.24 (5.240000000000009 >= 5.24)",
+          "input": [
+            "happy",
+            {
+              "f0_median_hz": 225.24,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": false,
+            "verdict": "flat",
+            "agreed": 1,
+            "need": 2,
+            "direction": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 5.24,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 0,
+                "agreed": false
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0,
+                "agreed": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "float boundary: intensity 65.85-65 = 0.8499999999999943 < 0.85",
+          "input": [
+            "happy",
+            {
+              "f0_median_hz": 225.24,
+              "intensity_mean_db": 65.85,
+              "voiced_rate_hz": 3.5
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": false,
+            "verdict": "flat",
+            "agreed": 1,
+            "need": 2,
+            "direction": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 5.24,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 0.85,
+                "agreed": false
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0,
+                "agreed": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "float boundary: voiced 3.77-3.5 = 0.27000000000000024 >= 0.27",
+          "input": [
+            "happy",
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.77
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": false,
+            "verdict": "flat",
+            "agreed": 1,
+            "need": 2,
+            "direction": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 0,
+                "agreed": false
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 0,
+                "agreed": false
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0.27,
+                "agreed": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "NaN / Infinity / numeric string metrics are skipped",
+          "input": [
+            "anxious",
+            {
+              "f0_median_hz": {
+                "$num": "NaN"
+              },
+              "intensity_mean_db": {
+                "$num": "Infinity"
+              },
+              "voiced_rate_hz": "4"
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "unmeasured",
+            "note": "측정값이 없다"
+          }
+        },
+        {
+          "name": "two measurable, both agree -> ok",
+          "input": [
+            "angry",
+            {
+              "f0_median_hz": 240,
+              "intensity_mean_db": 67
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "ok",
+            "agreed": 2,
+            "need": 2,
+            "direction": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 20,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 2,
+                "agreed": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "two measurable, one agrees -> flat",
+          "input": [
+            "angry",
+            {
+              "f0_median_hz": 240,
+              "intensity_mean_db": 65.1
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": false,
+            "verdict": "flat",
+            "agreed": 1,
+            "need": 2,
+            "direction": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 20,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 0.1,
+                "agreed": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "sad identical values: delta -0 rounds to 0",
+          "input": [
+            "sad",
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": false,
+            "verdict": "flat",
+            "agreed": 0,
+            "need": 2,
+            "direction": -1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 0,
+                "agreed": false
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 0,
+                "agreed": false
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0,
+                "agreed": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "wistful down by exactly min_delta per metric (direction -1)",
+          "input": [
+            "wistful",
+            {
+              "f0_median_hz": 214.76,
+              "intensity_mean_db": 64.15,
+              "voiced_rate_hz": 3.23
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "ok",
+            "agreed": 2,
+            "need": 2,
+            "direction": -1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 5.24,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 0.85,
+                "agreed": false
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0.27,
+                "agreed": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "affectionate delta rounding to 4 decimals",
+          "input": [
+            "affectionate",
+            {
+              "f0_median_hz": 211.123456,
+              "intensity_mean_db": 63.987654,
+              "voiced_rate_hz": 3.012345
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "ok",
+            "agreed": 3,
+            "need": 2,
+            "direction": -1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 8.8765,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 1.0123,
+                "agreed": true
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 0.4877,
+                "agreed": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "extra fields ignored",
+          "input": [
+            "happy",
+            {
+              "f0_median_hz": 260,
+              "intensity_mean_db": 70,
+              "voiced_rate_hz": 4.5,
+              "ok": true,
+              "contour": "rise"
+            },
+            {
+              "f0_median_hz": 220,
+              "intensity_mean_db": 65,
+              "voiced_rate_hz": 3.5,
+              "ok": true
+            }
+          ],
+          "output": {
+            "passed": true,
+            "verdict": "ok",
+            "agreed": 3,
+            "need": 2,
+            "direction": 1,
+            "cues": [
+              {
+                "metric": "f0_median_hz",
+                "delta": 40,
+                "agreed": true
+              },
+              {
+                "metric": "intensity_mean_db",
+                "delta": 5,
+                "agreed": true
+              },
+              {
+                "metric": "voiced_rate_hz",
+                "delta": 1,
+                "agreed": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "clipPasses": {
+      "cases": [
+        {
+          "name": "enforce + emotionOk true",
+          "input": [
+            {
+              "speakerOk": true,
+              "prosodyOk": true,
+              "gateMode": "enforce",
+              "emotionOk": true
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "enforce + emotionOk false",
+          "input": [
+            {
+              "speakerOk": true,
+              "prosodyOk": true,
+              "gateMode": "enforce",
+              "emotionOk": false
+            }
+          ],
+          "output": false
+        },
+        {
+          "name": "observe + emotionOk false",
+          "input": [
+            {
+              "speakerOk": true,
+              "prosodyOk": true,
+              "gateMode": "observe",
+              "emotionOk": false
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "off + emotionOk false",
+          "input": [
+            {
+              "speakerOk": true,
+              "prosodyOk": true,
+              "gateMode": "off",
+              "emotionOk": false
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "speaker fail under observe",
+          "input": [
+            {
+              "speakerOk": false,
+              "prosodyOk": true,
+              "gateMode": "observe",
+              "emotionOk": true
+            }
+          ],
+          "output": false
+        },
+        {
+          "name": "prosody fail under off",
+          "input": [
+            {
+              "speakerOk": true,
+              "prosodyOk": false,
+              "gateMode": "off",
+              "emotionOk": true
+            }
+          ],
+          "output": false
+        },
+        {
+          "name": "gateMode undefined -> not enforce",
+          "input": [
+            {
+              "speakerOk": true,
+              "prosodyOk": true,
+              "emotionOk": false
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "enforce + emotionOk undefined -> false",
+          "input": [
+            {
+              "speakerOk": true,
+              "prosodyOk": true,
+              "gateMode": "enforce"
+            }
+          ],
+          "output": false
+        },
+        {
+          "name": "enforce + truthy non-boolean emotionOk",
+          "input": [
+            {
+              "speakerOk": true,
+              "prosodyOk": true,
+              "gateMode": "enforce",
+              "emotionOk": "yes"
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "truthy non-boolean speakerOk/prosodyOk",
+          "input": [
+            {
+              "speakerOk": 1,
+              "prosodyOk": "y",
+              "gateMode": "enforce",
+              "emotionOk": 1
+            }
+          ],
+          "output": true
+        }
+      ]
+    },
+    "shouldAbandonAxis": {
+      "cases": [
+        {
+          "name": "12 flat -> true (test)",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              }
+            ]
+          ],
+          "output": true
+        },
+        {
+          "name": "5 flat -> false (test)",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              }
+            ]
+          ],
+          "output": false
+        },
+        {
+          "name": "10 flat + 2 ok -> 0.833 false (test)",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "ok"
+              },
+              {
+                "verdict": "ok"
+              }
+            ]
+          ],
+          "output": false
+        },
+        {
+          "name": "unmeasured excluded from denominator (test)",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              },
+              {
+                "verdict": "unmeasured"
+              }
+            ]
+          ],
+          "output": true
+        },
+        {
+          "name": "11 flat + 1 ok -> 0.9167 true",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "ok"
+              }
+            ]
+          ],
+          "output": true
+        },
+        {
+          "name": "ratio exactly 0.9 (9 flat + 1 ok, minAttempts 10)",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "ok"
+              }
+            ],
+            {
+              "minAttempts": 10
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "custom options {minAttempts 2, flatRatio 0.5}",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "ok"
+              }
+            ],
+            {
+              "minAttempts": 2,
+              "flatRatio": 0.5
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "empty -> false",
+          "input": [
+            []
+          ],
+          "output": false
+        },
+        {
+          "name": "partial options object keeps other default",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              }
+            ],
+            {
+              "minAttempts": 3
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "no-rule verdicts ignored",
+          "input": [
+            [
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "flat"
+              },
+              {
+                "verdict": "no-rule"
+              }
+            ]
+          ],
+          "output": true
+        }
+      ]
+    }
+  }
+}

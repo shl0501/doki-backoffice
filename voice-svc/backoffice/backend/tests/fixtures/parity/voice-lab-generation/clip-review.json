@@ -1,0 +1,2241 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\generation\\clip-review.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "applyClipDecisions mutates state; output.mutated_args['0'] (or error-side mutated_args) is the post-call state. Default `at` is the fixed clock (<NOW>)."
+  ],
+  "functions": {
+    "undecidedClipIds": {
+      "cases": [
+        {
+          "name": "all undecided (test)",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ]
+            }
+          ],
+          "output": [
+            "sad-s0-a0",
+            "sad-s1-a0",
+            "sad-s2-a1"
+          ]
+        },
+        {
+          "name": "partially decided",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ],
+              "review": {
+                "approved": [
+                  "sad-s0-a0"
+                ],
+                "rejected": [
+                  "sad-s1-a0"
+                ],
+                "extra_requested": 3
+              }
+            }
+          ],
+          "output": [
+            "sad-s2-a1"
+          ]
+        },
+        {
+          "name": "null record",
+          "input": [
+            null
+          ],
+          "output": []
+        },
+        {
+          "name": "review without arrays",
+          "input": [
+            {
+              "passed_clips": [
+                {
+                  "id": "a"
+                }
+              ],
+              "review": {}
+            }
+          ],
+          "output": [
+            "a"
+          ]
+        }
+      ]
+    },
+    "usableClips": {
+      "cases": [
+        {
+          "name": "no review (test)",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ]
+            }
+          ],
+          "output": [
+            {
+              "id": "sad-s0-a0",
+              "cosine": 0.8,
+              "duration_s": 6
+            },
+            {
+              "id": "sad-s1-a0",
+              "cosine": 0.78,
+              "duration_s": 5
+            },
+            {
+              "id": "sad-s2-a1",
+              "cosine": 0.75,
+              "duration_s": 7
+            }
+          ]
+        },
+        {
+          "name": "rejected excluded",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ],
+              "review": {
+                "approved": [
+                  "sad-s0-a0"
+                ],
+                "rejected": [
+                  "sad-s1-a0"
+                ],
+                "extra_requested": 3
+              }
+            }
+          ],
+          "output": [
+            {
+              "id": "sad-s0-a0",
+              "cosine": 0.8,
+              "duration_s": 6
+            },
+            {
+              "id": "sad-s2-a1",
+              "cosine": 0.75,
+              "duration_s": 7
+            }
+          ]
+        },
+        {
+          "name": "null",
+          "input": [
+            {
+              "$undefined": true
+            }
+          ],
+          "output": []
+        }
+      ]
+    },
+    "effectiveTargetClips": {
+      "cases": [
+        {
+          "name": "no extra (test)",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ]
+            },
+            {
+              "target_clips": 16
+            }
+          ],
+          "output": 16
+        },
+        {
+          "name": "extra 3",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ],
+              "review": {
+                "approved": [
+                  "sad-s0-a0"
+                ],
+                "rejected": [
+                  "sad-s1-a0"
+                ],
+                "extra_requested": 3
+              }
+            },
+            {
+              "target_clips": 16
+            }
+          ],
+          "output": 19
+        },
+        {
+          "name": "null record",
+          "input": [
+            null,
+            {
+              "target_clips": 2
+            }
+          ],
+          "output": 2
+        }
+      ]
+    },
+    "needsReview": {
+      "cases": [
+        {
+          "name": "true (test)",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ]
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "one undecided left",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ],
+              "review": {
+                "approved": [
+                  "sad-s0-a0"
+                ],
+                "rejected": [
+                  "sad-s1-a0"
+                ],
+                "extra_requested": 3
+              }
+            }
+          ],
+          "output": true
+        },
+        {
+          "name": "all decided",
+          "input": [
+            {
+              "tts_used": 10,
+              "passed_clips": [
+                {
+                  "id": "sad-s0-a0",
+                  "cosine": 0.8,
+                  "duration_s": 6
+                },
+                {
+                  "id": "sad-s1-a0",
+                  "cosine": 0.78,
+                  "duration_s": 5
+                },
+                {
+                  "id": "sad-s2-a1",
+                  "cosine": 0.75,
+                  "duration_s": 7
+                }
+              ],
+              "review": {
+                "approved": [
+                  "sad-s0-a0",
+                  "sad-s2-a1"
+                ],
+                "rejected": [
+                  "sad-s1-a0"
+                ]
+              }
+            }
+          ],
+          "output": false
+        },
+        {
+          "name": "no passed clips",
+          "input": [
+            {}
+          ],
+          "output": false
+        }
+      ]
+    },
+    "applyClipDecisions": {
+      "cases": [
+        {
+          "name": "approve/reject/resample, review marker cleared (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "approved": [
+                  "sad-s0-a0",
+                  "sad-s2-a1"
+                ],
+                "rejected": [
+                  "sad-s1-a0"
+                ],
+                "resample": 2
+              },
+              "happy": {
+                "approved": [
+                  "happy-s0-a0"
+                ],
+                "rejected": []
+              }
+            },
+            {
+              "perEmotionCap": 64,
+              "at": "2026-08-20T01:00:00Z"
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "sad",
+                "happy"
+              ],
+              "warnings": []
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "tts_used": 10,
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      },
+                      {
+                        "id": "sad-s1-a0",
+                        "cosine": 0.78,
+                        "duration_s": 5
+                      },
+                      {
+                        "id": "sad-s2-a1",
+                        "cosine": 0.75,
+                        "duration_s": 7
+                      }
+                    ],
+                    "review": {
+                      "approved": [
+                        "sad-s0-a0",
+                        "sad-s2-a1"
+                      ],
+                      "rejected": [
+                        "sad-s1-a0"
+                      ],
+                      "extra_requested": 2,
+                      "decided_at": "2026-08-20T01:00:00Z"
+                    }
+                  },
+                  "happy": {
+                    "tts_used": 64,
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      }
+                    ],
+                    "review": {
+                      "approved": [
+                        "happy-s0-a0"
+                      ],
+                      "rejected": [],
+                      "extra_requested": 0,
+                      "decided_at": "2026-08-20T01:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "cap exhausted resample warns (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "happy": {
+                "approved": [
+                  "happy-s0-a0"
+                ],
+                "rejected": [],
+                "resample": 4
+              }
+            },
+            {
+              "perEmotionCap": 64
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "happy"
+              ],
+              "warnings": [
+                "happy: 추가 샘플링 4개를 요청했지만 TTS 캡(64)이 이미 소진되었습니다 — config의 per_emotion_tts_cap을 올리고 재개해야 실제로 수집됩니다."
+              ]
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "tts_used": 10,
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      },
+                      {
+                        "id": "sad-s1-a0",
+                        "cosine": 0.78,
+                        "duration_s": 5
+                      },
+                      {
+                        "id": "sad-s2-a1",
+                        "cosine": 0.75,
+                        "duration_s": 7
+                      }
+                    ]
+                  },
+                  "happy": {
+                    "tts_used": 64,
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      }
+                    ],
+                    "review": {
+                      "approved": [
+                        "happy-s0-a0"
+                      ],
+                      "rejected": [],
+                      "extra_requested": 4,
+                      "decided_at": "<NOW>"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "second cycle merges; reject wins over earlier approve (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ],
+                  "review": {
+                    "approved": [
+                      "sad-s0-a0"
+                    ],
+                    "rejected": [],
+                    "extra_requested": 0,
+                    "decided_at": "2026-08-20T00:00:00Z"
+                  }
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "sad": {
+                "approved": [
+                  "sad-s1-a0"
+                ],
+                "rejected": [
+                  "sad-s0-a0"
+                ]
+              }
+            },
+            {
+              "at": "2026-08-21T00:00:00Z"
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "sad"
+              ],
+              "warnings": []
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "tts_used": 10,
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      },
+                      {
+                        "id": "sad-s1-a0",
+                        "cosine": 0.78,
+                        "duration_s": 5
+                      },
+                      {
+                        "id": "sad-s2-a1",
+                        "cosine": 0.75,
+                        "duration_s": 7
+                      }
+                    ],
+                    "review": {
+                      "approved": [
+                        "sad-s1-a0"
+                      ],
+                      "rejected": [
+                        "sad-s0-a0"
+                      ],
+                      "extra_requested": 0,
+                      "decided_at": "2026-08-21T00:00:00Z"
+                    }
+                  },
+                  "happy": {
+                    "tts_used": 64,
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown axis (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "angry": {
+                "approved": []
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 축: angry"
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown clip (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "approved": [
+                  "ghost-clip"
+                ]
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "sad에 없는 클립 id: ghost-clip"
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "resample -1 (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "approved": [],
+                "resample": -1
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "sad의 resample 값이 잘못되었습니다: -1"
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "empty decisions (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {}
+          ],
+          "error": {
+            "name": "Error",
+            "message": "클립 결정이 비어 있습니다."
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "null decisions (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            null
+          ],
+          "error": {
+            "name": "Error",
+            "message": "클립 결정은 { <축>: { approved, rejected, resample } } 객체여야 합니다."
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "array decisions",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            [
+              {
+                "sad": {}
+              }
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "클립 결정은 { <축>: { approved, rejected, resample } } 객체여야 합니다."
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "resample 51",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "resample": 51
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "sad의 resample 값이 잘못되었습니다: 51"
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "resample 1.5",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "resample": 1.5
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "sad의 resample 값이 잘못되었습니다: 1.5"
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "resample '2' string coerced",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "resample": "2"
+              }
+            },
+            {
+              "perEmotionCap": 10
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "sad"
+              ],
+              "warnings": [
+                "sad: 추가 샘플링 2개를 요청했지만 TTS 캡(10)이 이미 소진되었습니다 — config의 per_emotion_tts_cap을 올리고 재개해야 실제로 수집됩니다."
+              ]
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "tts_used": 10,
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      },
+                      {
+                        "id": "sad-s1-a0",
+                        "cosine": 0.78,
+                        "duration_s": 5
+                      },
+                      {
+                        "id": "sad-s2-a1",
+                        "cosine": 0.75,
+                        "duration_s": 7
+                      }
+                    ],
+                    "review": {
+                      "approved": [],
+                      "rejected": [],
+                      "extra_requested": 2,
+                      "decided_at": "<NOW>"
+                    }
+                  },
+                  "happy": {
+                    "tts_used": 64,
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "resample null -> 0",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "resample": null
+              }
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "sad"
+              ],
+              "warnings": []
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "tts_used": 10,
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      },
+                      {
+                        "id": "sad-s1-a0",
+                        "cosine": 0.78,
+                        "duration_s": 5
+                      },
+                      {
+                        "id": "sad-s2-a1",
+                        "cosine": 0.75,
+                        "duration_s": 7
+                      }
+                    ],
+                    "review": {
+                      "approved": [],
+                      "rejected": [],
+                      "extra_requested": 0,
+                      "decided_at": "<NOW>"
+                    }
+                  },
+                  "happy": {
+                    "tts_used": 64,
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "same clip in approved and rejected in one decision -> rejected wins; duplicates deduped",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "approved": [
+                  "sad-s0-a0",
+                  "sad-s0-a0",
+                  "sad-s2-a1"
+                ],
+                "rejected": [
+                  "sad-s0-a0"
+                ]
+              }
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "sad"
+              ],
+              "warnings": []
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "tts_used": 10,
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      },
+                      {
+                        "id": "sad-s1-a0",
+                        "cosine": 0.78,
+                        "duration_s": 5
+                      },
+                      {
+                        "id": "sad-s2-a1",
+                        "cosine": 0.75,
+                        "duration_s": 7
+                      }
+                    ],
+                    "review": {
+                      "approved": [
+                        "sad-s2-a1"
+                      ],
+                      "rejected": [
+                        "sad-s0-a0"
+                      ],
+                      "extra_requested": 0,
+                      "decided_at": "<NOW>"
+                    }
+                  },
+                  "happy": {
+                    "tts_used": 64,
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PARTIAL APPLY: valid axis mutated before later unknown axis throws; state.review kept",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "approved": [
+                  "sad-s0-a0"
+                ],
+                "resample": 1
+              },
+              "angry": {
+                "approved": []
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 축: angry"
+          },
+          "mutated_args": {
+            "0": {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ],
+                  "review": {
+                    "approved": [
+                      "sad-s0-a0"
+                    ],
+                    "rejected": [],
+                    "extra_requested": 1,
+                    "decided_at": "<NOW>"
+                  }
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "decision undefined for axis -> empty decision applied",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "sad": {
+                "$undefined": true
+              }
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "sad"
+              ],
+              "warnings": []
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "tts_used": 10,
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      },
+                      {
+                        "id": "sad-s1-a0",
+                        "cosine": 0.78,
+                        "duration_s": 5
+                      },
+                      {
+                        "id": "sad-s2-a1",
+                        "cosine": 0.75,
+                        "duration_s": 7
+                      }
+                    ],
+                    "review": {
+                      "approved": [],
+                      "rejected": [],
+                      "extra_requested": 0,
+                      "decided_at": "<NOW>"
+                    }
+                  },
+                  "happy": {
+                    "tts_used": 64,
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "cap 0 with tts_used missing -> 0 >= 0 warns",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "c"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "sad": {
+                "resample": 1
+              }
+            },
+            {
+              "perEmotionCap": 0
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "sad"
+              ],
+              "warnings": [
+                "sad: 추가 샘플링 1개를 요청했지만 TTS 캡(0)이 이미 소진되었습니다 — config의 per_emotion_tts_cap을 올리고 재개해야 실제로 수집됩니다."
+              ]
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "passed_clips": [
+                      {
+                        "id": "c"
+                      }
+                    ],
+                    "review": {
+                      "approved": [],
+                      "rejected": [],
+                      "extra_requested": 1,
+                      "decided_at": "<NOW>"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "perEmotionCap null never warns; default at = <NOW>",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "tts_used": 10,
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    },
+                    {
+                      "id": "sad-s1-a0",
+                      "cosine": 0.78,
+                      "duration_s": 5
+                    },
+                    {
+                      "id": "sad-s2-a1",
+                      "cosine": 0.75,
+                      "duration_s": 7
+                    }
+                  ]
+                },
+                "happy": {
+                  "tts_used": 64,
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "cosine": 0.8,
+                      "duration_s": 6
+                    }
+                  ]
+                }
+              },
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "happy"
+                ]
+              }
+            },
+            {
+              "happy": {
+                "resample": 5
+              }
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": [
+                "happy"
+              ],
+              "warnings": []
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "tts_used": 10,
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      },
+                      {
+                        "id": "sad-s1-a0",
+                        "cosine": 0.78,
+                        "duration_s": 5
+                      },
+                      {
+                        "id": "sad-s2-a1",
+                        "cosine": 0.75,
+                        "duration_s": 7
+                      }
+                    ]
+                  },
+                  "happy": {
+                    "tts_used": 64,
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "cosine": 0.8,
+                        "duration_s": 6
+                      }
+                    ],
+                    "review": {
+                      "approved": [],
+                      "rejected": [],
+                      "extra_requested": 5,
+                      "decided_at": "<NOW>"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "state.emotions missing -> unknown axis",
+          "input": [
+            {},
+            {
+              "sad": {}
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 축: sad"
+          },
+          "mutated_args": {
+            "0": {}
+          }
+        }
+      ]
+    }
+  }
+}

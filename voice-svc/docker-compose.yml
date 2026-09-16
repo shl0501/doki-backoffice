@@ -2,9 +2,10 @@ name: voice-svc
 
 services:
   backoffice-api:
+    # Python 이미지 — 컨텍스트는 backoffice/backend/ 다(옛 Node 이미지는 저장소 루트였다).
     build:
-      context: .
-      dockerfile: backoffice/backend/Dockerfile
+      context: backoffice/backend
+      dockerfile: Dockerfile
     ports:
       - "8788:8788"
     environment:
@@ -21,6 +22,10 @@ services:
       FISH_AUDIO_API_KEY: ${FISH_AUDIO_API_KEY:-}
       VOICE_SVC_BASE: ${VOICE_SVC_BASE:-http://host.docker.internal:8787}
       VOICE_SVC_BACKOFFICE_TOKEN: ${VOICE_SVC_BACKOFFICE_TOKEN:-}
+      # retire 가드 — 그 Voice를 쓰는 캐릭터를 backoffice api-svc 어드민에 묻는다.
+      # 비어 있으면 retire 는 503 으로 막힌다(fail closed). 나머지 경로에는 영향이 없다.
+      API_SVC_BASE_URL: ${API_SVC_BASE_URL:-}
+      API_SVC_ADMIN_TOKEN: ${API_SVC_ADMIN_TOKEN:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

@@ -143,7 +143,7 @@ React 렌더 안에서 정하면 밝은 화면이 한 프레임 번쩍인 뒤 �
 - **처리(`service_tier`)** — `fast`는 전용 용량이라 빠르지만 토큰 프리미엄이 붙는다.
 
 > **두 선택의 trade-off와 실측 수치는 이 문서에 적지 않는다.** 지연·재현율 실측의 유일한
-> 자리는 [`voice-lab/docs/classification/latency-bench.md`](../voice-lab/docs/classification/latency-bench.md)다
+> 자리는 [`latency-bench.md`](../archive/voice-lab-research-20260916/voice-lab/docs/classification/latency-bench.md)(보관)다
 > (전략 비교는 §실험 9·9-2·10·10-2, 큐 비교는 §실험 2). 수치를 두 곳에 두면 재측정할 때
 > 한쪽만 낡는다. 화면 툴팁도 값이 아니라 그 문서를 가리킨다.
 
@@ -192,7 +192,7 @@ React 렌더 안에서 정하면 밝은 화면이 한 프레임 번쩍인 뒤 �
 ### 삭제가 없는 이유
 
 화면에는 지우는 버튼이 없다. 후보는 지우지 않고 `active` 를 끄거나 반려한다 — 둘 다 되돌릴 수 있다.
-Fish 계정의 원격 모델 정리는 `voice-lab/tools/prune-registry.mjs` 의 후보 목록을 보고 사람이 따로 한다.
+Fish 계정의 원격 모델 정리는 `uv run voice-backoffice prune-registry` 의 후보 목록을 보고 사람이 따로 한다.
 
 ## 6. Scores — 게이트 두 개를 나란히
 
@@ -208,8 +208,8 @@ Fish 계정의 원격 모델 정리는 `voice-lab/tools/prune-registry.mjs` 의 
 const T_OP = { "1-ai": 0.4903, "3-ai": 0.6149 };
 ```
 
-이 값은 화면이 정한 것이 아니라 **voice-lab 보정 파이프라인이 계산해 확정한 값**이다.
-계산식의 정의처는 `voice-lab/lib/threshold.mjs`의 `operationalThreshold()`:
+이 값은 화면이 정한 것이 아니라 **생성 파이프라인의 보정 스테이지가 계산해 확정한 값**이다.
+계산식의 정의처는 `backoffice/backend/app/domain/voice/thresholds.py`의 `operational_threshold()`:
 
 ```
 T_op = max(threshold_eer + margin, μ_diff + sigma_mult · σ_diff)
@@ -219,8 +219,8 @@ T_op = max(threshold_eer + margin, μ_diff + sigma_mult · σ_diff)
 calibration·design 상태에 기록하고, 화면은 채점 차트의 기준선(`ReferenceLine`)을 그리기 위해
 그 확정값을 하드코딩해 든다.
 
-> 보정 절차·표본·언어 재앵커링(`reanchorThreshold`)의 설계 근거는
-> `voice-lab/docs/emotion/calibration.md`가 맡는다. 세트를 새로 보정하면 그 문서의 표와
+> 보정 절차·표본·언어 재앵커링(`reanchor_threshold`)의 설계 근거는
+> [`calibration.md`](../archive/voice-lab-research-20260916/voice-lab/docs/emotion/calibration.md)(보관)가 맡는다. 세트를 새로 보정하면 그 문서의 표와
 > 여기 상수를 함께 갱신한다.
 
 ## 7. GenerationJobs — "queued는 실행 중이 아니다"
@@ -253,7 +253,7 @@ calibration·design 상태에 기록하고, 화면은 채점 차트의 기준선
 "대기 중인 잡을 여기서 끝냅니다", 그 밖이면 "취소를 요청합니다 — 러너가 다음 체크포인트에서
 접습니다. 즉시 멈추지 않습니다."
 
-`snapshot.state`는 voice-lab의 `state.json`을 그대로 실은 것이라 **이 화면이 스키마의 주인이
+`snapshot.state`는 worker 기계 디스크의 `state.json`을 그대로 실은 것이라 **이 화면이 스키마의 주인이
 아니다.** 필드는 전부 있을 수도 없을 수도 있다고 보고 방어적으로 읽는다.
 
 ### 클립 검토 패널의 기본값
@@ -277,8 +277,8 @@ calibration·design 상태에 기록하고, 화면은 채점 차트의 기준선
 ## 8. 화면이 지키는 경계
 
 - 프론트는 DB·S3 드라이버를 import하지 않는다. 백엔드는 화면 코드를 import하지 않는다.
-  주장이 아니라 검사다 — `backoffice/backend/tests/api-boundary.test.mjs`가 import 그래프를
-  정적으로 훑는다.
+  이제 둘은 다른 패키지 매니저(pnpm ↔ uv)로 갈린 **다른 프로젝트**라 서로를 import할 길 자체가 없다.
+  이것을 정적으로 단언하던 `api-boundary.test.mjs`는 JS 백엔드와 함께 지웠다.
 - 화면은 서버 규칙을 복사하지 않는다. 어휘(감정·cue 허용값)는 `GET /voices`·`GET /tones` 응답에서
   받고, 발행 가능 여부는 서버의 400/409 문장으로 받는다.
 - 판정(`primary_emotion`·`intensity`·`reason`)은 생성 요청에 실어 보내지 않는다 — 서버 보관본이

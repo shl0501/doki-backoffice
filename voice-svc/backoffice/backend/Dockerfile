@@ -1,19 +1,28 @@
-# 백오피스 API 이미지 — 런 카탈로그·생성 잡·Voice 제작 원장 면을 서빙한다.
-# 빌드 컨텍스트는 저장소 루트이고, DATABASE_URL·S3_*는 런타임 env로 받는다.
-# 설계: docs/ARCHITECTURE.md §배포 경계
+# Voice backoffice API image (Python). Build context is backoffice/backend/ (NOT the repository
+# root — the Node image that built from the root is gone):
+#   docker build -t voice-backoffice backoffice/backend
+# The ml extra (torch, speechbrain, ...) and ffmpeg stay out of this image; the worker and the
+# evaluation commands run on the operator PC with `uv sync --extra ml`.
+# Runtime env (API_TOKEN, ALLOWED_ORIGINS, DATABASE_URL, S3_*, ...) comes from the container.
 
-FROM node:24-alpine
-RUN npm install -g pnpm@10
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    PATH="/app/.venv/bin:$PATH"
+
 WORKDIR /app
+RUN pip install --no-cache-dir uv
 
-# 워크스페이스 전 패키지의 매니페스트 — backoffice/frontend/Dockerfile의 같은 블록과 함께 고친다.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY backoffice/package.json backoffice/package.json
-COPY voice-lab/package.json voice-lab/package.json
-RUN pnpm install --frozen-lockfile --prod --filter voice-svc...
+# Dependencies first so source edits do not invalidate this layer.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
 
-# 백엔드 소스만 담는다. 화면은 nginx 이미지가 따로 짓는다.
-COPY backoffice/backend/ backoffice/backend/
+COPY app ./app
+# Files read at runtime from next to app/ (voice seed data, later pipeline configs).
+COPY resources ./resources
+RUN uv sync --frozen --no-dev
 
 EXPOSE 8788
-CMD ["node", "backoffice/backend/bin/serve.mjs"]
+CMD ["voice-backoffice", "serve"]

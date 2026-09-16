@@ -1,0 +1,634 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\backoffice\\backend\\services\\voice-audition.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Driven by recording fakes for ledger.auditionTarget, voiceSvc.recipe and synthesize; output.calls lists every fake call. Errors are httpError objects (status + message)."
+  ],
+  "functions": {
+    "createVoiceAudition.speak": {
+      "cases": [
+        {
+          "name": "emotion model target: headers + merged prosody (test)",
+          "input": {
+            "apiKey": "<fake>",
+            "target": {
+              "voice_id": "v-1",
+              "kind": "emotion_model",
+              "emotion_model_id": "m-1",
+              "provider_reference_id": "ref-m",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "recipe": {
+              "recipe_version": "2026-08-21.1",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "format": "mp3",
+                "normalize": true,
+                "prosody": {
+                  "volume": 0
+                }
+              },
+              "evaluation_defaults": {
+                "temperature": 0.3,
+                "top_p": 0.4
+              }
+            },
+            "voiceId": "v-1",
+            "body": {
+              "text": "안녕",
+              "emotion_model_id": "m-1"
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "contentType": "audio/mpeg",
+                "body": "stream",
+                "headers": {
+                  "x-voice-id": "v-1",
+                  "x-tts-reference-id": "ref-m",
+                  "x-recipe-version": "2026-08-21.1",
+                  "x-emotion-model-id": "m-1"
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.auditionTarget",
+                "args": [
+                  "v-1",
+                  {
+                    "baseline_id": null,
+                    "emotion_model_id": "m-1"
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.recipe",
+                "args": []
+              },
+              {
+                "method": "synthesize",
+                "args": [
+                  {
+                    "apiKey": "fish-key-FAKE",
+                    "endpoint": "https://api.fish.audio/v1/tts",
+                    "model": "s2.1-pro-free",
+                    "request": {
+                      "format": "mp3",
+                      "normalize": true,
+                      "prosody": {
+                        "volume": 0,
+                        "speed": 0.95
+                      },
+                      "text": "안녕",
+                      "reference_id": "ref-m",
+                      "temperature": 0.3,
+                      "top_p": 0.4
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "baseline target: x-baseline-id header",
+          "input": {
+            "apiKey": "<fake>",
+            "target": {
+              "voice_id": "v-1",
+              "kind": "baseline",
+              "baseline_id": "b-1",
+              "provider_reference_id": "ref-b",
+              "prosody": null
+            },
+            "recipe": {
+              "recipe_version": "2026-08-21.1",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "format": "mp3",
+                "normalize": true,
+                "prosody": {
+                  "volume": 0
+                }
+              },
+              "evaluation_defaults": {
+                "temperature": 0.3,
+                "top_p": 0.4
+              }
+            },
+            "voiceId": "v-1",
+            "body": {
+              "text": "안녕",
+              "baseline_id": "b-1",
+              "temperature": 0.8,
+              "top_p": 0.5
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "contentType": "audio/mpeg",
+                "body": "stream",
+                "headers": {
+                  "x-voice-id": "v-1",
+                  "x-tts-reference-id": "ref-b",
+                  "x-recipe-version": "2026-08-21.1",
+                  "x-baseline-id": "b-1"
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.auditionTarget",
+                "args": [
+                  "v-1",
+                  {
+                    "baseline_id": "b-1",
+                    "emotion_model_id": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.recipe",
+                "args": []
+              },
+              {
+                "method": "synthesize",
+                "args": [
+                  {
+                    "apiKey": "fish-key-FAKE",
+                    "endpoint": "https://api.fish.audio/v1/tts",
+                    "model": "s2.1-pro-free",
+                    "request": {
+                      "format": "mp3",
+                      "normalize": true,
+                      "prosody": {
+                        "volume": 0
+                      },
+                      "text": "안녕",
+                      "reference_id": "ref-b",
+                      "temperature": 0.8,
+                      "top_p": 0.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "no key -> 503 before target lookup (test)",
+          "input": {
+            "apiKey": null,
+            "target": {
+              "voice_id": "v-1",
+              "kind": "emotion_model",
+              "emotion_model_id": "m-1",
+              "provider_reference_id": "ref-m",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "recipe": {
+              "recipe_version": "2026-08-21.1",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "format": "mp3",
+                "normalize": true,
+                "prosody": {
+                  "volume": 0
+                }
+              },
+              "evaluation_defaults": {
+                "temperature": 0.3,
+                "top_p": 0.4
+              }
+            },
+            "voiceId": "v-1",
+            "body": {
+              "text": "x",
+              "baseline_id": "b"
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "FISH_AUDIO_API_KEY 가 없어 후보를 들을 수 없습니다.",
+                "status": 503
+              }
+            },
+            "calls": []
+          }
+        },
+        {
+          "name": "no key and no text -> 503 still first (test)",
+          "input": {
+            "apiKey": null,
+            "target": {
+              "voice_id": "v-1",
+              "kind": "emotion_model",
+              "emotion_model_id": "m-1",
+              "provider_reference_id": "ref-m",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "recipe": {
+              "recipe_version": "2026-08-21.1",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "format": "mp3",
+                "normalize": true,
+                "prosody": {
+                  "volume": 0
+                }
+              },
+              "evaluation_defaults": {
+                "temperature": 0.3,
+                "top_p": 0.4
+              }
+            },
+            "voiceId": "v-1",
+            "body": {
+              "emotion_model_id": "m"
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "FISH_AUDIO_API_KEY 가 없어 후보를 들을 수 없습니다.",
+                "status": 503
+              }
+            },
+            "calls": []
+          }
+        },
+        {
+          "name": "target missing -> 404 (test)",
+          "input": {
+            "apiKey": "<fake>",
+            "target": null,
+            "recipe": {
+              "recipe_version": "2026-08-21.1",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "format": "mp3",
+                "normalize": true,
+                "prosody": {
+                  "volume": 0
+                }
+              },
+              "evaluation_defaults": {
+                "temperature": 0.3,
+                "top_p": 0.4
+              }
+            },
+            "voiceId": "v-1",
+            "body": {
+              "text": "x",
+              "baseline_id": "b"
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "audition target not found in this voice",
+                "status": 404
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.auditionTarget",
+                "args": [
+                  "v-1",
+                  {
+                    "baseline_id": "b",
+                    "emotion_model_id": null
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "blank text -> 400",
+          "input": {
+            "apiKey": "<fake>",
+            "target": {
+              "voice_id": "v-1",
+              "kind": "emotion_model",
+              "emotion_model_id": "m-1",
+              "provider_reference_id": "ref-m",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "recipe": {
+              "recipe_version": "2026-08-21.1",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "format": "mp3",
+                "normalize": true,
+                "prosody": {
+                  "volume": 0
+                }
+              },
+              "evaluation_defaults": {
+                "temperature": 0.3,
+                "top_p": 0.4
+              }
+            },
+            "voiceId": "v-1",
+            "body": {
+              "text": " "
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "text is required",
+                "status": 400
+              }
+            },
+            "calls": []
+          }
+        },
+        {
+          "name": "body omitted -> 400",
+          "input": {
+            "apiKey": "<fake>",
+            "target": {
+              "voice_id": "v-1",
+              "kind": "emotion_model",
+              "emotion_model_id": "m-1",
+              "provider_reference_id": "ref-m",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "recipe": {
+              "recipe_version": "2026-08-21.1",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "format": "mp3",
+                "normalize": true,
+                "prosody": {
+                  "volume": 0
+                }
+              },
+              "evaluation_defaults": {
+                "temperature": 0.3,
+                "top_p": 0.4
+              }
+            },
+            "voiceId": "v-1"
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "text is required",
+                "status": 400
+              }
+            },
+            "calls": []
+          }
+        },
+        {
+          "name": "recipe fetch fails -> 502",
+          "input": {
+            "apiKey": "<fake>",
+            "target": {
+              "voice_id": "v-1",
+              "kind": "emotion_model",
+              "emotion_model_id": "m-1",
+              "provider_reference_id": "ref-m",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "recipe": {
+              "throws": "connect ECONNREFUSED"
+            },
+            "voiceId": "v-1",
+            "body": {
+              "text": "x",
+              "emotion_model_id": "m-1"
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "TTS 레시피를 받지 못했습니다: connect ECONNREFUSED",
+                "status": 502
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.auditionTarget",
+                "args": [
+                  "v-1",
+                  {
+                    "baseline_id": null,
+                    "emotion_model_id": "m-1"
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.recipe",
+                "args": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "incomplete recipe -> 400 from buildAuditionRequest",
+          "input": {
+            "apiKey": "<fake>",
+            "target": {
+              "voice_id": "v-1",
+              "kind": "emotion_model",
+              "emotion_model_id": "m-1",
+              "provider_reference_id": "ref-m",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "recipe": {
+              "model": "m"
+            },
+            "voiceId": "v-1",
+            "body": {
+              "text": "x",
+              "emotion_model_id": "m-1"
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "TTS 레시피가 불완전합니다 — 제품 API 의 GET /tts/recipe 를 확인하세요.",
+                "status": 400
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.auditionTarget",
+                "args": [
+                  "v-1",
+                  {
+                    "baseline_id": null,
+                    "emotion_model_id": "m-1"
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.recipe",
+                "args": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "recipe_version missing -> header ''",
+          "input": {
+            "apiKey": "<fake>",
+            "target": {
+              "voice_id": "v-1",
+              "kind": "emotion_model",
+              "emotion_model_id": "m-1",
+              "provider_reference_id": "ref-m",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "recipe": {
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "format": "mp3",
+                "normalize": true,
+                "prosody": {
+                  "volume": 0
+                }
+              },
+              "evaluation_defaults": {
+                "temperature": 0.3,
+                "top_p": 0.4
+              }
+            },
+            "voiceId": "v-1",
+            "body": {
+              "text": "x",
+              "emotion_model_id": "m-1"
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "contentType": "audio/mpeg",
+                "body": "stream",
+                "headers": {
+                  "x-voice-id": "v-1",
+                  "x-tts-reference-id": "ref-m",
+                  "x-recipe-version": "",
+                  "x-emotion-model-id": "m-1"
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.auditionTarget",
+                "args": [
+                  "v-1",
+                  {
+                    "baseline_id": null,
+                    "emotion_model_id": "m-1"
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.recipe",
+                "args": []
+              },
+              {
+                "method": "synthesize",
+                "args": [
+                  {
+                    "apiKey": "fish-key-FAKE",
+                    "endpoint": "https://api.fish.audio/v1/tts",
+                    "model": "s2.1-pro-free",
+                    "request": {
+                      "format": "mp3",
+                      "normalize": true,
+                      "prosody": {
+                        "volume": 0,
+                        "speed": 0.95
+                      },
+                      "text": "x",
+                      "reference_id": "ref-m",
+                      "temperature": 0.3,
+                      "top_p": 0.4
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "createVoiceAudition": {
+      "cases": [
+        {
+          "name": "constructor requires ledger and voiceSvc",
+          "input": {
+            "ledger": null,
+            "voiceSvc": {}
+          },
+          "error": {
+            "name": "Error",
+            "message": "createVoiceAudition requires ledger and voiceSvc"
+          }
+        },
+        {
+          "name": "enabled reflects apiKey presence",
+          "input": {
+            "apiKey": [
+              "<fake>",
+              null,
+              ""
+            ]
+          },
+          "output": [
+            true,
+            false,
+            false
+          ]
+        }
+      ]
+    }
+  }
+}

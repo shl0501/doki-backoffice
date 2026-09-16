@@ -1,0 +1,811 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\emotion-map.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "constants": {
+    "EMOTIONS": [
+      {
+        "id": "neutral",
+        "label_ko": "중립",
+        "title_ko": "중립",
+        "cover_color": "0x8A93A6",
+        "cue_ladder": [
+          [
+            "calm"
+          ],
+          [],
+          [
+            "relaxed"
+          ],
+          [
+            "soft tone"
+          ]
+        ]
+      },
+      {
+        "id": "sad",
+        "label_ko": "슬픔",
+        "title_ko": "슬픔",
+        "cover_color": "0x4A6FA5",
+        "cue_ladder": [
+          [
+            "sad"
+          ],
+          [
+            "lonely"
+          ],
+          [
+            "regretful"
+          ],
+          [
+            "sad",
+            "sighing"
+          ]
+        ]
+      },
+      {
+        "id": "happy",
+        "label_ko": "기쁨",
+        "title_ko": "기쁨",
+        "cover_color": "0xF2B84B",
+        "cue_ladder": [
+          [
+            "happy"
+          ],
+          [
+            "delighted"
+          ],
+          [
+            "excited"
+          ],
+          [
+            "laughing"
+          ]
+        ]
+      },
+      {
+        "id": "angry",
+        "label_ko": "화남",
+        "title_ko": "화남",
+        "cover_color": "0xC94F4F",
+        "cue_ladder": [
+          [
+            "angry"
+          ],
+          [
+            "frustrated"
+          ],
+          [
+            "angry",
+            "shouting"
+          ]
+        ]
+      },
+      {
+        "id": "anxious",
+        "label_ko": "걱정/불안",
+        "title_ko": "걱정불안",
+        "cover_color": "0x7E6BC4",
+        "cue_ladder": [
+          [
+            "nervous"
+          ],
+          [
+            "worried"
+          ],
+          [
+            "scared"
+          ],
+          [
+            "anxious"
+          ]
+        ]
+      },
+      {
+        "id": "affectionate",
+        "label_ko": "애정/친밀",
+        "title_ko": "애정",
+        "cover_color": "0xE0759A",
+        "cue_ladder": [
+          [
+            "empathetic"
+          ],
+          [
+            "soft tone"
+          ],
+          [
+            "empathetic",
+            "soft tone"
+          ],
+          [
+            "moved"
+          ]
+        ]
+      },
+      {
+        "id": "wistful",
+        "label_ko": "아쉬움",
+        "title_ko": "아쉬움",
+        "cover_color": "0x6A8CAF",
+        "cue_ladder": [
+          [
+            "disappointed"
+          ],
+          [
+            "regretful"
+          ],
+          [
+            "upset"
+          ],
+          [
+            "sighing"
+          ]
+        ]
+      }
+    ],
+    "EMOTION_IDS": [
+      "neutral",
+      "sad",
+      "happy",
+      "angry",
+      "anxious",
+      "affectionate",
+      "wistful"
+    ],
+    "LAB_CUES": [
+      "angry",
+      "anxious",
+      "calm",
+      "delighted",
+      "disappointed",
+      "empathetic",
+      "excited",
+      "frustrated",
+      "happy",
+      "laughing",
+      "lonely",
+      "moved",
+      "nervous",
+      "regretful",
+      "relaxed",
+      "sad",
+      "scared",
+      "shouting",
+      "sighing",
+      "sobbing",
+      "soft tone",
+      "upset",
+      "worried"
+    ],
+    "RETRY_LADDER": [
+      {
+        "cue_rung": 0,
+        "temperature": 0.7,
+        "top_p": 0.7,
+        "next_line": false
+      },
+      {
+        "cue_rung": 0,
+        "temperature": 0.5,
+        "top_p": 0.6,
+        "next_line": false
+      },
+      {
+        "cue_rung": 1,
+        "temperature": 0.7,
+        "top_p": 0.7,
+        "next_line": false
+      },
+      {
+        "cue_rung": 2,
+        "temperature": 0.5,
+        "top_p": 0.6,
+        "next_line": true
+      }
+    ]
+  },
+  "functions": {
+    "cuesForAttempt": {
+      "cases": [
+        {
+          "name": "neutral attempt 0",
+          "input": [
+            "neutral",
+            0
+          ],
+          "output": [
+            "calm"
+          ]
+        },
+        {
+          "name": "neutral attempt 1",
+          "input": [
+            "neutral",
+            1
+          ],
+          "output": [
+            "calm"
+          ]
+        },
+        {
+          "name": "neutral attempt 2",
+          "input": [
+            "neutral",
+            2
+          ],
+          "output": []
+        },
+        {
+          "name": "neutral attempt 3",
+          "input": [
+            "neutral",
+            3
+          ],
+          "output": [
+            "relaxed"
+          ]
+        },
+        {
+          "name": "neutral attempt 4",
+          "input": [
+            "neutral",
+            4
+          ],
+          "output": [
+            "relaxed"
+          ]
+        },
+        {
+          "name": "neutral attempt 5",
+          "input": [
+            "neutral",
+            5
+          ],
+          "output": [
+            "relaxed"
+          ]
+        },
+        {
+          "name": "sad attempt 0",
+          "input": [
+            "sad",
+            0
+          ],
+          "output": [
+            "sad"
+          ]
+        },
+        {
+          "name": "sad attempt 1",
+          "input": [
+            "sad",
+            1
+          ],
+          "output": [
+            "sad"
+          ]
+        },
+        {
+          "name": "sad attempt 2",
+          "input": [
+            "sad",
+            2
+          ],
+          "output": [
+            "lonely"
+          ]
+        },
+        {
+          "name": "sad attempt 3",
+          "input": [
+            "sad",
+            3
+          ],
+          "output": [
+            "regretful"
+          ]
+        },
+        {
+          "name": "sad attempt 4",
+          "input": [
+            "sad",
+            4
+          ],
+          "output": [
+            "regretful"
+          ]
+        },
+        {
+          "name": "sad attempt 5",
+          "input": [
+            "sad",
+            5
+          ],
+          "output": [
+            "regretful"
+          ]
+        },
+        {
+          "name": "happy attempt 0",
+          "input": [
+            "happy",
+            0
+          ],
+          "output": [
+            "happy"
+          ]
+        },
+        {
+          "name": "happy attempt 1",
+          "input": [
+            "happy",
+            1
+          ],
+          "output": [
+            "happy"
+          ]
+        },
+        {
+          "name": "happy attempt 2",
+          "input": [
+            "happy",
+            2
+          ],
+          "output": [
+            "delighted"
+          ]
+        },
+        {
+          "name": "happy attempt 3",
+          "input": [
+            "happy",
+            3
+          ],
+          "output": [
+            "excited"
+          ]
+        },
+        {
+          "name": "happy attempt 4",
+          "input": [
+            "happy",
+            4
+          ],
+          "output": [
+            "excited"
+          ]
+        },
+        {
+          "name": "happy attempt 5",
+          "input": [
+            "happy",
+            5
+          ],
+          "output": [
+            "excited"
+          ]
+        },
+        {
+          "name": "angry attempt 0",
+          "input": [
+            "angry",
+            0
+          ],
+          "output": [
+            "angry"
+          ]
+        },
+        {
+          "name": "angry attempt 1",
+          "input": [
+            "angry",
+            1
+          ],
+          "output": [
+            "angry"
+          ]
+        },
+        {
+          "name": "angry attempt 2",
+          "input": [
+            "angry",
+            2
+          ],
+          "output": [
+            "frustrated"
+          ]
+        },
+        {
+          "name": "angry attempt 3",
+          "input": [
+            "angry",
+            3
+          ],
+          "output": [
+            "angry",
+            "shouting"
+          ]
+        },
+        {
+          "name": "angry attempt 4",
+          "input": [
+            "angry",
+            4
+          ],
+          "output": [
+            "angry",
+            "shouting"
+          ]
+        },
+        {
+          "name": "angry attempt 5",
+          "input": [
+            "angry",
+            5
+          ],
+          "output": [
+            "angry",
+            "shouting"
+          ]
+        },
+        {
+          "name": "anxious attempt 0",
+          "input": [
+            "anxious",
+            0
+          ],
+          "output": [
+            "nervous"
+          ]
+        },
+        {
+          "name": "anxious attempt 1",
+          "input": [
+            "anxious",
+            1
+          ],
+          "output": [
+            "nervous"
+          ]
+        },
+        {
+          "name": "anxious attempt 2",
+          "input": [
+            "anxious",
+            2
+          ],
+          "output": [
+            "worried"
+          ]
+        },
+        {
+          "name": "anxious attempt 3",
+          "input": [
+            "anxious",
+            3
+          ],
+          "output": [
+            "scared"
+          ]
+        },
+        {
+          "name": "anxious attempt 4",
+          "input": [
+            "anxious",
+            4
+          ],
+          "output": [
+            "scared"
+          ]
+        },
+        {
+          "name": "anxious attempt 5",
+          "input": [
+            "anxious",
+            5
+          ],
+          "output": [
+            "scared"
+          ]
+        },
+        {
+          "name": "affectionate attempt 0",
+          "input": [
+            "affectionate",
+            0
+          ],
+          "output": [
+            "empathetic"
+          ]
+        },
+        {
+          "name": "affectionate attempt 1",
+          "input": [
+            "affectionate",
+            1
+          ],
+          "output": [
+            "empathetic"
+          ]
+        },
+        {
+          "name": "affectionate attempt 2",
+          "input": [
+            "affectionate",
+            2
+          ],
+          "output": [
+            "soft tone"
+          ]
+        },
+        {
+          "name": "affectionate attempt 3",
+          "input": [
+            "affectionate",
+            3
+          ],
+          "output": [
+            "empathetic",
+            "soft tone"
+          ]
+        },
+        {
+          "name": "affectionate attempt 4",
+          "input": [
+            "affectionate",
+            4
+          ],
+          "output": [
+            "empathetic",
+            "soft tone"
+          ]
+        },
+        {
+          "name": "affectionate attempt 5",
+          "input": [
+            "affectionate",
+            5
+          ],
+          "output": [
+            "empathetic",
+            "soft tone"
+          ]
+        },
+        {
+          "name": "wistful attempt 0",
+          "input": [
+            "wistful",
+            0
+          ],
+          "output": [
+            "disappointed"
+          ]
+        },
+        {
+          "name": "wistful attempt 1",
+          "input": [
+            "wistful",
+            1
+          ],
+          "output": [
+            "disappointed"
+          ]
+        },
+        {
+          "name": "wistful attempt 2",
+          "input": [
+            "wistful",
+            2
+          ],
+          "output": [
+            "regretful"
+          ]
+        },
+        {
+          "name": "wistful attempt 3",
+          "input": [
+            "wistful",
+            3
+          ],
+          "output": [
+            "upset"
+          ]
+        },
+        {
+          "name": "wistful attempt 4",
+          "input": [
+            "wistful",
+            4
+          ],
+          "output": [
+            "upset"
+          ]
+        },
+        {
+          "name": "wistful attempt 5",
+          "input": [
+            "wistful",
+            5
+          ],
+          "output": [
+            "upset"
+          ]
+        },
+        {
+          "name": "sad attempt 99 clamps to last rung",
+          "input": [
+            "sad",
+            99
+          ],
+          "output": [
+            "regretful"
+          ]
+        },
+        {
+          "name": "unknown id",
+          "input": [
+            "annoyed",
+            0
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 감정 id: annoyed"
+          }
+        },
+        {
+          "name": "negative attempt -> RETRY_LADDER[-1] undefined -> TypeError",
+          "input": [
+            "sad",
+            -1
+          ],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of undefined (reading 'cue_rung')",
+            "js_engine_message": true
+          }
+        }
+      ]
+    },
+    "samplingForAttempt": {
+      "cases": [
+        {
+          "name": "attempt 0",
+          "input": [
+            0
+          ],
+          "output": {
+            "temperature": 0.7,
+            "top_p": 0.7,
+            "next_line": false
+          }
+        },
+        {
+          "name": "attempt 1",
+          "input": [
+            1
+          ],
+          "output": {
+            "temperature": 0.5,
+            "top_p": 0.6,
+            "next_line": false
+          }
+        },
+        {
+          "name": "attempt 2",
+          "input": [
+            2
+          ],
+          "output": {
+            "temperature": 0.7,
+            "top_p": 0.7,
+            "next_line": false
+          }
+        },
+        {
+          "name": "attempt 3",
+          "input": [
+            3
+          ],
+          "output": {
+            "temperature": 0.5,
+            "top_p": 0.6,
+            "next_line": true
+          }
+        },
+        {
+          "name": "attempt 4",
+          "input": [
+            4
+          ],
+          "output": {
+            "temperature": 0.5,
+            "top_p": 0.6,
+            "next_line": true
+          }
+        },
+        {
+          "name": "attempt 99",
+          "input": [
+            99
+          ],
+          "output": {
+            "temperature": 0.5,
+            "top_p": 0.6,
+            "next_line": true
+          }
+        },
+        {
+          "name": "negative attempt -> TypeError",
+          "input": [
+            -1
+          ],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of undefined (reading 'temperature')",
+            "js_engine_message": true
+          }
+        }
+      ]
+    },
+    "annotate": {
+      "cases": [
+        {
+          "name": "two cues (test)",
+          "input": [
+            "안녕",
+            [
+              "sad",
+              "lonely"
+            ]
+          ],
+          "output": "[sad][lonely] 안녕"
+        },
+        {
+          "name": "no cues (test)",
+          "input": [
+            "안녕",
+            []
+          ],
+          "output": "안녕"
+        },
+        {
+          "name": "cue with space",
+          "input": [
+            "괜찮아.",
+            [
+              "soft tone"
+            ]
+          ],
+          "output": "[soft tone] 괜찮아."
+        },
+        {
+          "name": "empty text with cue keeps trailing space",
+          "input": [
+            "",
+            [
+              "sad"
+            ]
+          ],
+          "output": "[sad] "
+        },
+        {
+          "name": "cues null -> TypeError",
+          "input": [
+            "x",
+            null
+          ],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'length')",
+            "js_engine_message": true
+          }
+        }
+      ]
+    }
+  }
+}

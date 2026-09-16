@@ -22,10 +22,16 @@
 
 ## 보이스 프로필
 
-`voice-lab/lib/voice-catalog.mjs`가 만드는 보이스 프로필 스냅샷의 `payload`다. `loadVoiceProfileSnapshot`이 제품 API `GET /voices`에서 세트 하나를 골라 이 모양으로 옮기고,
-`{ captured_at, sha256, set, payload }`로 감싸 돌려준다 — A/B 런은 이것을 `runs.voice_snapshot`에 남긴다. 도구에 프로필 파일 경로를 주면(`loadVoiceProfiles({ path })`) 같은 모양의 파일을 읽고 `source_file`을 덧붙인다.
-발행본 원장의 seed(제품 저장소)와는 다른 형식이다.
-검증: `voice-lab/lib/internal/voice-profiles.mjs`의 `validateVoiceProfiles` (`character_id`·baseline 존재, id 유일·형식, 다섯 설명 칸이 문자열/문자열 배열). **`labels`에 어휘 제한은 없고 프로필 개수도 고정하지 않는다.**
+`backoffice/backend/app/evaluation/voice_snapshot.py`가 만드는 보이스 프로필 스냅샷의 `payload`다.
+**출처가 바뀌었다** — 예전에는 제품 API `GET /voices` 응답의 `sets[]`에서 세트 하나를 골랐는데, 제품이
+UUID Voice 원장으로 옮겨 가며 `sets`가 사라졌다. 지금은 **백오피스 원장의 발행본**(voice·emotions·
+emotion models)에서 같은 모양을 조립하고, 고르는 키도 세트 이름이 아니라 `--voice-id=<uuid>`다.
+필드 대응은 `character_id`=발행본 이름, `baseline_profile_id`=baseline 과 같은 감정(없으면 `neutral`),
+`profiles[].id`=감정, `reference_id`=모델의 `provider_reference_id`, `model_version_id`=원장 모델 UUID다.
+`{ captured_at, sha256, source: "backoffice-ledger", voice_id, published_version, voice_version_id, payload }`
+로 감싸 돌려주고 — A/B 런은 이것을 `runs.voice_snapshot`에 남긴다. sha256 계산 규칙(프로필 문서의
+canonical JSON)은 그대로다.
+검증: `app/domain/voice/voice_profiles.py`의 `validate_voice_profiles` (`character_id`·baseline 존재, id 유일·형식, 다섯 설명 칸이 문자열/문자열 배열). **`labels`에 어휘 제한은 없고 프로필 개수도 고정하지 않는다.**
 설명 필드는 **통제 슬롯**(`labels`·`default_cues` — enum 값만)과 **자유 슬롯**(`best_for`·`avoid_for`·`voice_description` — 한국어 서술)으로 갈린다. 감정 어휘와 성우가 왜 일대일이 아닌지까지 [routing-vocabulary.md](product-reference/routing-vocabulary.md)에 있다.
 
 ```jsonc
@@ -52,8 +58,9 @@
 
 ## 분류 결과
 
-`voice-lab/results/<런ID>/classification.json`. OpenAI 분류기의 출력(런당 1회 호출).
-`--classification-file`로 사람이 검토·수정한 버전을 고정 입력으로 재사용할 수 있다.
+OpenAI 분류기의 출력(런당 1회 호출). **디스크에 저장되지 않는다** — 런 행의 증거 컬럼에 남는다.
+`--classification-file=<경로>`로 사람이 검토·수정한 이 모양의 파일을 고정 입력으로 재사용할 수 있다
+(cue 어휘는 제품 API `GET /voices` → 없으면 `GET /voice-capabilities` 에서 받는다).
 
 ```jsonc
 {
@@ -79,16 +86,20 @@
 ## 런 매니페스트
 
 > **런의 정본은 DB·S3다.** 런은 백오피스 전용 **Postgres 행 + S3 객체**로 남는다 — 스키마는
-> `backoffice/backend/database/schema/`이며 테이블마다 파일 하나다(`runs.sql`·`run-*.sql`·`generation-jobs.sql`).
+> `backoffice/backend/app/db/schema/`이며 테이블마다 파일 하나다(`runs.sql`·`run-*.sql`·`generation-jobs.sql`).
 > 제품 자산(audio asset)의 계약은 [product-api-v1.md](product-api-v1.md)에 있고 HTTP로만 참조한다.
 > 파일과 표는 1:1로 대응한다: manifest.results[] ↔ `run_calls`의 계약 컬럼, calls.jsonl ↔ 증거 컬럼,
-> answer-key ↔ `run_blind_mappings`, evaluation.csv ↔ `run_evaluations`.
-> 지금 코드가 디스크에 쓰는 것은 `manifest.json`뿐이다. `calls.jsonl`·`answer-key.json`은 쓰는 코드가 없고,
+> answer-key ↔ `run_blind_mappings`, 평가지 ↔ `run_evaluations`(화면의 Blind 뷰가 채운다 —
+> `evaluation.csv` 는 만들어진 적이 없다).
+> 지금 코드가 디스크에 쓰는 것은 `manifest.json`뿐이고, 그것도 **복원기**가 쓴다 — A/B 배치는
+> 기록을 전부 DB·S3 에 남긴다. `calls.jsonl`·`answer-key.json`은 쓰는 코드가 없고,
 > 그 파일이 있는 옛 런 폴더를 읽을 때를 위해 형식을 남긴다.
 
-`voice-lab/results/<런ID>/manifest.json`. 채점 도구 3종(`score-router-run`, `score-prosody-run`, `eval-battery`)이 `--run-id`로 DB 런을 열 때
-`voice-lab/lib/run-restore.mjs`가 백오피스 API의 export와 오디오를 내려받아 만드는 로컬 **목차**다(`restored_from` 표식). 이미 있으면 다시 받지 않는다.
-런 설정·대본과 "어느 오디오가 어느 조건·프로필인가"의 대응표를 담고, 채점 도구 3종이 이 파일을 읽는다.
+`<VOICE_WORK_ROOT>/results/<런ID>/manifest.json`. 채점 명령 3종(`score-speaker`, `score-prosody`, `battery`)이 `--run-id`로 DB 런을 열 때
+`app/evaluation/run_restore.py`가 저장소에서 런·줄·호출·산출물을 읽고 오디오를 객체 저장소에서 꺼내 만드는 로컬 **목차**다
+(`restored_from: "run-catalog-repository"` 표식). 이미 있으면 다시 만들지 않는다.
+제품 API 시대에 기록된 런의 `audio_asset_id` 클립만 지금도 제품 API 에서 내려받는다.
+런 설정·대본과 "어느 오디오가 어느 조건·프로필인가"의 대응표를 담고, 채점 명령 3종이 이 파일을 읽는다.
 
 `version: 2`부터의 구조다.
 
@@ -122,9 +133,11 @@
 }
 ```
 
-위 계약 필드는 코드의 `voice-lab/lib/run-record.mjs`에 고정되어 있다. **계측이 늘어도 매니페스트는 얇게 유지된다.** `run_calls` 컬럼의 정본은 `backoffice/backend/database/schema/run-calls.sql`이며 제품 API 경유 호출은 `audio_asset_id`로 그쪽 원본을 참조한다.
+위 계약 필드는 코드의 `backoffice/backend/app/domain/voice/run_record.py`에 고정되어 있다. **계측이 늘어도 매니페스트는 얇게 유지된다.** `run_calls` 컬럼의 정본은 `backoffice/backend/app/db/schema/run-calls.sql`이며 제품 API 경유 호출은 `audio_asset_id`로 그쪽 원본을 참조한다.
 
-Fish를 직접 부른 호출은 `audio_asset_id`가 없다. 줄별 오디오를 백오피스 API의 call 오디오 PUT으로 올리면 **서버가** `run_calls.object_key`·`bytes`·`sha256`·`content_type`을 채운다 — 매니페스트의 `output`은 복원한 로컬 파일 경로다.
+Fish를 직접 부른 호출은 `audio_asset_id`가 없다. 줄별 오디오는 `app/services/run_recorder.py`가
+객체 저장소에 넣고 `run_calls.object_key`·`bytes`·`sha256`·`content_type`을 채운다(행을 먼저 쓰고
+오디오를 올린다 — 고아 객체를 만들지 않는 순서다). 매니페스트의 `output`은 복원한 로컬 파일 경로다.
 
 ### v1과의 차이
 
@@ -142,7 +155,7 @@ Fish를 직접 부른 호출은 `audio_asset_id`가 없다. 줄별 오디오를 
 
 ## 호출 증거
 
-`voice-lab/results/<런ID>/calls.jsonl`. 옛 런 폴더의 형식이다 — 쓰는 코드가 없고 같은 내용이 `run_calls`의 증거 컬럼에 있다.
+옛 런 폴더(`results/<런ID>/calls.jsonl`)의 형식이다 — 쓰는 코드가 없고 같은 내용이 `run_calls`의 증거 컬럼에 있다.
 Fish 호출 **1건 = 1줄**. 성공·실패 모두 남고, 호출 직후 한 줄씩 덧붙이는(append) 형식이라 도중에 죽은 런도 그때까지의 실측이 온전하다.
 
 읽는 코드는 없다 — **나중에 따져보기 위한 기록**이다. "같은 요청인데 왜 결과가 달랐나"를 물을 수 있는 유일한 자리이고, 저장소에서 하중이 가장 큰 실측("Fish에 seed가 없다")이 바로 이 종류의 데이터였다.
@@ -170,7 +183,7 @@ Fish 호출 **1건 = 1줄**. 성공·실패 모두 남고, 호출 직후 한 줄
 
 ## 블라인드 답안지
 
-`voice-lab/results/<런ID>/answer-key.json`. A/B 라벨이 어느 조건이었는지. **평가를 마치기 전에 열지 않는다.**
+옛 런 폴더(`results/<런ID>/answer-key.json`)의 형식이다 — 지금은 `run_blind_mappings` 행이 정본이고 `GET /runs/:id/answer-key`로 읽는다. A/B 라벨이 어느 조건이었는지. **평가를 마치기 전에 열지 않는다.**
 옛 런 폴더의 형식이다 — 읽는 코드도 쓰는 코드도 없고, 지금 답안지는 `run_blind_mappings`(`GET /runs/:id/answer-key`)에 있다.
 
 ```jsonc
@@ -190,8 +203,9 @@ v1은 `{ "mapping": { "A": …, "B": … } }` 하나뿐이었다. 기존 79개 �
 
 ## 파이프라인 설정
 
-`voice-lab/generation/config/pipeline-config.1ai.json`(1-ai) / `pipeline-config.3ai.json`(3-ai) / `pipeline-config.smoke.json`(축소 E2E) / `pipeline-config.anyvoice.json`(임의 base 잡 전용).
-검증: `lib/pipeline-config.mjs`의 `validatePipelineConfig`. 설계 근거는 [pipeline-design.md](../voice-lab/docs/generation/pipeline-design.md).
+`backoffice/backend/resources/voice/config/pipeline-config.1ai.json`(1-ai) / `pipeline-config.3ai.json`(3-ai) / `pipeline-config.smoke.json`(축소 E2E) / `pipeline-config.anyvoice.json`(임의 base 잡 전용).
+CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받지 않는다.
+검증: `app/domain/voice/pipeline_config.py`의 `validate_pipeline_config`. 설계 근거는 [pipeline-design.md](../backoffice/backend/docs/pipeline-design.md).
 
 ```jsonc
 {
@@ -215,7 +229,7 @@ v1은 `{ "mapping": { "A": …, "B": … } }` 하나뿐이었다. 기존 79개 �
     "margin": 0.05,                   // T_op = max(EER임계+margin, μ_diff + sigma_mult·σ)
     "sigma_mult": 3,
     "artifact": "data/calibration/speaker-calibration.ja.json"
-                                      // (선택) 사전 생성 보정 세트 경로. PIPELINE_ROOT(voice-lab/) 기준
+                                      // (선택) 사전 생성 보정 세트 경로. resources/voice/ 기준
                                       //   상대 또는 절대. 있으면 Stage 1이 런타임 보정 대신 로드한다 —
                                       //   **TTS 0회**. meta가 현재 config와 다르면 차단한다.
                                       //   형식은 아래 '화자 보정 아티팩트' 절. 커밋된 네 세트 중
@@ -296,18 +310,23 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
 
 ## 파이프라인 상태
 
-`voice-lab/state/<run-id>/state.json` (gitignore). 중단/재개의 단일 진실이며 임시 파일을 쓴 뒤 원자적으로 교체한다. 분석 도구도 이 파일의 `emotions`를 먼저 읽고, 예전 런에만 남은 `runs/<run-id>/emotions/<축>/summary.json`은 호환 폴백으로만 읽는다.
-재생성 가능한 WAV·임베딩·운율 측정 파일은 `voice-lab/runs/<run-id>/.work/`에 두며 성공한 단계가 정리한다. 오류가 나면 진단할 수 있도록 남는다.
+`<VOICE_WORK_ROOT>/state/<run-id>/state.json` (기본 `voice-svc/.voice-work/`, gitignore). 중단/재개의 단일 진실이며 임시 파일을 쓴 뒤 원자적으로 교체한다. 분석 도구도 이 파일의 `emotions`를 먼저 읽고, 예전 런에만 남은 `runs/<run-id>/emotions/<축>/summary.json`은 호환 폴백으로만 읽는다.
+재생성 가능한 WAV·임베딩·운율 측정 파일은 `<VOICE_WORK_ROOT>/runs/<run-id>/.work/`에 두며 성공한 단계가 정리한다. 오류가 나면 진단할 수 있도록 남는다.
+
+**이 파일 안의 경로는 전부 작업 루트 기준 상대경로다**(`runs/<run-id>/…`). 옛 state 파일에 적힌
+절대경로는 그대로 존중한다.
 감정 재구축은 "해당 감정 키를 null로 + stage='emotion-loop'"로 리셋한 뒤 `--resume`.
 
 ```jsonc
 {
   "version": 1,
   "run_id": "20260807-161230",
-  "config_path": "D:/…/voice-lab/generation/config/pipeline-config.3ai.json",
-                                      // **절대경로.** 재개(--resume)는 이 설정으로 돈다 — 다른 세트의
-                                      //   레지스트리·산출물을 오염시키지 않기 위해서다. 명시적
-                                      //   --config는 저장소 이동 등을 위해 이 값보다 우선한다
+  "config_path": "config/pipeline-config.3ai.json",
+                                      // **resources/voice/ 기준 상대경로.** 재개(--resume)는 여기서
+                                      //   세트 이름을 뽑아 allowlist로 다시 풀어 같은 설정으로 돈다 —
+                                      //   다른 세트의 레지스트리·산출물을 오염시키지 않기 위해서다.
+                                      //   명시적 --config=<세트>는 이 값보다 우선한다.
+                                      //   옛 절대경로가 적혀 있어도 세트 이름만 읽는다
   "created_at": "2026-08-07T16:12:30.001Z",
   "updated_at": "2026-08-07T18:02:11.884Z",   // 저장(saveState)마다 갱신. 러너가 mtime과 함께 보는 눈금
   "stage": "done",                    // calibration | design-base | emotion-loop | finalize | done
@@ -412,15 +431,15 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
 }
 ```
 
-> **이 파일의 스키마 주인은 `voice-lab/generation/run-state.mjs`다.** 러너도 백오피스 백엔드도
+> **이 파일의 스키마 주인은 `backoffice/backend/app/generation/run_state.py`다.** worker 도 백오피스 백엔드도
 > 화면도 해석하거나 편집하지 않는다. 러너가 다는 `object_key` 둘은 **백오피스 API로
 > 보내는 스냅샷 사본**에만 있고 디스크의 파일에는 없다. 규약은
-> [runner-protocol.md](../voice-lab/docs/generation/runner-protocol.md), 흐름 설계는
-> [pipeline-design.md](../voice-lab/docs/generation/pipeline-design.md).
+> [runner-protocol.md](../backoffice/backend/docs/runner-protocol.md), 흐름 설계는
+> [pipeline-design.md](../backoffice/backend/docs/pipeline-design.md).
 
 ## 세트 산출물
 
-`voice-lab/generation/artifacts/emotion-voices.1ai.json`(1-ai) / `emotion-voices.3ai.json`(3-ai) / `emotion-voices.anyvoice.json`(임의 base). finalize가 생성하는 커밋 대상 요약.
+`backoffice/backend/resources/voice/artifacts/emotion-voices.1ai.json`(1-ai) / `emotion-voices.3ai.json`(3-ai) / `emotion-voices.anyvoice.json`(임의 base). finalize가 생성하는 커밋 대상 요약.
 경로는 `config.output_file`이 정하고, 없으면 `generation/artifacts/emotion-voices.1ai.json`이다.
 주의: **"현재 라우터가 쓰는 세트"의 진실은 프로필 파일**이다 — 이 파일은 "마지막 finalize 시점" 기준이라 사용자가 프로필에서 다른 버전을 선택하면 어긋날 수 있다(예: 기쁨2 선택 유지).
 
@@ -437,7 +456,7 @@ output_file emotion-voices.3ai.json         →  emotion-voices.3ai-babcd1234.js
 `set_name`은 검증 캐시(`stress-<세트>-…`·`acceptance-<세트>`)와 레지스트리 폴더를 가르는
 열쇠다. 접미사가 없으면 같은 세트 이름으로 base만 바꿔 돌린 두 런이 같은 캐시와 같은
 산출물 파일을 쓴다. `voice_actor_name`은 **파생하지 않는다** — 원장에 실존해야 하는
-이름이라 잡이 명시한다. 규칙의 시험은 `voice-lab/tests/anyvoice-flow.test.mjs`에 있다.
+이름이라 잡이 명시한다. 규칙의 시험은 `backoffice/backend/tests/test_domain_pipeline_config.py`에 있다.
 
 ```jsonc
 {
@@ -468,8 +487,9 @@ output_file emotion-voices.3ai.json         →  emotion-voices.3ai-babcd1234.js
 
 ## 화자 보정 아티팩트
 
-`voice-lab/data/calibration/speaker-calibration.<lang>.json`. 생성 `tools/build-speaker-calibration.mjs`,
-소비 `lib/speaker-calibration.mjs` + Stage 1(`stages/10-calibration.mjs`).
+`speaker-calibration.<lang>.json`(커밋된 것은 아직 없다).
+소비 `backoffice/backend/app/domain/voice/speaker_calibration.py` + Stage 1(`app/generation/stages/calibration.py`).
+**생성 도구는 이식하지 않고 보관했다** — [`../archive/voice-lab-research-20260916/voice-lab/tools/build-speaker-calibration.mjs`](../archive/voice-lab-research-20260916/voice-lab/tools/build-speaker-calibration.mjs).
 `config.calibration.artifact`에 경로를 넣으면 그 런의 Stage 1은 **TTS 0회**로 끝난다.
 
 런마다 도는 소표본 보정(성우 3~8명)은 EER이 흔들리고 측정 품질을 올려 주지 않는다.
@@ -489,7 +509,7 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
                                       //   reanchorThreshold가 직접 참조한다. 없거나 숫자가 아니면 거절
   "meta": {                           // 생성 조건 — 로드 시 현재 config와 대조한다
     "embedding": "speechbrain/spkrec-ecapa-voxceleb",   // 필수. 다르면 차단
-    "script": "voice-lab/assets/calibration-script-ja.json",
+    "script": "assets/calibration-script-ja.json",
     "search": { "language": "ja", "sort_by": "task_count" },   // config.calibration과 대조
     "voices": [ { "reference_id": "…", "title": "…", "task_count": 191293 } ],
                                       //   그때 그 보이스 목록 — 재현의 일부. state.calibration.voices가 된다
@@ -543,7 +563,7 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
 
 ## 생성 잡
 
-백오피스 API의 `generation_jobs` 행 (계약: `backoffice/backend/docs/contract/v1.md`의 생성 잡 절). 화면이 등록하고 러너(`voice-lab/runner`)가 실행·보고한다. DB 행은 화면용 미러이고 디스크의 `state.json`이 진실이다.
+백오피스 API의 `generation_jobs` 행 (계약: `backoffice/backend/docs/contract/v1.md`의 생성 잡 절). 화면이 등록하고 worker(`uv run voice-backoffice worker`)가 실행·보고한다. DB 행은 화면용 미러이고 디스크의 `state.json`이 진실이다.
 
 ```jsonc
 {
@@ -572,8 +592,8 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
   "runner_id": "DESKTOP-…#1234",
   "cancel_requested": false,             // 화면의 취소 요청. 러너가 state PUT 응답에서 회수한다
   "snapshot": {                          // 러너가 밀어넣는 진행 스냅샷
-    "state": { /* voice-lab state.json 그대로 — 스키마는 위 '파이프라인 상태' 절,
-                 소유는 voice-lab/generation/run-state.mjs */ },
+    "state": { /* 디스크의 state.json 그대로 — 스키마는 위 '파이프라인 상태' 절,
+                 소유는 backoffice/backend/app/generation/run_state.py */ },
     "budget_caps": { /* loadPipelineConfig가 읽은 호출 상한 */ },
     "log_tail": ["…"]                    // stdout/stderr 마지막 ~200줄, 시크릿 레닥션 적용.
                                          // 목록 응답에서는 제거되고 단건 조회에만 실린다

@@ -1,0 +1,4538 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\acceptance.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "constants": {
+    "EVIDENCE_SIGN_RATE_MARK": 0.75
+  },
+  "functions": {
+    "buildAcceptanceEvidence": {
+      "cases": [
+        {
+          "name": "angry within band, above noise (test)",
+          "input": [
+            {
+              "axis": "angry",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "angry",
+            "corpus_emotion": "angry",
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": 30,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": {
+                  "lo": 20,
+                  "hi": 120,
+                  "placement": "within"
+                },
+                "intensity_bands": [
+                  "normal"
+                ]
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": 3,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.85,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 12,
+                "median": 0.5,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.27,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "anxious falling -> sign_rate 0 (test)",
+          "input": [
+            {
+              "axis": "anxious",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 57,
+                    "voiced_rate_hz": 3.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "anxious",
+            "corpus_emotion": "fearful",
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": -30,
+                "mad": 0,
+                "sign_rate": 0,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": -3,
+                "mad": 0,
+                "sign_rate": 0,
+                "p_sign": 0.000488,
+                "noise_floor": 0.85,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 12,
+                "median": -0.5,
+                "mad": 0,
+                "sign_rate": 0,
+                "p_sign": 0.000488,
+                "noise_floor": 0.27,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "angry below noise floor -> flag (test)",
+          "input": [
+            {
+              "axis": "angry",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 202,
+                    "intensity_mean_db": 60.3,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "angry",
+            "corpus_emotion": "angry",
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": 2,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": false,
+                "envelope": {
+                  "lo": 20,
+                  "hi": 120,
+                  "placement": "below"
+                },
+                "intensity_bands": []
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": 0.3,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.85,
+                "above_noise": false,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 12,
+                "median": 0.1,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.27,
+                "above_noise": false,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [
+              "모든 지표에서 전담·중립 성우 차이가 사람 반복 잡음 아래 — 전담 성우가 태그 소화에서 중립과 구분되지 않을 가능성. 청취 필수"
+            ],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "angry above strong band -> over-intensity flag (test)",
+          "input": [
+            {
+              "axis": "angry",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 350,
+                    "intensity_mean_db": 63,
+                    "voiced_rate_hz": 4.5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "angry",
+            "corpus_emotion": "angry",
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": 150,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": {
+                  "lo": 20,
+                  "hi": 120,
+                  "placement": "above"
+                },
+                "intensity_bands": []
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": 3,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.85,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 12,
+                "median": 0.5,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.27,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [
+              "f0_median_hz: 사람 강한 연기 대역 초과 — 강도 과잉 의심, 청취에서 확인"
+            ],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "sad: strong band opposite direction -> no over-intensity flag (test)",
+          "input": [
+            {
+              "axis": "sad",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 170,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 3.7
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "sad",
+            "corpus_emotion": "sad",
+            "direction": -1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": -30,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": {
+                  "lo": -12,
+                  "hi": 75,
+                  "placement": "below"
+                },
+                "intensity_bands": []
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": -2,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.85,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 12,
+                "median": -0.3,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.27,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "only one measurable feature -> insufficient evidence flag (test)",
+          "input": [
+            {
+              "axis": "angry",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "angry",
+            "corpus_emotion": "angry",
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": 30,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": {
+                  "lo": 20,
+                  "hi": 120,
+                  "placement": "within"
+                },
+                "intensity_bands": [
+                  "normal"
+                ]
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 0
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 0
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [
+              "측정 가능한 지표가 2개 미만 — 증거가 부족하다. 측정 실패 원인부터 확인"
+            ],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "sad intensity_bands ['strong'] (test)",
+          "input": [
+            {
+              "axis": "sad",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 245,
+                    "intensity_mean_db": 58,
+                    "voiced_rate_hz": 4.1
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "sad",
+            "corpus_emotion": "sad",
+            "direction": -1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": 45,
+                "mad": 0,
+                "sign_rate": 0,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": {
+                  "lo": -12,
+                  "hi": 75,
+                  "placement": "within"
+                },
+                "intensity_bands": [
+                  "strong"
+                ]
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": -2,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.85,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 12,
+                "median": 0.1,
+                "mad": 0,
+                "sign_rate": 0,
+                "p_sign": 0.000488,
+                "noise_floor": 0.27,
+                "above_noise": false,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "affectionate: no corpus emotion -> envelope null (test)",
+          "input": [
+            {
+              "axis": "affectionate",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 190,
+                    "intensity_mean_db": 59,
+                    "voiced_rate_hz": 3.9
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "affectionate",
+            "corpus_emotion": null,
+            "direction": -1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": -10,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": -1,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.85,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 12,
+                "median": -0.1,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.27,
+                "above_noise": false,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "neutral axis throws (test)",
+          "input": [
+            {
+              "axis": "neutral",
+              "pairedRows": [],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral는 증거 수집 대상이 아니다 — 중립 성우는 비교 원점이고, 모르는 축은 등록부터"
+          }
+        },
+        {
+          "name": "unknown axis throws (test)",
+          "input": [
+            {
+              "axis": "unknown",
+              "pairedRows": [],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "unknown는 증거 수집 대상이 아니다 — 중립 성우는 비교 원점이고, 모르는 축은 등록부터"
+          }
+        },
+        {
+          "name": "reference null: corpus null, floors null, above_noise null",
+          "input": [
+            {
+              "axis": "happy",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 205
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 206
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 207
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 208
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 209
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 210
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 211
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 212
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 213
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 214
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 199
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": null
+            }
+          ],
+          "output": {
+            "axis": "happy",
+            "corpus_emotion": null,
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": 8.5,
+                "mad": 3,
+                "sign_rate": 0.909,
+                "p_sign": 0.011719,
+                "noise_floor": null,
+                "above_noise": null,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 0
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 0
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [
+              "측정 가능한 지표가 2개 미만 — 증거가 부족하다. 측정 실패 원인부터 확인"
+            ],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "ok:false rows filtered; target null rows give NaN and are dropped",
+          "input": [
+            {
+              "axis": "angry",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 210
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 220
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 230
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 240
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 250
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 260
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 270
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 280
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 290
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "bad",
+                  "target": {
+                    "ok": false,
+                    "f0_median_hz": 999
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "null",
+                  "target": null,
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "anchor-bad",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 999
+                  },
+                  "anchor": {
+                    "ok": false
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "angry",
+            "corpus_emotion": "angry",
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 9,
+                "median": 50,
+                "mad": 20,
+                "sign_rate": 1,
+                "p_sign": 0.003906,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": {
+                  "lo": 20,
+                  "hi": 120,
+                  "placement": "within"
+                },
+                "intensity_bands": [
+                  "normal",
+                  "strong"
+                ]
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 0
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 0
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [
+              "측정 가능한 지표가 2개 미만 — 증거가 부족하다. 측정 실패 원인부터 확인"
+            ],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "zero deltas -> sign_rate over nonzero only; all zero -> 0",
+          "input": [
+            {
+              "axis": "happy",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 61
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 59
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 62
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "happy",
+            "corpus_emotion": "happy",
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": 0,
+                "mad": 0,
+                "sign_rate": 0,
+                "p_sign": 1,
+                "noise_floor": 5.24,
+                "above_noise": false,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": 0,
+                "mad": 0,
+                "sign_rate": 0.667,
+                "p_sign": 1,
+                "noise_floor": 0.85,
+                "above_noise": false,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 0
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [
+              "모든 지표에서 전담·중립 성우 차이가 사람 반복 잡음 아래 — 전담 성우가 태그 소화에서 중립과 구분되지 않을 가능성. 청취 필수"
+            ],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "empty pairedRows -> all n:0, insufficient-evidence flag",
+          "input": [
+            {
+              "axis": "wistful",
+              "pairedRows": [],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "wistful",
+            "corpus_emotion": null,
+            "direction": -1,
+            "pairs": 0,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 0
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 0
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 0
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [
+              "측정 가능한 지표가 2개 미만 — 증거가 부족하다. 측정 실패 원인부터 확인"
+            ],
+            "verdict_by": "human"
+          }
+        },
+        {
+          "name": "median exactly on strong edge q75 (not strictly above)",
+          "input": [
+            {
+              "axis": "angry",
+              "pairedRows": [
+                {
+                  "text_id": "l0",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l1",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l2",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l3",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l4",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l5",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l6",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l7",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l8",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l9",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l10",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                },
+                {
+                  "text_id": "l11",
+                  "target": {
+                    "ok": true,
+                    "f0_median_hz": 320,
+                    "intensity_mean_db": 61,
+                    "voiced_rate_hz": 5
+                  },
+                  "anchor": {
+                    "ok": true,
+                    "f0_median_hz": 200,
+                    "intensity_mean_db": 60,
+                    "voiced_rate_hz": 4
+                  }
+                }
+              ],
+              "reference": {
+                "axis_mapping": {
+                  "neutral": "neutral",
+                  "angry": "angry",
+                  "happy": "happy",
+                  "anxious": "fearful",
+                  "sad": "sad",
+                  "affectionate": null,
+                  "wistful": null
+                },
+                "repetition_noise": {
+                  "neutral": {
+                    "f0_median_hz": {
+                      "median_abs": 5.24
+                    },
+                    "intensity_mean_db": {
+                      "median_abs": 0.85
+                    },
+                    "voiced_rate_hz": {
+                      "median_abs": 0.27
+                    }
+                  }
+                },
+                "emotions": [
+                  {
+                    "emotion": "angry",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 20,
+                        "q75": 60
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "angry",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 50,
+                        "q75": 120
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "normal",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": -12,
+                        "q75": 10
+                      }
+                    }
+                  },
+                  {
+                    "emotion": "sad",
+                    "intensity": "strong",
+                    "per_feature": {
+                      "f0_median_hz": {
+                        "n": 90,
+                        "q25": 18,
+                        "q75": 75
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "axis": "angry",
+            "corpus_emotion": "angry",
+            "direction": 1,
+            "pairs": 12,
+            "per_feature": {
+              "f0_median_hz": {
+                "n": 12,
+                "median": 120,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 5.24,
+                "above_noise": true,
+                "envelope": {
+                  "lo": 20,
+                  "hi": 120,
+                  "placement": "within"
+                },
+                "intensity_bands": [
+                  "strong"
+                ]
+              },
+              "f0_std_st": {
+                "n": 0
+              },
+              "f0_range_st": {
+                "n": 0
+              },
+              "intensity_mean_db": {
+                "n": 12,
+                "median": 1,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.85,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "intensity_range_db": {
+                "n": 0
+              },
+              "hnr_mean_db": {
+                "n": 0
+              },
+              "voiced_rate_hz": {
+                "n": 12,
+                "median": 1,
+                "mad": 0,
+                "sign_rate": 1,
+                "p_sign": 0.000488,
+                "noise_floor": 0.27,
+                "above_noise": true,
+                "envelope": null,
+                "intensity_bands": []
+              },
+              "jitter_local_pct": {
+                "n": 0
+              },
+              "shimmer_local_pct": {
+                "n": 0
+              },
+              "alpha_ratio_db": {
+                "n": 0
+              },
+              "hammarberg_db": {
+                "n": 0
+              }
+            },
+            "flags": [],
+            "verdict_by": "human"
+          }
+        }
+      ]
+    },
+    "envelopeBand": {
+      "cases": [
+        {
+          "name": "angry f0 (test)",
+          "input": [
+            [
+              {
+                "emotion": "angry",
+                "intensity": "normal",
+                "per_feature": {
+                  "f0_median_hz": {
+                    "n": 90,
+                    "q25": 20,
+                    "q75": 60
+                  }
+                }
+              },
+              {
+                "emotion": "angry",
+                "intensity": "strong",
+                "per_feature": {
+                  "f0_median_hz": {
+                    "n": 90,
+                    "q25": 50,
+                    "q75": 120
+                  }
+                }
+              },
+              {
+                "emotion": "sad",
+                "intensity": "normal",
+                "per_feature": {
+                  "f0_median_hz": {
+                    "n": 90,
+                    "q25": -12,
+                    "q75": 10
+                  }
+                }
+              },
+              {
+                "emotion": "sad",
+                "intensity": "strong",
+                "per_feature": {
+                  "f0_median_hz": {
+                    "n": 90,
+                    "q25": 18,
+                    "q75": 75
+                  }
+                }
+              }
+            ],
+            "angry",
+            "f0_median_hz"
+          ],
+          "output": {
+            "lo": 20,
+            "hi": 120,
+            "by_intensity": {
+              "normal": {
+                "q25": 20,
+                "q75": 60
+              },
+              "strong": {
+                "q25": 50,
+                "q75": 120
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown emotion -> null (test)",
+          "input": [
+            [
+              {
+                "emotion": "angry",
+                "intensity": "normal",
+                "per_feature": {
+                  "f0_median_hz": {
+                    "n": 90,
+                    "q25": 20,
+                    "q75": 60
+                  }
+                }
+              },
+              {
+                "emotion": "angry",
+                "intensity": "strong",
+                "per_feature": {
+                  "f0_median_hz": {
+                    "n": 90,
+                    "q25": 50,
+                    "q75": 120
+                  }
+                }
+              },
+              {
+                "emotion": "sad",
+                "intensity": "normal",
+                "per_feature": {
+                  "f0_median_hz": {
+                    "n": 90,
+                    "q25": -12,
+                    "q75": 10
+                  }
+                }
+              },
+              {
+                "emotion": "sad",
+                "intensity": "strong",
+                "per_feature": {
+                  "f0_median_hz": {
+                    "n": 90,
+                    "q25": 18,
+                    "q75": 75
+                  }
+                }
+              }
+            ],
+            "calm",
+            "f0_median_hz"
+          ],
+          "output": null
+        },
+        {
+          "name": "rows null -> null",
+          "input": [
+            null,
+            "angry",
+            "f0_median_hz"
+          ],
+          "output": null
+        },
+        {
+          "name": "cells with n:0 ignored; null intensity key '-'",
+          "input": [
+            [
+              {
+                "emotion": "x",
+                "intensity": null,
+                "per_feature": {
+                  "f": {
+                    "n": 3,
+                    "q25": 1,
+                    "q75": 2
+                  }
+                }
+              },
+              {
+                "emotion": "x",
+                "intensity": "strong",
+                "per_feature": {
+                  "f": {
+                    "n": 0,
+                    "q25": -100,
+                    "q75": 100
+                  }
+                }
+              }
+            ],
+            "x",
+            "f"
+          ],
+          "output": {
+            "lo": 1,
+            "hi": 2,
+            "by_intensity": {
+              "-": {
+                "q25": 1,
+                "q75": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "classifyAgainstBand": {
+      "cases": [
+        {
+          "name": "30 within (test)",
+          "input": [
+            30,
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            }
+          ],
+          "output": "within"
+        },
+        {
+          "name": "5 below (test)",
+          "input": [
+            5,
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            }
+          ],
+          "output": "below"
+        },
+        {
+          "name": "150 above (test)",
+          "input": [
+            150,
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            }
+          ],
+          "output": "above"
+        },
+        {
+          "name": "equal lo -> within",
+          "input": [
+            20,
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            }
+          ],
+          "output": "within"
+        },
+        {
+          "name": "equal hi -> within",
+          "input": [
+            120,
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            }
+          ],
+          "output": "within"
+        },
+        {
+          "name": "band null -> null",
+          "input": [
+            10,
+            null
+          ],
+          "output": null
+        },
+        {
+          "name": "NaN -> null",
+          "input": [
+            {
+              "$num": "NaN"
+            },
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            }
+          ],
+          "output": null
+        }
+      ]
+    },
+    "matchingIntensityBands": {
+      "cases": [
+        {
+          "name": "sad 0 -> normal (test)",
+          "input": [
+            {
+              "lo": -12,
+              "hi": 75,
+              "by_intensity": {
+                "normal": {
+                  "q25": -12,
+                  "q75": 10
+                },
+                "strong": {
+                  "q25": 18,
+                  "q75": 75
+                }
+              }
+            },
+            0
+          ],
+          "output": [
+            "normal"
+          ]
+        },
+        {
+          "name": "sad 45 -> strong (test)",
+          "input": [
+            {
+              "lo": -12,
+              "hi": 75,
+              "by_intensity": {
+                "normal": {
+                  "q25": -12,
+                  "q75": 10
+                },
+                "strong": {
+                  "q25": 18,
+                  "q75": 75
+                }
+              }
+            },
+            45
+          ],
+          "output": [
+            "strong"
+          ]
+        },
+        {
+          "name": "sad 100 -> [] (test)",
+          "input": [
+            {
+              "lo": -12,
+              "hi": 75,
+              "by_intensity": {
+                "normal": {
+                  "q25": -12,
+                  "q75": 10
+                },
+                "strong": {
+                  "q25": 18,
+                  "q75": 75
+                }
+              }
+            },
+            100
+          ],
+          "output": []
+        },
+        {
+          "name": "angry 55 -> both",
+          "input": [
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            },
+            55
+          ],
+          "output": [
+            "normal",
+            "strong"
+          ]
+        },
+        {
+          "name": "band null",
+          "input": [
+            null,
+            1
+          ],
+          "output": []
+        },
+        {
+          "name": "NaN",
+          "input": [
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            },
+            {
+              "$num": "NaN"
+            }
+          ],
+          "output": []
+        },
+        {
+          "name": "edge equal q25",
+          "input": [
+            {
+              "lo": 20,
+              "hi": 120,
+              "by_intensity": {
+                "normal": {
+                  "q25": 20,
+                  "q75": 60
+                },
+                "strong": {
+                  "q25": 50,
+                  "q75": 120
+                }
+              }
+            },
+            50
+          ],
+          "output": [
+            "normal",
+            "strong"
+          ]
+        }
+      ]
+    }
+  }
+}

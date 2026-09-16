@@ -1,0 +1,1660 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\runner\\runner-lib.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Functions that return their input unchanged record output {\"$input_ref\": index}.",
+    "buildSnapshot's default `secrets` reads FISH_AUDIO_API_KEY/OPENAI_API_KEY at call time; both were unset during capture.",
+    "serve-runner.mjs has no exports; its inline decisions (discoverConfigSets, report, readStateFile, runJob, recoverLeftovers, tick) do I/O and are not captured."
+  ],
+  "functions": {
+    "validateConfigSet": {
+      "cases": [
+        {
+          "name": "1ai (test)",
+          "input": [
+            "1ai",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "output": "1ai"
+        },
+        {
+          "name": "smoke (test)",
+          "input": [
+            "smoke",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "output": "smoke"
+        },
+        {
+          "name": "../evil (test)",
+          "input": [
+            "../evil",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config_set 형식이 잘못되었습니다: \"../evil\" (영숫자·하이픈·밑줄만)"
+          }
+        },
+        {
+          "name": "a b (test)",
+          "input": [
+            "a b",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config_set 형식이 잘못되었습니다: \"a b\" (영숫자·하이픈·밑줄만)"
+          }
+        },
+        {
+          "name": "path traversal (test)",
+          "input": [
+            "1ai/../../etc",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config_set 형식이 잘못되었습니다: \"1ai/../../etc\" (영숫자·하이픈·밑줄만)"
+          }
+        },
+        {
+          "name": "empty (test)",
+          "input": [
+            "",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config_set 형식이 잘못되었습니다: \"\" (영숫자·하이픈·밑줄만)"
+          }
+        },
+        {
+          "name": "null (test)",
+          "input": [
+            null,
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config_set 형식이 잘못되었습니다: null (영숫자·하이픈·밑줄만)"
+          }
+        },
+        {
+          "name": "unknown 9ai (test)",
+          "input": [
+            "9ai",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "이 러너에 없는 설정 세트입니다: 9ai (가진 것: 1ai, 3ai, smoke)"
+          }
+        },
+        {
+          "name": "no sets available (test)",
+          "input": [
+            "1ai",
+            []
+          ],
+          "error": {
+            "name": "Error",
+            "message": "이 러너에 없는 설정 세트입니다: 1ai (가진 것: 없음)"
+          }
+        },
+        {
+          "name": "number",
+          "input": [
+            5,
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config_set 형식이 잘못되었습니다: 5 (영숫자·하이픈·밑줄만)"
+          }
+        },
+        {
+          "name": "dot",
+          "input": [
+            "a.b",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "config_set 형식이 잘못되었습니다: \"a.b\" (영숫자·하이픈·밑줄만)"
+          }
+        },
+        {
+          "name": "default availableSets",
+          "input": [
+            "1ai"
+          ],
+          "error": {
+            "name": "Error",
+            "message": "이 러너에 없는 설정 세트입니다: 1ai (가진 것: 없음)"
+          }
+        },
+        {
+          "name": "case-sensitive",
+          "input": [
+            "1AI",
+            [
+              "1ai",
+              "3ai",
+              "smoke"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "이 러너에 없는 설정 세트입니다: 1AI (가진 것: 1ai, 3ai, smoke)"
+          }
+        }
+      ]
+    },
+    "validateBaseOverrideFlags": {
+      "cases": [
+        {
+          "name": "{} (test)",
+          "input": [
+            {}
+          ],
+          "output": {
+            "referenceId": null,
+            "actorName": null
+          }
+        },
+        {
+          "name": "null (test)",
+          "input": [
+            null
+          ],
+          "output": {
+            "referenceId": null,
+            "actorName": null
+          }
+        },
+        {
+          "name": "undefined -> default {}",
+          "input": [],
+          "output": {
+            "referenceId": null,
+            "actorName": null
+          }
+        },
+        {
+          "name": "valid both (test)",
+          "input": [
+            {
+              "base_reference_id": "abc-123_DEF",
+              "voice_actor_name": "3-ai"
+            }
+          ],
+          "output": {
+            "referenceId": "abc-123_DEF",
+            "actorName": "3-ai"
+          }
+        },
+        {
+          "name": "hangul ref (test)",
+          "input": [
+            {
+              "base_reference_id": "한글"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "base_reference_id 형식이 잘못되었습니다: \"한글\" (영숫자·하이픈·밑줄 1~128자)"
+          }
+        },
+        {
+          "name": "space ref (test)",
+          "input": [
+            {
+              "base_reference_id": "a b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "base_reference_id 형식이 잘못되었습니다: \"a b\" (영숫자·하이픈·밑줄 1~128자)"
+          }
+        },
+        {
+          "name": "129 chars (test)",
+          "input": [
+            {
+              "base_reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "base_reference_id 형식이 잘못되었습니다: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" (영숫자·하이픈·밑줄 1~128자)"
+          }
+        },
+        {
+          "name": "128 chars ok",
+          "input": [
+            {
+              "base_reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "output": {
+            "referenceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "actorName": null
+          }
+        },
+        {
+          "name": "number ref (test)",
+          "input": [
+            {
+              "base_reference_id": 42
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "base_reference_id 형식이 잘못되었습니다: 42 (영숫자·하이픈·밑줄 1~128자)"
+          }
+        },
+        {
+          "name": "empty string ref -> pattern fails",
+          "input": [
+            {
+              "base_reference_id": ""
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "base_reference_id 형식이 잘못되었습니다: \"\" (영숫자·하이픈·밑줄 1~128자)"
+          }
+        },
+        {
+          "name": "actor with '=' (test)",
+          "input": [
+            {
+              "voice_actor_name": "a=b"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "voice_actor_name 형식이 잘못되었습니다: \"a=b\""
+          }
+        },
+        {
+          "name": "blank actor (test)",
+          "input": [
+            {
+              "voice_actor_name": "  "
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "voice_actor_name 형식이 잘못되었습니다: \"  \""
+          }
+        },
+        {
+          "name": "actor 100 chars ok",
+          "input": [
+            {
+              "voice_actor_name": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+            }
+          ],
+          "output": {
+            "referenceId": null,
+            "actorName": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+          }
+        },
+        {
+          "name": "actor 101 chars",
+          "input": [
+            {
+              "voice_actor_name": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "voice_actor_name 형식이 잘못되었습니다: \"가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가\""
+          }
+        },
+        {
+          "name": "actor not trimmed in result",
+          "input": [
+            {
+              "voice_actor_name": " 새성우 "
+            }
+          ],
+          "output": {
+            "referenceId": null,
+            "actorName": " 새성우 "
+          }
+        },
+        {
+          "name": "null values pass as null",
+          "input": [
+            {
+              "base_reference_id": null,
+              "voice_actor_name": null
+            }
+          ],
+          "output": {
+            "referenceId": null,
+            "actorName": null
+          }
+        }
+      ]
+    },
+    "buildPipelineArgs": {
+      "cases": [
+        {
+          "name": "new run (test)",
+          "input": [
+            {
+              "config_set": "1ai",
+              "flags": null,
+              "run_id": "20260819-101010"
+            },
+            "/cfg/pipeline-config.1ai.json"
+          ],
+          "output": [
+            "--config=/cfg/pipeline-config.1ai.json",
+            "--run-id=20260819-101010"
+          ]
+        },
+        {
+          "name": "resume only (test)",
+          "input": [
+            {
+              "config_set": "1ai",
+              "flags": {
+                "resume": "20260818-090000"
+              },
+              "run_id": "20260818-090000"
+            },
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--resume=20260818-090000"
+          ]
+        },
+        {
+          "name": "select_candidate 2 (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "select_candidate": 2
+              }
+            },
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--resume=r1",
+            "--select-candidate=2"
+          ]
+        },
+        {
+          "name": "select_candidate 0 kept (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "select_candidate": 0
+              }
+            },
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--resume=r1",
+            "--select-candidate=0"
+          ]
+        },
+        {
+          "name": "auto_select (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "auto_select": true
+              }
+            },
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--resume=r1",
+            "--auto-select"
+          ]
+        },
+        {
+          "name": "null/false flags omitted (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "select_candidate": null,
+                "auto_select": false,
+                "rebuild_axis": null
+              }
+            },
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--resume=r1"
+          ]
+        },
+        {
+          "name": "rebuild axis + mode (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "rebuild_axis": "wistful,sad",
+                "rebuild_mode": "reclone"
+              }
+            },
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--resume=r1",
+            "--rebuild-axis=wistful,sad",
+            "--rebuild-mode=reclone"
+          ]
+        },
+        {
+          "name": "rebuild axis only (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "rebuild_axis": "sad"
+              }
+            },
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--resume=r1",
+            "--rebuild-axis=sad"
+          ]
+        },
+        {
+          "name": "new run + auto_select (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": null,
+                "auto_select": true
+              },
+              "run_id": "20260819-101010"
+            },
+            "/cfg/c.json"
+          ],
+          "output": [
+            "--config=/cfg/c.json",
+            "--run-id=20260819-101010",
+            "--auto-select"
+          ]
+        },
+        {
+          "name": "base override on new run (test)",
+          "input": [
+            {
+              "config_set": "anyvoice",
+              "run_id": "20260820-101010",
+              "flags": {
+                "base_reference_id": "abc123DEF",
+                "voice_actor_name": "새성우"
+              }
+            },
+            "/cfg/pipeline-config.anyvoice.json"
+          ],
+          "output": [
+            "--config=/cfg/pipeline-config.anyvoice.json",
+            "--run-id=20260820-101010",
+            "--base-reference-id=abc123DEF",
+            "--voice-actor-name=새성우"
+          ]
+        },
+        {
+          "name": "base override ignored on resume (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "20260820-101010",
+                "base_reference_id": "abc123DEF",
+                "voice_actor_name": "새성우"
+              }
+            },
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--resume=20260820-101010"
+          ]
+        },
+        {
+          "name": "decisionsPath (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1"
+              }
+            },
+            "/cfg/x.json",
+            {
+              "decisionsPath": "/state/r1/clip-decisions.json"
+            }
+          ],
+          "output": [
+            "--resume=r1",
+            "--clip-decisions=/state/r1/clip-decisions.json"
+          ]
+        },
+        {
+          "name": "decisionsPath null (test)",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1"
+              }
+            },
+            "/cfg/x.json",
+            {
+              "decisionsPath": null
+            }
+          ],
+          "output": [
+            "--resume=r1"
+          ]
+        },
+        {
+          "name": "job null -> --run-id=undefined",
+          "input": [
+            null,
+            "/cfg/x.json"
+          ],
+          "output": [
+            "--config=/cfg/x.json",
+            "--run-id=undefined"
+          ]
+        },
+        {
+          "name": "resume '' falsy -> treated as new run",
+          "input": [
+            {
+              "run_id": "r9",
+              "flags": {
+                "resume": ""
+              }
+            },
+            "C:\\cfg\\pipeline-config.smoke.json"
+          ],
+          "output": [
+            "--config=C:\\cfg\\pipeline-config.smoke.json",
+            "--run-id=r9"
+          ]
+        },
+        {
+          "name": "select_candidate string '1'",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "select_candidate": "1"
+              }
+            },
+            "/c"
+          ],
+          "output": [
+            "--resume=r1",
+            "--select-candidate=1"
+          ]
+        },
+        {
+          "name": "rebuild_mode without rebuild_axis ignored",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "rebuild_mode": "reclone"
+              }
+            },
+            "/c"
+          ],
+          "output": [
+            "--resume=r1"
+          ]
+        },
+        {
+          "name": "voice_actor_name without base_reference_id still passed on new run",
+          "input": [
+            {
+              "run_id": "r",
+              "flags": {
+                "voice_actor_name": "a"
+              }
+            },
+            "/c"
+          ],
+          "output": [
+            "--config=/c",
+            "--run-id=r",
+            "--voice-actor-name=a"
+          ]
+        },
+        {
+          "name": "full order: resume + select + auto + rebuild + decisions",
+          "input": [
+            {
+              "flags": {
+                "resume": "r1",
+                "select_candidate": 1,
+                "auto_select": true,
+                "rebuild_axis": "sad",
+                "rebuild_mode": "recollect"
+              }
+            },
+            "/c",
+            {
+              "decisionsPath": "/d.json"
+            }
+          ],
+          "output": [
+            "--resume=r1",
+            "--select-candidate=1",
+            "--auto-select",
+            "--rebuild-axis=sad",
+            "--rebuild-mode=recollect",
+            "--clip-decisions=/d.json"
+          ]
+        }
+      ]
+    },
+    "mapResultToStatus": {
+      "cases": [
+        {
+          "name": "done (test)",
+          "input": [
+            {
+              "status": "done"
+            },
+            0
+          ],
+          "output": "done"
+        },
+        {
+          "name": "awaiting_user (test)",
+          "input": [
+            {
+              "status": "awaiting_user"
+            },
+            0
+          ],
+          "output": "awaiting_user"
+        },
+        {
+          "name": "needs_attention (test)",
+          "input": [
+            {
+              "status": "needs_attention"
+            },
+            0
+          ],
+          "output": "needs_attention"
+        },
+        {
+          "name": "null state (test)",
+          "input": [
+            null,
+            0
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "undefined state (test)",
+          "input": [
+            {
+              "$undefined": true
+            },
+            0
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "{} (test)",
+          "input": [
+            {},
+            0
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "running (test)",
+          "input": [
+            {
+              "status": "running"
+            },
+            0
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "cancelled (test)",
+          "input": [
+            {
+              "status": "cancelled"
+            },
+            0
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "exit 1 with done (test)",
+          "input": [
+            {
+              "status": "done"
+            },
+            1
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "exit 137 (test)",
+          "input": [
+            {
+              "status": "awaiting_user"
+            },
+            137
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "null state exit 1 (test)",
+          "input": [
+            null,
+            1
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "exit null (signal kill) -> failed",
+          "input": [
+            {
+              "status": "done"
+            },
+            null
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "exit '0' string -> failed",
+          "input": [
+            {
+              "status": "done"
+            },
+            "0"
+          ],
+          "output": "failed"
+        },
+        {
+          "name": "failed status",
+          "input": [
+            {
+              "status": "failed"
+            },
+            0
+          ],
+          "output": "failed"
+        }
+      ]
+    },
+    "buildSnapshot": {
+      "cases": [
+        {
+          "name": "state kept, secrets redacted (test)",
+          "input": [
+            {
+              "state": {
+                "run_id": "20260819-101010",
+                "status": "running",
+                "budget": {
+                  "tts_calls": 3
+                }
+              },
+              "budgetCaps": {
+                "tts_calls": 400,
+                "voice_design_requests": 6,
+                "model_creates": 20
+              },
+              "logLines": [
+                "[calibration] TTS 3회",
+                "Authorization: Bearer fake-fish-key-0001",
+                "openai 키는 fake-openai-key-0002 였다"
+              ],
+              "secrets": [
+                "fake-fish-key-0001",
+                "fake-openai-key-0002"
+              ]
+            }
+          ],
+          "output": {
+            "state": {
+              "run_id": "20260819-101010",
+              "status": "running",
+              "budget": {
+                "tts_calls": 3
+              }
+            },
+            "budget_caps": {
+              "tts_calls": 400,
+              "voice_design_requests": 6,
+              "model_creates": 20
+            },
+            "log_tail": "[calibration] TTS 3회\nAuthorization: Bearer [REDACTED]\nopenai 키는 [REDACTED] 였다"
+          }
+        },
+        {
+          "name": "defaults with secrets [] (test)",
+          "input": [
+            {
+              "secrets": []
+            }
+          ],
+          "output": {
+            "state": null,
+            "budget_caps": null,
+            "log_tail": ""
+          }
+        },
+        {
+          "name": "no argument at all (env secrets unset)",
+          "input": [],
+          "output": {
+            "state": null,
+            "budget_caps": null,
+            "log_tail": ""
+          }
+        },
+        {
+          "name": "falsy secrets filtered; budgetCaps undefined -> null",
+          "input": [
+            {
+              "state": {
+                "a": 1
+              },
+              "logLines": [
+                "x",
+                "",
+                "y"
+              ],
+              "secrets": [
+                null,
+                "",
+                {
+                  "$undefined": true
+                },
+                "y"
+              ]
+            }
+          ],
+          "output": {
+            "state": {
+              "a": 1
+            },
+            "budget_caps": null,
+            "log_tail": "x\n\n[REDACTED]"
+          }
+        }
+      ]
+    },
+    "candidateAssetName": {
+      "cases": [
+        {
+          "name": "round 2 (test)",
+          "input": [
+            {
+              "run_id": "20260819-101010",
+              "status": "awaiting_user",
+              "design": {
+                "rounds": 2,
+                "candidates": [
+                  {
+                    "index": 0,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+                  },
+                  {
+                    "index": 1,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+                  }
+                ]
+              }
+            },
+            {
+              "index": 1
+            }
+          ],
+          "output": "design-round-2-cand-1.wav"
+        },
+        {
+          "name": "no design -> round 1 (test)",
+          "input": [
+            {},
+            {
+              "index": 0
+            }
+          ],
+          "output": "design-round-1-cand-0.wav"
+        },
+        {
+          "name": "rounds 0 kept (?? not ||)",
+          "input": [
+            {
+              "design": {
+                "rounds": 0
+              }
+            },
+            {
+              "index": 3
+            }
+          ],
+          "output": "design-round-0-cand-3.wav"
+        },
+        {
+          "name": "state null",
+          "input": [
+            null,
+            {
+              "index": 2
+            }
+          ],
+          "output": "design-round-1-cand-2.wav"
+        }
+      ]
+    },
+    "pendingCandidateUploads": {
+      "cases": [
+        {
+          "name": "all pending (test)",
+          "input": [
+            {
+              "run_id": "20260819-101010",
+              "status": "awaiting_user",
+              "design": {
+                "rounds": 2,
+                "candidates": [
+                  {
+                    "index": 0,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+                  },
+                  {
+                    "index": 1,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+                  }
+                ]
+              }
+            }
+          ],
+          "output": [
+            {
+              "name": "design-round-2-cand-0.wav",
+              "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+            },
+            {
+              "name": "design-round-2-cand-1.wav",
+              "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+            }
+          ]
+        },
+        {
+          "name": "one uploaded (test)",
+          "input": [
+            {
+              "run_id": "20260819-101010",
+              "status": "awaiting_user",
+              "design": {
+                "rounds": 2,
+                "candidates": [
+                  {
+                    "index": 0,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+                  },
+                  {
+                    "index": 1,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+                  }
+                ]
+              }
+            },
+            {
+              "design-round-2-cand-0.wav": "generation-jobs/j/design-round-2-cand-0.wav"
+            }
+          ],
+          "output": [
+            {
+              "name": "design-round-2-cand-1.wav",
+              "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+            }
+          ]
+        },
+        {
+          "name": "state null (test)",
+          "input": [
+            null
+          ],
+          "output": []
+        },
+        {
+          "name": "candidate without path (test)",
+          "input": [
+            {
+              "design": {
+                "candidates": [
+                  {
+                    "index": 0
+                  }
+                ]
+              }
+            }
+          ],
+          "output": []
+        },
+        {
+          "name": "candidate without index; null candidate skipped",
+          "input": [
+            {
+              "design": {
+                "candidates": [
+                  {
+                    "path": "p"
+                  },
+                  null,
+                  {
+                    "index": 0,
+                    "path": "q"
+                  }
+                ]
+              }
+            }
+          ],
+          "output": [
+            {
+              "name": "design-round-1-cand-0.wav",
+              "path": "q"
+            }
+          ]
+        }
+      ]
+    },
+    "withCandidateAssets": {
+      "cases": [
+        {
+          "name": "only uploaded candidate gets object_key (test)",
+          "input": [
+            {
+              "run_id": "20260819-101010",
+              "status": "awaiting_user",
+              "design": {
+                "rounds": 2,
+                "candidates": [
+                  {
+                    "index": 0,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+                  },
+                  {
+                    "index": 1,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+                  }
+                ]
+              }
+            },
+            {
+              "design-round-2-cand-1.wav": "generation-jobs/j/design-round-2-cand-1.wav"
+            }
+          ],
+          "output": {
+            "return": {
+              "run_id": "20260819-101010",
+              "status": "awaiting_user",
+              "design": {
+                "rounds": 2,
+                "candidates": [
+                  {
+                    "index": 0,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+                  },
+                  {
+                    "index": 1,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav",
+                    "object_key": "generation-jobs/j/design-round-2-cand-1.wav"
+                  }
+                ]
+              }
+            },
+            "mutated_args": {
+              "0": {
+                "run_id": "20260819-101010",
+                "status": "awaiting_user",
+                "design": {
+                  "rounds": 2,
+                  "candidates": [
+                    {
+                      "index": 0,
+                      "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+                    },
+                    {
+                      "index": 1,
+                      "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "nothing uploaded -> same object (test)",
+          "input": [
+            {
+              "run_id": "20260819-101010",
+              "status": "awaiting_user",
+              "design": {
+                "rounds": 2,
+                "candidates": [
+                  {
+                    "index": 0,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+                  },
+                  {
+                    "index": 1,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+                  }
+                ]
+              }
+            },
+            {}
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "state null -> null (test)",
+          "input": [
+            null,
+            {
+              "a": "b"
+            }
+          ],
+          "output": null
+        },
+        {
+          "name": "uploaded default {} -> same object",
+          "input": [
+            {
+              "run_id": "20260819-101010",
+              "status": "awaiting_user",
+              "design": {
+                "rounds": 2,
+                "candidates": [
+                  {
+                    "index": 0,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-0.wav"
+                  },
+                  {
+                    "index": 1,
+                    "path": "D:\\runs\\r\\design\\candidates\\round-2\\cand-1.wav"
+                  }
+                ]
+              }
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        }
+      ]
+    },
+    "clipReviewAssetName": {
+      "cases": [
+        {
+          "name": "id (test)",
+          "input": [
+            {
+              "id": "sad-s0-a0"
+            }
+          ],
+          "output": "clip-sad-s0-a0.mp3"
+        },
+        {
+          "name": "generation id",
+          "input": [
+            {
+              "id": "sad-g2-s0-a1"
+            }
+          ],
+          "output": "clip-sad-g2-s0-a1.mp3"
+        }
+      ]
+    },
+    "pendingClipReviewUploads": {
+      "cases": [
+        {
+          "name": "pending axis only (test)",
+          "input": [
+            {
+              "run_id": "20260820-101010",
+              "status": "awaiting_user",
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad"
+                ]
+              },
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s0-a0.mp3",
+                      "cosine": 0.8
+                    },
+                    {
+                      "id": "sad-s1-a1",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+                      "cosine": 0.75
+                    }
+                  ]
+                },
+                "happy": {
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "path": "D:\\x\\happy-s0-a0.mp3"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "output": [
+            {
+              "name": "clip-sad-s0-a0.mp3",
+              "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s0-a0.mp3",
+              "type": "audio/mpeg"
+            },
+            {
+              "name": "clip-sad-s1-a1.mp3",
+              "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+              "type": "audio/mpeg"
+            }
+          ]
+        },
+        {
+          "name": "one uploaded (test)",
+          "input": [
+            {
+              "run_id": "20260820-101010",
+              "status": "awaiting_user",
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad"
+                ]
+              },
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s0-a0.mp3",
+                      "cosine": 0.8
+                    },
+                    {
+                      "id": "sad-s1-a1",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+                      "cosine": 0.75
+                    }
+                  ]
+                },
+                "happy": {
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "path": "D:\\x\\happy-s0-a0.mp3"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "clip-sad-s0-a0.mp3": "generation-jobs/j/clip-sad-s0-a0.mp3"
+            }
+          ],
+          "output": [
+            {
+              "name": "clip-sad-s1-a1.mp3",
+              "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+              "type": "audio/mpeg"
+            }
+          ]
+        },
+        {
+          "name": "not a clip review (test)",
+          "input": [
+            {
+              "status": "running"
+            }
+          ],
+          "output": []
+        },
+        {
+          "name": "null (test)",
+          "input": [
+            null
+          ],
+          "output": []
+        },
+        {
+          "name": "clips without path or id skipped; unknown pending axis ignored",
+          "input": [
+            {
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad",
+                  "ghost"
+                ]
+              },
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "a"
+                    },
+                    {
+                      "path": "p"
+                    },
+                    null,
+                    {
+                      "id": "b",
+                      "path": "q"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "output": [
+            {
+              "name": "clip-b.mp3",
+              "path": "q",
+              "type": "audio/mpeg"
+            }
+          ]
+        }
+      ]
+    },
+    "withClipReviewAssets": {
+      "cases": [
+        {
+          "name": "uploaded clip gets key; other axis untouched (test)",
+          "input": [
+            {
+              "run_id": "20260820-101010",
+              "status": "awaiting_user",
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad"
+                ]
+              },
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s0-a0.mp3",
+                      "cosine": 0.8
+                    },
+                    {
+                      "id": "sad-s1-a1",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+                      "cosine": 0.75
+                    }
+                  ]
+                },
+                "happy": {
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "path": "D:\\x\\happy-s0-a0.mp3"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "clip-sad-s1-a1.mp3": "generation-jobs/j/clip-sad-s1-a1.mp3"
+            }
+          ],
+          "output": {
+            "return": {
+              "run_id": "20260820-101010",
+              "status": "awaiting_user",
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad"
+                ]
+              },
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s0-a0.mp3",
+                      "cosine": 0.8
+                    },
+                    {
+                      "id": "sad-s1-a1",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+                      "cosine": 0.75,
+                      "object_key": "generation-jobs/j/clip-sad-s1-a1.mp3"
+                    }
+                  ]
+                },
+                "happy": {
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "path": "D:\\x\\happy-s0-a0.mp3"
+                    }
+                  ]
+                }
+              }
+            },
+            "mutated_args": {
+              "0": {
+                "run_id": "20260820-101010",
+                "status": "awaiting_user",
+                "review": {
+                  "stage": "clips",
+                  "pending": [
+                    "sad"
+                  ]
+                },
+                "emotions": {
+                  "sad": {
+                    "passed_clips": [
+                      {
+                        "id": "sad-s0-a0",
+                        "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s0-a0.mp3",
+                        "cosine": 0.8
+                      },
+                      {
+                        "id": "sad-s1-a1",
+                        "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+                        "cosine": 0.75
+                      }
+                    ]
+                  },
+                  "happy": {
+                    "passed_clips": [
+                      {
+                        "id": "happy-s0-a0",
+                        "path": "D:\\x\\happy-s0-a0.mp3"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "nothing uploaded -> same object (test)",
+          "input": [
+            {
+              "run_id": "20260820-101010",
+              "status": "awaiting_user",
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad"
+                ]
+              },
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s0-a0.mp3",
+                      "cosine": 0.8
+                    },
+                    {
+                      "id": "sad-s1-a1",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+                      "cosine": 0.75
+                    }
+                  ]
+                },
+                "happy": {
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "path": "D:\\x\\happy-s0-a0.mp3"
+                    }
+                  ]
+                }
+              }
+            },
+            {}
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "not clip review -> same object (test)",
+          "input": [
+            {
+              "status": "running"
+            },
+            {
+              "clip-sad-s1-a1.mp3": "k"
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "uploads that match no pending clip -> same object (changed=false)",
+          "input": [
+            {
+              "run_id": "20260820-101010",
+              "status": "awaiting_user",
+              "review": {
+                "stage": "clips",
+                "pending": [
+                  "sad"
+                ]
+              },
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s0-a0.mp3",
+                      "cosine": 0.8
+                    },
+                    {
+                      "id": "sad-s1-a1",
+                      "path": "D:\\runs\\r\\emotions\\sad\\clips\\sad-s1-a1.mp3",
+                      "cosine": 0.75
+                    }
+                  ]
+                },
+                "happy": {
+                  "passed_clips": [
+                    {
+                      "id": "happy-s0-a0",
+                      "path": "D:\\x\\happy-s0-a0.mp3"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "clip-happy-s0-a0.mp3": "k"
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        }
+      ]
+    }
+  }
+}

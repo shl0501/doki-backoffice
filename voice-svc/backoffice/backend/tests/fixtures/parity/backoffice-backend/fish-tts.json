@@ -1,0 +1,723 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\backoffice\\backend\\adapters\\fish-tts.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "requestSpeech is driven by a fake fetchImpl (no network); the fake records url, method, headers and parsed body. API keys are fake literals. The response body stream is encoded {\"$stream\": true}.",
+    "buildAuditionRequest deletes an empty merged prosody (compare voice-lab ab-tts prepare which always sends prosody)."
+  ],
+  "functions": {
+    "buildAuditionRequest": {
+      "cases": [
+        {
+          "name": "recipe body + defaults + prosody merge (test)",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "normalize": true,
+                  "prosody": {
+                    "volume": 0
+                  }
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "안녕",
+              "referenceId": "ref-1",
+              "prosody": {
+                "speed": 0.9
+              }
+            }
+          ],
+          "output": {
+            "format": "mp3",
+            "normalize": true,
+            "prosody": {
+              "volume": 0,
+              "speed": 0.9
+            },
+            "text": "안녕",
+            "reference_id": "ref-1",
+            "temperature": 0.3,
+            "top_p": 0.4
+          }
+        },
+        {
+          "name": "explicit temperature/topP (test)",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "normalize": true,
+                  "prosody": {
+                    "volume": 0
+                  }
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "x",
+              "referenceId": "r",
+              "temperature": 0.7,
+              "topP": 0.9
+            }
+          ],
+          "output": {
+            "format": "mp3",
+            "normalize": true,
+            "prosody": {
+              "volume": 0
+            },
+            "text": "x",
+            "reference_id": "r",
+            "temperature": 0.7,
+            "top_p": 0.9
+          }
+        },
+        {
+          "name": "incomplete recipe (test)",
+          "input": [
+            {
+              "recipe": {
+                "model": "m"
+              },
+              "text": "x",
+              "referenceId": "r"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "TTS 레시피가 불완전합니다 — 제품 API 의 GET /tts/recipe 를 확인하세요."
+          }
+        },
+        {
+          "name": "blank text (test)",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "normalize": true,
+                  "prosody": {
+                    "volume": 0
+                  }
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "  ",
+              "referenceId": "r"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "text is required"
+          }
+        },
+        {
+          "name": "text non-string",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "normalize": true,
+                  "prosody": {
+                    "volume": 0
+                  }
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": 5,
+              "referenceId": "r"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "text is required"
+          }
+        },
+        {
+          "name": "recipe null",
+          "input": [
+            {
+              "recipe": null,
+              "text": "x",
+              "referenceId": "r"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "TTS 레시피가 불완전합니다 — 제품 API 의 GET /tts/recipe 를 확인하세요."
+          }
+        },
+        {
+          "name": "temperature 0 / topP 0 kept (?? not ||)",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "normalize": true,
+                  "prosody": {
+                    "volume": 0
+                  }
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "x",
+              "referenceId": "r",
+              "temperature": 0,
+              "topP": 0
+            }
+          ],
+          "output": {
+            "format": "mp3",
+            "normalize": true,
+            "prosody": {
+              "volume": 0
+            },
+            "text": "x",
+            "reference_id": "r",
+            "temperature": 0,
+            "top_p": 0
+          }
+        },
+        {
+          "name": "temperature null -> falls back to defaults",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "normalize": true,
+                  "prosody": {
+                    "volume": 0
+                  }
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "x",
+              "referenceId": "r",
+              "temperature": null,
+              "topP": null
+            }
+          ],
+          "output": {
+            "format": "mp3",
+            "normalize": true,
+            "prosody": {
+              "volume": 0
+            },
+            "text": "x",
+            "reference_id": "r",
+            "temperature": 0.3,
+            "top_p": 0.4
+          }
+        },
+        {
+          "name": "prosody null -> recipe prosody only",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "normalize": true,
+                  "prosody": {
+                    "volume": 0
+                  }
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "x",
+              "referenceId": "r",
+              "prosody": null
+            }
+          ],
+          "output": {
+            "format": "mp3",
+            "normalize": true,
+            "prosody": {
+              "volume": 0
+            },
+            "text": "x",
+            "reference_id": "r",
+            "temperature": 0.3,
+            "top_p": 0.4
+          }
+        },
+        {
+          "name": "no prosody anywhere -> key deleted",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "x",
+              "referenceId": "r"
+            }
+          ],
+          "output": {
+            "format": "mp3",
+            "text": "x",
+            "reference_id": "r",
+            "temperature": 0.3,
+            "top_p": 0.4
+          }
+        },
+        {
+          "name": "recipe prosody {} and profile {} -> key deleted",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "prosody": {}
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "x",
+              "referenceId": "r",
+              "prosody": {}
+            }
+          ],
+          "output": {
+            "format": "mp3",
+            "text": "x",
+            "reference_id": "r",
+            "temperature": 0.3,
+            "top_p": 0.4
+          }
+        },
+        {
+          "name": "no evaluation_defaults -> temperature/top_p undefined (dropped)",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3",
+                  "normalize": true,
+                  "prosody": {
+                    "volume": 0
+                  }
+                },
+                "evaluation_defaults": {
+                  "$undefined": true
+                }
+              },
+              "text": "x",
+              "referenceId": "r"
+            }
+          ],
+          "output": {
+            "format": "mp3",
+            "normalize": true,
+            "prosody": {
+              "volume": 0
+            },
+            "text": "x",
+            "reference_id": "r"
+          }
+        },
+        {
+          "name": "referenceId undefined dropped; recipe.request text/reference_id overwritten",
+          "input": [
+            {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "text": "server",
+                  "reference_id": "server-ref",
+                  "format": "wav"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "text": "mine"
+            }
+          ],
+          "output": {
+            "text": "mine",
+            "format": "wav",
+            "temperature": 0.3,
+            "top_p": 0.4
+          }
+        }
+      ]
+    },
+    "requestSpeech": {
+      "cases": [
+        {
+          "name": "ok stream + headers (test)",
+          "input": {
+            "args": {
+              "apiKey": "fish-key-FAKE",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "text": "x"
+              },
+              "fetchImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_response": {
+              "status": 200,
+              "body": "\t",
+              "headers": {
+                "content-type": "audio/mpeg"
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "contentType": "audio/mpeg",
+                "body": {
+                  "$stream": true
+                }
+              }
+            },
+            "calls": [
+              {
+                "url": "https://api.fish.audio/v1/tts",
+                "method": "POST",
+                "headers": {
+                  "Authorization": "Bearer fish-key-FAKE",
+                  "Content-Type": "application/json",
+                  "model": "s2.1-pro-free"
+                },
+                "body": {
+                  "text": "x"
+                },
+                "has_signal": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "missing content-type -> audio/mpeg",
+          "input": {
+            "args": {
+              "apiKey": "fish-key-FAKE",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "text": "x"
+              },
+              "fetchImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_response": {
+              "status": 200,
+              "body": "abc"
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "contentType": "text/plain;charset=UTF-8",
+                "body": {
+                  "$stream": true
+                }
+              }
+            },
+            "calls": [
+              {
+                "url": "https://api.fish.audio/v1/tts",
+                "method": "POST",
+                "headers": {
+                  "Authorization": "Bearer fish-key-FAKE",
+                  "Content-Type": "application/json",
+                  "model": "s2.1-pro-free"
+                },
+                "body": {
+                  "text": "x"
+                },
+                "has_signal": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "no apiKey -> 503 before fetch (test)",
+          "input": {
+            "args": {
+              "apiKey": null,
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "text": "x"
+              },
+              "fetchImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_response": {
+              "status": 200,
+              "body": "x"
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "FISH_AUDIO_API_KEY 가 없어 후보를 들을 수 없습니다.",
+                "status": 503
+              }
+            },
+            "calls": []
+          }
+        },
+        {
+          "name": "Fish 429 -> 502 with upstream_status (test)",
+          "input": {
+            "args": {
+              "apiKey": "fish-key-FAKE",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "text": "x"
+              },
+              "fetchImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_response": {
+              "status": 429,
+              "statusText": "Too Many",
+              "body": "quota"
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "Fish Audio API 오류 (429 Too Many)\nquota",
+                "status": 502,
+                "upstream_status": 429
+              }
+            },
+            "calls": [
+              {
+                "url": "https://api.fish.audio/v1/tts",
+                "method": "POST",
+                "headers": {
+                  "Authorization": "Bearer fish-key-FAKE",
+                  "Content-Type": "application/json",
+                  "model": "s2.1-pro-free"
+                },
+                "body": {
+                  "text": "x"
+                },
+                "has_signal": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "Fish 500 empty body",
+          "input": {
+            "args": {
+              "apiKey": "fish-key-FAKE",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "text": "x"
+              },
+              "fetchImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_response": {
+              "status": 500,
+              "statusText": "Internal",
+              "body": ""
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "Fish Audio API 오류 (500 Internal)\n",
+                "status": 502,
+                "upstream_status": 500
+              }
+            },
+            "calls": [
+              {
+                "url": "https://api.fish.audio/v1/tts",
+                "method": "POST",
+                "headers": {
+                  "Authorization": "Bearer fish-key-FAKE",
+                  "Content-Type": "application/json",
+                  "model": "s2.1-pro-free"
+                },
+                "body": {
+                  "text": "x"
+                },
+                "has_signal": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "null body on 200 -> 502",
+          "input": {
+            "args": {
+              "apiKey": "fish-key-FAKE",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "text": "x"
+              },
+              "fetchImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_response": {
+              "status": 200,
+              "body": null
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "Fish Audio 응답 본문이 없습니다.",
+                "status": 502
+              }
+            },
+            "calls": [
+              {
+                "url": "https://api.fish.audio/v1/tts",
+                "method": "POST",
+                "headers": {
+                  "Authorization": "Bearer fish-key-FAKE",
+                  "Content-Type": "application/json",
+                  "model": "s2.1-pro-free"
+                },
+                "body": {
+                  "text": "x"
+                },
+                "has_signal": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "fetch rejects -> error propagates unchanged",
+          "input": {
+            "args": {
+              "apiKey": "fish-key-FAKE",
+              "endpoint": "https://api.fish.audio/v1/tts",
+              "model": "s2.1-pro-free",
+              "request": {
+                "text": "x"
+              },
+              "fetchImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_response": {
+              "throw": "fetch failed"
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "fetch failed"
+              }
+            },
+            "calls": [
+              {
+                "url": "https://api.fish.audio/v1/tts",
+                "method": "POST",
+                "headers": {
+                  "Authorization": "Bearer fish-key-FAKE",
+                  "Content-Type": "application/json",
+                  "model": "s2.1-pro-free"
+                },
+                "body": {
+                  "text": "x"
+                },
+                "has_signal": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

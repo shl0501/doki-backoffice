@@ -1,0 +1,1670 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\script-generation.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "requestScriptGeneration is driven by a fake Responses client (no network); output records every create() call."
+  ],
+  "constants": {
+    "SCRIPT_EMOTION_TARGETS": [
+      "neutral",
+      "excited",
+      "playful",
+      "grateful",
+      "lonely",
+      "regretful",
+      "frustrated",
+      "scared",
+      "surprised",
+      "embarrassed",
+      "relieved",
+      "secretive",
+      "sarcastic",
+      "determined",
+      "conciliatory",
+      "bittersweet"
+    ],
+    "DEFAULT_SCRIPT_BRIEF": "한 명의 젊은 한국인 여성 화자가 친밀한 상대와 대화한다. 평온한 시작에서 장난과 기쁨, 불안과 서운함, 분노와 후회, 솔직한 고백과 안도, 따뜻하지만 아쉬운 마무리로 이어지는 하나의 자연스러운 장면을 작성한다."
+  },
+  "functions": {
+    "buildScriptGenerationRequest": {
+      "cases": [
+        {
+          "name": "model + brief (test)",
+          "input": [
+            "gpt-5.6-luna",
+            "친밀한 통화 장면"
+          ],
+          "output": {
+            "model": "gpt-5.6-luna",
+            "reasoning": {
+              "effort": "low"
+            },
+            "store": false,
+            "instructions": "Write one coherent Korean single-speaker dialogue script for TTS evaluation.\nReturn exactly one natural spoken line for each supplied emotion target and preserve target order.\nThe lines must form a continuous emotional scene instead of unrelated sample sentences.\nDo not include emotion tags, square brackets, labels, speaker names, numbering, or stage directions in dialogue text.\nKeep each line concise enough for one TTS request and let wording and punctuation express the intended emotion.",
+            "input": "{\"brief\":\"친밀한 통화 장면\",\"targets\":[{\"index\":0,\"emotion\":\"neutral\"},{\"index\":1,\"emotion\":\"excited\"},{\"index\":2,\"emotion\":\"playful\"},{\"index\":3,\"emotion\":\"grateful\"},{\"index\":4,\"emotion\":\"lonely\"},{\"index\":5,\"emotion\":\"regretful\"},{\"index\":6,\"emotion\":\"frustrated\"},{\"index\":7,\"emotion\":\"scared\"},{\"index\":8,\"emotion\":\"surprised\"},{\"index\":9,\"emotion\":\"embarrassed\"},{\"index\":10,\"emotion\":\"relieved\"},{\"index\":11,\"emotion\":\"secretive\"},{\"index\":12,\"emotion\":\"sarcastic\"},{\"index\":13,\"emotion\":\"determined\"},{\"index\":14,\"emotion\":\"conciliatory\"},{\"index\":15,\"emotion\":\"bittersweet\"}]}",
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "fish_tts_generated_script",
+                "description": "A coherent Korean dialogue covering the requested emotion targets without TTS cue tags.",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "title",
+                    "summary",
+                    "lines"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "summary": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "lines": {
+                      "type": "array",
+                      "minItems": 16,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "index",
+                          "intended_emotion",
+                          "text"
+                        ],
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "intended_emotion": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "excited",
+                              "playful",
+                              "grateful",
+                              "lonely",
+                              "regretful",
+                              "frustrated",
+                              "scared",
+                              "surprised",
+                              "embarrassed",
+                              "relieved",
+                              "secretive",
+                              "sarcastic",
+                              "determined",
+                              "conciliatory",
+                              "bittersweet"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "default brief",
+          "input": [
+            "gpt-x",
+            "한 명의 젊은 한국인 여성 화자가 친밀한 상대와 대화한다. 평온한 시작에서 장난과 기쁨, 불안과 서운함, 분노와 후회, 솔직한 고백과 안도, 따뜻하지만 아쉬운 마무리로 이어지는 하나의 자연스러운 장면을 작성한다."
+          ],
+          "output": {
+            "model": "gpt-x",
+            "reasoning": {
+              "effort": "low"
+            },
+            "store": false,
+            "instructions": "Write one coherent Korean single-speaker dialogue script for TTS evaluation.\nReturn exactly one natural spoken line for each supplied emotion target and preserve target order.\nThe lines must form a continuous emotional scene instead of unrelated sample sentences.\nDo not include emotion tags, square brackets, labels, speaker names, numbering, or stage directions in dialogue text.\nKeep each line concise enough for one TTS request and let wording and punctuation express the intended emotion.",
+            "input": "{\"brief\":\"한 명의 젊은 한국인 여성 화자가 친밀한 상대와 대화한다. 평온한 시작에서 장난과 기쁨, 불안과 서운함, 분노와 후회, 솔직한 고백과 안도, 따뜻하지만 아쉬운 마무리로 이어지는 하나의 자연스러운 장면을 작성한다.\",\"targets\":[{\"index\":0,\"emotion\":\"neutral\"},{\"index\":1,\"emotion\":\"excited\"},{\"index\":2,\"emotion\":\"playful\"},{\"index\":3,\"emotion\":\"grateful\"},{\"index\":4,\"emotion\":\"lonely\"},{\"index\":5,\"emotion\":\"regretful\"},{\"index\":6,\"emotion\":\"frustrated\"},{\"index\":7,\"emotion\":\"scared\"},{\"index\":8,\"emotion\":\"surprised\"},{\"index\":9,\"emotion\":\"embarrassed\"},{\"index\":10,\"emotion\":\"relieved\"},{\"index\":11,\"emotion\":\"secretive\"},{\"index\":12,\"emotion\":\"sarcastic\"},{\"index\":13,\"emotion\":\"determined\"},{\"index\":14,\"emotion\":\"conciliatory\"},{\"index\":15,\"emotion\":\"bittersweet\"}]}",
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "fish_tts_generated_script",
+                "description": "A coherent Korean dialogue covering the requested emotion targets without TTS cue tags.",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "title",
+                    "summary",
+                    "lines"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "summary": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "lines": {
+                      "type": "array",
+                      "minItems": 16,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "index",
+                          "intended_emotion",
+                          "text"
+                        ],
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "intended_emotion": {
+                            "type": "string",
+                            "enum": [
+                              "neutral",
+                              "excited",
+                              "playful",
+                              "grateful",
+                              "lonely",
+                              "regretful",
+                              "frustrated",
+                              "scared",
+                              "surprised",
+                              "embarrassed",
+                              "relieved",
+                              "secretive",
+                              "sarcastic",
+                              "determined",
+                              "conciliatory",
+                              "bittersweet"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "validateGeneratedScript": {
+      "cases": [
+        {
+          "name": "valid (test)",
+          "input": [
+            {
+              "title": "마지막 통화",
+              "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+              "lines": [
+                {
+                  "index": 0,
+                  "intended_emotion": "neutral",
+                  "text": "테스트 대사 1."
+                },
+                {
+                  "index": 1,
+                  "intended_emotion": "excited",
+                  "text": "테스트 대사 2."
+                },
+                {
+                  "index": 2,
+                  "intended_emotion": "playful",
+                  "text": "테스트 대사 3."
+                },
+                {
+                  "index": 3,
+                  "intended_emotion": "grateful",
+                  "text": "테스트 대사 4."
+                },
+                {
+                  "index": 4,
+                  "intended_emotion": "lonely",
+                  "text": "테스트 대사 5."
+                },
+                {
+                  "index": 5,
+                  "intended_emotion": "regretful",
+                  "text": "테스트 대사 6."
+                },
+                {
+                  "index": 6,
+                  "intended_emotion": "frustrated",
+                  "text": "테스트 대사 7."
+                },
+                {
+                  "index": 7,
+                  "intended_emotion": "scared",
+                  "text": "테스트 대사 8."
+                },
+                {
+                  "index": 8,
+                  "intended_emotion": "surprised",
+                  "text": "테스트 대사 9."
+                },
+                {
+                  "index": 9,
+                  "intended_emotion": "embarrassed",
+                  "text": "테스트 대사 10."
+                },
+                {
+                  "index": 10,
+                  "intended_emotion": "relieved",
+                  "text": "테스트 대사 11."
+                },
+                {
+                  "index": 11,
+                  "intended_emotion": "secretive",
+                  "text": "테스트 대사 12."
+                },
+                {
+                  "index": 12,
+                  "intended_emotion": "sarcastic",
+                  "text": "테스트 대사 13."
+                },
+                {
+                  "index": 13,
+                  "intended_emotion": "determined",
+                  "text": "테스트 대사 14."
+                },
+                {
+                  "index": 14,
+                  "intended_emotion": "conciliatory",
+                  "text": "테스트 대사 15."
+                },
+                {
+                  "index": 15,
+                  "intended_emotion": "bittersweet",
+                  "text": "테스트 대사 16."
+                }
+              ]
+            }
+          ],
+          "output": {
+            "title": "마지막 통화",
+            "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+            "lines": [
+              {
+                "index": 0,
+                "intended_emotion": "neutral",
+                "text": "테스트 대사 1."
+              },
+              {
+                "index": 1,
+                "intended_emotion": "excited",
+                "text": "테스트 대사 2."
+              },
+              {
+                "index": 2,
+                "intended_emotion": "playful",
+                "text": "테스트 대사 3."
+              },
+              {
+                "index": 3,
+                "intended_emotion": "grateful",
+                "text": "테스트 대사 4."
+              },
+              {
+                "index": 4,
+                "intended_emotion": "lonely",
+                "text": "테스트 대사 5."
+              },
+              {
+                "index": 5,
+                "intended_emotion": "regretful",
+                "text": "테스트 대사 6."
+              },
+              {
+                "index": 6,
+                "intended_emotion": "frustrated",
+                "text": "테스트 대사 7."
+              },
+              {
+                "index": 7,
+                "intended_emotion": "scared",
+                "text": "테스트 대사 8."
+              },
+              {
+                "index": 8,
+                "intended_emotion": "surprised",
+                "text": "테스트 대사 9."
+              },
+              {
+                "index": 9,
+                "intended_emotion": "embarrassed",
+                "text": "테스트 대사 10."
+              },
+              {
+                "index": 10,
+                "intended_emotion": "relieved",
+                "text": "테스트 대사 11."
+              },
+              {
+                "index": 11,
+                "intended_emotion": "secretive",
+                "text": "테스트 대사 12."
+              },
+              {
+                "index": 12,
+                "intended_emotion": "sarcastic",
+                "text": "테스트 대사 13."
+              },
+              {
+                "index": 13,
+                "intended_emotion": "determined",
+                "text": "테스트 대사 14."
+              },
+              {
+                "index": 14,
+                "intended_emotion": "conciliatory",
+                "text": "테스트 대사 15."
+              },
+              {
+                "index": 15,
+                "intended_emotion": "bittersweet",
+                "text": "테스트 대사 16."
+              }
+            ]
+          }
+        },
+        {
+          "name": "trims title/summary/text; lines out of order are re-ordered by index",
+          "input": [
+            {
+              "title": "  제목 ",
+              "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+              "lines": [
+                {
+                  "index": 15,
+                  "intended_emotion": "bittersweet",
+                  "text": "테스트 대사 16."
+                },
+                {
+                  "index": 14,
+                  "intended_emotion": "conciliatory",
+                  "text": "테스트 대사 15."
+                },
+                {
+                  "index": 13,
+                  "intended_emotion": "determined",
+                  "text": "테스트 대사 14."
+                },
+                {
+                  "index": 12,
+                  "intended_emotion": "sarcastic",
+                  "text": "테스트 대사 13."
+                },
+                {
+                  "index": 11,
+                  "intended_emotion": "secretive",
+                  "text": "테스트 대사 12."
+                },
+                {
+                  "index": 10,
+                  "intended_emotion": "relieved",
+                  "text": "테스트 대사 11."
+                },
+                {
+                  "index": 9,
+                  "intended_emotion": "embarrassed",
+                  "text": "테스트 대사 10."
+                },
+                {
+                  "index": 8,
+                  "intended_emotion": "surprised",
+                  "text": "테스트 대사 9."
+                },
+                {
+                  "index": 7,
+                  "intended_emotion": "scared",
+                  "text": "테스트 대사 8."
+                },
+                {
+                  "index": 6,
+                  "intended_emotion": "frustrated",
+                  "text": "테스트 대사 7."
+                },
+                {
+                  "index": 5,
+                  "intended_emotion": "regretful",
+                  "text": "테스트 대사 6."
+                },
+                {
+                  "index": 4,
+                  "intended_emotion": "lonely",
+                  "text": "테스트 대사 5."
+                },
+                {
+                  "index": 3,
+                  "intended_emotion": "grateful",
+                  "text": "테스트 대사 4."
+                },
+                {
+                  "index": 2,
+                  "intended_emotion": "playful",
+                  "text": "테스트 대사 3."
+                },
+                {
+                  "index": 1,
+                  "intended_emotion": "excited",
+                  "text": "테스트 대사 2."
+                },
+                {
+                  "index": 0,
+                  "intended_emotion": "neutral",
+                  "text": "  첫 줄  "
+                }
+              ]
+            }
+          ],
+          "output": {
+            "title": "제목",
+            "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+            "lines": [
+              {
+                "index": 0,
+                "intended_emotion": "neutral",
+                "text": "첫 줄"
+              },
+              {
+                "index": 1,
+                "intended_emotion": "excited",
+                "text": "테스트 대사 2."
+              },
+              {
+                "index": 2,
+                "intended_emotion": "playful",
+                "text": "테스트 대사 3."
+              },
+              {
+                "index": 3,
+                "intended_emotion": "grateful",
+                "text": "테스트 대사 4."
+              },
+              {
+                "index": 4,
+                "intended_emotion": "lonely",
+                "text": "테스트 대사 5."
+              },
+              {
+                "index": 5,
+                "intended_emotion": "regretful",
+                "text": "테스트 대사 6."
+              },
+              {
+                "index": 6,
+                "intended_emotion": "frustrated",
+                "text": "테스트 대사 7."
+              },
+              {
+                "index": 7,
+                "intended_emotion": "scared",
+                "text": "테스트 대사 8."
+              },
+              {
+                "index": 8,
+                "intended_emotion": "surprised",
+                "text": "테스트 대사 9."
+              },
+              {
+                "index": 9,
+                "intended_emotion": "embarrassed",
+                "text": "테스트 대사 10."
+              },
+              {
+                "index": 10,
+                "intended_emotion": "relieved",
+                "text": "테스트 대사 11."
+              },
+              {
+                "index": 11,
+                "intended_emotion": "secretive",
+                "text": "테스트 대사 12."
+              },
+              {
+                "index": 12,
+                "intended_emotion": "sarcastic",
+                "text": "테스트 대사 13."
+              },
+              {
+                "index": 13,
+                "intended_emotion": "determined",
+                "text": "테스트 대사 14."
+              },
+              {
+                "index": 14,
+                "intended_emotion": "conciliatory",
+                "text": "테스트 대사 15."
+              },
+              {
+                "index": 15,
+                "intended_emotion": "bittersweet",
+                "text": "테스트 대사 16."
+              }
+            ]
+          }
+        },
+        {
+          "name": "tag in line 3 (test)",
+          "input": [
+            {
+              "title": "마지막 통화",
+              "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+              "lines": [
+                {
+                  "index": 0,
+                  "intended_emotion": "neutral",
+                  "text": "테스트 대사 1."
+                },
+                {
+                  "index": 1,
+                  "intended_emotion": "excited",
+                  "text": "테스트 대사 2."
+                },
+                {
+                  "index": 2,
+                  "intended_emotion": "playful",
+                  "text": "테스트 대사 3."
+                },
+                {
+                  "index": 3,
+                  "intended_emotion": "grateful",
+                  "text": "[happy] 태그가 들어간 대사"
+                },
+                {
+                  "index": 4,
+                  "intended_emotion": "lonely",
+                  "text": "테스트 대사 5."
+                },
+                {
+                  "index": 5,
+                  "intended_emotion": "regretful",
+                  "text": "테스트 대사 6."
+                },
+                {
+                  "index": 6,
+                  "intended_emotion": "frustrated",
+                  "text": "테스트 대사 7."
+                },
+                {
+                  "index": 7,
+                  "intended_emotion": "scared",
+                  "text": "테스트 대사 8."
+                },
+                {
+                  "index": 8,
+                  "intended_emotion": "surprised",
+                  "text": "테스트 대사 9."
+                },
+                {
+                  "index": 9,
+                  "intended_emotion": "embarrassed",
+                  "text": "테스트 대사 10."
+                },
+                {
+                  "index": 10,
+                  "intended_emotion": "relieved",
+                  "text": "테스트 대사 11."
+                },
+                {
+                  "index": 11,
+                  "intended_emotion": "secretive",
+                  "text": "테스트 대사 12."
+                },
+                {
+                  "index": 12,
+                  "intended_emotion": "sarcastic",
+                  "text": "테스트 대사 13."
+                },
+                {
+                  "index": 13,
+                  "intended_emotion": "determined",
+                  "text": "테스트 대사 14."
+                },
+                {
+                  "index": 14,
+                  "intended_emotion": "conciliatory",
+                  "text": "테스트 대사 15."
+                },
+                {
+                  "index": 15,
+                  "intended_emotion": "bittersweet",
+                  "text": "테스트 대사 16."
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "생성 대본 3번 줄에 감정 태그가 포함되었습니다."
+          }
+        },
+        {
+          "name": "wrong emotion line 5 (test)",
+          "input": [
+            {
+              "title": "마지막 통화",
+              "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+              "lines": [
+                {
+                  "index": 0,
+                  "intended_emotion": "neutral",
+                  "text": "테스트 대사 1."
+                },
+                {
+                  "index": 1,
+                  "intended_emotion": "excited",
+                  "text": "테스트 대사 2."
+                },
+                {
+                  "index": 2,
+                  "intended_emotion": "playful",
+                  "text": "테스트 대사 3."
+                },
+                {
+                  "index": 3,
+                  "intended_emotion": "grateful",
+                  "text": "테스트 대사 4."
+                },
+                {
+                  "index": 4,
+                  "intended_emotion": "lonely",
+                  "text": "테스트 대사 5."
+                },
+                {
+                  "index": 5,
+                  "intended_emotion": "neutral",
+                  "text": "테스트 대사 6."
+                },
+                {
+                  "index": 6,
+                  "intended_emotion": "frustrated",
+                  "text": "테스트 대사 7."
+                },
+                {
+                  "index": 7,
+                  "intended_emotion": "scared",
+                  "text": "테스트 대사 8."
+                },
+                {
+                  "index": 8,
+                  "intended_emotion": "surprised",
+                  "text": "테스트 대사 9."
+                },
+                {
+                  "index": 9,
+                  "intended_emotion": "embarrassed",
+                  "text": "테스트 대사 10."
+                },
+                {
+                  "index": 10,
+                  "intended_emotion": "relieved",
+                  "text": "테스트 대사 11."
+                },
+                {
+                  "index": 11,
+                  "intended_emotion": "secretive",
+                  "text": "테스트 대사 12."
+                },
+                {
+                  "index": 12,
+                  "intended_emotion": "sarcastic",
+                  "text": "테스트 대사 13."
+                },
+                {
+                  "index": 13,
+                  "intended_emotion": "determined",
+                  "text": "테스트 대사 14."
+                },
+                {
+                  "index": 14,
+                  "intended_emotion": "conciliatory",
+                  "text": "테스트 대사 15."
+                },
+                {
+                  "index": 15,
+                  "intended_emotion": "bittersweet",
+                  "text": "테스트 대사 16."
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "생성 대본 5번 줄의 감정 목표가 일치하지 않습니다."
+          }
+        },
+        {
+          "name": "15 lines (test)",
+          "input": [
+            {
+              "title": "마지막 통화",
+              "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+              "lines": [
+                {
+                  "index": 0,
+                  "intended_emotion": "neutral",
+                  "text": "테스트 대사 1."
+                },
+                {
+                  "index": 1,
+                  "intended_emotion": "excited",
+                  "text": "테스트 대사 2."
+                },
+                {
+                  "index": 2,
+                  "intended_emotion": "playful",
+                  "text": "테스트 대사 3."
+                },
+                {
+                  "index": 3,
+                  "intended_emotion": "grateful",
+                  "text": "테스트 대사 4."
+                },
+                {
+                  "index": 4,
+                  "intended_emotion": "lonely",
+                  "text": "테스트 대사 5."
+                },
+                {
+                  "index": 5,
+                  "intended_emotion": "regretful",
+                  "text": "테스트 대사 6."
+                },
+                {
+                  "index": 6,
+                  "intended_emotion": "frustrated",
+                  "text": "테스트 대사 7."
+                },
+                {
+                  "index": 7,
+                  "intended_emotion": "scared",
+                  "text": "테스트 대사 8."
+                },
+                {
+                  "index": 8,
+                  "intended_emotion": "surprised",
+                  "text": "테스트 대사 9."
+                },
+                {
+                  "index": 9,
+                  "intended_emotion": "embarrassed",
+                  "text": "테스트 대사 10."
+                },
+                {
+                  "index": 10,
+                  "intended_emotion": "relieved",
+                  "text": "테스트 대사 11."
+                },
+                {
+                  "index": 11,
+                  "intended_emotion": "secretive",
+                  "text": "테스트 대사 12."
+                },
+                {
+                  "index": 12,
+                  "intended_emotion": "sarcastic",
+                  "text": "테스트 대사 13."
+                },
+                {
+                  "index": 13,
+                  "intended_emotion": "determined",
+                  "text": "테스트 대사 14."
+                },
+                {
+                  "index": 14,
+                  "intended_emotion": "conciliatory",
+                  "text": "테스트 대사 15."
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "생성 대본은 정확히 16줄이어야 합니다."
+          }
+        },
+        {
+          "name": "missing title",
+          "input": [
+            {
+              "title": " ",
+              "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+              "lines": [
+                {
+                  "index": 0,
+                  "intended_emotion": "neutral",
+                  "text": "테스트 대사 1."
+                },
+                {
+                  "index": 1,
+                  "intended_emotion": "excited",
+                  "text": "테스트 대사 2."
+                },
+                {
+                  "index": 2,
+                  "intended_emotion": "playful",
+                  "text": "테스트 대사 3."
+                },
+                {
+                  "index": 3,
+                  "intended_emotion": "grateful",
+                  "text": "테스트 대사 4."
+                },
+                {
+                  "index": 4,
+                  "intended_emotion": "lonely",
+                  "text": "테스트 대사 5."
+                },
+                {
+                  "index": 5,
+                  "intended_emotion": "regretful",
+                  "text": "테스트 대사 6."
+                },
+                {
+                  "index": 6,
+                  "intended_emotion": "frustrated",
+                  "text": "테스트 대사 7."
+                },
+                {
+                  "index": 7,
+                  "intended_emotion": "scared",
+                  "text": "테스트 대사 8."
+                },
+                {
+                  "index": 8,
+                  "intended_emotion": "surprised",
+                  "text": "테스트 대사 9."
+                },
+                {
+                  "index": 9,
+                  "intended_emotion": "embarrassed",
+                  "text": "테스트 대사 10."
+                },
+                {
+                  "index": 10,
+                  "intended_emotion": "relieved",
+                  "text": "테스트 대사 11."
+                },
+                {
+                  "index": 11,
+                  "intended_emotion": "secretive",
+                  "text": "테스트 대사 12."
+                },
+                {
+                  "index": 12,
+                  "intended_emotion": "sarcastic",
+                  "text": "테스트 대사 13."
+                },
+                {
+                  "index": 13,
+                  "intended_emotion": "determined",
+                  "text": "테스트 대사 14."
+                },
+                {
+                  "index": 14,
+                  "intended_emotion": "conciliatory",
+                  "text": "테스트 대사 15."
+                },
+                {
+                  "index": 15,
+                  "intended_emotion": "bittersweet",
+                  "text": "테스트 대사 16."
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "생성 대본의 제목 또는 요약이 누락되었습니다."
+          }
+        },
+        {
+          "name": "duplicate index",
+          "input": [
+            {
+              "title": "마지막 통화",
+              "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+              "lines": [
+                {
+                  "index": 0,
+                  "intended_emotion": "neutral",
+                  "text": "테스트 대사 1."
+                },
+                {
+                  "index": 0,
+                  "intended_emotion": "excited",
+                  "text": "테스트 대사 2."
+                },
+                {
+                  "index": 2,
+                  "intended_emotion": "playful",
+                  "text": "테스트 대사 3."
+                },
+                {
+                  "index": 3,
+                  "intended_emotion": "grateful",
+                  "text": "테스트 대사 4."
+                },
+                {
+                  "index": 4,
+                  "intended_emotion": "lonely",
+                  "text": "테스트 대사 5."
+                },
+                {
+                  "index": 5,
+                  "intended_emotion": "regretful",
+                  "text": "테스트 대사 6."
+                },
+                {
+                  "index": 6,
+                  "intended_emotion": "frustrated",
+                  "text": "테스트 대사 7."
+                },
+                {
+                  "index": 7,
+                  "intended_emotion": "scared",
+                  "text": "테스트 대사 8."
+                },
+                {
+                  "index": 8,
+                  "intended_emotion": "surprised",
+                  "text": "테스트 대사 9."
+                },
+                {
+                  "index": 9,
+                  "intended_emotion": "embarrassed",
+                  "text": "테스트 대사 10."
+                },
+                {
+                  "index": 10,
+                  "intended_emotion": "relieved",
+                  "text": "테스트 대사 11."
+                },
+                {
+                  "index": 11,
+                  "intended_emotion": "secretive",
+                  "text": "테스트 대사 12."
+                },
+                {
+                  "index": 12,
+                  "intended_emotion": "sarcastic",
+                  "text": "테스트 대사 13."
+                },
+                {
+                  "index": 13,
+                  "intended_emotion": "determined",
+                  "text": "테스트 대사 14."
+                },
+                {
+                  "index": 14,
+                  "intended_emotion": "conciliatory",
+                  "text": "테스트 대사 15."
+                },
+                {
+                  "index": 15,
+                  "intended_emotion": "bittersweet",
+                  "text": "테스트 대사 16."
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "생성 대본 index가 잘못되었습니다."
+          }
+        },
+        {
+          "name": "blank text",
+          "input": [
+            {
+              "title": "마지막 통화",
+              "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+              "lines": [
+                {
+                  "index": 0,
+                  "intended_emotion": "neutral",
+                  "text": "테스트 대사 1."
+                },
+                {
+                  "index": 1,
+                  "intended_emotion": "excited",
+                  "text": "테스트 대사 2."
+                },
+                {
+                  "index": 2,
+                  "intended_emotion": "playful",
+                  "text": "   "
+                },
+                {
+                  "index": 3,
+                  "intended_emotion": "grateful",
+                  "text": "테스트 대사 4."
+                },
+                {
+                  "index": 4,
+                  "intended_emotion": "lonely",
+                  "text": "테스트 대사 5."
+                },
+                {
+                  "index": 5,
+                  "intended_emotion": "regretful",
+                  "text": "테스트 대사 6."
+                },
+                {
+                  "index": 6,
+                  "intended_emotion": "frustrated",
+                  "text": "테스트 대사 7."
+                },
+                {
+                  "index": 7,
+                  "intended_emotion": "scared",
+                  "text": "테스트 대사 8."
+                },
+                {
+                  "index": 8,
+                  "intended_emotion": "surprised",
+                  "text": "테스트 대사 9."
+                },
+                {
+                  "index": 9,
+                  "intended_emotion": "embarrassed",
+                  "text": "테스트 대사 10."
+                },
+                {
+                  "index": 10,
+                  "intended_emotion": "relieved",
+                  "text": "테스트 대사 11."
+                },
+                {
+                  "index": 11,
+                  "intended_emotion": "secretive",
+                  "text": "테스트 대사 12."
+                },
+                {
+                  "index": 12,
+                  "intended_emotion": "sarcastic",
+                  "text": "테스트 대사 13."
+                },
+                {
+                  "index": 13,
+                  "intended_emotion": "determined",
+                  "text": "테스트 대사 14."
+                },
+                {
+                  "index": 14,
+                  "intended_emotion": "conciliatory",
+                  "text": "테스트 대사 15."
+                },
+                {
+                  "index": 15,
+                  "intended_emotion": "bittersweet",
+                  "text": "테스트 대사 16."
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "생성 대본 2번 줄이 비어 있습니다."
+          }
+        },
+        {
+          "name": "null payload",
+          "input": [
+            null
+          ],
+          "error": {
+            "name": "Error",
+            "message": "생성 대본의 제목 또는 요약이 누락되었습니다."
+          }
+        }
+      ]
+    },
+    "requestScriptGeneration": {
+      "cases": [
+        {
+          "name": "invalid JSON then valid -> 2 calls (test)",
+          "input": {
+            "responses": [
+              {
+                "id": "generated-1",
+                "status": "completed",
+                "model": "gpt-5.6-luna",
+                "output_text": "not-json",
+                "usage": {
+                  "input_tokens": 20,
+                  "output_tokens": 40
+                }
+              },
+              {
+                "id": "generated-2",
+                "status": "completed",
+                "model": "gpt-5.6-luna",
+                "output_text": "$valid",
+                "usage": {
+                  "input_tokens": 20,
+                  "output_tokens": 40
+                }
+              }
+            ]
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "endpoint": "https://api.openai.com/v1/responses",
+                "response_id": "generated-2",
+                "model": "gpt-5.6-luna",
+                "usage": {
+                  "input_tokens": 20,
+                  "output_tokens": 40
+                },
+                "title": "마지막 통화",
+                "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+                "lines": [
+                  {
+                    "index": 0,
+                    "intended_emotion": "neutral",
+                    "text": "테스트 대사 1."
+                  },
+                  {
+                    "index": 1,
+                    "intended_emotion": "excited",
+                    "text": "테스트 대사 2."
+                  },
+                  {
+                    "index": 2,
+                    "intended_emotion": "playful",
+                    "text": "테스트 대사 3."
+                  },
+                  {
+                    "index": 3,
+                    "intended_emotion": "grateful",
+                    "text": "테스트 대사 4."
+                  },
+                  {
+                    "index": 4,
+                    "intended_emotion": "lonely",
+                    "text": "테스트 대사 5."
+                  },
+                  {
+                    "index": 5,
+                    "intended_emotion": "regretful",
+                    "text": "테스트 대사 6."
+                  },
+                  {
+                    "index": 6,
+                    "intended_emotion": "frustrated",
+                    "text": "테스트 대사 7."
+                  },
+                  {
+                    "index": 7,
+                    "intended_emotion": "scared",
+                    "text": "테스트 대사 8."
+                  },
+                  {
+                    "index": 8,
+                    "intended_emotion": "surprised",
+                    "text": "테스트 대사 9."
+                  },
+                  {
+                    "index": 9,
+                    "intended_emotion": "embarrassed",
+                    "text": "테스트 대사 10."
+                  },
+                  {
+                    "index": 10,
+                    "intended_emotion": "relieved",
+                    "text": "테스트 대사 11."
+                  },
+                  {
+                    "index": 11,
+                    "intended_emotion": "secretive",
+                    "text": "테스트 대사 12."
+                  },
+                  {
+                    "index": 12,
+                    "intended_emotion": "sarcastic",
+                    "text": "테스트 대사 13."
+                  },
+                  {
+                    "index": 13,
+                    "intended_emotion": "determined",
+                    "text": "테스트 대사 14."
+                  },
+                  {
+                    "index": 14,
+                    "intended_emotion": "conciliatory",
+                    "text": "테스트 대사 15."
+                  },
+                  {
+                    "index": 15,
+                    "intended_emotion": "bittersweet",
+                    "text": "테스트 대사 16."
+                  }
+                ]
+              }
+            },
+            "calls": [
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              },
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "HTTP 400 -> no retry",
+          "input": {
+            "responses": [
+              {
+                "throw": {
+                  "message": "bad request",
+                  "status": 400
+                }
+              }
+            ]
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "bad request",
+                "status": 400
+              }
+            },
+            "calls": [
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "HTTP 500 twice -> throws after 2",
+          "input": {
+            "responses": [
+              {
+                "throw": {
+                  "message": "server",
+                  "status": 500
+                }
+              }
+            ]
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "server",
+                "status": 500
+              }
+            },
+            "calls": [
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              },
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "429 then valid",
+          "input": {
+            "responses": [
+              {
+                "throw": {
+                  "message": "rate",
+                  "status": 429
+                }
+              },
+              {
+                "status": "completed",
+                "output_text": "$valid"
+              }
+            ]
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "endpoint": "https://api.openai.com/v1/responses",
+                "response_id": null,
+                "model": "gpt-5.6-luna",
+                "usage": null,
+                "title": "마지막 통화",
+                "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+                "lines": [
+                  {
+                    "index": 0,
+                    "intended_emotion": "neutral",
+                    "text": "테스트 대사 1."
+                  },
+                  {
+                    "index": 1,
+                    "intended_emotion": "excited",
+                    "text": "테스트 대사 2."
+                  },
+                  {
+                    "index": 2,
+                    "intended_emotion": "playful",
+                    "text": "테스트 대사 3."
+                  },
+                  {
+                    "index": 3,
+                    "intended_emotion": "grateful",
+                    "text": "테스트 대사 4."
+                  },
+                  {
+                    "index": 4,
+                    "intended_emotion": "lonely",
+                    "text": "테스트 대사 5."
+                  },
+                  {
+                    "index": 5,
+                    "intended_emotion": "regretful",
+                    "text": "테스트 대사 6."
+                  },
+                  {
+                    "index": 6,
+                    "intended_emotion": "frustrated",
+                    "text": "테스트 대사 7."
+                  },
+                  {
+                    "index": 7,
+                    "intended_emotion": "scared",
+                    "text": "테스트 대사 8."
+                  },
+                  {
+                    "index": 8,
+                    "intended_emotion": "surprised",
+                    "text": "테스트 대사 9."
+                  },
+                  {
+                    "index": 9,
+                    "intended_emotion": "embarrassed",
+                    "text": "테스트 대사 10."
+                  },
+                  {
+                    "index": 10,
+                    "intended_emotion": "relieved",
+                    "text": "테스트 대사 11."
+                  },
+                  {
+                    "index": 11,
+                    "intended_emotion": "secretive",
+                    "text": "테스트 대사 12."
+                  },
+                  {
+                    "index": 12,
+                    "intended_emotion": "sarcastic",
+                    "text": "테스트 대사 13."
+                  },
+                  {
+                    "index": 13,
+                    "intended_emotion": "determined",
+                    "text": "테스트 대사 14."
+                  },
+                  {
+                    "index": 14,
+                    "intended_emotion": "conciliatory",
+                    "text": "테스트 대사 15."
+                  },
+                  {
+                    "index": 15,
+                    "intended_emotion": "bittersweet",
+                    "text": "테스트 대사 16."
+                  }
+                ]
+              }
+            },
+            "calls": [
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              },
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "status incomplete twice",
+          "input": {
+            "responses": [
+              {
+                "status": "incomplete",
+                "output_text": "$valid"
+              }
+            ]
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "OpenAI 대본 생성이 완료되지 않았습니다: incomplete"
+              }
+            },
+            "calls": [
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              },
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty output_text twice",
+          "input": {
+            "responses": [
+              {
+                "status": "completed",
+                "output_text": ""
+              }
+            ]
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "OpenAI 대본 생성 응답에 output_text가 없습니다."
+              }
+            },
+            "calls": [
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              },
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "no id/model/usage -> nulls and model fallback",
+          "input": {
+            "responses": [
+              {
+                "output_text": "$valid"
+              }
+            ]
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "endpoint": "https://api.openai.com/v1/responses",
+                "response_id": null,
+                "model": "gpt-5.6-luna",
+                "usage": null,
+                "title": "마지막 통화",
+                "summary": "한 통화 안에서 다양한 감정이 이어지는 장면",
+                "lines": [
+                  {
+                    "index": 0,
+                    "intended_emotion": "neutral",
+                    "text": "테스트 대사 1."
+                  },
+                  {
+                    "index": 1,
+                    "intended_emotion": "excited",
+                    "text": "테스트 대사 2."
+                  },
+                  {
+                    "index": 2,
+                    "intended_emotion": "playful",
+                    "text": "테스트 대사 3."
+                  },
+                  {
+                    "index": 3,
+                    "intended_emotion": "grateful",
+                    "text": "테스트 대사 4."
+                  },
+                  {
+                    "index": 4,
+                    "intended_emotion": "lonely",
+                    "text": "테스트 대사 5."
+                  },
+                  {
+                    "index": 5,
+                    "intended_emotion": "regretful",
+                    "text": "테스트 대사 6."
+                  },
+                  {
+                    "index": 6,
+                    "intended_emotion": "frustrated",
+                    "text": "테스트 대사 7."
+                  },
+                  {
+                    "index": 7,
+                    "intended_emotion": "scared",
+                    "text": "테스트 대사 8."
+                  },
+                  {
+                    "index": 8,
+                    "intended_emotion": "surprised",
+                    "text": "테스트 대사 9."
+                  },
+                  {
+                    "index": 9,
+                    "intended_emotion": "embarrassed",
+                    "text": "테스트 대사 10."
+                  },
+                  {
+                    "index": 10,
+                    "intended_emotion": "relieved",
+                    "text": "테스트 대사 11."
+                  },
+                  {
+                    "index": 11,
+                    "intended_emotion": "secretive",
+                    "text": "테스트 대사 12."
+                  },
+                  {
+                    "index": 12,
+                    "intended_emotion": "sarcastic",
+                    "text": "테스트 대사 13."
+                  },
+                  {
+                    "index": 13,
+                    "intended_emotion": "determined",
+                    "text": "테스트 대사 14."
+                  },
+                  {
+                    "index": 14,
+                    "intended_emotion": "conciliatory",
+                    "text": "테스트 대사 15."
+                  },
+                  {
+                    "index": 15,
+                    "intended_emotion": "bittersweet",
+                    "text": "테스트 대사 16."
+                  }
+                ]
+              }
+            },
+            "calls": [
+              {
+                "request_model": "gpt-5.6-luna",
+                "options": {
+                  "timeout": 60000
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "client missing",
+          "input": {
+            "client": null
+          },
+          "error": {
+            "name": "Error",
+            "message": "OpenAI Responses 클라이언트가 필요합니다."
+          }
+        }
+      ]
+    }
+  }
+}

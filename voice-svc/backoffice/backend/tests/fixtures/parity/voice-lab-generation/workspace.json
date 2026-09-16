@@ -1,0 +1,35 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\generation\\workspace.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "workDirectory is a path join (separators normalized to '/'). cleanWorkDirectory is I/O."
+  ],
+  "functions": {
+    "workDirectory": {
+      "cases": [
+        {
+          "name": "run dir + segments",
+          "input": [
+            "/runs/r1",
+            "emotion-loop",
+            "emotion-gate"
+          ],
+          "output": "/runs/r1/.work/emotion-loop/emotion-gate"
+        },
+        {
+          "name": "no segments",
+          "input": [
+            "runs/r1"
+          ],
+          "output": "runs/r1/.work"
+        }
+      ]
+    }
+  }
+}

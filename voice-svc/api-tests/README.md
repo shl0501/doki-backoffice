@@ -124,8 +124,8 @@ node .\api-tests\fish-tts-probe.mjs stream-ws --reference-id=MODEL_ID
 우선한다(같은 이유). `APP_ENV`를 지정했는데 그 파일이 없으면 조용히 `.env`로 도는 대신
 경고가 나온다.
 
-같은 규칙을 voice-lab이 자기 복사본(`voice-lab/lib/internal/fish-tts-lib.mjs`)으로 쓴다 —
-`voice-lab/README.md` §환경 파일에 표가 있다.
+같은 규칙을 백오피스 백엔드가 Python 로더로 다시 구현해 쓴다
+(`backoffice/backend/app/config.py` 의 `load_repo_env`) — 표는 `voice-svc/README.md` §환경 변수에 있다.
 
 ### 3.3 서브커맨드
 

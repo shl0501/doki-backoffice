@@ -1,0 +1,270 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\backoffice\\backend\\store\\pg-voices.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "buildPayload is NOT exported (module imports ./pg-catalog.mjs -> pg). Captured by evaluating the verbatim function source text; it references only its argument.",
+    "This is the product publish body (voice_publications.payload) sent by services/voice-publisher.mjs."
+  ],
+  "functions": {
+    "buildPayload": {
+      "cases": [
+        {
+          "name": "two emotions, prosody on one, publishedBy set",
+          "input": [
+            {
+              "voice": {
+                "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                "name": "1-ai"
+              },
+              "baseline": {
+                "id": "bbbbbbbb-2222-4222-8222-222222222222",
+                "version": 2,
+                "provider": "fish",
+                "provider_reference_id": "ref-base",
+                "extra": "ignored"
+              },
+              "emotions": [
+                {
+                  "emotion": "neutral",
+                  "display_name": "neutral",
+                  "voice_description": "neutral desc",
+                  "labels": [
+                    "l"
+                  ],
+                  "best_for": [
+                    "b"
+                  ],
+                  "avoid_for": [
+                    "a"
+                  ],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "model_id": "mmmmmmmm-7333-4333-8333-333333333333",
+                  "model_version": 3,
+                  "model_provider": "fish",
+                  "model_reference_id": "ref-neutral",
+                  "prosody": {
+                    "speed": 1
+                  }
+                },
+                {
+                  "emotion": "sad",
+                  "display_name": "sad",
+                  "voice_description": "sad desc",
+                  "labels": [
+                    "l"
+                  ],
+                  "best_for": [
+                    "b"
+                  ],
+                  "avoid_for": [
+                    "a"
+                  ],
+                  "default_cues": [
+                    "calm"
+                  ],
+                  "model_id": "mmmmmmmm-3333-4333-8333-333333333333",
+                  "model_version": 3,
+                  "model_provider": "fish",
+                  "model_reference_id": "ref-sad"
+                }
+              ],
+              "publicationId": "dddddddd-4444-4444-8444-444444444444",
+              "draft": {
+                "id": "eeeeeeee-5555-4555-8555-555555555555",
+                "revision": 7
+              },
+              "publishedBy": "operator"
+            }
+          ],
+          "output": {
+            "name": "1-ai",
+            "baseline": {
+              "id": "bbbbbbbb-2222-4222-8222-222222222222",
+              "version": 2,
+              "provider": "fish",
+              "provider_reference_id": "ref-base"
+            },
+            "emotions": [
+              {
+                "emotion": "neutral",
+                "display_name": "neutral",
+                "voice_description": "neutral desc",
+                "labels": [
+                  "l"
+                ],
+                "best_for": [
+                  "b"
+                ],
+                "avoid_for": [
+                  "a"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "prosody": {
+                  "speed": 1
+                },
+                "model": {
+                  "id": "mmmmmmmm-7333-4333-8333-333333333333",
+                  "version": 3,
+                  "provider": "fish",
+                  "provider_reference_id": "ref-neutral"
+                }
+              },
+              {
+                "emotion": "sad",
+                "display_name": "sad",
+                "voice_description": "sad desc",
+                "labels": [
+                  "l"
+                ],
+                "best_for": [
+                  "b"
+                ],
+                "avoid_for": [
+                  "a"
+                ],
+                "default_cues": [
+                  "calm"
+                ],
+                "model": {
+                  "id": "mmmmmmmm-3333-4333-8333-333333333333",
+                  "version": 3,
+                  "provider": "fish",
+                  "provider_reference_id": "ref-sad"
+                }
+              }
+            ],
+            "source": {
+              "publication_id": "dddddddd-4444-4444-8444-444444444444",
+              "draft_id": "eeeeeeee-5555-4555-8555-555555555555",
+              "draft_revision": 7
+            },
+            "published_by": "operator"
+          }
+        },
+        {
+          "name": "publishedBy null omitted; null arrays -> []; null prosody omitted",
+          "input": [
+            {
+              "voice": {
+                "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                "name": "1-ai"
+              },
+              "baseline": {
+                "id": "bbbbbbbb-2222-4222-8222-222222222222",
+                "version": 2,
+                "provider": "fish",
+                "provider_reference_id": "ref-base",
+                "extra": "ignored"
+              },
+              "emotions": [
+                {
+                  "emotion": "happy",
+                  "display_name": "happy",
+                  "voice_description": "happy desc",
+                  "labels": null,
+                  "best_for": {
+                    "$undefined": true
+                  },
+                  "avoid_for": null,
+                  "default_cues": null,
+                  "model_id": "mmmmmmmm-5333-4333-8333-333333333333",
+                  "model_version": 3,
+                  "model_provider": "fish",
+                  "model_reference_id": "ref-happy",
+                  "prosody": null
+                }
+              ],
+              "publicationId": "p",
+              "draft": {
+                "id": "d",
+                "revision": 0
+              },
+              "publishedBy": null
+            }
+          ],
+          "output": {
+            "name": "1-ai",
+            "baseline": {
+              "id": "bbbbbbbb-2222-4222-8222-222222222222",
+              "version": 2,
+              "provider": "fish",
+              "provider_reference_id": "ref-base"
+            },
+            "emotions": [
+              {
+                "emotion": "happy",
+                "display_name": "happy",
+                "voice_description": "happy desc",
+                "labels": [],
+                "best_for": [],
+                "avoid_for": [],
+                "default_cues": [],
+                "model": {
+                  "id": "mmmmmmmm-5333-4333-8333-333333333333",
+                  "version": 3,
+                  "provider": "fish",
+                  "provider_reference_id": "ref-happy"
+                }
+              }
+            ],
+            "source": {
+              "publication_id": "p",
+              "draft_id": "d",
+              "draft_revision": 0
+            }
+          }
+        },
+        {
+          "name": "empty emotions, empty-string publishedBy omitted",
+          "input": [
+            {
+              "voice": {
+                "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                "name": "1-ai"
+              },
+              "baseline": {
+                "id": "bbbbbbbb-2222-4222-8222-222222222222",
+                "version": 2,
+                "provider": "fish",
+                "provider_reference_id": "ref-base",
+                "extra": "ignored"
+              },
+              "emotions": [],
+              "publicationId": "p",
+              "draft": {
+                "id": "d",
+                "revision": 1
+              },
+              "publishedBy": ""
+            }
+          ],
+          "output": {
+            "name": "1-ai",
+            "baseline": {
+              "id": "bbbbbbbb-2222-4222-8222-222222222222",
+              "version": 2,
+              "provider": "fish",
+              "provider_reference_id": "ref-base"
+            },
+            "emotions": [],
+            "source": {
+              "publication_id": "p",
+              "draft_id": "d",
+              "draft_revision": 1
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\generation\\run-pipeline.mjs",
+  "entrypoint": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\run-pipeline.mjs",
+  "source_commit": "3721603",
+  "captured_with": { "node": "v24.14.1", "tz": "UTC", "platform": "win32" },
+  "cwd": "<VS> = C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc",
+  "environment": "No .env / .env.<APP_ENV> exists in <VS> (only .env.example), so loadRepoEnv loaded nothing; APP_ENV, FISH_AUDIO_API_KEY, OPENAI_API_KEY, VOICE_ID unset. The --dry-run branch prints the plan and returns before any key check; the finally-hook closeRegistry() is a no-op (no store created). No network, no files written.",
+  "normalization": "None needed: the plan text has no timestamps, run ids or absolute paths. Files are the exact stdout bytes (UTF-8, LF). stderr was empty for every run.",
+  "format": "Plain text, not JSON (printDryRun uses console.log lines). A Python port should reproduce the same lines, or a parity test may parse the numbers out of them.",
+  "runs": [
+    { "name": "1ai", "argv": ["node", "voice-lab/run-pipeline.mjs", "--dry-run", "--config=voice-lab/generation/config/pipeline-config.1ai.json"], "exit_code": 0, "stderr": "", "stdout_file": "pipeline-1ai.txt" },
+    { "name": "3ai", "argv": ["node", "voice-lab/run-pipeline.mjs", "--dry-run", "--config=voice-lab/generation/config/pipeline-config.3ai.json"], "exit_code": 0, "stderr": "", "stdout_file": "pipeline-3ai.txt" },
+    { "name": "anyvoice", "argv": ["node", "voice-lab/run-pipeline.mjs", "--dry-run", "--config=voice-lab/generation/config/pipeline-config.anyvoice.json"], "exit_code": 0, "stderr": "", "stdout_file": "pipeline-anyvoice.txt" },
+    { "name": "smoke", "argv": ["node", "voice-lab/run-pipeline.mjs", "--dry-run", "--config=voice-lab/generation/config/pipeline-config.smoke.json"], "exit_code": 0, "stderr": "", "stdout_file": "pipeline-smoke.txt" },
+    { "name": "anyvoice-override", "note": "Extra: base override as the runner passes it for new anyvoice jobs (applyBaseOverride + override banner line).", "argv": ["node", "voice-lab/run-pipeline.mjs", "--dry-run", "--config=voice-lab/generation/config/pipeline-config.anyvoice.json", "--base-reference-id=abcd1234ef567890", "--voice-actor-name=새-성우"], "exit_code": 0, "stderr": "", "stdout_file": "pipeline-anyvoice-override.txt" }
+  ],
+  "not_captured": [
+    {
+      "name": "run-ab-batch --dry-run",
+      "argv": ["node", "voice-lab/tools/run-ab-batch.mjs", "--dry-run"],
+      "reason": "Not run: it requires a running server. evaluation/run-ab-batch.mjs main() calls client.recipe() (product API GET /tts/recipe) before the dry-run branch and client.voices() (GET /voices) inside it, against the default server http://127.0.0.1:8787; --dry-run only tolerates their failure. At capture time a process was LISTENING on 0.0.0.0:8787 and [::1]:8787, so running it would have sent real HTTP requests to a live product API, and the output (recipe_version, recipe_error, baseline_profile_id, profile_ids, voice_set_error) would depend on that server's state. The offline part of the plan (lines from voice-lab/assets/emotion-coverage-script.txt, expected_line_count, repetitions, planned_*_calls = lines x repeat x 2) is computed by pure code covered in voice-lab-lib-internal/classification.json (splitScriptIntoLines) and voice-lab-evaluation/ab-cli.json (numberOption)."
+    },
+    {
+      "name": "run-pipeline --resume=<run-id> --rebuild-axis=<axis> --dry-run",
+      "reason": "Not run: printRebuildDryRun reads voice-lab/state/<run-id>/state.json. No run state exists (voice-lab/state is absent) and creating one would write into the repo. Its pure inputs (prepareReclone, archiveEmotionRecord generation math) are in voice-lab-generation/rebuild.json."
+    }
+  ]
+}

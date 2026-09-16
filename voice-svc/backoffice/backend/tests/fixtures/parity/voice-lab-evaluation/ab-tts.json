@@ -1,0 +1,2368 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\evaluation\\ab\\tts.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "createTtsCaller returns an object; captured as pseudo-functions: createTtsCaller (construction), createTtsCaller.prepare, createTtsCaller.send.",
+    "apiKey values are fake literals. requestAudioImpl is a recording fake; `send` output lists every fake call. withRetry waits 1s between the two attempts (real timer).",
+    "prepare() always emits a prosody object (possibly {}), unlike backoffice buildAuditionRequest which deletes an empty prosody — see ab-tts vs backoffice fish-tts goldens."
+  ],
+  "functions": {
+    "createTtsCaller": {
+      "cases": [
+        {
+          "name": "valid -> recipe_version exposed",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            }
+          },
+          "output": {
+            "recipe_version": "2026-08-21.1",
+            "methods": [
+              "recipe_version",
+              "prepare",
+              "send"
+            ]
+          }
+        },
+        {
+          "name": "recipe without recipe_version -> null",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": {
+                  "$undefined": true
+                },
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            }
+          },
+          "output": {
+            "recipe_version": null,
+            "methods": [
+              "recipe_version",
+              "prepare",
+              "send"
+            ]
+          }
+        },
+        {
+          "name": "recipe null (test)",
+          "input": {
+            "options": {
+              "recipe": null,
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "제품 API가 TTS 레시피를 주지 않습니다(GET /api/v1/tts/recipe). Voice Lab은 레시피 없이 Fish 요청 기본값을 지어내지 않습니다."
+          }
+        },
+        {
+          "name": "request undefined (test)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "$undefined": true
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "레시피에 request가 없습니다."
+          }
+        },
+        {
+          "name": "request string",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": "x",
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "레시피에 request가 없습니다."
+          }
+        },
+        {
+          "name": "endpoint missing",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "레시피에 endpoint가 없습니다."
+          }
+        },
+        {
+          "name": "model missing in recipe and args",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": {
+                  "$undefined": true
+                },
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "레시피에 model이 없습니다."
+          }
+        },
+        {
+          "name": "model missing in recipe but given as arg -> ok",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": {
+                  "$undefined": true
+                },
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "model": "s2-pro"
+            }
+          },
+          "output": {
+            "recipe_version": "2026-08-21.1",
+            "methods": [
+              "recipe_version",
+              "prepare",
+              "send"
+            ]
+          }
+        },
+        {
+          "name": "apiKey missing (test; env FISH_AUDIO_API_KEY unset during capture)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": {
+                "$undefined": true
+              }
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "이 저장소 .env에 FISH_AUDIO_API_KEY가 필요합니다."
+          }
+        },
+        {
+          "name": "voiceSet missing checked before recipe",
+          "input": {
+            "options": {
+              "recipe": null,
+              "voiceSet": null,
+              "apiKey": "fish-key-FAKE"
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "TTS 호출에는 GET /voices의 보이스 세트가 필요합니다."
+          }
+        }
+      ]
+    },
+    "createTtsCaller.prepare": {
+      "cases": [
+        {
+          "name": "sad: prosody merged key-wise (test)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            },
+            "call": {
+              "profileId": "sad",
+              "text": "[sad] 줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "payload": {
+              "prosody": {
+                "speed": 0.95,
+                "volume": 0,
+                "normalize_loudness": true
+              },
+              "chunk_length": 300,
+              "normalize": true,
+              "sample_rate": 44100,
+              "mp3_bitrate": 128,
+              "latency": "normal",
+              "max_new_tokens": 1024,
+              "repetition_penalty": 1.2,
+              "min_chunk_length": 50,
+              "condition_on_previous_chunks": true,
+              "early_stop_threshold": 1,
+              "format": "mp3",
+              "text": "[sad] 줄.",
+              "reference_id": "ref-sad",
+              "temperature": 0.3,
+              "top_p": 0.4
+            },
+            "record": {
+              "prosody": {
+                "speed": 0.95,
+                "volume": 0,
+                "normalize_loudness": true
+              },
+              "chunk_length": 300,
+              "normalize": true,
+              "sample_rate": 44100,
+              "mp3_bitrate": 128,
+              "latency": "normal",
+              "max_new_tokens": 1024,
+              "repetition_penalty": 1.2,
+              "min_chunk_length": 50,
+              "condition_on_previous_chunks": true,
+              "early_stop_threshold": 1,
+              "format": "mp3",
+              "text": "[sad] 줄.",
+              "reference_id": "ref-sad",
+              "temperature": 0.3,
+              "top_p": 0.4,
+              "tts_via": "direct",
+              "recipe_version": "2026-08-21.1",
+              "model_version_id": null
+            }
+          }
+        },
+        {
+          "name": "neutral: recipe prosody as-is, model_version_id recorded (test)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            },
+            "call": {
+              "profileId": "neutral",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "payload": {
+              "prosody": {
+                "speed": 1,
+                "volume": 0,
+                "normalize_loudness": true
+              },
+              "chunk_length": 300,
+              "normalize": true,
+              "sample_rate": 44100,
+              "mp3_bitrate": 128,
+              "latency": "normal",
+              "max_new_tokens": 1024,
+              "repetition_penalty": 1.2,
+              "min_chunk_length": 50,
+              "condition_on_previous_chunks": true,
+              "early_stop_threshold": 1,
+              "format": "mp3",
+              "text": "줄.",
+              "reference_id": "ref-neutral",
+              "temperature": 0.3,
+              "top_p": 0.4
+            },
+            "record": {
+              "prosody": {
+                "speed": 1,
+                "volume": 0,
+                "normalize_loudness": true
+              },
+              "chunk_length": 300,
+              "normalize": true,
+              "sample_rate": 44100,
+              "mp3_bitrate": 128,
+              "latency": "normal",
+              "max_new_tokens": 1024,
+              "repetition_penalty": 1.2,
+              "min_chunk_length": 50,
+              "condition_on_previous_chunks": true,
+              "early_stop_threshold": 1,
+              "format": "mp3",
+              "text": "줄.",
+              "reference_id": "ref-neutral",
+              "temperature": 0.3,
+              "top_p": 0.4,
+              "tts_via": "direct",
+              "recipe_version": "2026-08-21.1",
+              "model_version_id": "mv-neutral"
+            }
+          }
+        },
+        {
+          "name": "unknown profile (test)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            },
+            "call": {
+              "profileId": "excited",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "세트 1-ai에 없는 성우입니다: excited"
+          }
+        },
+        {
+          "name": "profile without reference_id (test)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            },
+            "call": {
+              "profileId": "ghost",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "성우 ghost에 reference_id가 없습니다(GET /voices)."
+          }
+        },
+        {
+          "name": "recipe and profile without prosody -> prosody {}",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "x",
+                "profiles": [
+                  {
+                    "id": "p",
+                    "reference_id": "r"
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            },
+            "call": {
+              "profileId": "p",
+              "text": "t",
+              "temperature": 0.7,
+              "topP": 0.7
+            }
+          },
+          "output": {
+            "payload": {
+              "format": "mp3",
+              "text": "t",
+              "reference_id": "r",
+              "prosody": {},
+              "temperature": 0.7,
+              "top_p": 0.7
+            },
+            "record": {
+              "format": "mp3",
+              "text": "t",
+              "reference_id": "r",
+              "prosody": {},
+              "temperature": 0.7,
+              "top_p": 0.7,
+              "tts_via": "direct",
+              "recipe_version": "2026-08-21.1",
+              "model_version_id": null
+            }
+          }
+        },
+        {
+          "name": "temperature/topP undefined -> keys dropped in JSON; recipe.request keys like text/reference_id overwritten",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "text": "server-text",
+                  "reference_id": "server-ref",
+                  "temperature": 0.9,
+                  "format": "wav"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE"
+            },
+            "call": {
+              "profileId": "sad",
+              "text": "mine"
+            }
+          },
+          "output": {
+            "payload": {
+              "text": "mine",
+              "reference_id": "ref-sad",
+              "format": "wav",
+              "prosody": {
+                "speed": 0.95
+              }
+            },
+            "record": {
+              "text": "mine",
+              "reference_id": "ref-sad",
+              "format": "wav",
+              "prosody": {
+                "speed": 0.95
+              },
+              "tts_via": "direct",
+              "recipe_version": "2026-08-21.1",
+              "model_version_id": null
+            }
+          }
+        },
+        {
+          "name": "voiceSet.profiles missing -> unknown profile message with set name",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "empty-set"
+              },
+              "apiKey": "fish-key-FAKE"
+            },
+            "call": {
+              "profileId": "neutral",
+              "text": "t",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "세트 empty-set에 없는 성우입니다: neutral"
+          }
+        }
+      ]
+    },
+    "createTtsCaller.send": {
+      "cases": [
+        {
+          "name": "success: endpoint/model from recipe, record replaces request, audio_asset_id null (test)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "requestAudioImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_request_audio": [
+              {
+                "return": {
+                  "status": "passed",
+                  "started_at": "2026-08-21T00:00:00.000Z",
+                  "output": "out.mp3",
+                  "request": {
+                    "x": 1
+                  },
+                  "bytes": 100,
+                  "sha256": "deadbeef",
+                  "content_type": "audio/mpeg",
+                  "headers_ms": 10,
+                  "first_audio_ms": 20,
+                  "total_ms": 30,
+                  "chunk_count": 2,
+                  "probe": {
+                    "available": true
+                  },
+                  "audio_asset_id": "should-be-overwritten"
+                }
+              }
+            ],
+            "call": {
+              "profileId": "sad",
+              "text": "[sad] 줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "status": "passed",
+                "started_at": "2026-08-21T00:00:00.000Z",
+                "output": "out.mp3",
+                "request": {
+                  "prosody": {
+                    "speed": 0.95,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "[sad] 줄.",
+                  "reference_id": "ref-sad",
+                  "temperature": 0.3,
+                  "top_p": 0.4,
+                  "tts_via": "direct",
+                  "recipe_version": "2026-08-21.1",
+                  "model_version_id": null
+                },
+                "bytes": 100,
+                "sha256": "deadbeef",
+                "content_type": "audio/mpeg",
+                "headers_ms": 10,
+                "first_audio_ms": 20,
+                "total_ms": 30,
+                "chunk_count": 2,
+                "probe": {
+                  "available": true
+                },
+                "audio_asset_id": null
+              }
+            },
+            "calls": [
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 0.95,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "[sad] 줄.",
+                  "reference_id": "ref-sad",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "--model overrides recipe model header (test)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "model": "s2-pro",
+              "requestAudioImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_request_audio": [
+              {
+                "return": {
+                  "status": "passed",
+                  "started_at": "2026-08-21T00:00:00.000Z",
+                  "output": "out.mp3",
+                  "request": {
+                    "x": 1
+                  },
+                  "bytes": 100,
+                  "sha256": "deadbeef",
+                  "content_type": "audio/mpeg",
+                  "headers_ms": 10,
+                  "first_audio_ms": 20,
+                  "total_ms": 30,
+                  "chunk_count": 2,
+                  "probe": {
+                    "available": true
+                  },
+                  "audio_asset_id": "should-be-overwritten"
+                }
+              }
+            ],
+            "call": {
+              "profileId": "neutral",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "status": "passed",
+                "started_at": "2026-08-21T00:00:00.000Z",
+                "output": "out.mp3",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4,
+                  "tts_via": "direct",
+                  "recipe_version": "2026-08-21.1",
+                  "model_version_id": "mv-neutral"
+                },
+                "bytes": 100,
+                "sha256": "deadbeef",
+                "content_type": "audio/mpeg",
+                "headers_ms": 10,
+                "first_audio_ms": 20,
+                "total_ms": 30,
+                "chunk_count": 2,
+                "probe": {
+                  "available": true
+                },
+                "audio_asset_id": null
+              }
+            },
+            "calls": [
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2-pro",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "record null -> request is payload",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "requestAudioImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_request_audio": [
+              {
+                "return": {
+                  "status": "passed",
+                  "started_at": "2026-08-21T00:00:00.000Z",
+                  "output": "out.mp3",
+                  "request": {
+                    "x": 1
+                  },
+                  "bytes": 100,
+                  "sha256": "deadbeef",
+                  "content_type": "audio/mpeg",
+                  "headers_ms": 10,
+                  "first_audio_ms": 20,
+                  "total_ms": 30,
+                  "chunk_count": 2,
+                  "probe": {
+                    "available": true
+                  },
+                  "audio_asset_id": "should-be-overwritten"
+                }
+              }
+            ],
+            "call": {
+              "profileId": "neutral",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4,
+              "useRecord": false
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "status": "passed",
+                "started_at": "2026-08-21T00:00:00.000Z",
+                "output": "out.mp3",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "bytes": 100,
+                "sha256": "deadbeef",
+                "content_type": "audio/mpeg",
+                "headers_ms": 10,
+                "first_audio_ms": 20,
+                "total_ms": 30,
+                "chunk_count": 2,
+                "probe": {
+                  "available": true
+                },
+                "audio_asset_id": null
+              }
+            },
+            "calls": [
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "500 then success -> retried once",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "requestAudioImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_request_audio": [
+              {
+                "throw": {
+                  "message": "server 500",
+                  "status": 500
+                }
+              },
+              {
+                "return": {
+                  "status": "passed",
+                  "started_at": "2026-08-21T00:00:00.000Z",
+                  "output": "out.mp3",
+                  "request": {
+                    "x": 1
+                  },
+                  "bytes": 100,
+                  "sha256": "deadbeef",
+                  "content_type": "audio/mpeg",
+                  "headers_ms": 10,
+                  "first_audio_ms": 20,
+                  "total_ms": 30,
+                  "chunk_count": 2,
+                  "probe": {
+                    "available": true
+                  },
+                  "audio_asset_id": "should-be-overwritten"
+                }
+              }
+            ],
+            "call": {
+              "profileId": "neutral",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "status": "passed",
+                "started_at": "2026-08-21T00:00:00.000Z",
+                "output": "out.mp3",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4,
+                  "tts_via": "direct",
+                  "recipe_version": "2026-08-21.1",
+                  "model_version_id": "mv-neutral"
+                },
+                "bytes": 100,
+                "sha256": "deadbeef",
+                "content_type": "audio/mpeg",
+                "headers_ms": 10,
+                "first_audio_ms": 20,
+                "total_ms": 30,
+                "chunk_count": 2,
+                "probe": {
+                  "available": true
+                },
+                "audio_asset_id": null
+              }
+            },
+            "calls": [
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              },
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "429 twice -> throws after 2 attempts",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "requestAudioImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_request_audio": [
+              {
+                "throw": {
+                  "message": "rate limited",
+                  "status": 429
+                }
+              }
+            ],
+            "call": {
+              "profileId": "neutral",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "rate limited",
+                "status": 429
+              }
+            },
+            "calls": [
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              },
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "400 -> no retry",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "requestAudioImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_request_audio": [
+              {
+                "throw": {
+                  "message": "bad request",
+                  "status": 400
+                }
+              }
+            ],
+            "call": {
+              "profileId": "neutral",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "bad request",
+                "status": 400
+              }
+            },
+            "calls": [
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "network error (no status) then success",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "requestAudioImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_request_audio": [
+              {
+                "throw": {
+                  "message": "fetch failed"
+                }
+              },
+              {
+                "return": {
+                  "status": "passed",
+                  "started_at": "2026-08-21T00:00:00.000Z",
+                  "output": "out.mp3",
+                  "request": {
+                    "x": 1
+                  },
+                  "bytes": 100,
+                  "sha256": "deadbeef",
+                  "content_type": "audio/mpeg",
+                  "headers_ms": 10,
+                  "first_audio_ms": 20,
+                  "total_ms": 30,
+                  "chunk_count": 2,
+                  "probe": {
+                    "available": true
+                  },
+                  "audio_asset_id": "should-be-overwritten"
+                }
+              }
+            ],
+            "call": {
+              "profileId": "neutral",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "status": "passed",
+                "started_at": "2026-08-21T00:00:00.000Z",
+                "output": "out.mp3",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4,
+                  "tts_via": "direct",
+                  "recipe_version": "2026-08-21.1",
+                  "model_version_id": "mv-neutral"
+                },
+                "bytes": 100,
+                "sha256": "deadbeef",
+                "content_type": "audio/mpeg",
+                "headers_ms": 10,
+                "first_audio_ms": 20,
+                "total_ms": 30,
+                "chunk_count": 2,
+                "probe": {
+                  "available": true
+                },
+                "audio_asset_id": null
+              }
+            },
+            "calls": [
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              },
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              }
+            ]
+          }
+        },
+        {
+          "name": "status 0 counts as retryable (falsy)",
+          "input": {
+            "options": {
+              "recipe": {
+                "recipe_version": "2026-08-21.1",
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3"
+                },
+                "evaluation_defaults": {
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                }
+              },
+              "voiceSet": {
+                "set": "1-ai",
+                "baseline_profile_id": "neutral",
+                "profiles": [
+                  {
+                    "id": "neutral",
+                    "reference_id": "ref-neutral",
+                    "model_version_id": "mv-neutral"
+                  },
+                  {
+                    "id": "sad",
+                    "reference_id": "ref-sad",
+                    "prosody": {
+                      "speed": 0.95
+                    }
+                  },
+                  {
+                    "id": "ghost",
+                    "reference_id": null
+                  }
+                ]
+              },
+              "apiKey": "fish-key-FAKE",
+              "requestAudioImpl": {
+                "$undefined": true
+              }
+            },
+            "fake_request_audio": [
+              {
+                "throw": {
+                  "message": "zero",
+                  "status": 0
+                }
+              }
+            ],
+            "call": {
+              "profileId": "neutral",
+              "text": "줄.",
+              "temperature": 0.3,
+              "topP": 0.4
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "zero",
+                "status": 0
+              }
+            },
+            "calls": [
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              },
+              {
+                "endpoint": "https://api.fish.audio/v1/tts",
+                "apiKey": "fish-key-FAKE",
+                "model": "s2.1-pro-free",
+                "request": {
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1,
+                  "format": "mp3",
+                  "text": "줄.",
+                  "reference_id": "ref-neutral",
+                  "temperature": 0.3,
+                  "top_p": 0.4
+                },
+                "outputPath": "out.mp3"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

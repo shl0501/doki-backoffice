@@ -1,0 +1,568 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\evaluation\\ab\\cli.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "CLI flag parsing for tools/run-ab-batch.mjs. The Python CLI may change flags (--set -> --voice-id per plan); keep as reference."
+  ],
+  "functions": {
+    "parseRouterCli": {
+      "cases": [
+        {
+          "name": "equals and separate forms (test)",
+          "input": [
+            [
+              "--set=3-ai",
+              "--repeat",
+              "2",
+              "--dry-run",
+              "--classify-only",
+              "--generate-script"
+            ]
+          ],
+          "output": {
+            "set": "3-ai",
+            "repeat": "2",
+            "dry-run": true,
+            "classify-only": true,
+            "generate-script": true
+          }
+        },
+        {
+          "name": "--profiles hint (test)",
+          "input": [
+            [
+              "--profiles=x.json"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --profiles (세트는 이제 --set=<이름>으로 고른다)"
+          }
+        },
+        {
+          "name": "--config hint (test)",
+          "input": [
+            [
+              "--config=y.json"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --config (Fish 기본값은 백엔드가 든다)"
+          }
+        },
+        {
+          "name": "unknown option (test)",
+          "input": [
+            [
+              "--nope=1"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --nope"
+          }
+        },
+        {
+          "name": "removed flag --no-cues-for-non-neutral (test)",
+          "input": [
+            [
+              "--no-cues-for-non-neutral"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --no-cues-for-non-neutral"
+          }
+        },
+        {
+          "name": "removed flag --bright-as-neutral (test)",
+          "input": [
+            [
+              "--bright-as-neutral"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --bright-as-neutral"
+          }
+        },
+        {
+          "name": "removed flag --subdued-as-neutral (test)",
+          "input": [
+            [
+              "--subdued-as-neutral"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --subdued-as-neutral"
+          }
+        },
+        {
+          "name": "removed flag --subdued-as-intense (test)",
+          "input": [
+            [
+              "--subdued-as-intense"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --subdued-as-intense"
+          }
+        },
+        {
+          "name": "removed flag --neutral-as-subdued (test)",
+          "input": [
+            [
+              "--neutral-as-subdued"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --neutral-as-subdued"
+          }
+        },
+        {
+          "name": "removed flag --slightly-non-neutral-cues (test)",
+          "input": [
+            [
+              "--slightly-non-neutral-cues"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --slightly-non-neutral-cues"
+          }
+        },
+        {
+          "name": "removed flag --tts-via=direct (test)",
+          "input": [
+            [
+              "--tts-via=direct"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 옵션입니다: --tts-via"
+          }
+        },
+        {
+          "name": "'--' separator skipped; -h",
+          "input": [
+            [
+              "--",
+              "-h"
+            ]
+          ],
+          "output": {
+            "help": true
+          }
+        },
+        {
+          "name": "value missing at end",
+          "input": [
+            [
+              "--repeat"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--repeat 값을 입력하세요."
+          }
+        },
+        {
+          "name": "value is another flag",
+          "input": [
+            [
+              "--text",
+              "--dry-run"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--text 값을 입력하세요."
+          }
+        },
+        {
+          "name": "empty equals value",
+          "input": [
+            [
+              "--repeat="
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--repeat= 형식을 확인하세요."
+          }
+        },
+        {
+          "name": "empty key",
+          "input": [
+            [
+              "--=x"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--=x 형식을 확인하세요."
+          }
+        },
+        {
+          "name": "positional argument",
+          "input": [
+            [
+              "hello"
+            ]
+          ],
+          "error": {
+            "name": "Error",
+            "message": "알 수 없는 인자입니다: hello"
+          }
+        },
+        {
+          "name": "value containing '=' keeps rest",
+          "input": [
+            [
+              "--text=a=b",
+              "--server",
+              "http://127.0.0.1:8787"
+            ]
+          ],
+          "output": {
+            "text": "a=b",
+            "server": "http://127.0.0.1:8787"
+          }
+        },
+        {
+          "name": "boolean flag with =value is treated as value flag",
+          "input": [
+            [
+              "--dry-run=true"
+            ]
+          ],
+          "output": {
+            "dry-run": "true"
+          }
+        },
+        {
+          "name": "all value flags",
+          "input": [
+            [
+              "--set=a",
+              "--server=s",
+              "--text=t",
+              "--text-file=f",
+              "--repeat=1",
+              "--temperature=0.1",
+              "--top-p=0.2",
+              "--output-dir=o",
+              "--script-brief=b",
+              "--classification-file=c",
+              "--model=m",
+              "--classifier-model=cm",
+              "--service-tier=fast"
+            ]
+          ],
+          "output": {
+            "set": "a",
+            "server": "s",
+            "text": "t",
+            "text-file": "f",
+            "repeat": "1",
+            "temperature": "0.1",
+            "top-p": "0.2",
+            "output-dir": "o",
+            "script-brief": "b",
+            "classification-file": "c",
+            "model": "m",
+            "classifier-model": "cm",
+            "service-tier": "fast"
+          }
+        }
+      ]
+    },
+    "numberOption": {
+      "cases": [
+        {
+          "name": "absent -> fallback (test)",
+          "input": [
+            {},
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "output": 1
+        },
+        {
+          "name": "string '3' (test)",
+          "input": [
+            {
+              "repeat": "3"
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "output": 3
+        },
+        {
+          "name": "repeat \"0\" rejected (test)",
+          "input": [
+            {
+              "repeat": "0"
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--repeat 값이 허용 범위를 벗어났습니다."
+          }
+        },
+        {
+          "name": "repeat \"11\" rejected (test)",
+          "input": [
+            {
+              "repeat": "11"
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--repeat 값이 허용 범위를 벗어났습니다."
+          }
+        },
+        {
+          "name": "repeat \"2.5\" rejected (test)",
+          "input": [
+            {
+              "repeat": "2.5"
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--repeat 값이 허용 범위를 벗어났습니다."
+          }
+        },
+        {
+          "name": "repeat \"abc\" rejected (test)",
+          "input": [
+            {
+              "repeat": "abc"
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--repeat 값이 허용 범위를 벗어났습니다."
+          }
+        },
+        {
+          "name": "repeat \"\" rejected (test)",
+          "input": [
+            {
+              "repeat": ""
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--repeat 값이 허용 범위를 벗어났습니다."
+          }
+        },
+        {
+          "name": "top-p 0.4 (test)",
+          "input": [
+            {
+              "top-p": "0.4"
+            },
+            "top-p",
+            0.7,
+            0,
+            1,
+            {
+              "exclusiveMin": true
+            }
+          ],
+          "output": 0.4
+        },
+        {
+          "name": "top-p 0 excluded (test)",
+          "input": [
+            {
+              "top-p": "0"
+            },
+            "top-p",
+            0.7,
+            0,
+            1,
+            {
+              "exclusiveMin": true
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "--top-p 값이 허용 범위를 벗어났습니다."
+          }
+        },
+        {
+          "name": "temperature 0 allowed (test)",
+          "input": [
+            {
+              "temperature": "0"
+            },
+            "temperature",
+            0.7,
+            0,
+            1
+          ],
+          "output": 0
+        },
+        {
+          "name": "temperature 1 upper bound inclusive",
+          "input": [
+            {
+              "temperature": "1"
+            },
+            "temperature",
+            0.7,
+            0,
+            1
+          ],
+          "output": 1
+        },
+        {
+          "name": "hex string '0x1' parsed by Number()",
+          "input": [
+            {
+              "repeat": "0x1"
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "output": 1
+        },
+        {
+          "name": "whitespace ' 2 ' parsed by Number()",
+          "input": [
+            {
+              "repeat": " 2 "
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "output": 2
+        },
+        {
+          "name": "boolean true -> Number(true)=1",
+          "input": [
+            {
+              "repeat": true
+            },
+            "repeat",
+            1,
+            1,
+            10,
+            {
+              "integer": true
+            }
+          ],
+          "output": 1
+        },
+        {
+          "name": "null fallback (recipe missing)",
+          "input": [
+            {},
+            "temperature",
+            null,
+            0,
+            1
+          ],
+          "output": null
+        },
+        {
+          "name": "options omitted",
+          "input": [
+            {
+              "x": "5"
+            },
+            "x",
+            0,
+            0,
+            10
+          ],
+          "output": 5
+        }
+      ]
+    },
+    "usageText": {
+      "cases": [
+        {
+          "name": "defaults (test)",
+          "input": [
+            {
+              "defaultServer": "http://127.0.0.1:8787",
+              "defaultSet": "1-ai"
+            }
+          ],
+          "output": "Fish Audio A/B batch (baseline vs routed)\n\nRuns against the product API (http://127.0.0.1:8787) — start it from the product repository first.\n(This repo's \"pnpm.cmd serve\" starts the backoffice API, not the product API.)\n\nUsage:\n  node ./voice-lab/tools/run-ab-batch.mjs [options]\n\nOptions:\n  --set <name>            Voice set from GET /voices (default: 1-ai)\n  --server <url>          Product API base URL (default: http://127.0.0.1:8787, env EMOTION_VOICE_SERVER)\n  --text <text>           Script text\n  --text-file <path>      UTF-8 script file (default: ./voice-lab/assets/emotion-coverage-script.txt)\n  --repeat <1..10>        A/B repetitions (default: 1)\n  --temperature <0..1>    Fish sampling temperature (default: recipe evaluation_defaults)\n  --top-p <0..1>          Fish nucleus sampling value, 0 excluded (default: recipe evaluation_defaults)\n  --output-dir <path>     Exact result directory\n  --generate-script       Generate a new 16-line script before classification\n  --script-brief <text>   Scenario guidance for script generation\n  --classification-file <path>\n                          Use a reviewed classification JSON without OpenAI\n  --classify-only         Classify without any Fish TTS calls\n  --model <id>            Fish TTS model (must be in GET /voices models)\n  --classifier-model <id> Classifier model (must be in GET /voices classifier_models)\n  --service-tier <tier>   OpenAI processing queue: default | fast\n  --dry-run               Show sentence/call plan without API calls or files\n  --help                  Show this help\n\nTTS calls Fish from this process; the request recipe comes from GET /tts/recipe on the product API.\n  FISH_AUDIO_API_KEY       this repo's .env — Fish billing lands on this key\n  API_TOKEN                product API bearer token (only if the product API sets one)\n  OPENAI_API_KEY           needed here for --generate-script only\n  RUN_CATALOG_SERVER       backoffice API that stores run records in its own Postgres + S3\n"
+        }
+      ]
+    }
+  }
+}

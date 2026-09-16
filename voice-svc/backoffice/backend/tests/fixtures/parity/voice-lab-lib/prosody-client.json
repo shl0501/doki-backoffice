@@ -1,0 +1,2455 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\prosody-client.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Pure parts only (expectationForText, judgeContour). measureContours/prosodyGate spawn Python and are not captured.",
+    "Operational: imported by generation/stages/30-emotion-loop.mjs, lib/acceptance-collect.mjs, tools/score-prosody-run.mjs."
+  ],
+  "constants": {
+    "HARD_RISE_ST": 4,
+    "JUDGED_EXPECTATIONS": [
+      "q-yn",
+      "statement",
+      "statement-lenient",
+      "exclamation"
+    ]
+  },
+  "functions": {
+    "expectationForText": {
+      "cases": [
+        {
+          "name": "q-yn (test)",
+          "input": [
+            "정말 갈 거야?"
+          ],
+          "output": "q-yn"
+        },
+        {
+          "name": "q-wh (test)",
+          "input": [
+            "어디 가는 거야?"
+          ],
+          "output": "q-wh"
+        },
+        {
+          "name": "statement (test)",
+          "input": [
+            "집에 갈 거야."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "lenient -네 (test)",
+          "input": [
+            "성격도 급하네."
+          ],
+          "output": "statement-lenient"
+        },
+        {
+          "name": "lenient -자 (test)",
+          "input": [
+            "맛있는 거 먹으러 가자."
+          ],
+          "output": "statement-lenient"
+        },
+        {
+          "name": "ambiguous -게 (test)",
+          "input": [
+            "기다릴게."
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "ambiguous -거든 (test)",
+          "input": [
+            "그랬거든."
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "exclamation (test)",
+          "input": [
+            "우리가 드디어 해냈어!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "exclamation with wh-word -> ambiguous (test)",
+          "input": [
+            "누구 믿고 살아가냐고!"
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "-냐! -> ambiguous (test)",
+          "input": [
+            "말이 된다고 생각하냐!"
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "ellipsis ... -> ambiguous",
+          "input": [
+            "그러니까..."
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "unicode ellipsis -> ambiguous",
+          "input": [
+            "그러니까…"
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "mixed ..…",
+          "input": [
+            "음.…"
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "no terminal punctuation -> other",
+          "input": [
+            "그냥 그래"
+          ],
+          "output": "other"
+        },
+        {
+          "name": "whitespace trimmed",
+          "input": [
+            "  괜찮아.  "
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "null -> other",
+          "input": [
+            null
+          ],
+          "output": "other"
+        },
+        {
+          "name": "-는데. ambiguous",
+          "input": [
+            "가려고 했는데."
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "-인데. ambiguous",
+          "input": [
+            "그게 문제인데."
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "-지. lenient",
+          "input": [
+            "그렇지."
+          ],
+          "output": "statement-lenient"
+        },
+        {
+          "name": "-잖아. lenient",
+          "input": [
+            "말했잖아."
+          ],
+          "output": "statement-lenient"
+        },
+        {
+          "name": "-나 봐. lenient",
+          "input": [
+            "비가 오나 봐."
+          ],
+          "output": "statement-lenient"
+        },
+        {
+          "name": "-가봐. lenient (no space)",
+          "input": [
+            "간다고 하는가봐."
+          ],
+          "output": "statement-lenient"
+        },
+        {
+          "name": "wh-word 뭐 inside yes/no question -> q-wh",
+          "input": [
+            "뭐 먹을래?"
+          ],
+          "output": "q-wh"
+        },
+        {
+          "name": "'언제나' contains 언제 -> q-wh",
+          "input": [
+            "언제나 그 자리에 있을 거야?"
+          ],
+          "output": "q-wh"
+        },
+        {
+          "name": "-니! ambiguous",
+          "input": [
+            "그렇게 좋니!"
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "-라고! ambiguous",
+          "input": [
+            "하지 말라고!"
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "-까! ambiguous",
+          "input": [
+            "어떻게 할까!"
+          ],
+          "output": "ambiguous"
+        },
+        {
+          "name": "full-width question mark -> other",
+          "input": [
+            "정말？"
+          ],
+          "output": "other"
+        },
+        {
+          "name": "ends with ?! -> exclamation",
+          "input": [
+            "진짜?!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "ends with !? -> q-yn",
+          "input": [
+            "진짜!?"
+          ],
+          "output": "q-yn"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[0]",
+          "input": [
+            "회의는 오후 세 시에 시작하고, 장소는 이 층 회의실이다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[1]",
+          "input": [
+            "오늘 일정은 어제 공유한 문서에 정리되어 있어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[2]",
+          "input": [
+            "이 버튼을 누르면 조명이 꺼지고, 한 번 더 누르면 켜져."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[3]",
+          "input": [
+            "우체국은 이 길 끝에서 왼쪽으로 돌면 바로 보여."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[4]",
+          "input": [
+            "내일은 오전에 비가 오고 오후에는 맑아진다고 해."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[5]",
+          "input": [
+            "서류는 두 부씩 준비해서 회의 전에 나눠 주면 돼."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[6]",
+          "input": [
+            "지금 출발하면 약속 시간보다 십 분 정도 일찍 도착해."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[7]",
+          "input": [
+            "냉장고에 반찬을 넣어 뒀고, 국은 데워 먹으면 된다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[8]",
+          "input": [
+            "이 구간은 공사 중이라 다음 정류장에서 내리는 편이 나아."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[9]",
+          "input": [
+            "신청서는 금요일까지 제출해야 접수가 마감돼."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[10]",
+          "input": [
+            "출발 시간 다 됐어, 이제 나가야 해!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko neutral[11]",
+          "input": [
+            "서류는 오늘 안에 꼭 제출해야 해!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[0]",
+          "input": [
+            "그날 이후로는 그 노래를 끝까지 들을 수가 없어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[1]",
+          "input": [
+            "네가 떠난 자리가 생각보다 훨씬 크게 느껴져."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[2]",
+          "input": [
+            "웃으면서 보냈지만 집에 오는 길이 참 길었어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[3]",
+          "input": [
+            "함께 찍은 사진을 아직도 지우지 못했어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[4]",
+          "input": [
+            "미안하다는 말을 전할 기회가 이제는 없어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[5]",
+          "input": [
+            "아무렇지 않은 척해도 마음은 그렇지가 않아."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[6]",
+          "input": [
+            "오늘따라 빈 방이 유난히 조용하게 느껴진다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[7]",
+          "input": [
+            "돌아갈 수 없다는 걸 알면서도 자꾸 뒤를 돌아보게 된다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[8]",
+          "input": [
+            "좋았던 기억일수록 떠올릴 때마다 더 아파."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[9]",
+          "input": [
+            "너 없이 맞는 첫 계절이 이렇게 낯설다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[10]",
+          "input": [
+            "이렇게 끝나는 건 너무해!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko sad[11]",
+          "input": [
+            "한 번만 더 목소리를 들을 수 있다면 정말 좋겠어!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[0]",
+          "input": [
+            "오늘 발표에서 일 등을 했다는 소식을 들었어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[1]",
+          "input": [
+            "드디어 기다리던 소포가 문 앞에 도착했다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[2]",
+          "input": [
+            "네가 와 준 덕분에 오늘이 제일 즐거운 날이 됐어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[3]",
+          "input": [
+            "복권까지는 아니어도 오늘 운이 정말 좋았어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[4]",
+          "input": [
+            "새로 연 빵집의 크림빵이 기대보다 훨씬 맛있었어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[5]",
+          "input": [
+            "우리 팀이 마지막 경기에서 역전승을 거뒀다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[6]",
+          "input": [
+            "계획했던 여행 일정이 오늘 전부 확정됐어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[7]",
+          "input": [
+            "오랜만에 만난 친구들과 밤늦게까지 실컷 웃었다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[8]",
+          "input": [
+            "아침부터 좋은 소식이 두 개나 연달아 들려왔어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[9]",
+          "input": [
+            "정말 갖고 싶던 선물을 네가 기억하고 있었어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[10]",
+          "input": [
+            "우리가 드디어 해냈어!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko happy[11]",
+          "input": [
+            "이건 정말 최고의 선물이야!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[0]",
+          "input": [
+            "같은 실수를 세 번이나 반복하는 건 이해할 수 없어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[1]",
+          "input": [
+            "약속을 어겼으면 최소한 연락은 했어야 했어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[2]",
+          "input": [
+            "지금 그 변명은 사과가 아니라 회피일 뿐이야."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[3]",
+          "input": [
+            "내 얘기를 끝까지 듣지도 않고 결론부터 내렸어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[4]",
+          "input": [
+            "이번 일은 그냥 넘어갈 수 있는 문제가 아니다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[5]",
+          "input": [
+            "책임을 미루는 태도에 정말 실망했어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[6]",
+          "input": [
+            "경고는 이미 충분히 여러 번 했다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[7]",
+          "input": [
+            "남 탓으로 돌리는 버릇부터 고쳐야 해."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[8]",
+          "input": [
+            "오늘까지 답을 주기로 한 약속을 또 어겼어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[9]",
+          "input": [
+            "이런 식이면 더는 함께 일하기 어려워."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[10]",
+          "input": [
+            "더는 못 참아, 당장 그만둬!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko angry[11]",
+          "input": [
+            "약속을 어겼으면 사과부터 해야 할 거 아니야!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[0]",
+          "input": [
+            "아직 연락이 없어서 자꾸 나쁜 생각이 들어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[1]",
+          "input": [
+            "결과가 나올 때까지 아무 일도 손에 잡히지 않아."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[2]",
+          "input": [
+            "문을 잠갔는지 기억이 나지 않아서 계속 불안해."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[3]",
+          "input": [
+            "발표 순서가 다가올수록 심장이 점점 빨리 뛰어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[4]",
+          "input": [
+            "예보에 태풍 소식이 있어서 내일 길이 걱정이다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[5]",
+          "input": [
+            "밤이 깊어질수록 걱정만 자꾸 커져 가."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[6]",
+          "input": [
+            "실수했던 장면이 계속 머릿속에 맴돌아."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[7]",
+          "input": [
+            "혹시 늦을까 봐 새벽부터 몇 번이나 깼어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[8]",
+          "input": [
+            "손이 떨려서 글씨가 제대로 써지지 않아."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[9]",
+          "input": [
+            "무슨 말을 들을지 몰라서 전화를 받기가 겁나."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[10]",
+          "input": [
+            "자꾸 그러면 정말 무섭단 말이야!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko anxious[11]",
+          "input": [
+            "큰일 났어, 지갑이 안 보여!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[0]",
+          "input": [
+            "네 목소리를 들으면 하루의 피로가 다 풀려."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[1]",
+          "input": [
+            "오늘도 내 곁에 있어 줘서 정말 고마워."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[2]",
+          "input": [
+            "손을 잡고 걷는 이 길이 제일 편안하고 좋아."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[3]",
+          "input": [
+            "네가 웃는 모습을 보는 게 나의 가장 큰 기쁨이야."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[4]",
+          "input": [
+            "아무 말 없이 있어도 너와 함께라면 충분해."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[5]",
+          "input": [
+            "추운 날엔 네 손이 제일 따뜻한 난로가 돼."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[6]",
+          "input": [
+            "너를 생각하면 나도 모르게 입가에 미소가 번져."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[7]",
+          "input": [
+            "오늘 하루도 고생 많았어, 이제 내가 안아 줄 차례야."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[8]",
+          "input": [
+            "별일 아닌 이야기도 너에게는 다 들려주고 싶어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[9]",
+          "input": [
+            "네 곁에서 잠드는 밤이 가장 포근하다."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[10]",
+          "input": [
+            "네가 있어서 정말 다행이야!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko affectionate[11]",
+          "input": [
+            "오늘도 정말 많이 보고 싶었어!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[0]",
+          "input": [
+            "조금만 더 일찍 용기를 냈더라면 결과가 달랐을 거야."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[1]",
+          "input": [
+            "하고 싶던 말이 많았는데 결국 전하지 못했어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[2]",
+          "input": [
+            "그때 잡았던 손을 놓지 말았어야 했어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[3]",
+          "input": [
+            "나만 겉돌다 온 기분이라 마음이 헛헛해."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[4]",
+          "input": [
+            "사진으로만 남은 그날이 요즘따라 자꾸 떠올라."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[5]",
+          "input": [
+            "축하한다고 말했지만 속으로는 조금 서운했어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[6]",
+          "input": [
+            "한 끗 차이로 놓친 기회라서 더 오래 남아."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[7]",
+          "input": [
+            "보내지 못한 편지가 아직 서랍에 있어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[8]",
+          "input": [
+            "돌아오는 길이 유난히 길게 느껴졌어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[9]",
+          "input": [
+            "다음이 있다는 말로는 채워지지 않는 게 있어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[10]",
+          "input": [
+            "이렇게 아쉬운 마음은 정말 오랜만이야!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset prosody-stress-script-ko wistful[11]",
+          "input": [
+            "한 번만 더 기회가 있었으면 정말 좋겠어!"
+          ],
+          "output": "exclamation"
+        },
+        {
+          "name": "asset acceptance-script-ko[0]",
+          "input": [
+            "새로 생긴 정류장은 병원 정문 바로 앞이라, 이제는 길을 건너지 않아도 돼. 안내 방송도 어제부터 나오기 시작했어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[1]",
+          "input": [
+            "도서관 삼 층 열람실은 이번 주까지 공사 중이라, 이 층 자료실을 대신 쓰면 돼. 콘센트는 벽 쪽 자리에만 있어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[2]",
+          "input": [
+            "주문한 책상은 다음 주 화요일 오전에 도착한다고 문자가 왔어. 조립 기사님이 함께 오시니까 따로 부를 필요는 없어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[3]",
+          "input": [
+            "세탁기는 예약 버튼을 두 번 누르면 새벽에 돌아가도록 맞출 수 있어. 설명서는 서랍 맨 위 칸에 넣어 뒀어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[4]",
+          "input": [
+            "이번 달 전기 요금은 지난달보다 조금 줄었다고 고지서에 나와 있어. 자동 이체는 이십오 일에 빠져나가."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[5]",
+          "input": [
+            "화분은 일주일에 두 번, 흙이 마른 것을 보고 물을 주면 돼. 창가 쪽으로 조금 돌려 두면 잎이 고르게 자라."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[6]",
+          "input": [
+            "회의 자료는 어제 보낸 메일에 첨부해 뒀고, 인쇄본은 회의실 앞 선반에 올려 뒀어. 여분도 세 부 준비했어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[7]",
+          "input": [
+            "버스 정기권은 이번 주 금요일까지 충전해야 다음 달에도 할인이 적용돼. 충전은 역 안에 있는 기계에서도 돼."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[8]",
+          "input": [
+            "약국은 건물 일 층으로 자리를 옮겨서 이제 계단을 오르지 않아도 돼. 영업시간은 예전과 똑같아."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[9]",
+          "input": [
+            "우체국 소포 접수는 평일 여섯 시까지지만, 토요일에는 한 시에 마감이 돼. 상자는 창구 옆에서 살 수 있어."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[10]",
+          "input": [
+            "프린터 잉크는 사무용품 함 두 번째 칸에 종류별로 정리되어 있어. 다 쓴 카트리지는 옆 상자에 모아 두면 돼."
+          ],
+          "output": "statement"
+        },
+        {
+          "name": "asset acceptance-script-ko[11]",
+          "input": [
+            "내일 오전에는 수도 점검 때문에 한 시간 정도 물이 잠깐 끊길 수 있대. 미리 받아 둘 물통은 세면대 아래에 있어."
+          ],
+          "output": "statement"
+        }
+      ]
+    },
+    "judgeContour": {
+      "cases": [
+        {
+          "name": "q-yn / rise / null",
+          "input": [
+            "q-yn",
+            "rise",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / rise / -3",
+          "input": [
+            "q-yn",
+            "rise",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / rise / 2.99",
+          "input": [
+            "q-yn",
+            "rise",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / rise / 3.999999",
+          "input": [
+            "q-yn",
+            "rise",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / rise / 4",
+          "input": [
+            "q-yn",
+            "rise",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / rise / 5.6",
+          "input": [
+            "q-yn",
+            "rise",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / fall / null",
+          "input": [
+            "q-yn",
+            "fall",
+            null
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / fall / -3",
+          "input": [
+            "q-yn",
+            "fall",
+            -3
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / fall / 2.99",
+          "input": [
+            "q-yn",
+            "fall",
+            2.99
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / fall / 3.999999",
+          "input": [
+            "q-yn",
+            "fall",
+            3.999999
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / fall / 4",
+          "input": [
+            "q-yn",
+            "fall",
+            4
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / fall / 5.6",
+          "input": [
+            "q-yn",
+            "fall",
+            5.6
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / flat / null",
+          "input": [
+            "q-yn",
+            "flat",
+            null
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / flat / -3",
+          "input": [
+            "q-yn",
+            "flat",
+            -3
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / flat / 2.99",
+          "input": [
+            "q-yn",
+            "flat",
+            2.99
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / flat / 3.999999",
+          "input": [
+            "q-yn",
+            "flat",
+            3.999999
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / flat / 4",
+          "input": [
+            "q-yn",
+            "flat",
+            4
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / flat / 5.6",
+          "input": [
+            "q-yn",
+            "flat",
+            5.6
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "q-yn / null / null",
+          "input": [
+            "q-yn",
+            null,
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / null / -3",
+          "input": [
+            "q-yn",
+            null,
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / null / 2.99",
+          "input": [
+            "q-yn",
+            null,
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / null / 3.999999",
+          "input": [
+            "q-yn",
+            null,
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / null / 4",
+          "input": [
+            "q-yn",
+            null,
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-yn / null / 5.6",
+          "input": [
+            "q-yn",
+            null,
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / rise / null",
+          "input": [
+            "q-wh",
+            "rise",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / rise / -3",
+          "input": [
+            "q-wh",
+            "rise",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / rise / 2.99",
+          "input": [
+            "q-wh",
+            "rise",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / rise / 3.999999",
+          "input": [
+            "q-wh",
+            "rise",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / rise / 4",
+          "input": [
+            "q-wh",
+            "rise",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / rise / 5.6",
+          "input": [
+            "q-wh",
+            "rise",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / fall / null",
+          "input": [
+            "q-wh",
+            "fall",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / fall / -3",
+          "input": [
+            "q-wh",
+            "fall",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / fall / 2.99",
+          "input": [
+            "q-wh",
+            "fall",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / fall / 3.999999",
+          "input": [
+            "q-wh",
+            "fall",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / fall / 4",
+          "input": [
+            "q-wh",
+            "fall",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / fall / 5.6",
+          "input": [
+            "q-wh",
+            "fall",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / flat / null",
+          "input": [
+            "q-wh",
+            "flat",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / flat / -3",
+          "input": [
+            "q-wh",
+            "flat",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / flat / 2.99",
+          "input": [
+            "q-wh",
+            "flat",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / flat / 3.999999",
+          "input": [
+            "q-wh",
+            "flat",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / flat / 4",
+          "input": [
+            "q-wh",
+            "flat",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / flat / 5.6",
+          "input": [
+            "q-wh",
+            "flat",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / null / null",
+          "input": [
+            "q-wh",
+            null,
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / null / -3",
+          "input": [
+            "q-wh",
+            null,
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / null / 2.99",
+          "input": [
+            "q-wh",
+            null,
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / null / 3.999999",
+          "input": [
+            "q-wh",
+            null,
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / null / 4",
+          "input": [
+            "q-wh",
+            null,
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "q-wh / null / 5.6",
+          "input": [
+            "q-wh",
+            null,
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / rise / null",
+          "input": [
+            "statement",
+            "rise",
+            null
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "statement / rise / -3",
+          "input": [
+            "statement",
+            "rise",
+            -3
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "statement / rise / 2.99",
+          "input": [
+            "statement",
+            "rise",
+            2.99
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "statement / rise / 3.999999",
+          "input": [
+            "statement",
+            "rise",
+            3.999999
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "statement / rise / 4",
+          "input": [
+            "statement",
+            "rise",
+            4
+          ],
+          "output": "violation"
+        },
+        {
+          "name": "statement / rise / 5.6",
+          "input": [
+            "statement",
+            "rise",
+            5.6
+          ],
+          "output": "violation"
+        },
+        {
+          "name": "statement / fall / null",
+          "input": [
+            "statement",
+            "fall",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / fall / -3",
+          "input": [
+            "statement",
+            "fall",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / fall / 2.99",
+          "input": [
+            "statement",
+            "fall",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / fall / 3.999999",
+          "input": [
+            "statement",
+            "fall",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / fall / 4",
+          "input": [
+            "statement",
+            "fall",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / fall / 5.6",
+          "input": [
+            "statement",
+            "fall",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / flat / null",
+          "input": [
+            "statement",
+            "flat",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / flat / -3",
+          "input": [
+            "statement",
+            "flat",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / flat / 2.99",
+          "input": [
+            "statement",
+            "flat",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / flat / 3.999999",
+          "input": [
+            "statement",
+            "flat",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / flat / 4",
+          "input": [
+            "statement",
+            "flat",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / flat / 5.6",
+          "input": [
+            "statement",
+            "flat",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / null / null",
+          "input": [
+            "statement",
+            null,
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / null / -3",
+          "input": [
+            "statement",
+            null,
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / null / 2.99",
+          "input": [
+            "statement",
+            null,
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / null / 3.999999",
+          "input": [
+            "statement",
+            null,
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / null / 4",
+          "input": [
+            "statement",
+            null,
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement / null / 5.6",
+          "input": [
+            "statement",
+            null,
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / rise / null",
+          "input": [
+            "statement-lenient",
+            "rise",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / rise / -3",
+          "input": [
+            "statement-lenient",
+            "rise",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / rise / 2.99",
+          "input": [
+            "statement-lenient",
+            "rise",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / rise / 3.999999",
+          "input": [
+            "statement-lenient",
+            "rise",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / rise / 4",
+          "input": [
+            "statement-lenient",
+            "rise",
+            4
+          ],
+          "output": "violation"
+        },
+        {
+          "name": "statement-lenient / rise / 5.6",
+          "input": [
+            "statement-lenient",
+            "rise",
+            5.6
+          ],
+          "output": "violation"
+        },
+        {
+          "name": "statement-lenient / fall / null",
+          "input": [
+            "statement-lenient",
+            "fall",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / fall / -3",
+          "input": [
+            "statement-lenient",
+            "fall",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / fall / 2.99",
+          "input": [
+            "statement-lenient",
+            "fall",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / fall / 3.999999",
+          "input": [
+            "statement-lenient",
+            "fall",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / fall / 4",
+          "input": [
+            "statement-lenient",
+            "fall",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / fall / 5.6",
+          "input": [
+            "statement-lenient",
+            "fall",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / flat / null",
+          "input": [
+            "statement-lenient",
+            "flat",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / flat / -3",
+          "input": [
+            "statement-lenient",
+            "flat",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / flat / 2.99",
+          "input": [
+            "statement-lenient",
+            "flat",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / flat / 3.999999",
+          "input": [
+            "statement-lenient",
+            "flat",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / flat / 4",
+          "input": [
+            "statement-lenient",
+            "flat",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / flat / 5.6",
+          "input": [
+            "statement-lenient",
+            "flat",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / null / null",
+          "input": [
+            "statement-lenient",
+            null,
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / null / -3",
+          "input": [
+            "statement-lenient",
+            null,
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / null / 2.99",
+          "input": [
+            "statement-lenient",
+            null,
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / null / 3.999999",
+          "input": [
+            "statement-lenient",
+            null,
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / null / 4",
+          "input": [
+            "statement-lenient",
+            null,
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "statement-lenient / null / 5.6",
+          "input": [
+            "statement-lenient",
+            null,
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / rise / null",
+          "input": [
+            "exclamation",
+            "rise",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / rise / -3",
+          "input": [
+            "exclamation",
+            "rise",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / rise / 2.99",
+          "input": [
+            "exclamation",
+            "rise",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / rise / 3.999999",
+          "input": [
+            "exclamation",
+            "rise",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / rise / 4",
+          "input": [
+            "exclamation",
+            "rise",
+            4
+          ],
+          "output": "violation"
+        },
+        {
+          "name": "exclamation / rise / 5.6",
+          "input": [
+            "exclamation",
+            "rise",
+            5.6
+          ],
+          "output": "violation"
+        },
+        {
+          "name": "exclamation / fall / null",
+          "input": [
+            "exclamation",
+            "fall",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / fall / -3",
+          "input": [
+            "exclamation",
+            "fall",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / fall / 2.99",
+          "input": [
+            "exclamation",
+            "fall",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / fall / 3.999999",
+          "input": [
+            "exclamation",
+            "fall",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / fall / 4",
+          "input": [
+            "exclamation",
+            "fall",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / fall / 5.6",
+          "input": [
+            "exclamation",
+            "fall",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / flat / null",
+          "input": [
+            "exclamation",
+            "flat",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / flat / -3",
+          "input": [
+            "exclamation",
+            "flat",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / flat / 2.99",
+          "input": [
+            "exclamation",
+            "flat",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / flat / 3.999999",
+          "input": [
+            "exclamation",
+            "flat",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / flat / 4",
+          "input": [
+            "exclamation",
+            "flat",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / flat / 5.6",
+          "input": [
+            "exclamation",
+            "flat",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / null / null",
+          "input": [
+            "exclamation",
+            null,
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / null / -3",
+          "input": [
+            "exclamation",
+            null,
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / null / 2.99",
+          "input": [
+            "exclamation",
+            null,
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / null / 3.999999",
+          "input": [
+            "exclamation",
+            null,
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / null / 4",
+          "input": [
+            "exclamation",
+            null,
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "exclamation / null / 5.6",
+          "input": [
+            "exclamation",
+            null,
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / rise / null",
+          "input": [
+            "ambiguous",
+            "rise",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / rise / -3",
+          "input": [
+            "ambiguous",
+            "rise",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / rise / 2.99",
+          "input": [
+            "ambiguous",
+            "rise",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / rise / 3.999999",
+          "input": [
+            "ambiguous",
+            "rise",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / rise / 4",
+          "input": [
+            "ambiguous",
+            "rise",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / rise / 5.6",
+          "input": [
+            "ambiguous",
+            "rise",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / fall / null",
+          "input": [
+            "ambiguous",
+            "fall",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / fall / -3",
+          "input": [
+            "ambiguous",
+            "fall",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / fall / 2.99",
+          "input": [
+            "ambiguous",
+            "fall",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / fall / 3.999999",
+          "input": [
+            "ambiguous",
+            "fall",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / fall / 4",
+          "input": [
+            "ambiguous",
+            "fall",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / fall / 5.6",
+          "input": [
+            "ambiguous",
+            "fall",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / flat / null",
+          "input": [
+            "ambiguous",
+            "flat",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / flat / -3",
+          "input": [
+            "ambiguous",
+            "flat",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / flat / 2.99",
+          "input": [
+            "ambiguous",
+            "flat",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / flat / 3.999999",
+          "input": [
+            "ambiguous",
+            "flat",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / flat / 4",
+          "input": [
+            "ambiguous",
+            "flat",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / flat / 5.6",
+          "input": [
+            "ambiguous",
+            "flat",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / null / null",
+          "input": [
+            "ambiguous",
+            null,
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / null / -3",
+          "input": [
+            "ambiguous",
+            null,
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / null / 2.99",
+          "input": [
+            "ambiguous",
+            null,
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / null / 3.999999",
+          "input": [
+            "ambiguous",
+            null,
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / null / 4",
+          "input": [
+            "ambiguous",
+            null,
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "ambiguous / null / 5.6",
+          "input": [
+            "ambiguous",
+            null,
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / rise / null",
+          "input": [
+            "other",
+            "rise",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / rise / -3",
+          "input": [
+            "other",
+            "rise",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / rise / 2.99",
+          "input": [
+            "other",
+            "rise",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / rise / 3.999999",
+          "input": [
+            "other",
+            "rise",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / rise / 4",
+          "input": [
+            "other",
+            "rise",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / rise / 5.6",
+          "input": [
+            "other",
+            "rise",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / fall / null",
+          "input": [
+            "other",
+            "fall",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / fall / -3",
+          "input": [
+            "other",
+            "fall",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / fall / 2.99",
+          "input": [
+            "other",
+            "fall",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / fall / 3.999999",
+          "input": [
+            "other",
+            "fall",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / fall / 4",
+          "input": [
+            "other",
+            "fall",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / fall / 5.6",
+          "input": [
+            "other",
+            "fall",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / flat / null",
+          "input": [
+            "other",
+            "flat",
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / flat / -3",
+          "input": [
+            "other",
+            "flat",
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / flat / 2.99",
+          "input": [
+            "other",
+            "flat",
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / flat / 3.999999",
+          "input": [
+            "other",
+            "flat",
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / flat / 4",
+          "input": [
+            "other",
+            "flat",
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / flat / 5.6",
+          "input": [
+            "other",
+            "flat",
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / null / null",
+          "input": [
+            "other",
+            null,
+            null
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / null / -3",
+          "input": [
+            "other",
+            null,
+            -3
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / null / 2.99",
+          "input": [
+            "other",
+            null,
+            2.99
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / null / 3.999999",
+          "input": [
+            "other",
+            null,
+            3.999999
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / null / 4",
+          "input": [
+            "other",
+            null,
+            4
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "other / null / 5.6",
+          "input": [
+            "other",
+            null,
+            5.6
+          ],
+          "output": "ok"
+        },
+        {
+          "name": "deltaSt omitted (default null)",
+          "input": [
+            "statement",
+            "rise"
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "deltaSt undefined -> undefined !== null -> compares undefined >= 4 false -> soft",
+          "input": [
+            "statement",
+            "rise",
+            {
+              "$undefined": true
+            }
+          ],
+          "output": "soft"
+        },
+        {
+          "name": "deltaSt numeric string '5' >= 4 is true in JS",
+          "input": [
+            "statement",
+            "rise",
+            "5"
+          ],
+          "output": "violation"
+        }
+      ]
+    }
+  }
+}

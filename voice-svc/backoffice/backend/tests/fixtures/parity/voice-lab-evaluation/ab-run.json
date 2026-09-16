@@ -1,0 +1,885 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\evaluation\\ab\\run.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Randomness: chooseBlindMapping/chooseBlindMappings take an injectable `random` returning an integer. Captured cases pass input.random = {\"$sequence\": [...]} — a stub that returns the listed values in order, cycling. The production default is crypto.randomInt(0, 2) (not seedable); it is covered by `invariants` only."
+  ],
+  "functions": {
+    "chooseBlindMapping": {
+      "cases": [
+        {
+          "name": "random 0 -> A baseline (test)",
+          "input": {
+            "args": [],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "output": {
+            "A": "baseline",
+            "B": "routed"
+          }
+        },
+        {
+          "name": "random 1 -> A routed (test)",
+          "input": {
+            "args": [],
+            "random": {
+              "$sequence": [
+                1
+              ]
+            }
+          },
+          "output": {
+            "A": "routed",
+            "B": "baseline"
+          }
+        },
+        {
+          "name": "random 2 (non-zero) -> A routed",
+          "input": {
+            "args": [],
+            "random": {
+              "$sequence": [
+                2
+              ]
+            }
+          },
+          "output": {
+            "A": "routed",
+            "B": "baseline"
+          }
+        },
+        {
+          "name": "random -1 (non-zero) -> A routed",
+          "input": {
+            "args": [],
+            "random": {
+              "$sequence": [
+                -1
+              ]
+            }
+          },
+          "output": {
+            "A": "routed",
+            "B": "baseline"
+          }
+        },
+        {
+          "name": "random 0.0 float equals 0",
+          "input": {
+            "args": [],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "output": {
+            "A": "baseline",
+            "B": "routed"
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "description": "default crypto random: 400 draws only ever produce these two mappings",
+          "allowed_outputs": [
+            {
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "A": "routed",
+              "B": "baseline"
+            }
+          ],
+          "observed_distinct": [
+            {
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "A": "routed",
+              "B": "baseline"
+            }
+          ]
+        }
+      ]
+    },
+    "chooseBlindMappings": {
+      "cases": [
+        {
+          "name": "4 reps alternating (test)",
+          "input": {
+            "args": [
+              4
+            ],
+            "random": {
+              "$sequence": [
+                0,
+                1
+              ]
+            }
+          },
+          "output": [
+            {
+              "repetition": 1,
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "repetition": 2,
+              "A": "routed",
+              "B": "baseline"
+            },
+            {
+              "repetition": 3,
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "repetition": 4,
+              "A": "routed",
+              "B": "baseline"
+            }
+          ]
+        },
+        {
+          "name": "1 rep (test)",
+          "input": {
+            "args": [
+              1
+            ],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "output": [
+            {
+              "repetition": 1,
+              "A": "baseline",
+              "B": "routed"
+            }
+          ]
+        },
+        {
+          "name": "2 reps counter 0,1 (test)",
+          "input": {
+            "args": [
+              2
+            ],
+            "random": {
+              "$sequence": [
+                0,
+                1
+              ]
+            }
+          },
+          "output": [
+            {
+              "repetition": 1,
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "repetition": 2,
+              "A": "routed",
+              "B": "baseline"
+            }
+          ]
+        },
+        {
+          "name": "10 reps fixed pattern",
+          "input": {
+            "args": [
+              10
+            ],
+            "random": {
+              "$sequence": [
+                1,
+                1,
+                0,
+                1,
+                0,
+                0,
+                0,
+                1,
+                1,
+                0
+              ]
+            }
+          },
+          "output": [
+            {
+              "repetition": 1,
+              "A": "routed",
+              "B": "baseline"
+            },
+            {
+              "repetition": 2,
+              "A": "routed",
+              "B": "baseline"
+            },
+            {
+              "repetition": 3,
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "repetition": 4,
+              "A": "routed",
+              "B": "baseline"
+            },
+            {
+              "repetition": 5,
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "repetition": 6,
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "repetition": 7,
+              "A": "baseline",
+              "B": "routed"
+            },
+            {
+              "repetition": 8,
+              "A": "routed",
+              "B": "baseline"
+            },
+            {
+              "repetition": 9,
+              "A": "routed",
+              "B": "baseline"
+            },
+            {
+              "repetition": 10,
+              "A": "baseline",
+              "B": "routed"
+            }
+          ]
+        },
+        {
+          "name": "invalid repetitions 0 (test)",
+          "input": {
+            "args": [
+              0
+            ],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "반복 횟수는 1 이상의 정수여야 합니다."
+          }
+        },
+        {
+          "name": "invalid repetitions -1 (test)",
+          "input": {
+            "args": [
+              -1
+            ],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "반복 횟수는 1 이상의 정수여야 합니다."
+          }
+        },
+        {
+          "name": "invalid repetitions 1.5 (test)",
+          "input": {
+            "args": [
+              1.5
+            ],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "반복 횟수는 1 이상의 정수여야 합니다."
+          }
+        },
+        {
+          "name": "invalid repetitions \"2\" (test)",
+          "input": {
+            "args": [
+              "2"
+            ],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "반복 횟수는 1 이상의 정수여야 합니다."
+          }
+        },
+        {
+          "name": "invalid repetitions undefined (test)",
+          "input": {
+            "args": [
+              {
+                "$undefined": true
+              }
+            ],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "반복 횟수는 1 이상의 정수여야 합니다."
+          }
+        },
+        {
+          "name": "invalid repetitions null (test)",
+          "input": {
+            "args": [
+              null
+            ],
+            "random": {
+              "$sequence": [
+                0
+              ]
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "반복 횟수는 1 이상의 정수여야 합니다."
+          }
+        }
+      ],
+      "invariants": [
+        {
+          "description": "default crypto random: repetition numbers are 1..n and A !== B in every entry; A/B values are drawn independently per repetition",
+          "example_shape": [
+            {
+              "repetition": 1,
+              "A_differs_from_B": true
+            },
+            {
+              "repetition": 2,
+              "A_differs_from_B": true
+            },
+            {
+              "repetition": 3,
+              "A_differs_from_B": true
+            },
+            {
+              "repetition": 4,
+              "A_differs_from_B": true
+            },
+            {
+              "repetition": 5,
+              "A_differs_from_B": true
+            },
+            {
+              "repetition": 6,
+              "A_differs_from_B": true
+            }
+          ]
+        }
+      ]
+    },
+    "buildGenerationJobs": {
+      "cases": [
+        {
+          "name": "A baseline B routed (test)",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "첫 줄.",
+                "annotated_text": "[happy] 첫 줄.",
+                "selected_profile_id": "happy"
+              },
+              {
+                "index": 1,
+                "text": "둘째 줄.",
+                "annotated_text": "[sad] 둘째 줄.",
+                "selected_profile_id": "sad"
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "baseline",
+              "B": "routed"
+            }
+          ],
+          "output": [
+            {
+              "letter": "A",
+              "condition": "baseline",
+              "line_index": 0,
+              "profile_id": "neutral",
+              "text": "첫 줄."
+            },
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "happy",
+              "text": "[happy] 첫 줄."
+            },
+            {
+              "letter": "A",
+              "condition": "baseline",
+              "line_index": 1,
+              "profile_id": "neutral",
+              "text": "둘째 줄."
+            },
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 1,
+              "profile_id": "sad",
+              "text": "[sad] 둘째 줄."
+            }
+          ]
+        },
+        {
+          "name": "A routed B baseline",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "첫 줄.",
+                "annotated_text": "[happy] 첫 줄.",
+                "selected_profile_id": "happy"
+              },
+              {
+                "index": 1,
+                "text": "둘째 줄.",
+                "annotated_text": "[sad] 둘째 줄.",
+                "selected_profile_id": "sad"
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "routed",
+              "B": "baseline"
+            }
+          ],
+          "output": [
+            {
+              "letter": "A",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "happy",
+              "text": "[happy] 첫 줄."
+            },
+            {
+              "letter": "B",
+              "condition": "baseline",
+              "line_index": 0,
+              "profile_id": "neutral",
+              "text": "첫 줄."
+            },
+            {
+              "letter": "A",
+              "condition": "routed",
+              "line_index": 1,
+              "profile_id": "sad",
+              "text": "[sad] 둘째 줄."
+            },
+            {
+              "letter": "B",
+              "condition": "baseline",
+              "line_index": 1,
+              "profile_id": "neutral",
+              "text": "둘째 줄."
+            }
+          ]
+        },
+        {
+          "name": "extra fields on lines not copied (test)",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "줄.",
+                "annotated_text": "[sad] 줄.",
+                "selected_profile_id": "sad",
+                "reference_id": "r",
+                "prosody": {
+                  "speed": 1
+                },
+                "cues": [
+                  "sad"
+                ]
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "baseline",
+              "B": "routed",
+              "repetition": 3
+            }
+          ],
+          "output": [
+            {
+              "letter": "A",
+              "condition": "baseline",
+              "line_index": 0,
+              "profile_id": "neutral",
+              "text": "줄."
+            },
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad",
+              "text": "[sad] 줄."
+            }
+          ]
+        },
+        {
+          "name": "routed profile not in set (test)",
+          "input": [
+            [
+              {
+                "index": 2,
+                "text": "줄.",
+                "annotated_text": "[x] 줄.",
+                "selected_profile_id": "excited"
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "baseline",
+              "B": "routed"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "줄 2의 routed profile을 찾을 수 없습니다."
+          }
+        },
+        {
+          "name": "baseline not in set (test)",
+          "input": [
+            [],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "없는-baseline",
+            {
+              "A": "baseline",
+              "B": "routed"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "baseline profile을 찾을 수 없습니다."
+          }
+        },
+        {
+          "name": "mapping A === B",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "첫 줄.",
+                "annotated_text": "[happy] 첫 줄.",
+                "selected_profile_id": "happy"
+              },
+              {
+                "index": 1,
+                "text": "둘째 줄.",
+                "annotated_text": "[sad] 둘째 줄.",
+                "selected_profile_id": "sad"
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "baseline",
+              "B": "baseline"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "A/B 매핑이 잘못되었습니다."
+          }
+        },
+        {
+          "name": "mapping null",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "첫 줄.",
+                "annotated_text": "[happy] 첫 줄.",
+                "selected_profile_id": "happy"
+              },
+              {
+                "index": 1,
+                "text": "둘째 줄.",
+                "annotated_text": "[sad] 둘째 줄.",
+                "selected_profile_id": "sad"
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            null
+          ],
+          "error": {
+            "name": "Error",
+            "message": "A/B 매핑이 잘못되었습니다."
+          }
+        },
+        {
+          "name": "mapping unknown condition",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "첫 줄.",
+                "annotated_text": "[happy] 첫 줄.",
+                "selected_profile_id": "happy"
+              },
+              {
+                "index": 1,
+                "text": "둘째 줄.",
+                "annotated_text": "[sad] 둘째 줄.",
+                "selected_profile_id": "sad"
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "x",
+              "B": "routed"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "A/B 매핑이 잘못되었습니다."
+          }
+        },
+        {
+          "name": "empty lines -> []",
+          "input": [
+            [],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "routed",
+              "B": "baseline"
+            }
+          ],
+          "output": []
+        },
+        {
+          "name": "baseline profile may also be the routed profile",
+          "input": [
+            [
+              {
+                "index": 5,
+                "text": "t",
+                "annotated_text": "[calm] t",
+                "selected_profile_id": "neutral"
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "routed",
+              "B": "baseline"
+            }
+          ],
+          "output": [
+            {
+              "letter": "A",
+              "condition": "routed",
+              "line_index": 5,
+              "profile_id": "neutral",
+              "text": "[calm] t"
+            },
+            {
+              "letter": "B",
+              "condition": "baseline",
+              "line_index": 5,
+              "profile_id": "neutral",
+              "text": "t"
+            }
+          ]
+        },
+        {
+          "name": "annotated_text missing on routed -> text undefined dropped",
+          "input": [
+            [
+              {
+                "index": 0,
+                "text": "t",
+                "selected_profile_id": "sad"
+              }
+            ],
+            [
+              "neutral",
+              "happy",
+              "sad",
+              "angry"
+            ],
+            "neutral",
+            {
+              "A": "baseline",
+              "B": "routed"
+            }
+          ],
+          "output": [
+            {
+              "letter": "A",
+              "condition": "baseline",
+              "line_index": 0,
+              "profile_id": "neutral",
+              "text": "t"
+            },
+            {
+              "letter": "B",
+              "condition": "routed",
+              "line_index": 0,
+              "profile_id": "sad"
+            }
+          ]
+        }
+      ]
+    },
+    "evaluationCsv": {
+      "cases": [
+        {
+          "name": "2 reps; mappings ignored (test)",
+          "input": [
+            [
+              {
+                "repetition": 1,
+                "A": "baseline",
+                "B": "routed"
+              },
+              {
+                "repetition": 2,
+                "A": "baseline",
+                "B": "routed"
+              }
+            ],
+            2
+          ],
+          "output": "repeat,file_a,file_b,emotion_fit_a_1_5,emotion_fit_b_1_5,same_person_a_1_5,same_person_b_1_5,naturalness_a_1_5,naturalness_b_1_5,pronunciation_a_1_5,pronunciation_b_1_5,not_overacted_a_1_5,not_overacted_b_1_5,overall_preference_a_or_b,notes\n01,A-01.mp3,B-01.mp3,,,,,,,,,,,,\n02,A-02.mp3,B-02.mp3,,,,,,,,,,,,\n\nanswer_key_location,answer-key.json\nblind_evaluation,Finish scoring before opening the answer key.\n"
+        },
+        {
+          "name": "1 rep, mappings null",
+          "input": [
+            null,
+            1
+          ],
+          "output": "repeat,file_a,file_b,emotion_fit_a_1_5,emotion_fit_b_1_5,same_person_a_1_5,same_person_b_1_5,naturalness_a_1_5,naturalness_b_1_5,pronunciation_a_1_5,pronunciation_b_1_5,not_overacted_a_1_5,not_overacted_b_1_5,overall_preference_a_or_b,notes\n01,A-01.mp3,B-01.mp3,,,,,,,,,,,,\n\nanswer_key_location,answer-key.json\nblind_evaluation,Finish scoring before opening the answer key.\n"
+        },
+        {
+          "name": "10 reps padding",
+          "input": [
+            [],
+            10
+          ],
+          "output": "repeat,file_a,file_b,emotion_fit_a_1_5,emotion_fit_b_1_5,same_person_a_1_5,same_person_b_1_5,naturalness_a_1_5,naturalness_b_1_5,pronunciation_a_1_5,pronunciation_b_1_5,not_overacted_a_1_5,not_overacted_b_1_5,overall_preference_a_or_b,notes\n01,A-01.mp3,B-01.mp3,,,,,,,,,,,,\n02,A-02.mp3,B-02.mp3,,,,,,,,,,,,\n03,A-03.mp3,B-03.mp3,,,,,,,,,,,,\n04,A-04.mp3,B-04.mp3,,,,,,,,,,,,\n05,A-05.mp3,B-05.mp3,,,,,,,,,,,,\n06,A-06.mp3,B-06.mp3,,,,,,,,,,,,\n07,A-07.mp3,B-07.mp3,,,,,,,,,,,,\n08,A-08.mp3,B-08.mp3,,,,,,,,,,,,\n09,A-09.mp3,B-09.mp3,,,,,,,,,,,,\n10,A-10.mp3,B-10.mp3,,,,,,,,,,,,\n\nanswer_key_location,answer-key.json\nblind_evaluation,Finish scoring before opening the answer key.\n"
+        },
+        {
+          "name": "0 reps",
+          "input": [
+            [],
+            0
+          ],
+          "output": "repeat,file_a,file_b,emotion_fit_a_1_5,emotion_fit_b_1_5,same_person_a_1_5,same_person_b_1_5,naturalness_a_1_5,naturalness_b_1_5,pronunciation_a_1_5,pronunciation_b_1_5,not_overacted_a_1_5,not_overacted_b_1_5,overall_preference_a_or_b,notes\n\nanswer_key_location,answer-key.json\nblind_evaluation,Finish scoring before opening the answer key.\n"
+        },
+        {
+          "name": "12 reps (no range check)",
+          "input": [
+            [],
+            12
+          ],
+          "output": "repeat,file_a,file_b,emotion_fit_a_1_5,emotion_fit_b_1_5,same_person_a_1_5,same_person_b_1_5,naturalness_a_1_5,naturalness_b_1_5,pronunciation_a_1_5,pronunciation_b_1_5,not_overacted_a_1_5,not_overacted_b_1_5,overall_preference_a_or_b,notes\n01,A-01.mp3,B-01.mp3,,,,,,,,,,,,\n02,A-02.mp3,B-02.mp3,,,,,,,,,,,,\n03,A-03.mp3,B-03.mp3,,,,,,,,,,,,\n04,A-04.mp3,B-04.mp3,,,,,,,,,,,,\n05,A-05.mp3,B-05.mp3,,,,,,,,,,,,\n06,A-06.mp3,B-06.mp3,,,,,,,,,,,,\n07,A-07.mp3,B-07.mp3,,,,,,,,,,,,\n08,A-08.mp3,B-08.mp3,,,,,,,,,,,,\n09,A-09.mp3,B-09.mp3,,,,,,,,,,,,\n10,A-10.mp3,B-10.mp3,,,,,,,,,,,,\n11,A-11.mp3,B-11.mp3,,,,,,,,,,,,\n12,A-12.mp3,B-12.mp3,,,,,,,,,,,,\n\nanswer_key_location,answer-key.json\nblind_evaluation,Finish scoring before opening the answer key.\n"
+        }
+      ]
+    }
+  }
+}

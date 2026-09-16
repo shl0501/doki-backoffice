@@ -8,7 +8,7 @@ import {
 import { runCatalog } from "../api/runCatalog.js";
 
 // 세트별 운용 임계값(T_op) — 차트 기준선으로 쓴다.
-// 값을 계산하는 곳은 voice-lab/lib/threshold.mjs의 operationalThreshold()다.
+// 값을 계산하는 곳은 backoffice/backend/app/domain/voice/thresholds.py의 operational_threshold()다.
 const T_OP = { "1-ai": 0.4903, "3-ai": 0.6149 };
 
 export default function Scores({ runId, onBack }) {
@@ -57,7 +57,9 @@ export default function Scores({ runId, onBack }) {
 
       {speakerRows.length === 0 && data.prosody.length === 0 ? (
         <p className="assist">
-          아직 채점되지 않은 런입니다. <code>node voice-lab/tools/score-router-run.mjs --run-id={runId}</code> 로 채점하세요.
+          아직 채점되지 않은 런입니다. 운영자 PC 의 <code>backoffice/backend</code> 에서{" "}
+          <code>uv run voice-backoffice score-speaker --run-id={runId} --profile-run=&lt;기준 런&gt;</code> 와{" "}
+          <code>uv run voice-backoffice score-prosody --runs={runId}</code> 로 채점하세요.
         </p>
       ) : (
         <>

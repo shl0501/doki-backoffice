@@ -6,13 +6,6 @@
   "scripts": {
     "test": "pnpm -r --workspace-concurrency=1 test",
     "build": "pnpm --dir backoffice build",
-    "dev": "pnpm --dir backoffice dev",
-    "serve": "pnpm --dir backoffice serve",
-    "db:apply": "pnpm --dir backoffice db:apply",
-    "db:seed-voices": "pnpm --dir backoffice db:seed-voices",
-    "storage:migrate": "pnpm --dir backoffice storage:migrate",
-    "voice-lab": "node voice-lab/run-pipeline.mjs",
-    "voice-lab:runner": "node voice-lab/runner/serve-runner.mjs",
-    "fish-voice-router": "node voice-lab/tools/run-ab-batch.mjs"
+    "dev": "pnpm --dir backoffice dev"
   }
 }

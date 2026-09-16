@@ -1,0 +1,2874 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\speaker-calibration.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "buildCalibrationPairs.preparedIds is a JS Set: encoded as {\"$set\": [...]} (see README)."
+  ],
+  "constants": {
+    "CALIBRATION_EMBEDDING_MODEL": "speechbrain/spkrec-ecapa-voxceleb",
+    "CALIBRATION_ARTIFACT_VERSION": 1
+  },
+  "functions": {
+    "buildCalibrationPairs": {
+      "cases": [
+        {
+          "name": "3 voices x 4 clips, seed 42, 30 diff (test)",
+          "input": [
+            {
+              "clips": [
+                {
+                  "id": "v0-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l1",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l2",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l3",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v1-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l1",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l2",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l3",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v2-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l1",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l2",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l3",
+                  "voiceIndex": 2
+                }
+              ],
+              "preparedIds": {
+                "$set": [
+                  "v0-l0",
+                  "v0-l1",
+                  "v0-l2",
+                  "v0-l3",
+                  "v1-l0",
+                  "v1-l1",
+                  "v1-l2",
+                  "v1-l3",
+                  "v2-l0",
+                  "v2-l1",
+                  "v2-l2",
+                  "v2-l3"
+                ]
+              },
+              "seed": 42,
+              "diffPairCount": 30
+            }
+          ],
+          "output": {
+            "pairs": [
+              {
+                "a": "v0-l0",
+                "b": "v0-l1",
+                "label": "same"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v0-l2",
+                "label": "same"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v0-l3",
+                "label": "same"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v0-l2",
+                "label": "same"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v0-l3",
+                "label": "same"
+              },
+              {
+                "a": "v0-l2",
+                "b": "v0-l3",
+                "label": "same"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v1-l1",
+                "label": "same"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v1-l2",
+                "label": "same"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v1-l3",
+                "label": "same"
+              },
+              {
+                "a": "v1-l1",
+                "b": "v1-l2",
+                "label": "same"
+              },
+              {
+                "a": "v1-l1",
+                "b": "v1-l3",
+                "label": "same"
+              },
+              {
+                "a": "v1-l2",
+                "b": "v1-l3",
+                "label": "same"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v2-l1",
+                "label": "same"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v2-l2",
+                "label": "same"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v2-l3",
+                "label": "same"
+              },
+              {
+                "a": "v2-l1",
+                "b": "v2-l2",
+                "label": "same"
+              },
+              {
+                "a": "v2-l1",
+                "b": "v2-l3",
+                "label": "same"
+              },
+              {
+                "a": "v2-l2",
+                "b": "v2-l3",
+                "label": "same"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v1-l2",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v1-l3",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v0-l2",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v1-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l2",
+                "b": "v0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l2",
+                "b": "v2-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v2-l3",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v1-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v1-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l1",
+                "b": "v0-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l2",
+                "b": "v1-l2",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l3",
+                "b": "v0-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v2-l2",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l2",
+                "b": "v0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v2-l3",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l1",
+                "b": "v2-l2",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v2-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l3",
+                "b": "v0-l3",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l3",
+                "b": "v1-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l2",
+                "b": "v0-l2",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v1-l2",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l2",
+                "b": "v0-l3",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v2-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v1-l2",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l3",
+                "b": "v2-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v0-l3",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v2-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l1",
+                "b": "v0-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l1",
+                "b": "v2-l1",
+                "label": "diff"
+              }
+            ],
+            "sameCount": 18,
+            "diffCount": 30
+          }
+        },
+        {
+          "name": "partial preparedIds (test)",
+          "input": [
+            {
+              "clips": [
+                {
+                  "id": "v0-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l1",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l2",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l3",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v1-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l1",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l2",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l3",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v2-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l1",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l2",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l3",
+                  "voiceIndex": 2
+                }
+              ],
+              "preparedIds": {
+                "$set": [
+                  "v0-l0",
+                  "v0-l1",
+                  "v1-l0"
+                ]
+              },
+              "seed": 42,
+              "diffPairCount": 5
+            }
+          ],
+          "output": {
+            "pairs": [
+              {
+                "a": "v0-l0",
+                "b": "v0-l1",
+                "label": "same"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v0-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v1-l0",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v0-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v0-l1",
+                "label": "diff"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v0-l0",
+                "label": "diff"
+              }
+            ],
+            "sameCount": 1,
+            "diffCount": 5
+          }
+        },
+        {
+          "name": "smoke-like 3 voices x 7 clips, seed 20260807, 30 diff",
+          "input": [
+            {
+              "clips": [
+                {
+                  "id": "voice0-e0-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "voice0-e1-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "voice0-e2-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "voice0-e3-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "voice0-e4-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "voice0-e5-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "voice0-e6-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "voice1-e0-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "voice1-e1-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "voice1-e2-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "voice1-e3-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "voice1-e4-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "voice1-e5-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "voice1-e6-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "voice2-e0-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "voice2-e1-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "voice2-e2-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "voice2-e3-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "voice2-e4-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "voice2-e5-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "voice2-e6-l0",
+                  "voiceIndex": 2
+                }
+              ],
+              "preparedIds": {
+                "$set": [
+                  "voice0-e0-l0",
+                  "voice0-e1-l0",
+                  "voice0-e2-l0",
+                  "voice0-e3-l0",
+                  "voice0-e4-l0",
+                  "voice0-e5-l0",
+                  "voice0-e6-l0",
+                  "voice1-e0-l0",
+                  "voice1-e1-l0",
+                  "voice1-e2-l0",
+                  "voice1-e3-l0",
+                  "voice1-e4-l0",
+                  "voice1-e5-l0",
+                  "voice1-e6-l0",
+                  "voice2-e0-l0",
+                  "voice2-e1-l0",
+                  "voice2-e2-l0",
+                  "voice2-e3-l0",
+                  "voice2-e4-l0",
+                  "voice2-e5-l0",
+                  "voice2-e6-l0"
+                ]
+              },
+              "seed": 20260807,
+              "diffPairCount": 30
+            }
+          ],
+          "output": {
+            "pairs": [
+              {
+                "a": "voice0-e0-l0",
+                "b": "voice0-e1-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e0-l0",
+                "b": "voice0-e2-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e0-l0",
+                "b": "voice0-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e0-l0",
+                "b": "voice0-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e0-l0",
+                "b": "voice0-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e0-l0",
+                "b": "voice0-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e1-l0",
+                "b": "voice0-e2-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e1-l0",
+                "b": "voice0-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e1-l0",
+                "b": "voice0-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e1-l0",
+                "b": "voice0-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e1-l0",
+                "b": "voice0-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e2-l0",
+                "b": "voice0-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e2-l0",
+                "b": "voice0-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e2-l0",
+                "b": "voice0-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e2-l0",
+                "b": "voice0-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e3-l0",
+                "b": "voice0-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e3-l0",
+                "b": "voice0-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e3-l0",
+                "b": "voice0-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e4-l0",
+                "b": "voice0-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e4-l0",
+                "b": "voice0-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice0-e5-l0",
+                "b": "voice0-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e0-l0",
+                "b": "voice1-e1-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e0-l0",
+                "b": "voice1-e2-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e0-l0",
+                "b": "voice1-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e0-l0",
+                "b": "voice1-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e0-l0",
+                "b": "voice1-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e0-l0",
+                "b": "voice1-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e1-l0",
+                "b": "voice1-e2-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e1-l0",
+                "b": "voice1-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e1-l0",
+                "b": "voice1-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e1-l0",
+                "b": "voice1-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e1-l0",
+                "b": "voice1-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e2-l0",
+                "b": "voice1-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e2-l0",
+                "b": "voice1-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e2-l0",
+                "b": "voice1-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e2-l0",
+                "b": "voice1-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e3-l0",
+                "b": "voice1-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e3-l0",
+                "b": "voice1-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e3-l0",
+                "b": "voice1-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e4-l0",
+                "b": "voice1-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e4-l0",
+                "b": "voice1-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e5-l0",
+                "b": "voice1-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice2-e1-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice2-e2-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice2-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice2-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice2-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice2-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e1-l0",
+                "b": "voice2-e2-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e1-l0",
+                "b": "voice2-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e1-l0",
+                "b": "voice2-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e1-l0",
+                "b": "voice2-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e1-l0",
+                "b": "voice2-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e2-l0",
+                "b": "voice2-e3-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e2-l0",
+                "b": "voice2-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e2-l0",
+                "b": "voice2-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e2-l0",
+                "b": "voice2-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e3-l0",
+                "b": "voice2-e4-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e3-l0",
+                "b": "voice2-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e3-l0",
+                "b": "voice2-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e4-l0",
+                "b": "voice2-e5-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e4-l0",
+                "b": "voice2-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice2-e5-l0",
+                "b": "voice2-e6-l0",
+                "label": "same"
+              },
+              {
+                "a": "voice1-e5-l0",
+                "b": "voice0-e1-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice0-e3-l0",
+                "b": "voice1-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e0-l0",
+                "b": "voice2-e6-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice0-e0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e1-l0",
+                "b": "voice0-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e2-l0",
+                "b": "voice0-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice0-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e1-l0",
+                "b": "voice0-e3-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e2-l0",
+                "b": "voice2-e3-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e5-l0",
+                "b": "voice2-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice0-e3-l0",
+                "b": "voice1-e2-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice0-e5-l0",
+                "b": "voice2-e1-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e6-l0",
+                "b": "voice1-e1-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e5-l0",
+                "b": "voice2-e6-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e5-l0",
+                "b": "voice0-e0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice0-e0-l0",
+                "b": "voice2-e0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e0-l0",
+                "b": "voice1-e1-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e5-l0",
+                "b": "voice0-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e4-l0",
+                "b": "voice2-e0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e2-l0",
+                "b": "voice2-e6-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e3-l0",
+                "b": "voice0-e2-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e3-l0",
+                "b": "voice2-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice0-e3-l0",
+                "b": "voice2-e0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e1-l0",
+                "b": "voice1-e2-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice1-e3-l0",
+                "b": "voice0-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice0-e3-l0",
+                "b": "voice2-e0-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice0-e1-l0",
+                "b": "voice1-e4-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e6-l0",
+                "b": "voice1-e6-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice2-e2-l0",
+                "b": "voice1-e3-l0",
+                "label": "diff"
+              },
+              {
+                "a": "voice0-e1-l0",
+                "b": "voice1-e4-l0",
+                "label": "diff"
+              }
+            ],
+            "sameCount": 63,
+            "diffCount": 30
+          }
+        },
+        {
+          "name": "single voice: diff loop exhausts guard (diffPairCount*20) with 0 diffs",
+          "input": [
+            {
+              "clips": [
+                {
+                  "id": "v0-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l1",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l2",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l3",
+                  "voiceIndex": 0
+                }
+              ],
+              "preparedIds": {
+                "$set": [
+                  "v0-l0",
+                  "v0-l1",
+                  "v0-l2",
+                  "v0-l3",
+                  "v1-l0",
+                  "v1-l1",
+                  "v1-l2",
+                  "v1-l3",
+                  "v2-l0",
+                  "v2-l1",
+                  "v2-l2",
+                  "v2-l3"
+                ]
+              },
+              "seed": 7,
+              "diffPairCount": 4
+            }
+          ],
+          "output": {
+            "pairs": [
+              {
+                "a": "v0-l0",
+                "b": "v0-l1",
+                "label": "same"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v0-l2",
+                "label": "same"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v0-l3",
+                "label": "same"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v0-l2",
+                "label": "same"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v0-l3",
+                "label": "same"
+              },
+              {
+                "a": "v0-l2",
+                "b": "v0-l3",
+                "label": "same"
+              }
+            ],
+            "sameCount": 6,
+            "diffCount": 0
+          }
+        },
+        {
+          "name": "diffPairCount 0: no random draws",
+          "input": [
+            {
+              "clips": [
+                {
+                  "id": "v0-l0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l1",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l2",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v0-l3",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "v1-l0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l1",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l2",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v1-l3",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "v2-l0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l1",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l2",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "v2-l3",
+                  "voiceIndex": 2
+                }
+              ],
+              "preparedIds": {
+                "$set": [
+                  "v0-l0",
+                  "v0-l1",
+                  "v0-l2",
+                  "v0-l3",
+                  "v1-l0",
+                  "v1-l1",
+                  "v1-l2",
+                  "v1-l3",
+                  "v2-l0",
+                  "v2-l1",
+                  "v2-l2",
+                  "v2-l3"
+                ]
+              },
+              "seed": 42,
+              "diffPairCount": 0
+            }
+          ],
+          "output": {
+            "pairs": [
+              {
+                "a": "v0-l0",
+                "b": "v0-l1",
+                "label": "same"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v0-l2",
+                "label": "same"
+              },
+              {
+                "a": "v0-l0",
+                "b": "v0-l3",
+                "label": "same"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v0-l2",
+                "label": "same"
+              },
+              {
+                "a": "v0-l1",
+                "b": "v0-l3",
+                "label": "same"
+              },
+              {
+                "a": "v0-l2",
+                "b": "v0-l3",
+                "label": "same"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v1-l1",
+                "label": "same"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v1-l2",
+                "label": "same"
+              },
+              {
+                "a": "v1-l0",
+                "b": "v1-l3",
+                "label": "same"
+              },
+              {
+                "a": "v1-l1",
+                "b": "v1-l2",
+                "label": "same"
+              },
+              {
+                "a": "v1-l1",
+                "b": "v1-l3",
+                "label": "same"
+              },
+              {
+                "a": "v1-l2",
+                "b": "v1-l3",
+                "label": "same"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v2-l1",
+                "label": "same"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v2-l2",
+                "label": "same"
+              },
+              {
+                "a": "v2-l0",
+                "b": "v2-l3",
+                "label": "same"
+              },
+              {
+                "a": "v2-l1",
+                "b": "v2-l2",
+                "label": "same"
+              },
+              {
+                "a": "v2-l1",
+                "b": "v2-l3",
+                "label": "same"
+              },
+              {
+                "a": "v2-l2",
+                "b": "v2-l3",
+                "label": "same"
+              }
+            ],
+            "sameCount": 18,
+            "diffCount": 0
+          }
+        },
+        {
+          "name": "voice insertion order [2,0,1] drives Map key order",
+          "input": [
+            {
+              "clips": [
+                {
+                  "id": "c",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "a",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "b",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "c2",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "a2",
+                  "voiceIndex": 0
+                }
+              ],
+              "preparedIds": {
+                "$set": [
+                  "a",
+                  "a2",
+                  "b",
+                  "c",
+                  "c2"
+                ]
+              },
+              "seed": 3,
+              "diffPairCount": 6
+            }
+          ],
+          "output": {
+            "pairs": [
+              {
+                "a": "c",
+                "b": "c2",
+                "label": "same"
+              },
+              {
+                "a": "a",
+                "b": "a2",
+                "label": "same"
+              },
+              {
+                "a": "b",
+                "b": "c",
+                "label": "diff"
+              },
+              {
+                "a": "b",
+                "b": "a",
+                "label": "diff"
+              },
+              {
+                "a": "c",
+                "b": "a",
+                "label": "diff"
+              },
+              {
+                "a": "b",
+                "b": "a2",
+                "label": "diff"
+              },
+              {
+                "a": "c",
+                "b": "b",
+                "label": "diff"
+              },
+              {
+                "a": "a2",
+                "b": "b",
+                "label": "diff"
+              }
+            ],
+            "sameCount": 2,
+            "diffCount": 6
+          }
+        },
+        {
+          "name": "voiceIndex '1' (string) and 1 (number) are distinct voices",
+          "input": [
+            {
+              "clips": [
+                {
+                  "id": "s1",
+                  "voiceIndex": "1"
+                },
+                {
+                  "id": "s2",
+                  "voiceIndex": "1"
+                },
+                {
+                  "id": "n1",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "n2",
+                  "voiceIndex": 1
+                }
+              ],
+              "preparedIds": {
+                "$set": [
+                  "s1",
+                  "s2",
+                  "n1",
+                  "n2"
+                ]
+              },
+              "seed": 11,
+              "diffPairCount": 3
+            }
+          ],
+          "output": {
+            "pairs": [
+              {
+                "a": "s1",
+                "b": "s2",
+                "label": "same"
+              },
+              {
+                "a": "n1",
+                "b": "n2",
+                "label": "same"
+              },
+              {
+                "a": "s2",
+                "b": "n1",
+                "label": "diff"
+              },
+              {
+                "a": "s1",
+                "b": "n2",
+                "label": "diff"
+              },
+              {
+                "a": "n1",
+                "b": "s1",
+                "label": "diff"
+              }
+            ],
+            "sameCount": 2,
+            "diffCount": 3
+          }
+        },
+        {
+          "name": "empty clips",
+          "input": [
+            {
+              "clips": [],
+              "preparedIds": {
+                "$set": []
+              },
+              "seed": 1,
+              "diffPairCount": 5
+            }
+          ],
+          "output": {
+            "pairs": [],
+            "sameCount": 0,
+            "diffCount": 0
+          }
+        },
+        {
+          "name": "uneven voices (1, 2, 5 clips)",
+          "input": [
+            {
+              "clips": [
+                {
+                  "id": "x0",
+                  "voiceIndex": 0
+                },
+                {
+                  "id": "y0",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "y1",
+                  "voiceIndex": 1
+                },
+                {
+                  "id": "z0",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "z1",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "z2",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "z3",
+                  "voiceIndex": 2
+                },
+                {
+                  "id": "z4",
+                  "voiceIndex": 2
+                }
+              ],
+              "preparedIds": {
+                "$set": [
+                  "x0",
+                  "y0",
+                  "y1",
+                  "z0",
+                  "z1",
+                  "z2",
+                  "z3",
+                  "z4"
+                ]
+              },
+              "seed": 20260807,
+              "diffPairCount": 10
+            }
+          ],
+          "output": {
+            "pairs": [
+              {
+                "a": "y0",
+                "b": "y1",
+                "label": "same"
+              },
+              {
+                "a": "z0",
+                "b": "z1",
+                "label": "same"
+              },
+              {
+                "a": "z0",
+                "b": "z2",
+                "label": "same"
+              },
+              {
+                "a": "z0",
+                "b": "z3",
+                "label": "same"
+              },
+              {
+                "a": "z0",
+                "b": "z4",
+                "label": "same"
+              },
+              {
+                "a": "z1",
+                "b": "z2",
+                "label": "same"
+              },
+              {
+                "a": "z1",
+                "b": "z3",
+                "label": "same"
+              },
+              {
+                "a": "z1",
+                "b": "z4",
+                "label": "same"
+              },
+              {
+                "a": "z2",
+                "b": "z3",
+                "label": "same"
+              },
+              {
+                "a": "z2",
+                "b": "z4",
+                "label": "same"
+              },
+              {
+                "a": "z3",
+                "b": "z4",
+                "label": "same"
+              },
+              {
+                "a": "y1",
+                "b": "x0",
+                "label": "diff"
+              },
+              {
+                "a": "x0",
+                "b": "y1",
+                "label": "diff"
+              },
+              {
+                "a": "y0",
+                "b": "z4",
+                "label": "diff"
+              },
+              {
+                "a": "z0",
+                "b": "x0",
+                "label": "diff"
+              },
+              {
+                "a": "z1",
+                "b": "x0",
+                "label": "diff"
+              },
+              {
+                "a": "z1",
+                "b": "x0",
+                "label": "diff"
+              },
+              {
+                "a": "z0",
+                "b": "x0",
+                "label": "diff"
+              },
+              {
+                "a": "y0",
+                "b": "x0",
+                "label": "diff"
+              },
+              {
+                "a": "y0",
+                "b": "z2",
+                "label": "diff"
+              },
+              {
+                "a": "y1",
+                "b": "z3",
+                "label": "diff"
+              }
+            ],
+            "sameCount": 11,
+            "diffCount": 10
+          }
+        }
+      ]
+    },
+    "validateCalibrationArtifact": {
+      "cases": [
+        {
+          "name": "valid artifact returns input",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "null artifact",
+          "input": [
+            null,
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 객체가 아닙니다."
+          }
+        },
+        {
+          "name": "string artifact",
+          "input": [
+            "x",
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 객체가 아닙니다."
+          }
+        },
+        {
+          "name": "version 2",
+          "input": [
+            {
+              "version": 2,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트 version이 1이 아닙니다: 2"
+          }
+        },
+        {
+          "name": "version '1' (string)",
+          "input": [
+            {
+              "version": "1",
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트 version이 1이 아닙니다: 1"
+          }
+        },
+        {
+          "name": "t_op missing",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트에 t_op가 없거나 숫자가 아닙니다."
+          }
+        },
+        {
+          "name": "eer as string",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": "0.13",
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트에 eer가 없거나 숫자가 아닙니다."
+          }
+        },
+        {
+          "name": "auc NaN",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": {
+                "$num": "NaN"
+              },
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트에 auc가 없거나 숫자가 아닙니다."
+          }
+        },
+        {
+          "name": "threshold_eer Infinity",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": {
+                "$num": "Infinity"
+              },
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트에 threshold_eer가 없거나 숫자가 아닙니다."
+          }
+        },
+        {
+          "name": "same missing (test)",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트 same.mean/std가 필요합니다 — 재앵커링이 직접 참조합니다."
+          }
+        },
+        {
+          "name": "diff.std missing",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트 diff.mean/std가 필요합니다 — 재앵커링이 직접 참조합니다."
+          }
+        },
+        {
+          "name": "meta missing",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트 meta.embedding(임베딩 모델 식별자)이 필요합니다."
+          }
+        },
+        {
+          "name": "meta.embedding empty",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트 meta.embedding(임베딩 모델 식별자)이 필요합니다."
+          }
+        },
+        {
+          "name": "language mismatch (test)",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ko",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 현재 설정과 다른 조건으로 생성되었습니다 — 차단합니다:\n  언어 ko ≠ config ja\n아티팩트를 다시 생성(tools/build-speaker-calibration.mjs)하거나 config를 맞추세요."
+          }
+        },
+        {
+          "name": "margin mismatch (test)",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.1,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 현재 설정과 다른 조건으로 생성되었습니다 — 차단합니다:\n  margin 0.1 ≠ config 0.05\n아티팩트를 다시 생성(tools/build-speaker-calibration.mjs)하거나 config를 맞추세요."
+          }
+        },
+        {
+          "name": "sigma_mult mismatch",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 2,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 현재 설정과 다른 조건으로 생성되었습니다 — 차단합니다:\n  sigma_mult 2 ≠ config 3\n아티팩트를 다시 생성(tools/build-speaker-calibration.mjs)하거나 config를 맞추세요."
+          }
+        },
+        {
+          "name": "sort_by mismatch",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "like_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 현재 설정과 다른 조건으로 생성되었습니다 — 차단합니다:\n  sort_by like_count ≠ config task_count\n아티팩트를 다시 생성(tools/build-speaker-calibration.mjs)하거나 config를 맞추세요."
+          }
+        },
+        {
+          "name": "meta.search and params missing: all mismatches listed",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ]
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 현재 설정과 다른 조건으로 생성되었습니다 — 차단합니다:\n  언어 undefined ≠ config ja\n  sort_by undefined ≠ config task_count\n  margin undefined ≠ config 0.05\n  sigma_mult undefined ≠ config 3\n아티팩트를 다시 생성(tools/build-speaker-calibration.mjs)하거나 config를 맞추세요."
+          }
+        },
+        {
+          "name": "every meta field mismatched (multi-line message order)",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "other/model",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "en",
+                  "sort_by": "x"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0,
+                  "sigma_mult": 1
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 현재 설정과 다른 조건으로 생성되었습니다 — 차단합니다:\n  임베딩 모델 other/model ≠ speechbrain/spkrec-ecapa-voxceleb\n  언어 en ≠ config ja\n  sort_by x ≠ config task_count\n  margin 0 ≠ config 0.05\n  sigma_mult 1 ≠ config 3\n아티팩트를 다시 생성(tools/build-speaker-calibration.mjs)하거나 config를 맞추세요."
+          }
+        },
+        {
+          "name": "voices differ: not checked",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "margin 0.05 vs '0.05' strict inequality",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": "0.05",
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "margin": 0.05,
+                "sigma_mult": 3
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "보정 아티팩트가 현재 설정과 다른 조건으로 생성되었습니다 — 차단합니다:\n  margin 0.05 ≠ config 0.05\n아티팩트를 다시 생성(tools/build-speaker-calibration.mjs)하거나 config를 맞추세요."
+          }
+        }
+      ]
+    },
+    "calibrationStateFromArtifact": {
+      "cases": [
+        {
+          "name": "full artifact (anyvoice test)",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "voices": [
+                  {
+                    "reference_id": "abc",
+                    "title": "성우",
+                    "task_count": 1
+                  }
+                ],
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "path": "data/calibration/speaker-calibration.ja.json"
+            }
+          ],
+          "output": {
+            "voices": [
+              {
+                "reference_id": "abc",
+                "title": "성우",
+                "task_count": 1
+              }
+            ],
+            "eer": 0.1302,
+            "auc": 0.9571,
+            "threshold_eer": 0.4802,
+            "same": {
+              "mean": 0.82,
+              "std": 0.05,
+              "n": 1400
+            },
+            "diff": {
+              "mean": 0.18,
+              "std": 0.07,
+              "n": 3000
+            },
+            "t_op": 0.7046,
+            "skipped_clips": [],
+            "artifact": {
+              "path": "data/calibration/speaker-calibration.ja.json",
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z"
+            }
+          }
+        },
+        {
+          "name": "no generated_at, no meta.voices",
+          "input": [
+            {
+              "version": 1,
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              },
+              "meta": {
+                "embedding": "speechbrain/spkrec-ecapa-voxceleb",
+                "script": "voice-lab/assets/calibration-script-ja.json",
+                "search": {
+                  "language": "ja",
+                  "sort_by": "task_count"
+                },
+                "params": {
+                  "margin": 0.05,
+                  "sigma_mult": 3,
+                  "seed": 20260807,
+                  "diff_pair_count": 3000
+                }
+              }
+            },
+            {
+              "path": "/abs/path.json"
+            }
+          ],
+          "output": {
+            "voices": [],
+            "eer": 0.1302,
+            "auc": 0.9571,
+            "threshold_eer": 0.4802,
+            "same": {
+              "mean": 0.82,
+              "std": 0.05,
+              "n": 1400
+            },
+            "diff": {
+              "mean": 0.18,
+              "std": 0.07,
+              "n": 3000
+            },
+            "t_op": 0.7046,
+            "skipped_clips": [],
+            "artifact": {
+              "path": "/abs/path.json",
+              "version": 1,
+              "generated_at": null
+            }
+          }
+        },
+        {
+          "name": "no meta at all",
+          "input": [
+            {
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z",
+              "t_op": 0.7046,
+              "eer": 0.1302,
+              "auc": 0.9571,
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05,
+                "n": 1400
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07,
+                "n": 3000
+              }
+            },
+            {
+              "path": "p"
+            }
+          ],
+          "output": {
+            "voices": [],
+            "eer": 0.1302,
+            "auc": 0.9571,
+            "threshold_eer": 0.4802,
+            "same": {
+              "mean": 0.82,
+              "std": 0.05,
+              "n": 1400
+            },
+            "diff": {
+              "mean": 0.18,
+              "std": 0.07,
+              "n": 3000
+            },
+            "t_op": 0.7046,
+            "skipped_clips": [],
+            "artifact": {
+              "path": "p",
+              "version": 1,
+              "generated_at": "2026-08-20T00:00:00Z"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

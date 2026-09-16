@@ -1,0 +1,955 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\generation\\run-state.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Pure parts only (saveState/writeStateFile/loadState are I/O). Paths: PIPELINE_ROOT -> <PIPELINE_ROOT>, a fake root C:\\fake -> <ROOT>, separators -> '/'. Captured on win32 where path.resolve() adds the drive.",
+    "resolveConfigPath is async and takes an injected loadStateFn: input.load_state describes it ({returns: obj} or {throws: message}); a load_state of null means the default loadState (never reached in captured cases).",
+    "BudgetExceededError is recorded via its constructor as an error object {name,message,kind}."
+  ],
+  "constants": {
+    "STAGES": [
+      "calibration",
+      "design-base",
+      "emotion-loop",
+      "finalize"
+    ]
+  },
+  "functions": {
+    "createState": {
+      "cases": [
+        {
+          "name": "new state (created_at <NOW>)",
+          "input": [
+            "run-1",
+            "cfg"
+          ],
+          "output": {
+            "version": 1,
+            "run_id": "run-1",
+            "config_path": "cfg",
+            "created_at": "<NOW>",
+            "updated_at": null,
+            "stage": "calibration",
+            "status": "running",
+            "note": null,
+            "budget": {
+              "tts_calls": 0,
+              "voice_design_requests": 0,
+              "model_creates": 0
+            },
+            "calibration": null,
+            "design": null,
+            "emotions": {
+              "neutral": null,
+              "sad": null,
+              "happy": null,
+              "angry": null,
+              "anxious": null,
+              "affectionate": null,
+              "wistful": null
+            }
+          }
+        },
+        {
+          "name": "absolute config path kept verbatim",
+          "input": [
+            "20260819-101010",
+            "C:\\fake\\voice-lab\\generation\\config\\pipeline-config.smoke.json"
+          ],
+          "output": {
+            "version": 1,
+            "run_id": "20260819-101010",
+            "config_path": "<ROOT>/voice-lab/generation/config/pipeline-config.smoke.json",
+            "created_at": "<NOW>",
+            "updated_at": null,
+            "stage": "calibration",
+            "status": "running",
+            "note": null,
+            "budget": {
+              "tts_calls": 0,
+              "voice_design_requests": 0,
+              "model_creates": 0
+            },
+            "calibration": null,
+            "design": null,
+            "emotions": {
+              "neutral": null,
+              "sad": null,
+              "happy": null,
+              "angry": null,
+              "anxious": null,
+              "affectionate": null,
+              "wistful": null
+            }
+          }
+        }
+      ]
+    },
+    "statePath": {
+      "cases": [
+        {
+          "name": "run id",
+          "input": [
+            "20260819-101010"
+          ],
+          "output": "<PIPELINE_ROOT>/state/20260819-101010/state.json"
+        }
+      ]
+    },
+    "runDir": {
+      "cases": [
+        {
+          "name": "run id",
+          "input": [
+            "20260819-101010"
+          ],
+          "output": "<PIPELINE_ROOT>/runs/20260819-101010"
+        }
+      ]
+    },
+    "remapLegacyConfigPath": {
+      "cases": [
+        {
+          "name": "legacy root-level config remapped into generation/config",
+          "input": [
+            "C:\\fake\\voice-lab\\pipeline-config.3ai.json",
+            "C:\\fake\\voice-lab"
+          ],
+          "output": "<ROOT>/voice-lab/generation/config/pipeline-config.3ai.json"
+        },
+        {
+          "name": "already in generation/config -> unchanged",
+          "input": [
+            "C:\\fake\\voice-lab\\generation\\config\\pipeline-config.3ai.json",
+            "C:\\fake\\voice-lab"
+          ],
+          "output": "<ROOT>/voice-lab/generation/config/pipeline-config.3ai.json"
+        },
+        {
+          "name": "name with dots not matched -> unchanged",
+          "input": [
+            "C:\\fake\\voice-lab\\pipeline-config.a.b.json",
+            "C:\\fake\\voice-lab"
+          ],
+          "output": "<ROOT>/voice-lab/pipeline-config.a.b.json"
+        },
+        {
+          "name": "other file name in root -> unchanged",
+          "input": [
+            "C:\\fake\\voice-lab\\config.json",
+            "C:\\fake\\voice-lab"
+          ],
+          "output": "<ROOT>/voice-lab/config.json"
+        },
+        {
+          "name": "relative path resolved against cwd first (cwd-dependent, shown as <CWD>)",
+          "input": [
+            "pipeline-config.1ai.json",
+            "C:\\fake\\voice-lab"
+          ],
+          "output": "<CWD>/pipeline-config.1ai.json"
+        },
+        {
+          "name": "configRoot with trailing separator",
+          "input": [
+            "C:\\fake\\voice-lab\\pipeline-config.smoke.json",
+            "C:\\fake\\voice-lab\\"
+          ],
+          "output": "<ROOT>/voice-lab/generation/config/pipeline-config.smoke.json"
+        },
+        {
+          "name": "default configRoot = PIPELINE_ROOT",
+          "input": [
+            "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\pipeline-config.1ai.json"
+          ],
+          "output": "<PIPELINE_ROOT>/generation/config/pipeline-config.1ai.json"
+        }
+      ]
+    },
+    "resolveConfigPath": {
+      "cases": [
+        {
+          "name": "resume without --config uses state's config_path, remapped (test)",
+          "input": {
+            "flags": {
+              "resume": "r-3ai"
+            },
+            "load_state": {
+              "returns": {
+                "config_path": "C:\\fake\\voice-lab\\pipeline-config.3ai.json"
+              }
+            },
+            "options": {
+              "configRoot": "<ROOT>/voice-lab",
+              "defaultPath": "<ROOT>/voice-lab/generation/config/pipeline-config.1ai.json"
+            }
+          },
+          "output": {
+            "path": "<ROOT>/voice-lab/generation/config/pipeline-config.3ai.json",
+            "load_state_calls": [
+              "r-3ai"
+            ]
+          }
+        },
+        {
+          "name": "explicit --config wins even when resuming (test)",
+          "input": {
+            "flags": {
+              "resume": "r-3ai",
+              "config": "voice-lab\\pipeline-config.3ai.json"
+            },
+            "load_state": {
+              "throws": "state를 읽으면 안 된다"
+            },
+            "options": {
+              "cwd": "<ROOT>",
+              "configRoot": "<ROOT>/voice-lab"
+            }
+          },
+          "output": {
+            "path": "<ROOT>/voice-lab/generation/config/pipeline-config.3ai.json",
+            "load_state_calls": []
+          }
+        },
+        {
+          "name": "no flags -> defaultPath (test)",
+          "input": {
+            "flags": {},
+            "load_state": null,
+            "options": {
+              "defaultPath": "/d/pipeline-config.1ai.json"
+            }
+          },
+          "output": {
+            "path": "/d/pipeline-config.1ai.json",
+            "load_state_calls": []
+          }
+        },
+        {
+          "name": "resume with state lacking config_path -> defaultPath (test)",
+          "input": {
+            "flags": {
+              "resume": "r-old"
+            },
+            "load_state": {
+              "returns": {}
+            },
+            "options": {
+              "defaultPath": "/d/pipeline-config.1ai.json"
+            }
+          },
+          "output": {
+            "path": "/d/pipeline-config.1ai.json",
+            "load_state_calls": [
+              "r-old"
+            ]
+          }
+        },
+        {
+          "name": "resume with non-legacy absolute config_path kept",
+          "input": {
+            "flags": {
+              "resume": "r1"
+            },
+            "load_state": {
+              "returns": {
+                "config_path": "C:\\fake\\voice-lab\\generation\\config\\pipeline-config.smoke.json"
+              }
+            },
+            "options": {
+              "configRoot": "<ROOT>/voice-lab",
+              "defaultPath": "<ROOT>/voice-lab/generation/config/pipeline-config.1ai.json"
+            }
+          },
+          "output": {
+            "path": "<ROOT>/voice-lab/generation/config/pipeline-config.smoke.json",
+            "load_state_calls": [
+              "r1"
+            ]
+          }
+        },
+        {
+          "name": "resume loadState throws -> rejects",
+          "input": {
+            "flags": {
+              "resume": "gone"
+            },
+            "load_state": {
+              "throws": "ENOENT"
+            },
+            "options": {
+              "defaultPath": "<ROOT>/voice-lab/generation/config/pipeline-config.1ai.json"
+            }
+          },
+          "error": {
+            "name": "Error",
+            "message": "ENOENT"
+          }
+        },
+        {
+          "name": "config flag true (bare --config) -> String(true) resolved",
+          "input": {
+            "flags": {
+              "config": true
+            },
+            "load_state": null,
+            "options": {
+              "cwd": "<ROOT>",
+              "configRoot": "<ROOT>/voice-lab"
+            }
+          },
+          "output": {
+            "path": "<ROOT>/true",
+            "load_state_calls": []
+          }
+        }
+      ]
+    },
+    "consumeBudget": {
+      "cases": [
+        {
+          "name": "increment tts_calls by 1",
+          "input": [
+            {
+              "budget": {
+                "tts_calls": 0,
+                "voice_design_requests": 0,
+                "model_creates": 0
+              }
+            },
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            "tts_calls"
+          ],
+          "output": {
+            "return": 1,
+            "mutated_args": {
+              "0": {
+                "budget": {
+                  "tts_calls": 1,
+                  "voice_design_requests": 0,
+                  "model_creates": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "amount 3",
+          "input": [
+            {
+              "budget": {
+                "tts_calls": 0,
+                "voice_design_requests": 0,
+                "model_creates": 0
+              }
+            },
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            "tts_calls",
+            3
+          ],
+          "output": {
+            "return": 3,
+            "mutated_args": {
+              "0": {
+                "budget": {
+                  "tts_calls": 3,
+                  "voice_design_requests": 0,
+                  "model_creates": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reach cap exactly (7/7 model_creates)",
+          "input": [
+            {
+              "budget": {
+                "tts_calls": 0,
+                "voice_design_requests": 0,
+                "model_creates": 6
+              }
+            },
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            "model_creates"
+          ],
+          "output": {
+            "return": 7,
+            "mutated_args": {
+              "0": {
+                "budget": {
+                  "tts_calls": 0,
+                  "voice_design_requests": 0,
+                  "model_creates": 7
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "exceed cap -> BudgetExceededError, state unchanged (test)",
+          "input": [
+            {
+              "budget": {
+                "tts_calls": 0,
+                "voice_design_requests": 0,
+                "model_creates": 7
+              }
+            },
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            "model_creates"
+          ],
+          "error": {
+            "name": "BudgetExceededError",
+            "message": "예산 초과: model_creates 캡(7)에 도달했습니다. --resume으로 재개하기 전에 config 예산을 검토하세요.",
+            "kind": "model_creates"
+          },
+          "mutated_args": {
+            "0": {
+              "budget": {
+                "tts_calls": 0,
+                "voice_design_requests": 0,
+                "model_creates": 7
+              }
+            }
+          }
+        },
+        {
+          "name": "amount larger than remaining",
+          "input": [
+            {
+              "budget": {
+                "tts_calls": 58,
+                "voice_design_requests": 0,
+                "model_creates": 0
+              }
+            },
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            "tts_calls",
+            3
+          ],
+          "error": {
+            "name": "BudgetExceededError",
+            "message": "예산 초과: tts_calls 캡(60)에 도달했습니다. --resume으로 재개하기 전에 config 예산을 검토하세요.",
+            "kind": "tts_calls"
+          },
+          "mutated_args": {
+            "0": {
+              "budget": {
+                "tts_calls": 58,
+                "voice_design_requests": 0,
+                "model_creates": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown kind -> cap undefined -> NaN > undefined false -> budget becomes NaN",
+          "input": [
+            {
+              "budget": {
+                "tts_calls": 0,
+                "voice_design_requests": 0,
+                "model_creates": 0
+              }
+            },
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            "unknown_kind"
+          ],
+          "output": {
+            "return": {
+              "$num": "NaN"
+            },
+            "mutated_args": {
+              "0": {
+                "budget": {
+                  "tts_calls": 0,
+                  "voice_design_requests": 0,
+                  "model_creates": 0,
+                  "unknown_kind": {
+                    "$num": "NaN"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "BudgetExceededError": {
+      "cases": [
+        {
+          "name": "constructor",
+          "input": {
+            "args": [
+              "tts_calls",
+              60
+            ]
+          },
+          "output": {
+            "name": "BudgetExceededError",
+            "message": "예산 초과: tts_calls 캡(60)에 도달했습니다. --resume으로 재개하기 전에 config 예산을 검토하세요.",
+            "kind": "tts_calls",
+            "is_error": true
+          }
+        }
+      ]
+    }
+  }
+}

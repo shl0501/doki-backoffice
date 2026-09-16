@@ -1,0 +1,386 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\internal\\fish-tts-lib.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Pure parts only: parseFlags, formatRunId, redactSecrets, serializeError, roundMs, sha256. loadRepoEnv/requestAudio/probeAudio/writeJson are I/O.",
+    "formatRunId uses LOCAL time getters; captured with TZ=UTC.",
+    "serializeError inputs that are Error objects are encoded {\"$error\": {name,message,...own props}}."
+  ],
+  "functions": {
+    "parseFlags": {
+      "cases": [
+        {
+          "name": "mixed flags",
+          "input": [
+            [
+              "--dry-run",
+              "--set=3ai",
+              "--rebuild-axis=sad,wistful"
+            ]
+          ],
+          "output": {
+            "dry_run": true,
+            "set": "3ai",
+            "rebuild_axis": "sad,wistful"
+          }
+        },
+        {
+          "name": "value with '=' keeps only first segment",
+          "input": [
+            [
+              "--a-b=c=d"
+            ]
+          ],
+          "output": {
+            "a_b": "c"
+          }
+        },
+        {
+          "name": "no leading dashes still parsed",
+          "input": [
+            [
+              "plain"
+            ]
+          ],
+          "output": {
+            "plain": true
+          }
+        },
+        {
+          "name": "empty key",
+          "input": [
+            [
+              "--=v"
+            ]
+          ],
+          "output": {
+            "": "v"
+          }
+        },
+        {
+          "name": "empty argv",
+          "input": [
+            []
+          ],
+          "output": {}
+        },
+        {
+          "name": "single dash kept in key",
+          "input": [
+            [
+              "-x"
+            ]
+          ],
+          "output": {
+            "_x": true
+          }
+        },
+        {
+          "name": "later duplicate wins",
+          "input": [
+            [
+              "--set=a",
+              "--set=b"
+            ]
+          ],
+          "output": {
+            "set": "b"
+          }
+        }
+      ]
+    },
+    "formatRunId": {
+      "cases": [
+        {
+          "name": "2026-08-19T10:10:10.000Z",
+          "input": [
+            {
+              "$date": "2026-08-19T10:10:10.000Z"
+            }
+          ],
+          "output": "20260819-101010"
+        },
+        {
+          "name": "2026-01-02T03:04:05.999Z",
+          "input": [
+            {
+              "$date": "2026-01-02T03:04:05.999Z"
+            }
+          ],
+          "output": "20260102-030405"
+        },
+        {
+          "name": "1999-12-31T23:59:59.000Z",
+          "input": [
+            {
+              "$date": "1999-12-31T23:59:59.000Z"
+            }
+          ],
+          "output": "19991231-235959"
+        },
+        {
+          "name": "default argument uses clock (fixed clock -> 20010203-040506)",
+          "input": [],
+          "output": "20010203-040506"
+        }
+      ]
+    },
+    "redactSecrets": {
+      "cases": [
+        {
+          "name": "basic",
+          "input": [
+            "Bearer abc123 and abc123",
+            [
+              "abc123"
+            ]
+          ],
+          "output": "Bearer [REDACTED] and [REDACTED]"
+        },
+        {
+          "name": "no secrets",
+          "input": [
+            "text",
+            []
+          ],
+          "output": "text"
+        },
+        {
+          "name": "null value",
+          "input": [
+            null,
+            [
+              "x"
+            ]
+          ],
+          "output": ""
+        },
+        {
+          "name": "empty/undefined secrets skipped",
+          "input": [
+            "keep",
+            [
+              "",
+              {
+                "$undefined": true
+              },
+              null
+            ]
+          ],
+          "output": "keep"
+        },
+        {
+          "name": "overlapping secrets processed in order",
+          "input": [
+            "abcdef",
+            [
+              "abc",
+              "abcdef"
+            ]
+          ],
+          "output": "[REDACTED]def"
+        },
+        {
+          "name": "number value",
+          "input": [
+            12345,
+            [
+              "23"
+            ]
+          ],
+          "output": "1[REDACTED]45"
+        },
+        {
+          "name": "default secrets arg",
+          "input": [
+            "abc"
+          ],
+          "output": "abc"
+        }
+      ]
+    },
+    "serializeError": {
+      "cases": [
+        {
+          "name": "Error with status",
+          "input": [
+            {
+              "$error": {
+                "name": "Error",
+                "message": "boom key-1",
+                "status": 502
+              }
+            },
+            [
+              "key-1"
+            ]
+          ],
+          "output": {
+            "name": "Error",
+            "message": "boom [REDACTED]",
+            "status": 502
+          }
+        },
+        {
+          "name": "TypeError name kept",
+          "input": [
+            {
+              "$error": {
+                "name": "TypeError",
+                "message": "bad type"
+              }
+            },
+            []
+          ],
+          "output": {
+            "name": "TypeError",
+            "message": "bad type"
+          }
+        },
+        {
+          "name": "string thrown",
+          "input": [
+            "plain failure",
+            []
+          ],
+          "output": {
+            "name": "Error",
+            "message": "plain failure"
+          }
+        },
+        {
+          "name": "null thrown",
+          "input": [
+            null,
+            []
+          ],
+          "output": {
+            "name": "Error",
+            "message": ""
+          }
+        },
+        {
+          "name": "object without message/name",
+          "input": [
+            {
+              "status": 400
+            },
+            []
+          ],
+          "output": {
+            "name": "Error",
+            "message": "[object Object]",
+            "status": 400
+          }
+        },
+        {
+          "name": "Error with empty message -> falls back to error object String()",
+          "input": [
+            {
+              "$error": {
+                "name": "Error",
+                "message": ""
+              }
+            },
+            []
+          ],
+          "output": {
+            "name": "Error",
+            "message": "Error"
+          }
+        }
+      ]
+    },
+    "roundMs": {
+      "cases": [
+        {
+          "name": "roundMs(1.005) (toFixed(2); JS rounds exact binary ties up)",
+          "input": [
+            1.005
+          ],
+          "output": 1
+        },
+        {
+          "name": "roundMs(1.125) (toFixed(2); JS rounds exact binary ties up)",
+          "input": [
+            1.125
+          ],
+          "output": 1.13
+        },
+        {
+          "name": "roundMs(2.675) (toFixed(2); JS rounds exact binary ties up)",
+          "input": [
+            2.675
+          ],
+          "output": 2.67
+        },
+        {
+          "name": "roundMs(12.3456) (toFixed(2); JS rounds exact binary ties up)",
+          "input": [
+            12.3456
+          ],
+          "output": 12.35
+        },
+        {
+          "name": "roundMs(0) (toFixed(2); JS rounds exact binary ties up)",
+          "input": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "name": "roundMs(-1.005) (toFixed(2); JS rounds exact binary ties up)",
+          "input": [
+            -1.005
+          ],
+          "output": -1
+        },
+        {
+          "name": "roundMs(1e-7) (toFixed(2); JS rounds exact binary ties up)",
+          "input": [
+            1e-7
+          ],
+          "output": 0
+        },
+        {
+          "name": "roundMs(123456.789) (toFixed(2); JS rounds exact binary ties up)",
+          "input": [
+            123456.789
+          ],
+          "output": 123456.79
+        }
+      ]
+    },
+    "sha256": {
+      "cases": [
+        {
+          "name": "abc",
+          "input": [
+            "abc"
+          ],
+          "output": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        },
+        {
+          "name": "empty",
+          "input": [
+            ""
+          ],
+          "output": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "korean utf-8",
+          "input": [
+            "안녕하세요"
+          ],
+          "output": "2c68318e352971113645cbc72861e1ec23f48d5baa5f9b405fed9dddca893eb4"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,3490 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\generation\\stages",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "validateEmotionVoices is exported from voice-lab/generation/stages/40-finalize.mjs.",
+    "cloneTitle and totalSeconds are NOT exported from voice-lab/generation/stages/30-emotion-loop.mjs; they were captured by evaluating the verbatim function source text (no module import)."
+  ],
+  "functions": {
+    "validateEmotionVoices": {
+      "cases": [
+        {
+          "name": "valid (test)",
+          "input": [
+            {
+              "version": 1,
+              "base": {
+                "reference_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "profiles": [
+                {
+                  "emotion": "neutral",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "happy",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "angry",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "anxious",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "affectionate",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "wistful",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          ],
+          "output": {
+            "$input_ref": 0
+          }
+        },
+        {
+          "name": "only 4 profiles (test)",
+          "input": [
+            {
+              "version": 1,
+              "base": {
+                "reference_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "profiles": [
+                {
+                  "emotion": "neutral",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "happy",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "angry",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "profiles는 정의된 7감정(neutral, sad, happy, angry, anxious, affectionate, wistful) 전부여야 합니다. 현재: neutral, sad, happy, angry"
+          }
+        },
+        {
+          "name": "bad reference_id (test)",
+          "input": [
+            {
+              "version": 1,
+              "base": {
+                "reference_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "profiles": [
+                {
+                  "emotion": "neutral",
+                  "reference_id": "안녕!"
+                },
+                {
+                  "emotion": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "happy",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "angry",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "anxious",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "affectionate",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "wistful",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "neutral의 reference_id가 유효하지 않습니다."
+          }
+        },
+        {
+          "name": "version missing",
+          "input": [
+            {
+              "version": {
+                "$undefined": true
+              },
+              "base": {
+                "reference_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "profiles": [
+                {
+                  "emotion": "neutral",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "happy",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "angry",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "anxious",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "affectionate",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "wistful",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "emotion-voices version이 1이 아닙니다."
+          }
+        },
+        {
+          "name": "null",
+          "input": [
+            null
+          ],
+          "error": {
+            "name": "Error",
+            "message": "emotion-voices version이 1이 아닙니다."
+          }
+        },
+        {
+          "name": "base missing",
+          "input": [
+            {
+              "version": 1,
+              "base": {
+                "$undefined": true
+              },
+              "profiles": [
+                {
+                  "emotion": "neutral",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "happy",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "angry",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "anxious",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "affectionate",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "wistful",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "base.reference_id가 없습니다."
+          }
+        },
+        {
+          "name": "7 entries with duplicate and a missing axis",
+          "input": [
+            {
+              "version": 1,
+              "base": {
+                "reference_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "profiles": [
+                {
+                  "emotion": "neutral",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "happy",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "angry",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "anxious",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "affectionate",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "neutral",
+                  "reference_id": "c"
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "profiles는 정의된 7감정(neutral, sad, happy, angry, anxious, affectionate, wistful) 전부여야 합니다. 현재: neutral, sad, happy, angry, anxious, affectionate, neutral"
+          }
+        },
+        {
+          "name": "reference_id null",
+          "input": [
+            {
+              "version": 1,
+              "base": {
+                "reference_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "profiles": [
+                {
+                  "emotion": "neutral",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "happy",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "angry",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "anxious",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "affectionate",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "wistful",
+                  "reference_id": null
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "wistful의 reference_id가 유효하지 않습니다."
+          }
+        },
+        {
+          "name": "extra 8th profile",
+          "input": [
+            {
+              "version": 1,
+              "base": {
+                "reference_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "profiles": [
+                {
+                  "emotion": "neutral",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "sad",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "happy",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "angry",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "anxious",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "affectionate",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "wistful",
+                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "emotion": "annoyed",
+                  "reference_id": "x"
+                }
+              ]
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "profiles는 정의된 7감정(neutral, sad, happy, angry, anxious, affectionate, wistful) 전부여야 합니다. 현재: neutral, sad, happy, angry, anxious, affectionate, wistful, annoyed"
+          }
+        }
+      ]
+    },
+    "cloneTitle": {
+      "cases": [
+        {
+          "name": "1ai neutral v3",
+          "input": [
+            {
+              "set_name": "1ai",
+              "voice_actor_name": "1-ai",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "124422217cc34d65ba068c15495a8044",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.1ai.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "title_template": "1-ai-{title_ko}{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 2000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "neutral",
+              "label_ko": "중립",
+              "title_ko": "중립",
+              "cover_color": "0x8A93A6",
+              "cue_ladder": [
+                [
+                  "calm"
+                ],
+                [],
+                [
+                  "relaxed"
+                ],
+                [
+                  "soft tone"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-중립3"
+        },
+        {
+          "name": "1ai sad v3",
+          "input": [
+            {
+              "set_name": "1ai",
+              "voice_actor_name": "1-ai",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "124422217cc34d65ba068c15495a8044",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.1ai.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "title_template": "1-ai-{title_ko}{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 2000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "sad",
+              "label_ko": "슬픔",
+              "title_ko": "슬픔",
+              "cover_color": "0x4A6FA5",
+              "cue_ladder": [
+                [
+                  "sad"
+                ],
+                [
+                  "lonely"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "sad",
+                  "sighing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-슬픔3"
+        },
+        {
+          "name": "1ai happy v3",
+          "input": [
+            {
+              "set_name": "1ai",
+              "voice_actor_name": "1-ai",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "124422217cc34d65ba068c15495a8044",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.1ai.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "title_template": "1-ai-{title_ko}{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 2000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "happy",
+              "label_ko": "기쁨",
+              "title_ko": "기쁨",
+              "cover_color": "0xF2B84B",
+              "cue_ladder": [
+                [
+                  "happy"
+                ],
+                [
+                  "delighted"
+                ],
+                [
+                  "excited"
+                ],
+                [
+                  "laughing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-기쁨3"
+        },
+        {
+          "name": "1ai angry v3",
+          "input": [
+            {
+              "set_name": "1ai",
+              "voice_actor_name": "1-ai",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "124422217cc34d65ba068c15495a8044",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.1ai.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "title_template": "1-ai-{title_ko}{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 2000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "angry",
+              "label_ko": "화남",
+              "title_ko": "화남",
+              "cover_color": "0xC94F4F",
+              "cue_ladder": [
+                [
+                  "angry"
+                ],
+                [
+                  "frustrated"
+                ],
+                [
+                  "angry",
+                  "shouting"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-화남3"
+        },
+        {
+          "name": "1ai anxious v3",
+          "input": [
+            {
+              "set_name": "1ai",
+              "voice_actor_name": "1-ai",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "124422217cc34d65ba068c15495a8044",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.1ai.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "title_template": "1-ai-{title_ko}{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 2000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "anxious",
+              "label_ko": "걱정/불안",
+              "title_ko": "걱정불안",
+              "cover_color": "0x7E6BC4",
+              "cue_ladder": [
+                [
+                  "nervous"
+                ],
+                [
+                  "worried"
+                ],
+                [
+                  "scared"
+                ],
+                [
+                  "anxious"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-걱정불안3"
+        },
+        {
+          "name": "1ai affectionate v3",
+          "input": [
+            {
+              "set_name": "1ai",
+              "voice_actor_name": "1-ai",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "124422217cc34d65ba068c15495a8044",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.1ai.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "title_template": "1-ai-{title_ko}{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 2000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "affectionate",
+              "label_ko": "애정/친밀",
+              "title_ko": "애정",
+              "cover_color": "0xE0759A",
+              "cue_ladder": [
+                [
+                  "empathetic"
+                ],
+                [
+                  "soft tone"
+                ],
+                [
+                  "empathetic",
+                  "soft tone"
+                ],
+                [
+                  "moved"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-애정3"
+        },
+        {
+          "name": "1ai wistful v3",
+          "input": [
+            {
+              "set_name": "1ai",
+              "voice_actor_name": "1-ai",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "124422217cc34d65ba068c15495a8044",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.1ai.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "title_template": "1-ai-{title_ko}{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 2000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "wistful",
+              "label_ko": "아쉬움",
+              "title_ko": "아쉬움",
+              "cover_color": "0x6A8CAF",
+              "cue_ladder": [
+                [
+                  "disappointed"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "upset"
+                ],
+                [
+                  "sighing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-아쉬움3"
+        },
+        {
+          "name": "3ai neutral v3",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "neutral",
+              "label_ko": "중립",
+              "title_ko": "중립",
+              "cover_color": "0x8A93A6",
+              "cue_ladder": [
+                [
+                  "calm"
+                ],
+                [],
+                [
+                  "relaxed"
+                ],
+                [
+                  "soft tone"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "3-ai-중립-3"
+        },
+        {
+          "name": "3ai sad v3",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "sad",
+              "label_ko": "슬픔",
+              "title_ko": "슬픔",
+              "cover_color": "0x4A6FA5",
+              "cue_ladder": [
+                [
+                  "sad"
+                ],
+                [
+                  "lonely"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "sad",
+                  "sighing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "3-ai-슬픔-3"
+        },
+        {
+          "name": "3ai happy v3",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "happy",
+              "label_ko": "기쁨",
+              "title_ko": "기쁨",
+              "cover_color": "0xF2B84B",
+              "cue_ladder": [
+                [
+                  "happy"
+                ],
+                [
+                  "delighted"
+                ],
+                [
+                  "excited"
+                ],
+                [
+                  "laughing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "3-ai-기쁨-3"
+        },
+        {
+          "name": "3ai angry v3",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "angry",
+              "label_ko": "화남",
+              "title_ko": "화남",
+              "cover_color": "0xC94F4F",
+              "cue_ladder": [
+                [
+                  "angry"
+                ],
+                [
+                  "frustrated"
+                ],
+                [
+                  "angry",
+                  "shouting"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "3-ai-화남-3"
+        },
+        {
+          "name": "3ai anxious v3",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "anxious",
+              "label_ko": "걱정/불안",
+              "title_ko": "걱정불안",
+              "cover_color": "0x7E6BC4",
+              "cue_ladder": [
+                [
+                  "nervous"
+                ],
+                [
+                  "worried"
+                ],
+                [
+                  "scared"
+                ],
+                [
+                  "anxious"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "3-ai-걱정불안-3"
+        },
+        {
+          "name": "3ai affectionate v3",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "affectionate",
+              "label_ko": "애정/친밀",
+              "title_ko": "애정",
+              "cover_color": "0xE0759A",
+              "cue_ladder": [
+                [
+                  "empathetic"
+                ],
+                [
+                  "soft tone"
+                ],
+                [
+                  "empathetic",
+                  "soft tone"
+                ],
+                [
+                  "moved"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "3-ai-애정-3"
+        },
+        {
+          "name": "3ai wistful v3",
+          "input": [
+            {
+              "set_name": "3ai",
+              "voice_actor_name": "3-ai",
+              "output_file": "generation/artifacts/emotion-voices.3ai.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "reference_id": "43910d602c1d464fa501fccddd3da386",
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "3-ai-{title_ko}-{version}",
+                "visibility": "public",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "wistful",
+              "label_ko": "아쉬움",
+              "title_ko": "아쉬움",
+              "cover_color": "0x6A8CAF",
+              "cue_ladder": [
+                [
+                  "disappointed"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "upset"
+                ],
+                [
+                  "sighing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "3-ai-아쉬움-3"
+        },
+        {
+          "name": "anyvoice neutral v3",
+          "input": [
+            {
+              "set_name": "anyvoice",
+              "voice_actor_name": "anyvoice",
+              "output_file": "generation/artifacts/emotion-voices.anyvoice.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02,
+                "promotion": "neutral_clone"
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "any-{title_ko}-{version}",
+                "visibility": "private",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "human_review": true,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "neutral",
+              "label_ko": "중립",
+              "title_ko": "중립",
+              "cover_color": "0x8A93A6",
+              "cue_ladder": [
+                [
+                  "calm"
+                ],
+                [],
+                [
+                  "relaxed"
+                ],
+                [
+                  "soft tone"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "any-중립-3"
+        },
+        {
+          "name": "anyvoice sad v3",
+          "input": [
+            {
+              "set_name": "anyvoice",
+              "voice_actor_name": "anyvoice",
+              "output_file": "generation/artifacts/emotion-voices.anyvoice.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02,
+                "promotion": "neutral_clone"
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "any-{title_ko}-{version}",
+                "visibility": "private",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "human_review": true,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "sad",
+              "label_ko": "슬픔",
+              "title_ko": "슬픔",
+              "cover_color": "0x4A6FA5",
+              "cue_ladder": [
+                [
+                  "sad"
+                ],
+                [
+                  "lonely"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "sad",
+                  "sighing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "any-슬픔-3"
+        },
+        {
+          "name": "anyvoice happy v3",
+          "input": [
+            {
+              "set_name": "anyvoice",
+              "voice_actor_name": "anyvoice",
+              "output_file": "generation/artifacts/emotion-voices.anyvoice.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02,
+                "promotion": "neutral_clone"
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "any-{title_ko}-{version}",
+                "visibility": "private",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "human_review": true,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "happy",
+              "label_ko": "기쁨",
+              "title_ko": "기쁨",
+              "cover_color": "0xF2B84B",
+              "cue_ladder": [
+                [
+                  "happy"
+                ],
+                [
+                  "delighted"
+                ],
+                [
+                  "excited"
+                ],
+                [
+                  "laughing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "any-기쁨-3"
+        },
+        {
+          "name": "anyvoice angry v3",
+          "input": [
+            {
+              "set_name": "anyvoice",
+              "voice_actor_name": "anyvoice",
+              "output_file": "generation/artifacts/emotion-voices.anyvoice.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02,
+                "promotion": "neutral_clone"
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "any-{title_ko}-{version}",
+                "visibility": "private",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "human_review": true,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "angry",
+              "label_ko": "화남",
+              "title_ko": "화남",
+              "cover_color": "0xC94F4F",
+              "cue_ladder": [
+                [
+                  "angry"
+                ],
+                [
+                  "frustrated"
+                ],
+                [
+                  "angry",
+                  "shouting"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "any-화남-3"
+        },
+        {
+          "name": "anyvoice anxious v3",
+          "input": [
+            {
+              "set_name": "anyvoice",
+              "voice_actor_name": "anyvoice",
+              "output_file": "generation/artifacts/emotion-voices.anyvoice.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02,
+                "promotion": "neutral_clone"
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "any-{title_ko}-{version}",
+                "visibility": "private",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "human_review": true,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "anxious",
+              "label_ko": "걱정/불안",
+              "title_ko": "걱정불안",
+              "cover_color": "0x7E6BC4",
+              "cue_ladder": [
+                [
+                  "nervous"
+                ],
+                [
+                  "worried"
+                ],
+                [
+                  "scared"
+                ],
+                [
+                  "anxious"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "any-걱정불안-3"
+        },
+        {
+          "name": "anyvoice affectionate v3",
+          "input": [
+            {
+              "set_name": "anyvoice",
+              "voice_actor_name": "anyvoice",
+              "output_file": "generation/artifacts/emotion-voices.anyvoice.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02,
+                "promotion": "neutral_clone"
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "any-{title_ko}-{version}",
+                "visibility": "private",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "human_review": true,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "affectionate",
+              "label_ko": "애정/친밀",
+              "title_ko": "애정",
+              "cover_color": "0xE0759A",
+              "cue_ladder": [
+                [
+                  "empathetic"
+                ],
+                [
+                  "soft tone"
+                ],
+                [
+                  "empathetic",
+                  "soft tone"
+                ],
+                [
+                  "moved"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "any-애정-3"
+        },
+        {
+          "name": "anyvoice wistful v3",
+          "input": [
+            {
+              "set_name": "anyvoice",
+              "voice_actor_name": "anyvoice",
+              "output_file": "generation/artifacts/emotion-voices.anyvoice.json",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 8,
+                "lines_per_emotion": 2,
+                "diff_pair_count": 400,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "",
+                "language": "ko",
+                "n": 4,
+                "rounds_cap": 3,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 10,
+                "lines_per_clip": 2,
+                "centroid_line_count": 6,
+                "reanchor_margin": 0.02,
+                "promotion": "neutral_clone"
+              },
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.3ai.json",
+                "title_template": "any-{title_ko}-{version}",
+                "visibility": "private",
+                "target_clips": 16,
+                "target_seconds": 80,
+                "min_clip_seconds": 5,
+                "per_emotion_tts_cap": 64,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 120,
+                "reclone_retries": 1,
+                "human_review": true,
+                "emotion_gate": {
+                  "enabled": true
+                },
+                "acceptance_evidence": true,
+                "auto_stress_reps": 10
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 3000,
+                "voice_design_requests": 3,
+                "model_creates": 40
+              }
+            },
+            {
+              "id": "wistful",
+              "label_ko": "아쉬움",
+              "title_ko": "아쉬움",
+              "cover_color": "0x6A8CAF",
+              "cue_ladder": [
+                [
+                  "disappointed"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "upset"
+                ],
+                [
+                  "sighing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "any-아쉬움-3"
+        },
+        {
+          "name": "smoke neutral v3",
+          "input": [
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            {
+              "id": "neutral",
+              "label_ko": "중립",
+              "title_ko": "중립",
+              "cover_color": "0x8A93A6",
+              "cue_ladder": [
+                [
+                  "calm"
+                ],
+                [],
+                [
+                  "relaxed"
+                ],
+                [
+                  "soft tone"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-중립3"
+        },
+        {
+          "name": "smoke sad v3",
+          "input": [
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            {
+              "id": "sad",
+              "label_ko": "슬픔",
+              "title_ko": "슬픔",
+              "cover_color": "0x4A6FA5",
+              "cue_ladder": [
+                [
+                  "sad"
+                ],
+                [
+                  "lonely"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "sad",
+                  "sighing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-슬픔3"
+        },
+        {
+          "name": "smoke happy v3",
+          "input": [
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            {
+              "id": "happy",
+              "label_ko": "기쁨",
+              "title_ko": "기쁨",
+              "cover_color": "0xF2B84B",
+              "cue_ladder": [
+                [
+                  "happy"
+                ],
+                [
+                  "delighted"
+                ],
+                [
+                  "excited"
+                ],
+                [
+                  "laughing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-기쁨3"
+        },
+        {
+          "name": "smoke angry v3",
+          "input": [
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            {
+              "id": "angry",
+              "label_ko": "화남",
+              "title_ko": "화남",
+              "cover_color": "0xC94F4F",
+              "cue_ladder": [
+                [
+                  "angry"
+                ],
+                [
+                  "frustrated"
+                ],
+                [
+                  "angry",
+                  "shouting"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-화남3"
+        },
+        {
+          "name": "smoke anxious v3",
+          "input": [
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            {
+              "id": "anxious",
+              "label_ko": "걱정/불안",
+              "title_ko": "걱정불안",
+              "cover_color": "0x7E6BC4",
+              "cue_ladder": [
+                [
+                  "nervous"
+                ],
+                [
+                  "worried"
+                ],
+                [
+                  "scared"
+                ],
+                [
+                  "anxious"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-걱정불안3"
+        },
+        {
+          "name": "smoke affectionate v3",
+          "input": [
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            {
+              "id": "affectionate",
+              "label_ko": "애정/친밀",
+              "title_ko": "애정",
+              "cover_color": "0xE0759A",
+              "cue_ladder": [
+                [
+                  "empathetic"
+                ],
+                [
+                  "soft tone"
+                ],
+                [
+                  "empathetic",
+                  "soft tone"
+                ],
+                [
+                  "moved"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-애정3"
+        },
+        {
+          "name": "smoke wistful v3",
+          "input": [
+            {
+              "set_name": "smoke",
+              "voice_actor_name": "smoke",
+              "fish": {
+                "tts_endpoint": "https://api.fish.audio/v1/tts",
+                "voice_design_endpoint": "https://api.fish.audio/v1/voice-design",
+                "model": "s2.1-pro-free",
+                "tts_defaults": {
+                  "temperature": 0.7,
+                  "top_p": 0.7,
+                  "prosody": {
+                    "speed": 1,
+                    "volume": 0,
+                    "normalize_loudness": true
+                  },
+                  "chunk_length": 300,
+                  "normalize": true,
+                  "format": "mp3",
+                  "sample_rate": 44100,
+                  "mp3_bitrate": 128,
+                  "latency": "normal",
+                  "max_new_tokens": 1024,
+                  "repetition_penalty": 1.2,
+                  "min_chunk_length": 50,
+                  "condition_on_previous_chunks": true,
+                  "early_stop_threshold": 1
+                }
+              },
+              "calibration": {
+                "language": "ja",
+                "sort_by": "task_count",
+                "voice_count": 3,
+                "lines_per_emotion": 1,
+                "diff_pair_count": 30,
+                "seed": 20260807,
+                "margin": 0.05,
+                "sigma_mult": 3
+              },
+              "voice_design": {
+                "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
+                "language": "ko",
+                "n": 2,
+                "rounds_cap": 1,
+                "seed": 20260807
+              },
+              "base": {
+                "script_file": "assets/emotion-coverage-script.txt",
+                "clip_count": 3,
+                "lines_per_clip": 2,
+                "centroid_line_count": 3,
+                "reanchor_margin": 0.02
+              },
+              "output_file": "generation/artifacts/emotion-voices.smoke.json",
+              "emotion_loop": {
+                "script_file": "assets/emotion-script-ko.json",
+                "validation_file": "assets/validation-script-ko.txt",
+                "signature_file": "assets/emotion-signature-texts.1ai.json",
+                "target_clips": 2,
+                "target_seconds": 20,
+                "min_clip_seconds": 4,
+                "per_emotion_tts_cap": 6,
+                "final_gate_min_delta": 0.03,
+                "clone_max_seconds": 60,
+                "reclone_retries": 0,
+                "acceptance_evidence": false,
+                "auto_stress_reps": 0
+              },
+              "embedding": {
+                "min_clip_seconds_embed": 1.5
+              },
+              "budget": {
+                "tts_calls": 60,
+                "voice_design_requests": 1,
+                "model_creates": 7
+              }
+            },
+            {
+              "id": "wistful",
+              "label_ko": "아쉬움",
+              "title_ko": "아쉬움",
+              "cover_color": "0x6A8CAF",
+              "cue_ladder": [
+                [
+                  "disappointed"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "upset"
+                ],
+                [
+                  "sighing"
+                ]
+              ]
+            },
+            3
+          ],
+          "output": "1-ai-아쉬움3"
+        },
+        {
+          "name": "all placeholders, repeated",
+          "input": [
+            {
+              "emotion_loop": {
+                "title_template": "{id}/{label_ko}/{title_ko}/{version}/{version}"
+              }
+            },
+            {
+              "id": "anxious",
+              "label_ko": "걱정/불안",
+              "title_ko": "걱정불안",
+              "cover_color": "0x7E6BC4",
+              "cue_ladder": [
+                [
+                  "nervous"
+                ],
+                [
+                  "worried"
+                ],
+                [
+                  "scared"
+                ],
+                [
+                  "anxious"
+                ]
+              ]
+            },
+            12
+          ],
+          "output": "anxious/걱정/불안/걱정불안/12/12"
+        },
+        {
+          "name": "title_template null -> default template",
+          "input": [
+            {
+              "emotion_loop": {
+                "title_template": null
+              }
+            },
+            {
+              "id": "sad",
+              "label_ko": "슬픔",
+              "title_ko": "슬픔",
+              "cover_color": "0x4A6FA5",
+              "cue_ladder": [
+                [
+                  "sad"
+                ],
+                [
+                  "lonely"
+                ],
+                [
+                  "regretful"
+                ],
+                [
+                  "sad",
+                  "sighing"
+                ]
+              ]
+            },
+            1
+          ],
+          "output": "1-ai-슬픔1"
+        }
+      ]
+    },
+    "totalSeconds": {
+      "cases": [
+        {
+          "name": "sum with missing duration",
+          "input": [
+            [
+              {
+                "duration_s": 5.5
+              },
+              {},
+              {
+                "duration_s": 6.25
+              },
+              {
+                "duration_s": null
+              }
+            ]
+          ],
+          "output": 11.75
+        },
+        {
+          "name": "empty",
+          "input": [
+            []
+          ],
+          "output": 0
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,708 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\threshold.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "functions": {
+    "operationalThreshold": {
+      "cases": [
+        {
+          "name": "margin side wins (test: 0.47)",
+          "input": [
+            {
+              "threshold_eer": 0.42,
+              "same": {
+                "mean": 0.71,
+                "std": 0.06
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07
+              }
+            },
+            {
+              "margin": 0.05,
+              "sigmaMult": 3
+            }
+          ],
+          "output": 0.47
+        },
+        {
+          "name": "sigma side wins (margin 0, k=5)",
+          "input": [
+            {
+              "threshold_eer": 0.42,
+              "same": {
+                "mean": 0.71,
+                "std": 0.06
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07
+              }
+            },
+            {
+              "margin": 0,
+              "sigmaMult": 5
+            }
+          ],
+          "output": 0.53
+        },
+        {
+          "name": "sigmaMult 0 -> max(eer+m, diff.mean)",
+          "input": [
+            {
+              "threshold_eer": 0.42,
+              "same": {
+                "mean": 0.71,
+                "std": 0.06
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07
+              }
+            },
+            {
+              "margin": 0,
+              "sigmaMult": 0
+            }
+          ],
+          "output": 0.42
+        },
+        {
+          "name": "smoke/1ai config params on artifact-like calibration",
+          "input": [
+            {
+              "threshold_eer": 0.4802,
+              "same": {
+                "mean": 0.82,
+                "std": 0.05
+              },
+              "diff": {
+                "mean": 0.18,
+                "std": 0.07
+              }
+            },
+            {
+              "margin": 0.05,
+              "sigmaMult": 3
+            }
+          ],
+          "output": 0.5302
+        },
+        {
+          "name": "negative diff mean",
+          "input": [
+            {
+              "threshold_eer": 0.1,
+              "same": {
+                "mean": 0.5,
+                "std": 0.1
+              },
+              "diff": {
+                "mean": -0.3,
+                "std": 0.05
+              }
+            },
+            {
+              "margin": 0.02,
+              "sigmaMult": 6
+            }
+          ],
+          "output": 0.12000000000000001
+        },
+        {
+          "name": "missing diff -> TypeError",
+          "input": [
+            {
+              "threshold_eer": 0.4
+            },
+            {
+              "margin": 0.05,
+              "sigmaMult": 3
+            }
+          ],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of undefined (reading 'mean')",
+            "js_engine_message": true
+          }
+        }
+      ]
+    },
+    "reanchorThreshold": {
+      "cases": [
+        {
+          "name": "keep: p10 above need (test)",
+          "input": [
+            {
+              "tOp": 0.47,
+              "calibration": {
+                "threshold_eer": 0.42,
+                "same": {
+                  "mean": 0.71,
+                  "std": 0.06
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.7,
+                "p10": 0.55
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": false,
+            "t_op": 0.47,
+            "reason": "p10(within_ko)=0.5500 ≥ 0.4900"
+          }
+        },
+        {
+          "name": "adjust: ratio correction ok (test)",
+          "input": [
+            {
+              "tOp": 0.47,
+              "calibration": {
+                "threshold_eer": 0.42,
+                "same": {
+                  "mean": 0.71,
+                  "std": 0.06
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.6,
+                "p10": 0.45
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": true,
+            "t_op": 0.4049295774647887,
+            "reason": "비율 보정 (×0.8451)"
+          }
+        },
+        {
+          "name": "adjust fails: below diff separation floor (test)",
+          "input": [
+            {
+              "tOp": 0.47,
+              "calibration": {
+                "threshold_eer": 0.42,
+                "same": {
+                  "mean": 0.71,
+                  "std": 0.06
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.25,
+                "p10": 0.1
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": false,
+            "adjusted": true,
+            "t_op": 0.19788732394366199,
+            "reason": "보정 임계값 0.1979이 diff 분리선 0.3200 이하 — 언어 전이가 과도합니다."
+          }
+        },
+        {
+          "name": "boundary: p10 == tOp + reanchorMargin (>= keeps)",
+          "input": [
+            {
+              "tOp": 0.47,
+              "calibration": {
+                "threshold_eer": 0.42,
+                "same": {
+                  "mean": 0.71,
+                  "std": 0.06
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.6,
+                "p10": 0.49
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": false,
+            "t_op": 0.47,
+            "reason": "p10(within_ko)=0.4900 ≥ 0.4900"
+          }
+        },
+        {
+          "name": "boundary: p10 just below need",
+          "input": [
+            {
+              "tOp": 0.47,
+              "calibration": {
+                "threshold_eer": 0.42,
+                "same": {
+                  "mean": 0.71,
+                  "std": 0.06
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.6,
+                "p10": 0.4899
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": true,
+            "t_op": 0.4049295774647887,
+            "reason": "비율 보정 (×0.8451)"
+          }
+        },
+        {
+          "name": "adjusted equals floor region (<= fails)",
+          "input": [
+            {
+              "tOp": 0.9,
+              "calibration": {
+                "threshold_eer": 0.5,
+                "same": {
+                  "mean": 1
+                },
+                "diff": {
+                  "mean": 0.1,
+                  "std": 0.1
+                }
+              },
+              "koWithin": {
+                "mean": 0.5,
+                "p10": 0
+              },
+              "reanchorMargin": 0,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": false,
+            "adjusted": true,
+            "t_op": 0.3,
+            "reason": "보정 임계값 0.3000이 diff 분리선 0.3000 이하 — 언어 전이가 과도합니다."
+          }
+        },
+        {
+          "name": "ratio > 1 (koWithin.mean above same.mean)",
+          "input": [
+            {
+              "tOp": 0.7,
+              "calibration": {
+                "threshold_eer": 0.48,
+                "same": {
+                  "mean": 0.8,
+                  "std": 0.05
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.9,
+                "p10": 0.6
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": true,
+            "t_op": 0.5900000000000001,
+            "reason": "비율 보정 (×1.1250)"
+          }
+        },
+        {
+          "name": "artifact calibration keep (anyvoice test)",
+          "input": [
+            {
+              "tOp": 0.7046,
+              "calibration": {
+                "threshold_eer": 0.4802,
+                "same": {
+                  "mean": 0.82,
+                  "std": 0.05
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.8,
+                "p10": 0.75
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": false,
+            "t_op": 0.7046,
+            "reason": "p10(within_ko)=0.7500 ≥ 0.7246"
+          }
+        },
+        {
+          "name": "artifact calibration adjust (anyvoice test)",
+          "input": [
+            {
+              "tOp": 0.7046,
+              "calibration": {
+                "threshold_eer": 0.4802,
+                "same": {
+                  "mean": 0.82,
+                  "std": 0.05
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.7,
+                "p10": 0.6
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": true,
+            "t_op": 0.4599268292682927,
+            "reason": "비율 보정 (×0.8537)"
+          }
+        },
+        {
+          "name": "toFixed(4) tie rounding in reason: 0.03125 -> '0.0313' (JS rounds exact ties up; Python format rounds half-even)",
+          "input": [
+            {
+              "tOp": 0,
+              "calibration": {
+                "threshold_eer": 0.42,
+                "same": {
+                  "mean": 0.71,
+                  "std": 0.06
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.5,
+                "p10": 0.03125
+              },
+              "reanchorMargin": 0,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": false,
+            "t_op": 0,
+            "reason": "p10(within_ko)=0.0313 ≥ 0.0000"
+          }
+        },
+        {
+          "name": "toFixed(4) of negative tie in reason",
+          "input": [
+            {
+              "tOp": -0.1,
+              "calibration": {
+                "threshold_eer": 0.42,
+                "same": {
+                  "mean": 0.71,
+                  "std": 0.06
+                },
+                "diff": {
+                  "mean": 0.18,
+                  "std": 0.07
+                }
+              },
+              "koWithin": {
+                "mean": 0.5,
+                "p10": -0.03125
+              },
+              "reanchorMargin": 0,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": false,
+            "t_op": -0.1,
+            "reason": "p10(within_ko)=-0.0313 ≥ -0.1000"
+          }
+        },
+        {
+          "name": "ratio toFixed(4) formatting with long ratio",
+          "input": [
+            {
+              "tOp": 0.9,
+              "calibration": {
+                "threshold_eer": 0.6,
+                "same": {
+                  "mean": 0.7
+                },
+                "diff": {
+                  "mean": 0.1,
+                  "std": 0.05
+                }
+              },
+              "koWithin": {
+                "mean": 0.65,
+                "p10": 0.5
+              },
+              "reanchorMargin": 0.02,
+              "margin": 0.05
+            }
+          ],
+          "output": {
+            "ok": true,
+            "adjusted": true,
+            "t_op": 0.6071428571428572,
+            "reason": "비율 보정 (×0.9286)"
+          }
+        }
+      ]
+    },
+    "mulberry32": {
+      "cases": [
+        {
+          "name": "seed 0: first 12 values",
+          "input": {
+            "seed": 0,
+            "count": 12
+          },
+          "output": [
+            0.26642920868471265,
+            0.0003297457005828619,
+            0.2232720274478197,
+            0.1462021479383111,
+            0.46732782293111086,
+            0.5450490827206522,
+            0.6152513844426721,
+            0.6489853798411787,
+            0.45600721263326705,
+            0.581218967679888,
+            0.24625753005966544,
+            0.09785169479437172
+          ]
+        },
+        {
+          "name": "seed 1: first 12 values",
+          "input": {
+            "seed": 1,
+            "count": 12
+          },
+          "output": [
+            0.6270739405881613,
+            0.002735721180215478,
+            0.5274470399599522,
+            0.9810509674716741,
+            0.9683778982143849,
+            0.281103502959013,
+            0.6128388606011868,
+            0.7207431411370635,
+            0.425796952098608,
+            0.9948229456786066,
+            0.45527112716808915,
+            0.48878831742331386
+          ]
+        },
+        {
+          "name": "seed 42: first 12 values",
+          "input": {
+            "seed": 42,
+            "count": 12
+          },
+          "output": [
+            0.6011037519201636,
+            0.44829055899754167,
+            0.8524657934904099,
+            0.6697340414393693,
+            0.17481389874592423,
+            0.5265925421845168,
+            0.2732279943302274,
+            0.6247446539346129,
+            0.8654746483080089,
+            0.4723170551005751,
+            0.24992373422719538,
+            0.8820588334929198
+          ]
+        },
+        {
+          "name": "seed 20260807: first 12 values",
+          "input": {
+            "seed": 20260807,
+            "count": 12
+          },
+          "output": [
+            0.3797958353534341,
+            0.175841050921008,
+            0.7595339063555002,
+            0.17671955144032836,
+            0.1922091997694224,
+            0.4371395721100271,
+            0.43692825245670974,
+            0.5819225593004376,
+            0.6627534637227654,
+            0.8744016047567129,
+            0.017490880331024528,
+            0.8696368855889887
+          ]
+        },
+        {
+          "name": "seed 4294967295: first 12 values",
+          "input": {
+            "seed": 4294967295,
+            "count": 12
+          },
+          "output": [
+            0.8964226141106337,
+            0.189478256739676,
+            0.7156526781618595,
+            0.9440599093213677,
+            0.8452364315744489,
+            0.5391399988438934,
+            0.6804977387655526,
+            0.4755720964167267,
+            0.13585773925296962,
+            0.9884445976931602,
+            0.8714674517977983,
+            0.18934845877811313
+          ]
+        },
+        {
+          "name": "seed -1: first 12 values",
+          "input": {
+            "seed": -1,
+            "count": 12
+          },
+          "output": [
+            0.8964226141106337,
+            0.189478256739676,
+            0.7156526781618595,
+            0.9440599093213677,
+            0.8452364315744489,
+            0.5391399988438934,
+            0.6804977387655526,
+            0.4755720964167267,
+            0.13585773925296962,
+            0.9884445976931602,
+            0.8714674517977983,
+            0.18934845877811313
+          ]
+        },
+        {
+          "name": "seed 4294967296: first 12 values",
+          "input": {
+            "seed": 4294967296,
+            "count": 12
+          },
+          "output": [
+            0.26642920868471265,
+            0.0003297457005828619,
+            0.2232720274478197,
+            0.1462021479383111,
+            0.46732782293111086,
+            0.5450490827206522,
+            0.6152513844426721,
+            0.6489853798411787,
+            0.45600721263326705,
+            0.581218967679888,
+            0.24625753005966544,
+            0.09785169479437172
+          ]
+        },
+        {
+          "name": "seed 1.5: first 12 values",
+          "input": {
+            "seed": 1.5,
+            "count": 12
+          },
+          "output": [
+            0.6270739405881613,
+            0.002735721180215478,
+            0.5274470399599522,
+            0.9810509674716741,
+            0.9683778982143849,
+            0.281103502959013,
+            0.6128388606011868,
+            0.7207431411370635,
+            0.425796952098608,
+            0.9948229456786066,
+            0.45527112716808915,
+            0.48878831742331386
+          ]
+        },
+        {
+          "name": "seed 2147483648: first 12 values",
+          "input": {
+            "seed": 2147483648,
+            "count": 12
+          },
+          "output": [
+            0.8205775609239936,
+            0.4481089550536126,
+            0.7836112855002284,
+            0.5120457962621003,
+            0.8388098266441375,
+            0.4205148529727012,
+            0.8944806265644729,
+            0.9326926763169467,
+            0.6747888037934899,
+            0.4173516221344471,
+            0.7520525439176708,
+            0.5010397543665022
+          ]
+        }
+      ],
+      "notes": [
+        "input {seed,count}: output = first `count` values of mulberry32(seed)(). seed is coerced with `>>> 0` (uint32), so -1 == 4294967295 and 4294967296 == 0 and 1.5 == 1."
+      ]
+    }
+  }
+}

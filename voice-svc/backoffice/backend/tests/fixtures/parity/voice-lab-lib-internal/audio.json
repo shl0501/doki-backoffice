@@ -1,0 +1,17 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\internal\\audio.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Module holds only a constant. The ffmpeg argument builder lives in voice-lab/lib/ffmpeg-client.mjs (see voice-lab-lib/ffmpeg-client.json)."
+  ],
+  "constants": {
+    "LINE_GAP_SECONDS": 0.12
+  },
+  "functions": {}
+}

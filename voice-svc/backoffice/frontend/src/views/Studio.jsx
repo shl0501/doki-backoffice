@@ -94,7 +94,7 @@ export default function Studio() {
         break;
       // 스트리밍 미리보기 — 줄이 분류되는 즉시 카드를 띄운다. 같은 줄이 다시 올 수
       // 있어 index로 갈아 끼우고, 뒤에 오는 classified가 전량을 덮는다.
-      // 체감 지연 실측: voice-lab/docs/classification/latency-bench.md §화면에 인용된 실측치
+      // 체감 지연 실측: archive/voice-lab-research-20260916/voice-lab/docs/classification/latency-bench.md §화면에 인용된 실측치 (보관)
       case "classified-line":
         setLines((all) => {
           const line = message.line;
@@ -450,7 +450,7 @@ export default function Studio() {
               <span className="field-label">문맥</span>
               {/* 분류 입력 전략(classify_strategy) 선택. full은 OpenAI 1회,
                   accum-last는 줄마다 1회를 부르고 라벨이 그 수를 표시한다.
-                  전략 비교 실측: voice-lab/docs/classification/latency-bench.md §화면에 인용된 실측치 */}
+                  전략 비교 실측: archive/voice-lab-research-20260916/voice-lab/docs/classification/latency-bench.md §화면에 인용된 실측치 (보관) */}
               <select value={form.strategy} aria-label="분류 입력 전략"
                 onChange={(event) => {
                   const next = event.target.value;

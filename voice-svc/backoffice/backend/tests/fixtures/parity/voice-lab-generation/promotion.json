@@ -1,0 +1,743 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\generation\\promotion.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "functions": {
+    "promotionMode": {
+      "cases": [
+        {
+          "name": "neutral_clone (test)",
+          "input": [
+            {
+              "base": {
+                "promotion": "neutral_clone"
+              }
+            }
+          ],
+          "output": "neutral_clone"
+        },
+        {
+          "name": "missing -> direct (test)",
+          "input": [
+            {
+              "base": {}
+            }
+          ],
+          "output": "direct"
+        },
+        {
+          "name": "config null",
+          "input": [
+            null
+          ],
+          "output": "direct"
+        },
+        {
+          "name": "explicit direct",
+          "input": [
+            {
+              "base": {
+                "promotion": "direct"
+              }
+            }
+          ],
+          "output": "direct"
+        }
+      ]
+    },
+    "applyPromotion": {
+      "cases": [
+        {
+          "name": "marks with pre_promotion snapshot (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            },
+            {
+              "neutralReferenceId": "neutral-clone-id",
+              "at": "2026-08-20T00:00:00Z"
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": true
+            },
+            "mutated_args": {
+              "0": {
+                "design": {
+                  "base_reference_id": "neutral-clone-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  },
+                  "pre_promotion": {
+                    "base_reference_id": "external-base-id",
+                    "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                    "t_op_final": 0.71,
+                    "reanchor": {
+                      "ok": true,
+                      "t_op": 0.71
+                    },
+                    "ko_within": {
+                      "mean": 0.8,
+                      "p10": 0.75
+                    }
+                  },
+                  "promotion": {
+                    "done": false,
+                    "source": "external-base-id",
+                    "promoted_to": "neutral-clone-id",
+                    "at": "2026-08-20T00:00:00Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "re-apply same target -> no-op (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "neutral-clone-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                },
+                "pre_promotion": {
+                  "base_reference_id": "external-base-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  }
+                },
+                "promotion": {
+                  "done": false,
+                  "source": "external-base-id",
+                  "promoted_to": "neutral-clone-id",
+                  "at": "2026-08-20T00:00:00Z"
+                }
+              }
+            },
+            {
+              "neutralReferenceId": "neutral-clone-id"
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": false,
+              "reason": "이미 마킹됨"
+            },
+            "mutated_args": {
+              "0": {
+                "design": {
+                  "base_reference_id": "neutral-clone-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  },
+                  "pre_promotion": {
+                    "base_reference_id": "external-base-id",
+                    "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                    "t_op_final": 0.71,
+                    "reanchor": {
+                      "ok": true,
+                      "t_op": 0.71
+                    },
+                    "ko_within": {
+                      "mean": 0.8,
+                      "p10": 0.75
+                    }
+                  },
+                  "promotion": {
+                    "done": false,
+                    "source": "external-base-id",
+                    "promoted_to": "neutral-clone-id",
+                    "at": "2026-08-20T00:00:00Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "different target -> error (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "neutral-clone-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                },
+                "pre_promotion": {
+                  "base_reference_id": "external-base-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  }
+                },
+                "promotion": {
+                  "done": false,
+                  "source": "external-base-id",
+                  "promoted_to": "neutral-clone-id",
+                  "at": "2026-08-20T00:00:00Z"
+                }
+              }
+            },
+            {
+              "neutralReferenceId": "other-id"
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "승격 대상이 어긋납니다: 기록 neutral-clone-id ≠ 현재 중립 클론 other-id"
+          },
+          "mutated_args": {
+            "0": {
+              "design": {
+                "base_reference_id": "neutral-clone-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                },
+                "pre_promotion": {
+                  "base_reference_id": "external-base-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  }
+                },
+                "promotion": {
+                  "done": false,
+                  "source": "external-base-id",
+                  "promoted_to": "neutral-clone-id",
+                  "at": "2026-08-20T00:00:00Z"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "missing neutralReferenceId (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            },
+            {}
+          ],
+          "error": {
+            "name": "Error",
+            "message": "승격할 중립 클론 reference_id가 없습니다."
+          },
+          "mutated_args": {
+            "0": {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "options omitted",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "승격할 중립 클론 reference_id가 없습니다."
+          },
+          "mutated_args": {
+            "0": {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "default at = <NOW>; design fields missing become undefined in snapshot",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "b"
+              }
+            },
+            {
+              "neutralReferenceId": "n"
+            }
+          ],
+          "output": {
+            "return": {
+              "applied": true
+            },
+            "mutated_args": {
+              "0": {
+                "design": {
+                  "base_reference_id": "n",
+                  "pre_promotion": {
+                    "base_reference_id": "b"
+                  },
+                  "promotion": {
+                    "done": false,
+                    "source": "b",
+                    "promoted_to": "n",
+                    "at": "<NOW>"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "state.design null -> TypeError",
+          "input": [
+            {
+              "design": null
+            },
+            {
+              "neutralReferenceId": "n"
+            }
+          ],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'base_reference_id')",
+            "js_engine_message": true
+          },
+          "mutated_args": {
+            "0": {
+              "design": null
+            }
+          }
+        }
+      ]
+    },
+    "completePromotion": {
+      "cases": [
+        {
+          "name": "sets done and returns promotion (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "neutral-clone-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                },
+                "pre_promotion": {
+                  "base_reference_id": "external-base-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  }
+                },
+                "promotion": {
+                  "done": false,
+                  "source": "external-base-id",
+                  "promoted_to": "neutral-clone-id",
+                  "at": "2026-08-20T00:00:00Z"
+                }
+              }
+            }
+          ],
+          "output": {
+            "return": {
+              "done": true,
+              "source": "external-base-id",
+              "promoted_to": "neutral-clone-id",
+              "at": "2026-08-20T00:00:00Z"
+            },
+            "mutated_args": {
+              "0": {
+                "design": {
+                  "base_reference_id": "neutral-clone-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  },
+                  "pre_promotion": {
+                    "base_reference_id": "external-base-id",
+                    "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                    "t_op_final": 0.71,
+                    "reanchor": {
+                      "ok": true,
+                      "t_op": 0.71
+                    },
+                    "ko_within": {
+                      "mean": 0.8,
+                      "p10": 0.75
+                    }
+                  },
+                  "promotion": {
+                    "done": true,
+                    "source": "external-base-id",
+                    "promoted_to": "neutral-clone-id",
+                    "at": "2026-08-20T00:00:00Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "without marking -> error (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "승격 마킹 없이 완료할 수 없습니다."
+          },
+          "mutated_args": {
+            "0": {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "promotionBlocksAxis": {
+      "cases": [
+        {
+          "name": "neutral never blocked (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            },
+            {
+              "base": {
+                "promotion": "neutral_clone"
+              }
+            },
+            "neutral"
+          ],
+          "output": false
+        },
+        {
+          "name": "sad blocked before promotion (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            },
+            {
+              "base": {
+                "promotion": "neutral_clone"
+              }
+            },
+            "sad"
+          ],
+          "output": true
+        },
+        {
+          "name": "sad blocked while marked (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "n",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                },
+                "pre_promotion": {
+                  "base_reference_id": "external-base-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  }
+                },
+                "promotion": {
+                  "done": false,
+                  "source": "external-base-id",
+                  "promoted_to": "n",
+                  "at": "t"
+                }
+              }
+            },
+            {
+              "base": {
+                "promotion": "neutral_clone"
+              }
+            },
+            "sad"
+          ],
+          "output": true
+        },
+        {
+          "name": "sad free after completion (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "n",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                },
+                "pre_promotion": {
+                  "base_reference_id": "external-base-id",
+                  "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                  "t_op_final": 0.71,
+                  "reanchor": {
+                    "ok": true,
+                    "t_op": 0.71
+                  },
+                  "ko_within": {
+                    "mean": 0.8,
+                    "p10": 0.75
+                  }
+                },
+                "promotion": {
+                  "done": true,
+                  "source": "external-base-id",
+                  "promoted_to": "n",
+                  "at": "t"
+                }
+              }
+            },
+            {
+              "base": {
+                "promotion": "neutral_clone"
+              }
+            },
+            "sad"
+          ],
+          "output": false
+        },
+        {
+          "name": "direct mode never blocks (test)",
+          "input": [
+            {
+              "design": {
+                "base_reference_id": "external-base-id",
+                "centroid_path": "/runs/r/design/centroid/base-centroid.json",
+                "t_op_final": 0.71,
+                "reanchor": {
+                  "ok": true,
+                  "t_op": 0.71
+                },
+                "ko_within": {
+                  "mean": 0.8,
+                  "p10": 0.75
+                }
+              }
+            },
+            {
+              "base": {}
+            },
+            "sad"
+          ],
+          "output": false
+        },
+        {
+          "name": "state without design",
+          "input": [
+            {},
+            {
+              "base": {
+                "promotion": "neutral_clone"
+              }
+            },
+            "happy"
+          ],
+          "output": true
+        }
+      ]
+    }
+  }
+}

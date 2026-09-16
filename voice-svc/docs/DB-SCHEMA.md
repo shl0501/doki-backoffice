@@ -1,17 +1,23 @@
 # DB 스키마 설계
 
 백오피스 API가 단독 소유하는 PostgreSQL 스키마의 **설계 근거**를 적는다.
-컬럼의 정본은 `backoffice/backend/database/schema/*.sql`이고, 이 문서는 "왜 이 모양인가"를 맡는다.
-서버 프로세스의 SQL은 저장 계층 둘이 전담한다 — 런·채점·생성 잡은 `backoffice/backend/store/pg-catalog.mjs`,
-Voice 제작 원장은 `backoffice/backend/store/pg-voices.mjs`. 그 밖에 SQL을 실행하는 코드는 운영자가 손으로
-돌리는 CLI 셋이다 — 스키마 적용기(`commands/apply-database.mjs`), 성우 seed 적재(`commands/seed-voices.mjs`가
-`store/pg-voice-seeds.mjs`를 부른다), 이전 도구(`commands/migrate-storage.mjs`).
+컬럼의 정본은 `backoffice/backend/app/db/schema/*.sql`이고, 이 문서는 "왜 이 모양인가"를 맡는다.
+**SQL 은 이 스키마 파일에서 옮겨 오기만 했고 내용은 바뀌지 않았다** — Python 전환에 마이그레이션 도구는
+들어오지 않았다.
+SQL을 실행하는 코드는 저장 계층 셋이다 — 런·채점·생성 잡은 `app/db/runs_repository.py`와
+`app/db/generation_jobs_repository.py`, Voice 제작 원장은 `app/db/voice_ledger_repository.py`.
+그 밖에는 운영자가 손으로 돌리는 CLI 셋이다 — 스키마 적용기(`app/commands/db_apply.py`),
+성우 seed 적재(`app/commands/seed_voices.py`가 `app/db/voice_seeds.py`를 부른다),
+이전 도구(`app/commands/migrate_storage.py`).
 
-적용은 `pnpm.cmd db:apply`(`backoffice/backend/commands/apply-database.mjs`)로 한다.
+**이 저장 계층은 API 프로세스만 쓰는 것이 아니다.** 운영자 PC 의 worker·파이프라인·평가 명령도
+같은 저장소 객체를 in-process 로 부른다 — 예전의 러너 전용 HTTP 경로가 그것으로 대체됐다.
+
+적용은 `uv run voice-backoffice db-apply`(`backoffice/backend/app/commands/db_apply.py`)로 하고, SQL 은 `backoffice/backend/app/db/schema/` 에 있다.
 파일은 FK 순서에 맞춰 `runs.sql` → `run-lines.sql` → `run-blind-mappings.sql` → `run-calls.sql`
 → `run-outputs.sql` 순으로 먼저 돌고, 나머지는 이름 순이다.
 
-테이블을 더하면 이전 도구의 `TABLES`(`commands/migrate-storage.mjs`)에도 넣는다 — 손으로 관리하는 목록이라
+테이블을 더하면 이전 도구의 `TABLES`(`app/commands/migrate_storage.py`)에도 넣는다 — 손으로 관리하는 목록이라
 빠진 테이블은 오류 없이 이전에서 빠진다.
 
 ## 테이블 한눈에
@@ -50,8 +56,8 @@ Voice 제작 원장은 `backoffice/backend/store/pg-voices.mjs`. 그 밖에 SQL�
 DB에서는 같은 구분이 **인덱스 컬럼 ↔ jsonb**로 나타난다. 조회·조인에 쓰는 것만 컬럼이고,
 상세는 jsonb 한 칸에 담는다.
 
-계약 필드의 정의처는 생산자 옆이다 — `voice-lab/lib/run-record.mjs`의 `MANIFEST_CALL_FIELDS`.
-`splitCallRecord()`가 이 목록에 있는 키만 매니페스트 항목으로 보내고 나머지는 전부 증거로 흘린다.
+계약 필드의 정의처는 생산자 옆이다 — `backoffice/backend/app/domain/voice/run_record.py`의 `MANIFEST_CALL_FIELDS`.
+`split_call_record()`가 이 목록에 있는 키만 매니페스트 항목으로 보내고 나머지는 전부 증거로 흘린다.
 
 **계약 필드는 9개다:**
 
@@ -64,11 +70,14 @@ repetition · letter · condition · line_index · profile_id · status · outpu
 > **매니페스트의 `output`은 DB에서 `object_key` 컬럼이다.** 매니페스트는 "산출물"이라는 뜻으로
 > `output`을 썼고 DB는 S3 객체 키라는 실체 이름을 골랐다. `run_calls`에 `output`이라는 컬럼은 없다.
 
-`object_key`를 채우는 것은 매니페스트가 아니라 **백오피스 API의 call 오디오 PUT**이다.
-`PUT /runs/:id/calls/:rep/:letter/:line/audio`가 몸통을 전용 S3에 올리고 그 행의
-`object_key`·`bytes`·`sha256`·`content_type`을 채운다 — 키는 서버가 짓는다. `upsertCall`
-(JSON 쓰기)은 `call.object_key`가 실려 오면 받지만, 직접 호출 런은 여기에 아무것도 싣지 않고
-오디오 PUT에 맡긴다. 그래서 **JSON 쓰기가 오디오 PUT보다 먼저** 와야 한다(없는 행이면 404).
+`object_key`를 채우는 것은 매니페스트가 아니라 **오디오 저장 단계**(`save_call_audio`)다.
+몸통을 전용 S3에 올리고 그 행의 `object_key`·`bytes`·`sha256`·`content_type`을 채운다 —
+키는 저장 계층이 짓는다. `upsert_call`(JSON 쓰기)은 `call.object_key`가 실려 오면 받지만,
+직접 호출 런은 여기에 아무것도 싣지 않고 오디오 저장에 맡긴다. 그래서 **JSON 쓰기가 오디오
+저장보다 먼저** 와야 한다(없는 행이면 거절한다 — 고아 객체를 만들지 않는 순서다).
+평가 배치의 `app/services/run_recorder.py` 가 이 순서를 지킨 계획대로 저장소를 부른다.
+이 둘의 HTTP 경로(`PUT /runs/:id` · `PUT …/audio`)는 없어졌다 —
+[`backoffice/MIGRATION.md`](../backoffice/MIGRATION.md) §제거한 HTTP 엔드포인트 12개.
 
 `audio_asset_id`는 제품 API가 소유하는 TTS asset의 ID이고, 제품 API를 거친 런에만
 있다. 제품 API가 만든 오디오는 이 저장소가 복제하지 않고 ID로만 기록한다
@@ -79,15 +88,15 @@ repetition · letter · condition · line_index · profile_id · status · outpu
 `chunk_count`·`probe`)은 계측이 늘어도 채점기가 읽는 목록을 건드리지 않는다. 늘어난 계측은
 `probe` jsonb로 들어가고 컬럼을 새로 파지 않아도 된다.
 
-`upsertCall`의 `on conflict … do update`는 `object_key`·`audio_asset_id`·`bytes`·`content_type`을
+`upsert_call`의 `on conflict … do update`는 `object_key`·`audio_asset_id`·`bytes`·`content_type`을
 `coalesce(excluded.…, run_calls.…)`로 합친다 — 뒤에 오는 부분 보고가 앞서 기록된 값을
 null로 밀어내지 않게 하려는 것이다.
 
 ## 2. `character_id`는 이 저장소에서 두 뜻으로 산다
 
-- `runs.character_id` — 실체는 **목소리 식별자**다. voice-lab 배치 런은 세트 이름(`1-ai`, `3-ai`)을,
-  Studio 세션 수집(`saveStudioSession`)은 제품 API 가 보내는 `routing.voice_id`(Voice UUID)를 넣는다
-  (`pg-catalog.mjs`의 `upsertRun`은 `run.character_id ?? run.voice_set`). 즉 이 컬럼은
+- `runs.character_id` — 실체는 **목소리 식별자**다. A/B 배치 런은 보이스 라벨(`1-ai`, `3-ai`)을,
+  Studio 세션 수집(`save_studio_session`)은 제품 API 가 보내는 `routing.voice_id`(Voice UUID)를 넣는다
+  (`runs_repository.py`의 `upsert_run` 은 `character_id` 가 없으면 `voice_set` 을 쓴다). 즉 이 컬럼은
   **voice 컬럼**이지 등장인물 컬럼이 아니다.
 - `runs.voice_matching`(jsonb) — Studio 세션 수집은 채우지 않는다. 제품 API 는 `voice_id` 직접 지정만
   받아 매핑 경위를 보내지 않기 때문이고, 값이 있는 행은 그 전에 저장된 Studio 런이다. 등장인물 ↔ Voice
@@ -130,23 +139,24 @@ create or replace view runs_blind as
 ```
 
 `condition`과 `profile_id`가 **뷰에 없다**. 평가자용 경로(`GET /runs/:id/blind`)는
-`pg-catalog.mjs`의 `getBlind`만 거치고, 그 함수는 `runs_blind`만 SELECT 한다.
+`runs_repository.py`의 `get_blind`만 거치고, 그 함수는 `runs_blind`만 SELECT 한다.
 
 봉인을 코드 규율로 두면 "실수로 한 컬럼 더 실어 보내기"가 언제든 가능하다. 스키마에 두면
 **화면에 정답을 실을 코드를 쓰려야 쓸 수 없다** — 뷰에 컬럼이 없으므로 SELECT가 그냥 실패한다.
 이것이 이 뷰의 존재 이유 전부다.
 
 정답지는 별도 표(`run_blind_mappings`)에 있고 별도 엔드포인트(`GET /runs/:id/answer-key`)로만
-나간다. 비블라인드 전체 묶음이 필요한 기계 호출은 `GET /runs/:id/export`를 쓴다.
+나간다. 비블라인드 전체 묶음이 필요한 것은 채점 명령의 런 복원뿐이고, 그것은 HTTP 가 아니라
+저장소를 직접 읽는다(`app/evaluation/run_restore.py`) — 옛 `GET /runs/:id/export`는 없어졌다.
 
 ## 5. `generation_jobs`는 큐일 뿐 실행이 아니다
 
 백오피스 API는 잡을 **저장·중계만** 하고 잡 경로에서 Fish를 부르지 않는다(`docs/ARCHITECTURE.md` §생성 잡).
 그래서:
 
-- `queued`는 "실행 중"이 아니라 **"아직 아무도 집어 가지 않았다"**는 뜻이다. 러너가 꺼져 있으면
+- `queued`는 "실행 중"이 아니라 **"아직 아무도 집어 가지 않았다"**는 뜻이다. worker 가 꺼져 있으면
   영원히 그대로 있다. 큐가 줄지 않으면 잡이 아니라 `generation_runners.last_seen_at`부터 본다.
-- **`runs`로 가는 FK가 없다.** 생성 런 ID(`run_id`)는 voice-lab 파이프라인이 운영자 기계의
+- **`runs`로 가는 FK가 없다.** 생성 런 ID(`run_id`)는 생성 파이프라인이 운영자 기계의
   디스크에 만드는 것이라 `runs` 테이블에 존재하지 않는다. 파이프라인이 끝나고 나서야 산출물이
   런으로 올라온다. FK를 걸면 잡 등록 자체가 불가능해진다.
 - DB의 잡 행은 **UI가 읽을 거울**이고, 진실은 러너 기계 디스크의 `state.json`이다. 둘이 어긋나면
@@ -182,10 +192,10 @@ where id = (select id from generation_jobs where status='queued'
   원장 삭제를 막으면 안 되기 때문이고, 없는 id 로 잡을 넣는 실수는 `PUT /generation-jobs/:id` 가 원장을
   대조해 400 으로 잡는다. 잡이 만든 후보는 `voice_emotion_models.generation_job_id` 로 잡을 가리킨다
 - `review`: `{ decisions: { <축>: { approved, rejected, resample } } }` — 클립 검토 결정.
-  화면이 넣고 러너가 claim에서 받아 파일로 파이프라인에 전달한다.
+  화면이 넣고 worker 가 claim에서 받아 파일로 파이프라인에 전달한다.
 
-`snapshot`은 `{ state, budget_caps, log_tail }`이고 `state`는 voice-lab의 `state.json` 그대로다
-(그 스키마의 주인은 `voice-lab/generation/run-state.mjs`). 백엔드는 jsonb 한 칸에 담아 두었다가
+`snapshot`은 `{ state, budget_caps, log_tail }`이고 `state`는 디스크의 `state.json` 그대로다
+(그 스키마의 주인은 `backoffice/backend/app/generation/run_state.py`). 백엔드는 jsonb 한 칸에 담아 두었다가
 화면에 돌려줄 뿐이라, state에 필드가 늘어도 이 스키마는 안 바뀐다.
 
 `generation_runners`는 러너 하트비트다. 잡을 집어 갈 때마다 `last_seen_at`이 갱신되므로
@@ -194,7 +204,7 @@ where id = (select id from generation_jobs where status='queued'
 
 ## 6. Voice 제작 원장 — 제작은 여기, 발행본은 제품
 
-스키마 파일은 `backoffice/backend/database/schema/voice-ledger.sql`. 성우 한 명의 제작 전 과정(UUID·baseline·
+스키마 파일은 `backoffice/backend/app/db/schema/voice-ledger.sql`. 성우 한 명의 제작 전 과정(UUID·baseline·
 감정 정의·감정 모델 후보와 검수·초안·발행 이력)이 여기 있고, 제품 API 에는 publish 로 넘긴 발행본
 (`voices`·`voice_versions`·`voice_version_emotions`)만 있다.
 
@@ -222,7 +232,7 @@ publish 몸통의 id 로 upsert 한다. 정본이 둘이 되지 않는 이유는
 400 으로 거절한다 — 발행 뒤 분류가 터지는 것보다 낫다.
 
 **seed 가 제품 API 의 seed 와 같은 UUID 로 두 성우를 만든다.** `backoffice/backend/database/seed-data/voices/*.json` 을
-`pnpm db:seed-voices` 가 적재한다 — 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). 제품 저장소의 seed 가
+`uv run voice-backoffice seed-voices` 가 적재한다 — 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). 제품 저장소의 seed 가
 발행본 원장에 만드는 1-ai·3-ai 와 voice_id·감정 id·모델 id·voice_version_id 가 같아서, 이 원장에서 후보를 붙여 v2 를
 발행할 수 있다. voice_id·감정 모델 id 는 publish 뒤에도 늘 같지만 감정 id 는 seed 로 만든 v1 에서만 같다 — publish 몸통에는
 감정 id 가 없고 제품 API 가 감정 사본 id 를 새로 발급한다. voice_version_id 는 publish 때 제품 API 가 발급해 응답으로 돌려주고
@@ -230,8 +240,9 @@ publish 몸통의 id 로 upsert 한다. 정본이 둘이 되지 않는 이유는
 publish 의 결과라는 위 규칙의 설계 예외다. 두 seed 는 서로를 부르지 않고 각자 자기 DB 만 쓴다(`migrate → seed` 를 양쪽에서 각각).
 기존 행이 seed 와 다르면 덮어쓰지 않고 전체 롤백한다.
 
-**`active` 와 `review_status` 는 다른 축이다.** 검수는 사람이(승인/반려), 활성은 voice-lab 의 프루닝
-(`PATCH /voice-emotion-models/:id`)이 만진다. 발행에는 둘 다 필요하다(approved · active · retired 아님).
+**`active` 와 `review_status` 는 다른 축이다.** 검수는 사람이(승인/반려), 활성은 프루닝
+(`voice-backoffice prune-registry --apply` · 화면의 `PATCH /voice-emotion-models/:id`)이 만진다.
+발행에는 둘 다 필요하다(approved · active · retired 아님).
 
 ## 7. 지금 아무 코드도 쓰지 않는 컬럼
 
@@ -251,9 +262,9 @@ publish 의 결과라는 위 규칙의 설계 예외다. 두 seed 는 서로를 
 
 구체적으로:
 
-- `pg-catalog.mjs`의 `upsertCall`은 `run_calls`의 20개 컬럼을 쓰는데 `take_position`·`take_total`이
+- `runs_repository.py`의 `upsert_call`은 `run_calls`의 20개 컬럼을 쓰는데 `take_position`·`take_total`이
   그 목록에 없다.
-- `upsertRun`의 `run_lines` INSERT는 `text`·`annotated_text`·`selected_profile_id`·
+- `upsert_run`의 `run_lines` INSERT는 `text`·`annotated_text`·`selected_profile_id`·
   `primary_emotion`·`intensity`·`cues`·`reason`까지만 쓴다.
 - `saveOutput`은 `(run_id, name, object_key, bytes)` 넷만 쓴다. 따라서
   **`run_outputs_line_idx` 인덱스도 지금은 늘 빈 값 위에 서 있다.**

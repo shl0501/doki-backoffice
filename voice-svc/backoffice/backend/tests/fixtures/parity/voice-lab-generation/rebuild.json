@@ -1,0 +1,1238 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\generation\\rebuild.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "emotionStageDir uses node:path join (platform separators; captured on win32). Outputs are normalized to '/' separators. Note win32 join keeps a leading '/' root as '\\'.",
+    "archiveEmotionRecord uses new Date() -> <NOW>."
+  ],
+  "functions": {
+    "emotionStageDir": {
+      "cases": [
+        {
+          "name": "gen default (test)",
+          "input": [
+            "/runs/r1",
+            "sad"
+          ],
+          "output": "/runs/r1/emotions/sad"
+        },
+        {
+          "name": "gen 1",
+          "input": [
+            "/runs/r1",
+            "sad",
+            1
+          ],
+          "output": "/runs/r1/emotions/sad"
+        },
+        {
+          "name": "gen 2 (test)",
+          "input": [
+            "/runs/r1",
+            "sad",
+            2
+          ],
+          "output": "/runs/r1/emotions/sad/g2"
+        },
+        {
+          "name": "gen 3",
+          "input": [
+            "runs/r1",
+            "wistful",
+            3
+          ],
+          "output": "runs/r1/emotions/wistful/g3"
+        },
+        {
+          "name": "gen 0 -> base",
+          "input": [
+            "/runs/r1",
+            "sad",
+            0
+          ],
+          "output": "/runs/r1/emotions/sad"
+        },
+        {
+          "name": "trailing slash and dot segments normalized by join",
+          "input": [
+            "/runs//r1/./x/../",
+            "happy",
+            2
+          ],
+          "output": "/runs/r1/emotions/happy/g2"
+        }
+      ]
+    },
+    "emotionClipId": {
+      "cases": [
+        {
+          "name": "gen 1 (test)",
+          "input": [
+            "sad",
+            1,
+            0,
+            2
+          ],
+          "output": "sad-s0-a2"
+        },
+        {
+          "name": "gen 2 (test)",
+          "input": [
+            "sad",
+            2,
+            0,
+            2
+          ],
+          "output": "sad-g2-s0-a2"
+        },
+        {
+          "name": "gen 0 -> no g",
+          "input": [
+            "happy",
+            0,
+            3,
+            1
+          ],
+          "output": "happy-s3-a1"
+        },
+        {
+          "name": "gen '2' string > 1",
+          "input": [
+            "angry",
+            "2",
+            1,
+            1
+          ],
+          "output": "angry-g2-s1-a1"
+        },
+        {
+          "name": "gen undefined -> no g",
+          "input": [
+            "neutral",
+            {
+              "$undefined": true
+            },
+            0,
+            0
+          ],
+          "output": "neutral-s0-a0"
+        }
+      ]
+    },
+    "archiveEmotionRecord": {
+      "cases": [
+        {
+          "name": "archive existing record (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "passed_clips": [
+                    {
+                      "id": "sad-s0-a0"
+                    }
+                  ],
+                  "attempts": [
+                    {
+                      "clip": "sad-s0-a0"
+                    }
+                  ],
+                  "tts_used": 40,
+                  "reference_id": "ref-old",
+                  "final_gate": {
+                    "passed": true
+                  }
+                }
+              }
+            },
+            "sad",
+            "사람 재생성 지시"
+          ],
+          "output": {
+            "return": {
+              "generation": 2,
+              "archived": true
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "passed_clips": [],
+                    "attempts": [],
+                    "tts_used": 0,
+                    "reference_id": null,
+                    "final_gate": null,
+                    "generation": 2
+                  }
+                },
+                "emotions_history": {
+                  "sad": [
+                    {
+                      "passed_clips": [
+                        {
+                          "id": "sad-s0-a0"
+                        }
+                      ],
+                      "attempts": [
+                        {
+                          "clip": "sad-s0-a0"
+                        }
+                      ],
+                      "tts_used": 40,
+                      "reference_id": "ref-old",
+                      "final_gate": {
+                        "passed": true
+                      },
+                      "generation": 1,
+                      "archived_at": "<NOW>",
+                      "archive_reason": "사람 재생성 지시"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "repeat archive -> generation 3, history grows (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "passed_clips": [],
+                  "attempts": [],
+                  "tts_used": 0,
+                  "reference_id": "r2",
+                  "final_gate": null,
+                  "generation": 2
+                }
+              },
+              "emotions_history": {
+                "sad": [
+                  {
+                    "passed_clips": [],
+                    "attempts": [],
+                    "tts_used": 1,
+                    "reference_id": "r1",
+                    "final_gate": null,
+                    "generation": 1,
+                    "archived_at": "<NOW>",
+                    "archive_reason": "1차"
+                  }
+                ]
+              }
+            },
+            "sad",
+            "2차"
+          ],
+          "output": {
+            "return": {
+              "generation": 3,
+              "archived": true
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "passed_clips": [],
+                    "attempts": [],
+                    "tts_used": 0,
+                    "reference_id": null,
+                    "final_gate": null,
+                    "generation": 3
+                  }
+                },
+                "emotions_history": {
+                  "sad": [
+                    {
+                      "passed_clips": [],
+                      "attempts": [],
+                      "tts_used": 1,
+                      "reference_id": "r1",
+                      "final_gate": null,
+                      "generation": 1,
+                      "archived_at": "<NOW>",
+                      "archive_reason": "1차"
+                    },
+                    {
+                      "passed_clips": [],
+                      "attempts": [],
+                      "tts_used": 0,
+                      "reference_id": "r2",
+                      "final_gate": null,
+                      "generation": 2,
+                      "archived_at": "<NOW>",
+                      "archive_reason": "2차"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "empty axis null -> gen 1, no history (test)",
+          "input": [
+            {
+              "emotions": {
+                "sad": null
+              }
+            },
+            "sad",
+            "이유"
+          ],
+          "output": {
+            "return": {
+              "generation": 1,
+              "archived": false
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "passed_clips": [],
+                    "attempts": [],
+                    "tts_used": 0,
+                    "reference_id": null,
+                    "final_gate": null,
+                    "generation": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "reason omitted -> archive_reason null; record generation 3 -> 4",
+          "input": [
+            {
+              "emotions": {
+                "sad": {
+                  "generation": 3,
+                  "passed_clips": [],
+                  "tts_used": 5
+                }
+              },
+              "emotions_history": {
+                "sad": [
+                  {
+                    "generation": 2
+                  }
+                ]
+              }
+            },
+            "sad"
+          ],
+          "output": {
+            "return": {
+              "generation": 4,
+              "archived": true
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "sad": {
+                    "passed_clips": [],
+                    "attempts": [],
+                    "tts_used": 0,
+                    "reference_id": null,
+                    "final_gate": null,
+                    "generation": 4
+                  }
+                },
+                "emotions_history": {
+                  "sad": [
+                    {
+                      "generation": 2
+                    },
+                    {
+                      "generation": 3,
+                      "passed_clips": [],
+                      "tts_used": 5,
+                      "archived_at": "<NOW>",
+                      "archive_reason": null
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "axis absent from emotions -> gen 1",
+          "input": [
+            {
+              "emotions": {}
+            },
+            "happy",
+            "x"
+          ],
+          "output": {
+            "return": {
+              "generation": 1,
+              "archived": false
+            },
+            "mutated_args": {
+              "0": {
+                "emotions": {
+                  "happy": {
+                    "passed_clips": [],
+                    "attempts": [],
+                    "tts_used": 0,
+                    "reference_id": null,
+                    "final_gate": null,
+                    "generation": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "state.emotions missing -> TypeError",
+          "input": [
+            {},
+            "sad",
+            "x"
+          ],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot set properties of undefined (setting 'sad')",
+            "js_engine_message": true
+          },
+          "mutated_args": {
+            "0": {}
+          }
+        }
+      ]
+    },
+    "prepareReclone": {
+      "cases": [
+        {
+          "name": "excludes flat passed clips (test)",
+          "input": [
+            {
+              "passed_clips": [
+                {
+                  "id": "c0"
+                },
+                {
+                  "id": "c1"
+                },
+                {
+                  "id": "c2"
+                },
+                {
+                  "id": "c3"
+                }
+              ],
+              "attempts": [
+                {
+                  "clip": "c0",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "c1",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c2",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c3",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "x9",
+                  "passed": false,
+                  "emotion": "flat"
+                }
+              ],
+              "tts_used": 30,
+              "reference_id": "ref-old",
+              "final_gate": {
+                "passed": false
+              },
+              "pending_version": 3,
+              "reclone_left": 0,
+              "excluded": []
+            }
+          ],
+          "output": {
+            "return": {
+              "ok": true,
+              "excluded": [
+                "c1",
+                "c2"
+              ],
+              "remaining": 2
+            },
+            "mutated_args": {
+              "0": {
+                "passed_clips": [
+                  {
+                    "id": "c0"
+                  },
+                  {
+                    "id": "c1"
+                  },
+                  {
+                    "id": "c2"
+                  },
+                  {
+                    "id": "c3"
+                  }
+                ],
+                "attempts": [
+                  {
+                    "clip": "c0",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "c1",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c2",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c3",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "x9",
+                    "passed": false,
+                    "emotion": "flat"
+                  }
+                ],
+                "tts_used": 30,
+                "reference_id": null,
+                "final_gate": null,
+                "excluded": [
+                  "c1",
+                  "c2"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "no flat clips -> refuse (test)",
+          "input": [
+            {
+              "passed_clips": [
+                {
+                  "id": "c0"
+                },
+                {
+                  "id": "c1"
+                },
+                {
+                  "id": "c2"
+                },
+                {
+                  "id": "c3"
+                }
+              ],
+              "attempts": [
+                {
+                  "clip": "c0",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "c1",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "c2",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "c3",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "x9",
+                  "passed": false,
+                  "emotion": "ok"
+                }
+              ],
+              "tts_used": 30,
+              "reference_id": "ref-old",
+              "final_gate": {
+                "passed": false
+              },
+              "pending_version": 3,
+              "reclone_left": 0,
+              "excluded": []
+            }
+          ],
+          "output": {
+            "return": {
+              "ok": false,
+              "reason": "제외할 감정 flat 클립이 없다 — 재수집(--rebuild-mode 기본값)으로 가야 한다"
+            },
+            "mutated_args": {
+              "0": {
+                "passed_clips": [
+                  {
+                    "id": "c0"
+                  },
+                  {
+                    "id": "c1"
+                  },
+                  {
+                    "id": "c2"
+                  },
+                  {
+                    "id": "c3"
+                  }
+                ],
+                "attempts": [
+                  {
+                    "clip": "c0",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "c1",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "c2",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "c3",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "x9",
+                    "passed": false,
+                    "emotion": "ok"
+                  }
+                ],
+                "tts_used": 30,
+                "reference_id": "ref-old",
+                "final_gate": {
+                  "passed": false
+                },
+                "pending_version": 3,
+                "reclone_left": 0,
+                "excluded": []
+              }
+            }
+          }
+        },
+        {
+          "name": "remaining < 2 -> refuse (test)",
+          "input": [
+            {
+              "passed_clips": [
+                {
+                  "id": "c0"
+                },
+                {
+                  "id": "c1"
+                },
+                {
+                  "id": "c2"
+                },
+                {
+                  "id": "c3"
+                }
+              ],
+              "attempts": [
+                {
+                  "clip": "c0",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c1",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c2",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c3",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "x9",
+                  "passed": false,
+                  "emotion": "flat"
+                }
+              ],
+              "tts_used": 30,
+              "reference_id": "ref-old",
+              "final_gate": {
+                "passed": false
+              },
+              "pending_version": 3,
+              "reclone_left": 0,
+              "excluded": []
+            }
+          ],
+          "output": {
+            "return": {
+              "ok": false,
+              "reason": "flat 제외 후 남는 클립 1개 (<2) — 재수집으로 가야 한다"
+            },
+            "mutated_args": {
+              "0": {
+                "passed_clips": [
+                  {
+                    "id": "c0"
+                  },
+                  {
+                    "id": "c1"
+                  },
+                  {
+                    "id": "c2"
+                  },
+                  {
+                    "id": "c3"
+                  }
+                ],
+                "attempts": [
+                  {
+                    "clip": "c0",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c1",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c2",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c3",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "x9",
+                    "passed": false,
+                    "emotion": "flat"
+                  }
+                ],
+                "tts_used": 30,
+                "reference_id": "ref-old",
+                "final_gate": {
+                  "passed": false
+                },
+                "pending_version": 3,
+                "reclone_left": 0,
+                "excluded": []
+              }
+            }
+          }
+        },
+        {
+          "name": "already excluded not re-counted -> refuse (test)",
+          "input": [
+            {
+              "passed_clips": [
+                {
+                  "id": "c0"
+                },
+                {
+                  "id": "c1"
+                },
+                {
+                  "id": "c2"
+                },
+                {
+                  "id": "c3"
+                }
+              ],
+              "attempts": [
+                {
+                  "clip": "c0",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "c1",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c2",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c3",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "x9",
+                  "passed": false,
+                  "emotion": "flat"
+                }
+              ],
+              "tts_used": 30,
+              "reference_id": null,
+              "final_gate": null,
+              "excluded": [
+                "c1",
+                "c2"
+              ]
+            }
+          ],
+          "output": {
+            "return": {
+              "ok": false,
+              "reason": "제외할 감정 flat 클립이 없다 — 재수집(--rebuild-mode 기본값)으로 가야 한다"
+            },
+            "mutated_args": {
+              "0": {
+                "passed_clips": [
+                  {
+                    "id": "c0"
+                  },
+                  {
+                    "id": "c1"
+                  },
+                  {
+                    "id": "c2"
+                  },
+                  {
+                    "id": "c3"
+                  }
+                ],
+                "attempts": [
+                  {
+                    "clip": "c0",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "c1",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c2",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c3",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "x9",
+                    "passed": false,
+                    "emotion": "flat"
+                  }
+                ],
+                "tts_used": 30,
+                "reference_id": null,
+                "final_gate": null,
+                "excluded": [
+                  "c1",
+                  "c2"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "null record (test)",
+          "input": [
+            null
+          ],
+          "output": {
+            "return": {
+              "ok": false,
+              "reason": "기록이 없다 — 이 축은 아직 만들어진 적이 없다"
+            },
+            "mutated_args": {
+              "0": null
+            }
+          }
+        },
+        {
+          "name": "minRemaining 3 refuses",
+          "input": [
+            {
+              "passed_clips": [
+                {
+                  "id": "c0"
+                },
+                {
+                  "id": "c1"
+                },
+                {
+                  "id": "c2"
+                },
+                {
+                  "id": "c3"
+                }
+              ],
+              "attempts": [
+                {
+                  "clip": "c0",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "c1",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c2",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c3",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "x9",
+                  "passed": false,
+                  "emotion": "flat"
+                }
+              ],
+              "tts_used": 30,
+              "reference_id": "ref-old",
+              "final_gate": {
+                "passed": false
+              },
+              "pending_version": 3,
+              "reclone_left": 0,
+              "excluded": []
+            },
+            {
+              "minRemaining": 3
+            }
+          ],
+          "output": {
+            "return": {
+              "ok": false,
+              "reason": "flat 제외 후 남는 클립 2개 (<3) — 재수집으로 가야 한다"
+            },
+            "mutated_args": {
+              "0": {
+                "passed_clips": [
+                  {
+                    "id": "c0"
+                  },
+                  {
+                    "id": "c1"
+                  },
+                  {
+                    "id": "c2"
+                  },
+                  {
+                    "id": "c3"
+                  }
+                ],
+                "attempts": [
+                  {
+                    "clip": "c0",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "c1",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c2",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c3",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "x9",
+                    "passed": false,
+                    "emotion": "flat"
+                  }
+                ],
+                "tts_used": 30,
+                "reference_id": "ref-old",
+                "final_gate": {
+                  "passed": false
+                },
+                "pending_version": 3,
+                "reclone_left": 0,
+                "excluded": []
+              }
+            }
+          }
+        },
+        {
+          "name": "minRemaining 0, abandoned flag deleted, pre-existing excluded kept first",
+          "input": [
+            {
+              "passed_clips": [
+                {
+                  "id": "c0"
+                },
+                {
+                  "id": "c1"
+                },
+                {
+                  "id": "c2"
+                },
+                {
+                  "id": "c3"
+                }
+              ],
+              "attempts": [
+                {
+                  "clip": "c0",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "c1",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c2",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "c3",
+                  "passed": true,
+                  "emotion": "ok"
+                },
+                {
+                  "clip": "x9",
+                  "passed": false,
+                  "emotion": "flat"
+                }
+              ],
+              "tts_used": 30,
+              "reference_id": "ref-old",
+              "final_gate": {
+                "passed": false
+              },
+              "pending_version": 3,
+              "reclone_left": 0,
+              "excluded": [
+                "c3"
+              ],
+              "abandoned": true
+            },
+            {
+              "minRemaining": 0
+            }
+          ],
+          "output": {
+            "return": {
+              "ok": true,
+              "excluded": [
+                "c1",
+                "c2"
+              ],
+              "remaining": 1
+            },
+            "mutated_args": {
+              "0": {
+                "passed_clips": [
+                  {
+                    "id": "c0"
+                  },
+                  {
+                    "id": "c1"
+                  },
+                  {
+                    "id": "c2"
+                  },
+                  {
+                    "id": "c3"
+                  }
+                ],
+                "attempts": [
+                  {
+                    "clip": "c0",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "c1",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c2",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "c3",
+                    "passed": true,
+                    "emotion": "ok"
+                  },
+                  {
+                    "clip": "x9",
+                    "passed": false,
+                    "emotion": "flat"
+                  }
+                ],
+                "tts_used": 30,
+                "reference_id": null,
+                "final_gate": null,
+                "excluded": [
+                  "c3",
+                  "c1",
+                  "c2"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "duplicate flat attempts for same clip are both listed",
+          "input": [
+            {
+              "passed_clips": [
+                {
+                  "id": "a"
+                },
+                {
+                  "id": "b"
+                },
+                {
+                  "id": "c"
+                },
+                {
+                  "id": "d"
+                }
+              ],
+              "attempts": [
+                {
+                  "clip": "a",
+                  "passed": true,
+                  "emotion": "flat"
+                },
+                {
+                  "clip": "a",
+                  "passed": true,
+                  "emotion": "flat"
+                }
+              ],
+              "reference_id": "r"
+            }
+          ],
+          "output": {
+            "return": {
+              "ok": true,
+              "excluded": [
+                "a",
+                "a"
+              ],
+              "remaining": 3
+            },
+            "mutated_args": {
+              "0": {
+                "passed_clips": [
+                  {
+                    "id": "a"
+                  },
+                  {
+                    "id": "b"
+                  },
+                  {
+                    "id": "c"
+                  },
+                  {
+                    "id": "d"
+                  }
+                ],
+                "attempts": [
+                  {
+                    "clip": "a",
+                    "passed": true,
+                    "emotion": "flat"
+                  },
+                  {
+                    "clip": "a",
+                    "passed": true,
+                    "emotion": "flat"
+                  }
+                ],
+                "reference_id": null,
+                "excluded": [
+                  "a",
+                  "a"
+                ],
+                "final_gate": null
+              }
+            }
+          }
+        },
+        {
+          "name": "record without attempts/passed_clips",
+          "input": [
+            {
+              "reference_id": "r"
+            }
+          ],
+          "output": {
+            "return": {
+              "ok": false,
+              "reason": "제외할 감정 flat 클립이 없다 — 재수집(--rebuild-mode 기본값)으로 가야 한다"
+            },
+            "mutated_args": {
+              "0": {
+                "reference_id": "r"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

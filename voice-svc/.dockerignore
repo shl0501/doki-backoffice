@@ -1,9 +1,15 @@
+# 빌드 컨텍스트가 저장소 루트인 이미지 전용 — 지금은 backoffice/frontend/Dockerfile 하나다.
+# 백엔드(Python) 이미지는 컨텍스트가 backoffice/backend/ 이고 그쪽 .dockerignore 를 쓴다.
 .git
 .env*
 **/node_modules
 **/frontend/dist
-voice-lab/**
-!voice-lab/package.json
-voice-lab/py/.venv
-voice-lab/results
-voice-lab/runs
+
+# 폐기한 Node 트리의 연구 자료 보관소 — 어떤 이미지에도 들어가지 않는다.
+archive/
+
+# 백엔드 런타임 스크래치와 Python 부산물
+.voice-work/
+**/.venv/
+**/__pycache__/
+**/tests/

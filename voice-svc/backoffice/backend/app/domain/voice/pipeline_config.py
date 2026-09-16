@@ -1,0 +1,283 @@
+"""Generation config (``pipeline-config.<set>.json``) validation, base override and TTS body.
+
+Source: voice-lab/lib/pipeline-config.mjs (disk loading stays with the caller).
+
+Intentional change (Task 4a #4): ``base.reference_id: null`` is accepted because it means
+"no existing base, design a new one". JS accepted it by accident (``RegExp.test(null)`` tests
+the string ``"null"``); here ``None`` is handled explicitly. Other non-string scalars keep the
+JS ``String()`` coercion (a numeric id such as ``123`` is still accepted).
+"""
+
+import copy
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from ._js import (
+    UNDEFINED,
+    is_finite,
+    is_integer,
+    is_nullish,
+    js_str,
+    js_trim,
+    json_stringify,
+    prop,
+    truthy,
+    u16_slice,
+)
+from .errors import VoiceDomainError
+from .reference_id import REFERENCE_ID_PATTERN, is_reference_id
+
+__all__ = [
+    "REFERENCE_ID_PATTERN",
+    "apply_base_override",
+    "build_tts_request",
+    "validate_pipeline_config",
+]
+
+_SET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
+def _assert_number(
+    value: Any,
+    name: str,
+    *,
+    minimum: float = float("-inf"),
+    maximum: float = float("inf"),
+    integer: bool = False,
+) -> Any:
+    if (
+        not is_finite(value)
+        or value < minimum
+        or value > maximum
+        or (integer and not is_integer(value))
+    ):
+        raise VoiceDomainError(f"config.{name} 값이 잘못되었습니다: {js_str(value)}")
+    return value
+
+
+def _https(value: Any, message: str) -> None:
+    if is_nullish(value):
+        raise VoiceDomainError(message)
+    if not isinstance(value, str):
+        raise TypeError("startsWith is not a function")
+    if not value.startswith("https://"):
+        raise VoiceDomainError(message)
+
+
+def _base_reference_id_ok(value: Any) -> bool:
+    if value is UNDEFINED or value is None:
+        return True  # absent, or explicitly "no existing base"
+    return is_reference_id(js_str(value))
+
+
+def validate_pipeline_config(config: Any) -> Any:
+    """Raises on the first broken field; returns the same object when valid."""
+
+    if not isinstance(config, Mapping | list):
+        raise VoiceDomainError("config가 객체가 아닙니다.")
+
+    set_name = prop(config, "set_name")
+    if not isinstance(set_name, str) or not _SET_NAME.fullmatch(set_name):
+        raise VoiceDomainError(
+            "config.set_name이 필요합니다 — 검증 캐시 폴더 이름이 이 값으로 갈립니다 "
+            "(영숫자로 시작, 하이픈·밑줄 허용)."
+        )
+    actor = prop(config, "voice_actor_name")
+    if not isinstance(actor, str) or not js_trim(actor):
+        raise VoiceDomainError(
+            "config.voice_actor_name이 필요합니다 — 제작 이력이 달릴 원장의 성우 이름입니다."
+        )
+
+    fish = prop(config, "fish")
+    _https(prop(fish, "tts_endpoint"), "config.fish.tts_endpoint가 필요합니다.")
+    _https(prop(fish, "voice_design_endpoint"), "config.fish.voice_design_endpoint가 필요합니다.")
+    if not truthy(prop(fish, "model")):
+        raise VoiceDomainError("config.fish.model이 필요합니다.")
+    defaults = prop(fish, "tts_defaults")
+    if not truthy(defaults) or not isinstance(defaults, Mapping | list):
+        raise VoiceDomainError("config.fish.tts_defaults가 필요합니다.")
+
+    cal = prop(config, "calibration")
+    _assert_number(
+        prop(cal, "voice_count"), "calibration.voice_count", minimum=2, maximum=20, integer=True
+    )
+    _assert_number(
+        prop(cal, "lines_per_emotion"),
+        "calibration.lines_per_emotion",
+        minimum=1,
+        maximum=4,
+        integer=True,
+    )
+    _assert_number(
+        prop(cal, "diff_pair_count"),
+        "calibration.diff_pair_count",
+        minimum=20,
+        maximum=5000,
+        integer=True,
+    )
+    _assert_number(prop(cal, "seed"), "calibration.seed", minimum=0, integer=True)
+    _assert_number(prop(cal, "margin"), "calibration.margin", minimum=0, maximum=0.3)
+    _assert_number(prop(cal, "sigma_mult"), "calibration.sigma_mult", minimum=0, maximum=6)
+    if not truthy(prop(cal, "language")):
+        raise VoiceDomainError("config.calibration.language가 필요합니다.")
+    sort_by = prop(cal, "sort_by")
+    if not isinstance(sort_by, str) or not js_trim(sort_by):
+        raise VoiceDomainError(
+            "config.calibration.sort_by가 필요합니다 — 보정 보이스 검색 정렬 기준입니다."
+        )
+    artifact = prop(cal, "artifact")
+    if artifact is not UNDEFINED and (not isinstance(artifact, str) or not js_trim(artifact)):
+        raise VoiceDomainError(
+            "config.calibration.artifact는 비어 있지 않은 경로 문자열이어야 합니다."
+        )
+
+    design = prop(config, "voice_design")
+    if not isinstance(prop(design, "instruction"), str):
+        raise VoiceDomainError(
+            "config.voice_design.instruction이 필요합니다 (빈 문자열이면 실행 시 에러)."
+        )
+    language = prop(design, "language")
+    if not isinstance(language, str) or not js_trim(language):
+        raise VoiceDomainError(
+            "config.voice_design.language가 필요합니다 — "
+            "Voice Design 요청에 그대로 전달되는 언어 코드입니다."
+        )
+    _assert_number(prop(design, "n"), "voice_design.n", minimum=1, maximum=4, integer=True)
+    _assert_number(
+        prop(design, "rounds_cap"), "voice_design.rounds_cap", minimum=1, maximum=5, integer=True
+    )
+
+    base = prop(config, "base")
+    if not _base_reference_id_ok(prop(base, "reference_id")):
+        raise VoiceDomainError("config.base.reference_id 형식이 잘못되었습니다.")
+    promotion = prop(base, "promotion")
+    if promotion is not UNDEFINED and promotion not in ("neutral_clone", "direct"):
+        raise VoiceDomainError("config.base.promotion은 neutral_clone|direct 중 하나여야 합니다.")
+    _assert_number(prop(base, "clip_count"), "base.clip_count", minimum=3, maximum=20, integer=True)
+    _assert_number(
+        prop(base, "centroid_line_count"),
+        "base.centroid_line_count",
+        minimum=3,
+        maximum=12,
+        integer=True,
+    )
+    _assert_number(prop(base, "reanchor_margin"), "base.reanchor_margin", minimum=0, maximum=0.2)
+
+    loop = prop(config, "emotion_loop")
+    _assert_number(
+        prop(loop, "target_clips"), "emotion_loop.target_clips", minimum=2, maximum=20, integer=True
+    )
+    _assert_number(
+        prop(loop, "target_seconds"), "emotion_loop.target_seconds", minimum=20, maximum=600
+    )
+    _assert_number(
+        prop(loop, "min_clip_seconds"), "emotion_loop.min_clip_seconds", minimum=2, maximum=30
+    )
+    _assert_number(
+        prop(loop, "per_emotion_tts_cap"),
+        "emotion_loop.per_emotion_tts_cap",
+        minimum=4,
+        maximum=200,
+        integer=True,
+    )
+    _assert_number(
+        prop(loop, "final_gate_min_delta"),
+        "emotion_loop.final_gate_min_delta",
+        minimum=0,
+        maximum=0.2,
+    )
+    visibility = prop(loop, "visibility")
+    if visibility is not UNDEFINED and visibility not in ("public", "unlist", "private"):
+        raise VoiceDomainError(
+            "config.emotion_loop.visibility는 public|unlist|private 중 하나여야 합니다."
+        )
+    evidence = prop(loop, "acceptance_evidence")
+    if evidence is not UNDEFINED and not isinstance(evidence, bool):
+        raise VoiceDomainError("config.emotion_loop.acceptance_evidence는 boolean이어야 합니다.")
+    stress = prop(loop, "auto_stress_reps")
+    if stress is not UNDEFINED:
+        _assert_number(stress, "emotion_loop.auto_stress_reps", minimum=0, maximum=50, integer=True)
+    review = prop(loop, "human_review")
+    if review is not UNDEFINED and not isinstance(review, bool):
+        raise VoiceDomainError("config.emotion_loop.human_review는 boolean이어야 합니다.")
+    gate = prop(loop, "emotion_gate")
+    if gate is not UNDEFINED:
+        if not isinstance(gate, Mapping | list) or not isinstance(prop(gate, "enabled"), bool):
+            raise VoiceDomainError(
+                "config.emotion_loop.emotion_gate는 { enabled: boolean } 객체여야 합니다."
+            )
+        unknown = [key for key in gate if key != "enabled"]
+        if unknown:
+            raise VoiceDomainError(
+                f"config.emotion_loop.emotion_gate에 모르는 키가 있습니다: {', '.join(unknown)}"
+            )
+
+    budget = prop(config, "budget")
+    _assert_number(prop(budget, "tts_calls"), "budget.tts_calls", minimum=1, integer=True)
+    _assert_number(
+        prop(budget, "voice_design_requests"),
+        "budget.voice_design_requests",
+        minimum=1,
+        integer=True,
+    )
+    _assert_number(prop(budget, "model_creates"), "budget.model_creates", minimum=1, integer=True)
+    return config
+
+
+def apply_base_override(config: Mapping[str, Any], override: Any) -> Any:
+    """Validated **copy** with the base override applied; the input object is left untouched.
+
+    Overriding ``reference_id`` suffixes ``-b<first 8 chars>`` onto ``set_name`` and onto an
+    ``output_file`` ending in ``.json``. ``voice_actor_name`` is only taken when given.
+    """
+
+    reference_id = prop(override, "reference_id")
+    actor = prop(override, "voice_actor_name")
+    if not truthy(override) or (not truthy(reference_id) and not truthy(actor)):
+        return config
+    result = copy.deepcopy(config)
+    if reference_id is not UNDEFINED:
+        text = js_str(reference_id)
+        if not is_reference_id(text):
+            raise VoiceDomainError(
+                "base 오버라이드 reference_id 형식이 잘못되었습니다: "
+                f"{json_stringify(reference_id)}"
+            )
+        result["base"]["reference_id"] = text
+        suffix = f"b{u16_slice(text, 0, 8)}"
+        result["set_name"] = f"{js_str(prop(config, 'set_name'))}-{suffix}"
+        output_file = result.get("output_file")
+        if isinstance(output_file, str) and output_file.endswith(".json"):
+            result["output_file"] = re.sub(
+                r"\.json\Z", lambda _m: f"-{suffix}.json", output_file, count=1
+            )
+    if actor is not UNDEFINED:
+        if not isinstance(actor, str) or not js_trim(actor):
+            raise VoiceDomainError("base 오버라이드 voice_actor_name이 비어 있습니다.")
+        result["voice_actor_name"] = js_trim(actor)
+    return validate_pipeline_config(result)
+
+
+def build_tts_request(
+    config: Mapping[str, Any],
+    *,
+    text: Any = UNDEFINED,
+    temperature: Any = UNDEFINED,
+    top_p: Any = UNDEFINED,
+    reference_id: Any = None,
+) -> dict[str, Any]:
+    """Pipeline TTS body: ``fish.tts_defaults`` plus per-call text/sampling/reference id."""
+
+    request = dict(config["fish"]["tts_defaults"])
+    if text is UNDEFINED:
+        request.pop("text", None)
+    else:
+        request["text"] = text
+    if temperature is not UNDEFINED:
+        request["temperature"] = temperature
+    if top_p is not UNDEFINED:
+        request["top_p"] = top_p
+    if truthy(reference_id):
+        request["reference_id"] = reference_id
+    return request

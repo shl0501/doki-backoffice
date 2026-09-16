@@ -1,0 +1,2033 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\backoffice\\backend\\services\\voice-publisher.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Two-phase publish state machine driven by recording fakes (ledger stub mirrors backoffice/backend/tests/voice-publisher.test.mjs). output.calls is the ordered call log across ledger and voiceSvc; output.outcome holds return or error (httpError: status, message, extra fields).",
+    "The module has no exported pure payload builder; the publish body is built by the unexported buildPayload in backoffice/backend/store/pg-voices.mjs (see pg-voices-build-payload.json)."
+  ],
+  "functions": {
+    "createVoicePublisher.publish": {
+      "cases": [
+        {
+          "name": "success: begin -> publish(idempotency key) -> complete (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              {
+                "expected_revision": 2,
+                "published_by": "me"
+              }
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "returns": {
+                    "voice_id": "aaaaaaaa-1111-4111-8111-111111111111",
+                    "version": 3,
+                    "voice_version_id": "vv",
+                    "replayed": false
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "publication": {
+                  "id": "dddddddd-4444-4444-8444-444444444444",
+                  "version": 3,
+                  "voice_version_id": "vv",
+                  "published_at": "now",
+                  "replayed": false
+                },
+                "voice": {
+                  "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                  "published_version": 3
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": 2,
+                    "published_by": "me"
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.completePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "voice_id": "aaaaaaaa-1111-4111-8111-111111111111",
+                    "version": 3,
+                    "voice_version_id": "vv",
+                    "replayed": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "success with body omitted -> nulls passed to begin; replayed truthy -> true",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "returns": {
+                    "version": 1,
+                    "voice_version_id": "vv",
+                    "replayed": "yes"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "publication": {
+                  "id": "dddddddd-4444-4444-8444-444444444444",
+                  "version": 1,
+                  "voice_version_id": "vv",
+                  "published_at": "now",
+                  "replayed": true
+                },
+                "voice": {
+                  "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                  "published_version": 1
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.completePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "version": 1,
+                    "voice_version_id": "vv",
+                    "replayed": "yes"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "4xx -> failPublication, 502 outcome failed (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "throws": {
+                    "upstream": 400,
+                    "body": "emotions must be a non-empty array"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "제품 API 가 발행을 거절했습니다 (400): emotions must be a non-empty array",
+                "status": 502,
+                "upstream_status": 400,
+                "publication_id": "dddddddd-4444-4444-8444-444444444444",
+                "outcome": "failed"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.failPublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 400: emotions must be a non-empty array",
+                    "response": {
+                      "upstream_status": 400,
+                      "body": "emotions must be a non-empty array"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "4xx without upstream_body -> message uses error.message; response.body null",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "throws": {
+                    "upstream": 422
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "제품 API 가 발행을 거절했습니다 (422): nope",
+                "status": 502,
+                "upstream_status": 422,
+                "publication_id": "dddddddd-4444-4444-8444-444444444444",
+                "outcome": "failed"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.failPublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 422: nope",
+                    "response": {
+                      "upstream_status": 422,
+                      "body": "nope"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "5xx -> retryablePublication, 502 outcome pending (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "throws": {
+                    "upstream": 503
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "발행이 제품 API 에서 확인되지 않았습니다 — 재시도하세요.",
+                "status": 502,
+                "upstream_status": 503,
+                "publication_id": "dddddddd-4444-4444-8444-444444444444",
+                "outcome": "pending"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.retryablePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 503: nope"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "connection failure (no upstream_status) -> pending (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "throws": {
+                    "message": "제품 API 에 닿지 못했습니다",
+                    "status": 502
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "발행이 제품 API 에서 확인되지 않았습니다 — 재시도하세요.",
+                "status": 502,
+                "upstream_status": null,
+                "publication_id": "dddddddd-4444-4444-8444-444444444444",
+                "outcome": "pending"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.retryablePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 에 닿지 못했습니다"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "upstream 399/600 are not 4xx -> pending",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "throws": {
+                    "upstream": 600
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "발행이 제품 API 에서 확인되지 않았습니다 — 재시도하세요.",
+                "status": 502,
+                "upstream_status": 600,
+                "publication_id": "dddddddd-4444-4444-8444-444444444444",
+                "outcome": "pending"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.retryablePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 600: nope"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "4xx then ledger already terminal -> 409 from failPublication propagates (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "throws": {
+                    "upstream": 400
+                  }
+                }
+              },
+              "ledger": {
+                "failPublication": {
+                  "throws": "conflict"
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "publication is not pending",
+                "status": 409
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.failPublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 400: nope",
+                    "response": {
+                      "upstream_status": 400,
+                      "body": "nope"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "5xx then ledger already terminal -> 409 from retryablePublication propagates (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "publish": {
+                  "throws": {
+                    "upstream": 503
+                  }
+                }
+              },
+              "ledger": {
+                "retryablePublication": {
+                  "throws": "conflict"
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "publication is not pending",
+                "status": 409
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.retryablePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 503: nope"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "beginPublication throws -> no remote call",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {},
+              "ledger": {
+                "beginPublication": {
+                  "throws": "draft invalid"
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "draft invalid"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.beginPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "expected_revision": null,
+                    "published_by": null
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "createVoicePublisher.retry": {
+      "cases": [
+        {
+          "name": "retry: remote already has publication -> complete locally, replayed (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "published": {
+                  "returns": {
+                    "publication_status": "active",
+                    "versions": [
+                      {
+                        "id": "vv-old",
+                        "version": 1,
+                        "source": {
+                          "publication_id": "other"
+                        }
+                      },
+                      {
+                        "id": "vv-9",
+                        "version": 2,
+                        "source": {
+                          "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "publish": {
+                  "returns": {}
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "publication": {
+                  "id": "dddddddd-4444-4444-8444-444444444444",
+                  "version": 2,
+                  "voice_version_id": "vv-9",
+                  "published_at": "now",
+                  "replayed": true
+                },
+                "voice": {
+                  "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                  "published_version": 2
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              },
+              {
+                "method": "voiceSvc.published",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "ledger.completePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "voice_id": "aaaaaaaa-1111-4111-8111-111111111111",
+                    "voice_version_id": "vv-9",
+                    "version": 2,
+                    "publication_status": "active",
+                    "replayed": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retry: remote 404 -> resend same payload and key (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "published": {
+                  "throws": {
+                    "upstream": 404,
+                    "body": "voice not found"
+                  }
+                },
+                "publish": {
+                  "returns": {
+                    "version": 1,
+                    "voice_version_id": "vv"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "publication": {
+                  "id": "dddddddd-4444-4444-8444-444444444444",
+                  "version": 1,
+                  "voice_version_id": "vv",
+                  "published_at": "now",
+                  "replayed": false
+                },
+                "voice": {
+                  "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                  "published_version": 1
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              },
+              {
+                "method": "voiceSvc.published",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.completePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "version": 1,
+                    "voice_version_id": "vv"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retry: remote history without this id -> resend",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "published": {
+                  "returns": {
+                    "publication_status": "inactive",
+                    "versions": [
+                      {
+                        "id": "x",
+                        "version": 1,
+                        "source": {
+                          "publication_id": "other"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "publish": {
+                  "returns": {
+                    "version": 2,
+                    "voice_version_id": "vv2"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "publication": {
+                  "id": "dddddddd-4444-4444-8444-444444444444",
+                  "version": 2,
+                  "voice_version_id": "vv2",
+                  "published_at": "now",
+                  "replayed": false
+                },
+                "voice": {
+                  "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                  "published_version": 2
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              },
+              {
+                "method": "voiceSvc.published",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.completePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "version": 2,
+                    "voice_version_id": "vv2"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retry: publication not pending -> 409 (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {},
+              "ledger": {
+                "getPublication": {
+                  "returns": {
+                    "id": "dddddddd-4444-4444-8444-444444444444",
+                    "status": "published"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "publication is published, not pending",
+                "status": 409
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retry: publication missing -> 404 (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {},
+              "ledger": {
+                "getPublication": {
+                  "returns": null
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "publication not found",
+                "status": 404
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retry: unknown remote publication_status -> inner 502 swallowed into retryable + 502 '닿지 못했습니다'",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "published": {
+                  "returns": {
+                    "publication_status": "weird",
+                    "versions": []
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "제품 API 에 닿지 못했습니다 — 잠시 뒤 다시 시도하세요.",
+                "status": 502,
+                "publication_id": "dddddddd-4444-4444-8444-444444444444",
+                "outcome": "pending"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              },
+              {
+                "method": "voiceSvc.published",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "ledger.retryablePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 가 알 수 없는 발행 상태를 반환했습니다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retry: remote connection error -> retryable + 502",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "published": {
+                  "throws": {
+                    "message": "ECONNREFUSED"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "제품 API 에 닿지 못했습니다 — 잠시 뒤 다시 시도하세요.",
+                "status": 502,
+                "publication_id": "dddddddd-4444-4444-8444-444444444444",
+                "outcome": "pending"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              },
+              {
+                "method": "voiceSvc.published",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "ledger.retryablePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "ECONNREFUSED"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retry: remote 500 (upstream_status truthy, not 404) -> falls through to resend",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "published": {
+                  "throws": {
+                    "upstream": 500
+                  }
+                },
+                "publish": {
+                  "returns": {
+                    "version": 4,
+                    "voice_version_id": "vv4"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "publication": {
+                  "id": "dddddddd-4444-4444-8444-444444444444",
+                  "version": 4,
+                  "voice_version_id": "vv4",
+                  "published_at": "now",
+                  "replayed": false
+                },
+                "voice": {
+                  "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                  "published_version": 4
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              },
+              {
+                "method": "voiceSvc.published",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.completePublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "version": 4,
+                    "voice_version_id": "vv4"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retry: resend fails 4xx -> failed outcome",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111",
+              "dddddddd-4444-4444-8444-444444444444"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "published": {
+                  "throws": {
+                    "upstream": 404
+                  }
+                },
+                "publish": {
+                  "throws": {
+                    "upstream": 409,
+                    "body": "conflict"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "제품 API 가 발행을 거절했습니다 (409): conflict",
+                "status": 502,
+                "upstream_status": 409,
+                "publication_id": "dddddddd-4444-4444-8444-444444444444",
+                "outcome": "failed"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.getPublication",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  "dddddddd-4444-4444-8444-444444444444"
+                ]
+              },
+              {
+                "method": "voiceSvc.published",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "voiceSvc.publish",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "name": "v",
+                    "baseline": {},
+                    "emotions": [],
+                    "source": {
+                      "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                    }
+                  },
+                  {
+                    "idempotencyKey": "dddddddd-4444-4444-8444-444444444444"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.failPublication",
+                "args": [
+                  "dddddddd-4444-4444-8444-444444444444",
+                  {
+                    "error": "제품 API 409: conflict",
+                    "response": {
+                      "upstream_status": 409,
+                      "body": "conflict"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "createVoicePublisher.retire": {
+      "cases": [
+        {
+          "name": "retire: prepare -> remote -> markRetired (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "retire": {
+                  "returns": {
+                    "voice_id": "aaaaaaaa-1111-4111-8111-111111111111",
+                    "publication_status": "inactive"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "return": {
+                "voice": {
+                  "id": "aaaaaaaa-1111-4111-8111-111111111111",
+                  "publication_status": "inactive"
+                }
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.prepareRetirement",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "voiceSvc.retire",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "ledger.markRetired",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retire: remote 404 -> 409 (test)",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "retire": {
+                  "throws": {
+                    "upstream": 404
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "제품 API 에 발행된 적 없는 Voice 입니다.",
+                "status": 409
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.prepareRetirement",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "voiceSvc.retire",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retire: remote 500 -> 502 with upstream_status",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "retire": {
+                  "throws": {
+                    "upstream": 500,
+                    "body": "boom"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "제품 API retire 실패: 제품 API 500: boom",
+                "status": 502,
+                "upstream_status": 500
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.prepareRetirement",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "voiceSvc.retire",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retire: connection error -> 502 upstream_status null",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {
+                "retire": {
+                  "throws": {
+                    "message": "ECONNRESET"
+                  }
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "제품 API retire 실패: ECONNRESET",
+                "status": 502,
+                "upstream_status": null
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.prepareRetirement",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              },
+              {
+                "method": "voiceSvc.retire",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "retire: prepareRetirement throws -> no remote call",
+          "input": {
+            "args": [
+              "aaaaaaaa-1111-4111-8111-111111111111"
+            ],
+            "fakes": {
+              "voiceSvc": {},
+              "ledger": {
+                "prepareRetirement": {
+                  "throws": "voice is not published"
+                }
+              }
+            },
+            "constants": {
+              "VOICE_ID": "aaaaaaaa-1111-4111-8111-111111111111",
+              "PUBLICATION_ID": "dddddddd-4444-4444-8444-444444444444",
+              "PAYLOAD": {
+                "name": "v",
+                "baseline": {},
+                "emotions": [],
+                "source": {
+                  "publication_id": "dddddddd-4444-4444-8444-444444444444"
+                }
+              }
+            }
+          },
+          "output": {
+            "outcome": {
+              "error": {
+                "name": "Error",
+                "message": "voice is not published"
+              }
+            },
+            "calls": [
+              {
+                "method": "ledger.withPublicationLock",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111",
+                  {
+                    "$fn": "anonymous"
+                  }
+                ]
+              },
+              {
+                "method": "ledger.prepareRetirement",
+                "args": [
+                  "aaaaaaaa-1111-4111-8111-111111111111"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "createVoicePublisher": {
+      "cases": [
+        {
+          "name": "constructor requires ledger and voiceSvc",
+          "input": {
+            "ledger": {},
+            "voiceSvc": null
+          },
+          "error": {
+            "name": "Error",
+            "message": "createVoicePublisher requires ledger and voiceSvc"
+          }
+        }
+      ]
+    }
+  }
+}

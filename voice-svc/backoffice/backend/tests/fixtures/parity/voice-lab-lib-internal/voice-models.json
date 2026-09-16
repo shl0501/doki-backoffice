@@ -1,0 +1,302 @@
+{
+  "source": "C:\\Users\\ghrbs\\Desktop\\Development\\소마\\worktrees\\backoffice-voice-python\\voice-svc\\voice-lab\\lib\\internal\\voice-models.mjs",
+  "source_commit": "3721603",
+  "captured_with": {
+    "node": "v24.14.1",
+    "tz": "UTC",
+    "icu_locale": "ko-KR",
+    "platform": "win32"
+  },
+  "notes": [
+    "Date inputs are encoded {\"$date\": ISO}. toModelRows' missing created_at uses new Date(0) -> 1970-01-01T00:00:00.000Z (not the fixed clock)."
+  ],
+  "functions": {
+    "toRegistryModel": {
+      "cases": [
+        {
+          "name": "Date created_at/retired_at, stress+acceptance present",
+          "input": [
+            {
+              "id": "m-1",
+              "emotion": "sad",
+              "version": 2,
+              "reference_id": "ref",
+              "title": "t",
+              "created_at": {
+                "$date": "2026-08-12T01:02:03.004Z"
+              },
+              "gate": {
+                "mean": 0.9
+              },
+              "battery": null,
+              "active": false,
+              "notes": "n",
+              "stress": {
+                "v": 1
+              },
+              "acceptance": {
+                "verdict_by": "human"
+              },
+              "retired_at": {
+                "$date": "2026-08-13T00:00:00.000Z"
+              }
+            }
+          ],
+          "output": {
+            "id": "m-1",
+            "version": 2,
+            "reference_id": "ref",
+            "title": "t",
+            "created_at": "2026-08-12T01:02:03.004Z",
+            "gate": {
+              "mean": 0.9
+            },
+            "battery": null,
+            "active": false,
+            "notes": "n",
+            "stress": {
+              "v": 1
+            },
+            "acceptance": {
+              "verdict_by": "human"
+            },
+            "deleted_at": "2026-08-13T00:00:00.000Z"
+          }
+        },
+        {
+          "name": "string timestamps, optional fields missing -> null, active undefined dropped",
+          "input": [
+            {
+              "version": 1,
+              "reference_id": "r",
+              "created_at": "2026-08-12T00:00:00Z"
+            }
+          ],
+          "output": {
+            "id": null,
+            "version": 1,
+            "reference_id": "r",
+            "title": null,
+            "created_at": "2026-08-12T00:00:00Z",
+            "gate": null,
+            "battery": null,
+            "notes": null
+          }
+        },
+        {
+          "name": "falsy stress/acceptance/retired_at omitted",
+          "input": [
+            {
+              "id": null,
+              "version": 1,
+              "reference_id": "r",
+              "created_at": "x",
+              "active": true,
+              "stress": null,
+              "acceptance": 0,
+              "retired_at": ""
+            }
+          ],
+          "output": {
+            "id": null,
+            "version": 1,
+            "reference_id": "r",
+            "title": null,
+            "created_at": "x",
+            "gate": null,
+            "battery": null,
+            "active": true,
+            "notes": null
+          }
+        }
+      ]
+    },
+    "toRegistryDoc": {
+      "cases": [
+        {
+          "name": "groups by emotion, sorts by version",
+          "input": [
+            [
+              {
+                "emotion": "sad",
+                "version": 3,
+                "reference_id": "c",
+                "created_at": "t"
+              },
+              {
+                "emotion": "happy",
+                "version": 1,
+                "reference_id": "h",
+                "created_at": "t"
+              },
+              {
+                "emotion": "sad",
+                "version": 1,
+                "reference_id": "a",
+                "created_at": "t"
+              }
+            ]
+          ],
+          "output": {
+            "version": 1,
+            "emotions": {
+              "sad": [
+                {
+                  "id": null,
+                  "version": 1,
+                  "reference_id": "a",
+                  "title": null,
+                  "created_at": "t",
+                  "gate": null,
+                  "battery": null,
+                  "notes": null
+                },
+                {
+                  "id": null,
+                  "version": 3,
+                  "reference_id": "c",
+                  "title": null,
+                  "created_at": "t",
+                  "gate": null,
+                  "battery": null,
+                  "notes": null
+                }
+              ],
+              "happy": [
+                {
+                  "id": null,
+                  "version": 1,
+                  "reference_id": "h",
+                  "title": null,
+                  "created_at": "t",
+                  "gate": null,
+                  "battery": null,
+                  "notes": null
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "empty",
+          "input": [
+            []
+          ],
+          "output": {
+            "version": 1,
+            "emotions": {}
+          }
+        }
+      ]
+    },
+    "toModelRows": {
+      "cases": [
+        {
+          "name": "doc with active default and deleted_at",
+          "input": [
+            {
+              "version": 1,
+              "emotions": {
+                "sad": [
+                  {
+                    "id": "m1",
+                    "version": 1,
+                    "reference_id": "a",
+                    "title": "t",
+                    "created_at": "2026-08-12T00:00:00Z",
+                    "active": false,
+                    "deleted_at": "2026-08-13T00:00:00Z",
+                    "notes": "n",
+                    "gate": {
+                      "mean": 1
+                    }
+                  },
+                  {
+                    "version": 2,
+                    "reference_id": "b"
+                  }
+                ],
+                "happy": null
+              }
+            }
+          ],
+          "output": [
+            {
+              "id": "m1",
+              "emotion": "sad",
+              "version": 1,
+              "reference_id": "a",
+              "title": "t",
+              "created_at": "2026-08-12T00:00:00Z",
+              "active": false,
+              "retired_at": "2026-08-13T00:00:00Z",
+              "notes": "n",
+              "gate": {
+                "mean": 1
+              },
+              "stress": null,
+              "battery": null,
+              "acceptance": null
+            },
+            {
+              "id": null,
+              "emotion": "sad",
+              "version": 2,
+              "reference_id": "b",
+              "title": null,
+              "created_at": "1970-01-01T00:00:00.000Z",
+              "active": true,
+              "retired_at": null,
+              "notes": null,
+              "gate": null,
+              "stress": null,
+              "battery": null,
+              "acceptance": null
+            }
+          ]
+        },
+        {
+          "name": "missing reference_id -> error",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  {
+                    "version": 4
+                  }
+                ]
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "sad v4에 reference_id가 없습니다."
+          }
+        },
+        {
+          "name": "null model entry -> error with v undefined",
+          "input": [
+            {
+              "emotions": {
+                "sad": [
+                  null
+                ]
+              }
+            }
+          ],
+          "error": {
+            "name": "Error",
+            "message": "sad vundefined에 reference_id가 없습니다."
+          }
+        },
+        {
+          "name": "doc null -> []",
+          "input": [
+            null
+          ],
+          "output": []
+        }
+      ]
+    }
+  }
+}

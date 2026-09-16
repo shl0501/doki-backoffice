@@ -5,12 +5,15 @@ node_modules/
 .env.*
 !.env.example
 !**/.env.example
-voice-lab/py/.venv/
-voice-lab/results/
-voice-lab/runs/*/.work/
-voice-lab/corpora/
-voice-lab/data/axis-validation/embed-cache.*.json
-voice-lab/py/.cache/
-voice-lab/runs/
-voice-lab/state/
+
+# 백엔드 런타임 스크래치 — VOICE_WORK_ROOT 기본값(state·runs·results·HF 캐시)
+.voice-work/
+
+# Python 백엔드
+backoffice/backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
 *.log

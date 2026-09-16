@@ -1,0 +1,12 @@
+# Build context for Dockerfile.python (context = backoffice/backend/).
+# The legacy JS image builds from the repository root and uses voice-svc/.dockerignore instead.
+.env
+.env.*
+.git
+.venv
+.pytest_cache
+.ruff_cache
+__pycache__
+*.py[cod]
+node_modules
+tests
