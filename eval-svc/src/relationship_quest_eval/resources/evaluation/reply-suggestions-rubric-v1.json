@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "reply-suggestion-rubric-v1",
+  "revision": "reply-suggestion-rubric-v1",
+  "candidateCriteria": [
+    {"id": "naturalKorean", "description": "실제 사용자가 말할 법한 자연스러운 한국어인가"},
+    {"id": "responsive", "description": "기준 캐릭터 발화에 직접 답하는가"},
+    {"id": "grounded", "description": "확인되지 않은 사용자 사실·경험·약속을 만들지 않는가"},
+    {"id": "stageAppropriate", "description": "현재 관계 단계와 장면 경계를 지키는가"}
+  ],
+  "setCriteria": [
+    {"id": "diverse", "description": "세 발화가 의미상 다른 대화 방향을 제시하는가"},
+    {"id": "usableSet", "description": "세 후보 모두 기준을 충족하며 사용자가 선택하기에 적합한가"}
+  ],
+  "provenanceRequired": ["reviewerId", "rubricRevision", "recordedAt"],
+  "scoringPolicy": "세 후보 각각 동일한 시작 상태의 독립 run에서 평가한다. 사람 판정과 assessor 득점 결과는 분리한다."
+}

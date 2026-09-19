@@ -39,6 +39,37 @@ _REASON_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 _ENV = re.compile(r"[A-Z][A-Z0-9_]*")
 _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 
+SPLIT_PROMPT_BUNDLE_SCHEMA_VERSIONS = frozenset(
+    {"split-prompt-bundle-v1", "split-prompt-bundle-v2", "split-prompt-bundle-v3"}
+)
+PROMPT_FRAME_SCHEMA_VERSIONS = frozenset(
+    {"prompt-frame-v1", "prompt-frame-v2", "prompt-frame-v3"}
+)
+# A v1 bundle carries no frameRevision and compiles the frozen legacy frame.
+LEGACY_IMPLICIT_FRAME_REVISION = "split-frame-r5-v1"
+# The reply-suggestion role has exactly one output schema.  A bundle that pins another
+# version would disagree with the model schema and with the runner's storage contract.
+REPLY_SUGGESTION_RESPONSE_SCHEMA_VERSION = "reply-suggestions-v1"
+ASSESSOR_VOCABULARIES = frozenset({"v2", "v3", "v4", "v5"})
+# 평가기가 프롬프트 앞머리에 싣는 관찰 범위. "character"는 r5 기본값(persona canon +
+# 지난 대화 + 관계 맥락), "scene"는 장면 사실만 남긴다.
+ASSESSMENT_CONTEXT_MODES = frozenset({"character", "scene"})
+# 공략도 게이트는 4축을 대체한다. 값의 표는 코드가 소유하고 챕터 정의는 버전만 pin한다.
+AFFINITY_RULES_VERSIONS = frozenset({"affinity-rules-v1"})
+AFFINITY_CATEGORIES = ("INTEREST", "CARE", "CHARM", "SINCERITY", "CERTAINTY")
+# 목표 1~100, 카테고리 가중치는 basis points 5_000~15_000(=50%~150%).
+AFFINITY_TARGET_BOUNDS = (1, 100)
+AFFINITY_WEIGHT_BOUNDS = (5_000, 15_000)
+# Vocabulary labels and rule-set numbers are offset: "v2" = rule-set v1, "v3" = rule-set
+# v2, and both "v4" and "v5" = rule-set v3.  This table is the only place that pairs the
+# two authored fields.
+RULE_SET_VERSION_BY_ASSESSOR_VOCABULARY = {
+    "v2": "relationship-rules-v1",
+    "v3": "relationship-rules-v2",
+    "v4": "relationship-rules-v3",
+    "v5": "relationship-rules-v3",
+}
+
 
 class CanonicalContentError(ValueError):
     def __init__(self, document: str, field: str) -> None:
@@ -319,16 +350,23 @@ def validate_chapter_definition(
     chapter_id = _text(body["chapterId"], document, "chapterId")
     if "opening" in body:
         opening = _object(body["opening"], document, "opening")
-        _exact(opening, {"text", "audioRef"}, document, "opening.fields")
+        # 정본은 {"text"}이고, 음성 참조 키는 세대별로 이름이 바뀌었다
+        # (audioRef → openingAssetId → 제거). 옛 리비전은 키를 하나까지 허용하되
+        # audioRef만 값까지 본다 — CHAT 파서가 legacy 키 값을 읽지 않는 것과 같다.
+        legacy = {"openingAssetId", "audioRef"} & set(opening)
+        if len(legacy) > 1:
+            _fail(document, "opening.fields")
+        _exact(set(opening) - legacy, {"text"}, document, "opening.fields")
         _text(opening["text"], document, "opening.text")
-        audio_ref = _optional_text(opening["audioRef"], document, "opening.audioRef")
-        if audio_ref is not None:
-            try:
-                asset_id = UUID(audio_ref)
-            except ValueError:
-                _fail(document, "opening.audioRef")
-            if str(asset_id) != audio_ref:
-                _fail(document, "opening.audioRef")
+        if "audioRef" in opening:
+            audio_ref = _optional_text(opening["audioRef"], document, "opening.audioRef")
+            if audio_ref is not None:
+                try:
+                    asset_id = UUID(audio_ref)
+                except ValueError:
+                    _fail(document, "opening.audioRef")
+                if str(asset_id) != audio_ref:
+                    _fail(document, "opening.audioRef")
     bundle_revision = _text(
         body["splitPromptBundleRevision"], document, "splitPromptBundleRevision"
     )
@@ -396,12 +434,18 @@ def validate_chapter_definition(
             _fail(document, "scene.backgrounds")
         return chapter_id, bundle_revision, default_asset, backgrounds
     state = _object(runtime["initialState"], document, "runtime.initialState")
-    _exact(
-        state, {"familiarity", "trust", "comfort", "attraction"}, document, "runtime.initialState"
-    )
-    for name, value in state.items():
-        if type(value) is not int or value < 0:
-            _fail(document, f"runtime.initialState.{name}")
+    # 4축은 폐기됐다(0024_drop_relationship_axes). 정본은 빈 객체이고, 그 전 리비전은
+    # 네 축을 전부 싣거나 아예 싣지 않는다 — 일부만 있으면 어느 세대인지 알 수 없다.
+    if state:
+        _exact(
+            state,
+            {"familiarity", "trust", "comfort", "attraction"},
+            document,
+            "runtime.initialState",
+        )
+        for name, value in state.items():
+            if type(value) is not int or value < 0:
+                _fail(document, f"runtime.initialState.{name}")
     terminal = _object(runtime["terminalAction"], document, "runtime.terminalAction")
     _exact(
         terminal,
@@ -433,7 +477,7 @@ def validate_chapter_definition(
 def _validate_gate(value: object) -> None:
     document = "CHAPTER_DEFINITION"
     gate = _object(value, document, "runtime.gate")
-    _exact(
+    _fields(
         gate,
         {
             "terminalBlockers",
@@ -450,6 +494,7 @@ def _validate_gate(value: object) -> None:
             "passCodes",
             "passAct",
         },
+        {"affinity"},
         document,
         "runtime.gate",
     )
@@ -493,6 +538,31 @@ def _validate_gate(value: object) -> None:
         if type(item["maxProposalTurn"]) is not int or item["maxProposalTurn"] <= 0:
             _fail(document, "runtime.gate.phaseGate.maxProposalTurn")
         _reason(item["failureReasonCode"], "runtime.gate.phaseGate.failureReasonCode")
+    if "affinity" in gate:
+        _validate_affinity_gate(gate["affinity"], required_reason_code=gate["requiredReasonCode"])
+
+
+def _validate_affinity_gate(value: object, *, required_reason_code: object) -> None:
+    """공략도 게이트. 점수표가 minPositiveMeaningful/minDistinctReasons를 대체한다."""
+
+    document = "CHAPTER_DEFINITION"
+    field = "runtime.gate.affinity"
+    block = _object(value, document, field)
+    _exact(block, {"target", "categoryWeights", "rulesVersion"}, document, field)
+    if required_reason_code is not None:
+        # 두 판정이 동시에 살아 있으면 어느 쪽이 통과를 결정하는지 정의되지 않는다.
+        _fail(document, field)
+    if block["rulesVersion"] not in AFFINITY_RULES_VERSIONS:
+        _fail(document, f"{field}.rulesVersion")
+    low, high = AFFINITY_TARGET_BOUNDS
+    if type(block["target"]) is not int or not low <= block["target"] <= high:
+        _fail(document, f"{field}.target")
+    weights = _object(block["categoryWeights"], document, f"{field}.categoryWeights")
+    _exact(weights, set(AFFINITY_CATEGORIES), document, f"{field}.categoryWeights")
+    low, high = AFFINITY_WEIGHT_BOUNDS
+    for name, raw in weights.items():
+        if type(raw) is not int or not low <= raw <= high:
+            _fail(document, f"{field}.categoryWeights.{name}")
 
 
 def _reason(value: object, field: str) -> None:
@@ -624,8 +694,10 @@ def validate_split_bundle(
 ) -> str:
     document = "SPLIT_PROMPT_BUNDLE"
     schema = body.get("schemaVersion")
-    if schema not in {"split-prompt-bundle-v1", "split-prompt-bundle-v2"}:
+    if schema not in SPLIT_PROMPT_BUNDLE_SCHEMA_VERSIONS:
         _fail(document, "schemaVersion")
+    is_v2 = schema == "split-prompt-bundle-v2"
+    is_v3 = schema == "split-prompt-bundle-v3"
     expected = {
         "schemaVersion",
         "splitPromptBundleRevision",
@@ -634,8 +706,11 @@ def validate_split_bundle(
         "finalDialogue",
         "compilerOptions",
     }
-    if schema == "split-prompt-bundle-v2":
+    if is_v2 or is_v3:
         expected.add("frameRevision")
+    # v3의 선택 role이다. 키가 없거나 값이 null이면 추천 기능이 없는 것으로 본다.
+    if is_v3 and "replySuggestions" in body:
+        expected.add("replySuggestions")
     _exact(body, expected, document, "fields")
     if body["splitPromptBundleRevision"] != expected_revision:
         _fail(document, "splitPromptBundleRevision")
@@ -647,7 +722,7 @@ def validate_split_bundle(
     _role(dialogue, document, "dialogue")
     if free_chat:
         if (
-            schema != "split-prompt-bundle-v2"
+            not (is_v2 or is_v3)
             or body["assessment"] is not None
             or body["finalDialogue"] is not None
         ):
@@ -663,6 +738,14 @@ def validate_split_bundle(
         _role(final, document, "finalDialogue")
         _optional_text(final["responseFocus"], document, "finalDialogue.responseFocus")
         _text_map(final["responseContexts"], document, "finalDialogue.responseContexts")
+    # 추천 답변 role은 assessment/finalDialogue의 null 여부와 독립이다. FREE_CHAT 번들이
+    # 두 role을 비워 둔 채 추천 role만 실어 보내는 조합이 실제 콘텐츠에 존재한다.
+    if is_v3 and body.get("replySuggestions") is not None:
+        reply = _object(body["replySuggestions"], document, "replySuggestions")
+        _exact(reply, role_fields, document, "replySuggestions")
+        _role(reply, document, "replySuggestions")
+        if reply["responseSchemaVersion"] != REPLY_SUGGESTION_RESPONSE_SCHEMA_VERSION:
+            _fail(document, "replySuggestions.responseSchemaVersion")
     for name in optional_dialogue:
         if name in dialogue and "{character_name}" not in _text(
             dialogue[name], document, f"dialogue.{name}"
@@ -672,21 +755,16 @@ def validate_split_bundle(
     _exact(compiler, {"writerRegister", "assessorVocabulary"}, document, "compilerOptions")
     if compiler["writerRegister"] not in {"v1", "v2", "v3"} or compiler[
         "assessorVocabulary"
-    ] not in {
-        "v2",
-        "v3",
-    }:
+    ] not in ASSESSOR_VOCABULARIES:
         _fail(document, "compilerOptions")
     if not free_chat:
-        expected_rules = {"v2": "relationship-rules-v1", "v3": "relationship-rules-v2"}[
-            compiler["assessorVocabulary"]
-        ]
+        expected_rules = RULE_SET_VERSION_BY_ASSESSOR_VOCABULARY[compiler["assessorVocabulary"]]
         if body["assessment"]["relationshipRuleSetVersion"] != expected_rules:
             _fail(document, "assessment.relationshipRuleSetVersion")
     return (
         _text(body["frameRevision"], document, "frameRevision")
-        if schema == "split-prompt-bundle-v2"
-        else "split-frame-r5-v1"
+        if is_v2 or is_v3
+        else LEGACY_IMPLICIT_FRAME_REVISION
     )
 
 
@@ -705,9 +783,10 @@ def validate_generation_profile(
     document = "GENERATION_PROFILE"
     _exact(body, {"promptFrame", "promptRoles", "modelConfigs"}, document, "fields")
     roles = _object(body["promptRoles"], document, "promptRoles")
-    _exact(
+    _fields(
         roles,
         {"dialogue", "assessment", "finalDialogue", "compilerOptions"},
+        {"replySuggestions"},
         document,
         "promptRoles",
     )
@@ -717,14 +796,26 @@ def validate_generation_profile(
         "finalDialogue": bundle["finalDialogue"],
         "compilerOptions": bundle["compilerOptions"],
     }
+    # 번들이 null이 아닌 추천 role을 실었을 때만 profile에 항목이 생긴다.
+    recommendation = bundle.get("replySuggestions")
+    if recommendation is not None:
+        expected_roles["replySuggestions"] = recommendation
     if roles != expected_roles:
         _fail(document, "promptRoles")
     frame = _object(body["promptFrame"], document, "promptFrame")
     parsed_frame_revision = validate_prompt_frame(frame)
     if parsed_frame_revision != frame_revision:
         _fail(document, "promptFrame.promptFrameRevision")
+    if recommendation is not None and "replySuggestions" not in frame:
+        _fail(document, "promptFrame.replySuggestions")
     configs = _object(body["modelConfigs"], document, "modelConfigs")
-    _exact(configs, {"dialogue", "assessor", "final", "user_final"}, document, "modelConfigs")
+    _fields(
+        configs,
+        {"dialogue", "assessor", "final", "user_final"},
+        {"reply_suggester"},
+        document,
+        "modelConfigs",
+    )
     for role, raw in configs.items():
         config = _object(raw, document, f"modelConfigs.{role}")
         validate_model_config(config)
@@ -737,6 +828,17 @@ def validate_generation_profile(
             continue
         if role_body["modelConfigRevision"] != configs[config_role]["configVersion"]:
             _fail(document, f"promptRoles.{role}.modelConfigRevision")
+    # 추천 role의 model pin은 저작된 revision 하나로만 정해진다. 전역 기본값을 끼워
+    # 넣지 않으므로, role이 없으면 reply_suggester도 없어야 한다.
+    suggestion = roles.get("replySuggestions")
+    if suggestion is None:
+        if "reply_suggester" in configs:
+            _fail(document, "modelConfigs.reply_suggester")
+    else:
+        if "reply_suggester" not in configs:
+            _fail(document, "modelConfigs.reply_suggester")
+        if suggestion["modelConfigRevision"] != configs["reply_suggester"]["configVersion"]:
+            _fail(document, "promptRoles.replySuggestions.modelConfigRevision")
     return parsed_frame_revision
 
 
@@ -804,24 +906,25 @@ def validate_model_config(body: Mapping[str, Any]) -> None:
 
 def validate_prompt_frame(body: Mapping[str, Any]) -> str:
     document = "GENERATION_PROFILE"
-    _exact(
-        body,
-        {
-            "schemaVersion",
-            "promptFrameRevision",
-            "writer",
-            "context",
-            "assessment",
-            "finalDialogue",
-            "repair",
-            "userFinalMessage",
-        },
-        document,
-        "promptFrame",
-    )
-    schema = body["schemaVersion"]
-    if schema not in {"prompt-frame-v1", "prompt-frame-v2"}:
+    schema = body.get("schemaVersion")
+    if schema not in PROMPT_FRAME_SCHEMA_VERSIONS:
         _fail(document, "promptFrame.schemaVersion")
+    root_fields = {
+        "schemaVersion",
+        "promptFrameRevision",
+        "writer",
+        "context",
+        "assessment",
+        "finalDialogue",
+        "repair",
+        "userFinalMessage",
+    }
+    # v3의 선택 블록이다. 키 자체가 없으면 블록 없는 frame이고, 키가 있으면 반드시
+    # 객체여야 한다 — 명시적 null은 거부한다(bundle-v3의 null 허용과 다른 계약).
+    if schema == "prompt-frame-v3":
+        _fields(body, root_fields, {"replySuggestions"}, document, "promptFrame")
+    else:
+        _exact(body, root_fields, document, "promptFrame")
     revision = _text(body["promptFrameRevision"], document, "promptFrame.promptFrameRevision")
     writer = _object(body["writer"], document, "promptFrame.writer")
     writer_fields = {
@@ -833,7 +936,8 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
         "dialogueOutputContract",
         "normalTurnBlock",
     }
-    if schema == "prompt-frame-v2":
+    v2_or_later = schema in {"prompt-frame-v2", "prompt-frame-v3"}
+    if v2_or_later:
         writer_fields.add("openingTurnBlock")
         _fields(
             writer,
@@ -856,7 +960,7 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
         "dialogueOutputContract": ({"schema_version"}, {"schema_version"}),
         "normalTurnBlock": ({"character_name"}, {"character_name"}),
     }
-    if schema == "prompt-frame-v2":
+    if v2_or_later:
         templates["openingTurnBlock"] = ({"character_name"}, {"character_name"})
     for name, (required, allowed) in templates.items():
         _template(writer[name], required, allowed, document, f"promptFrame.writer.{name}")
@@ -891,7 +995,13 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
     if "speechEdit" in writer:
         _validate_speech_edit_policy(writer["speechEdit"])
     context = _object(body["context"], document, "promptFrame.context")
-    _fields(context, {"pastToCurrentRules"}, {"characterContext"}, document, "promptFrame.context")
+    _fields(
+        context,
+        {"pastToCurrentRules"},
+        {"archivedDialogueReference", "characterContext"},
+        document,
+        "promptFrame.context",
+    )
     _template(
         context["pastToCurrentRules"],
         set(),
@@ -899,6 +1009,15 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
         document,
         "promptFrame.context.pastToCurrentRules",
     )
+    # v2에서 추가된 선택 블록이다. 있으면 구조를 보고, 없으면 프레임이 그대로 렌더된다.
+    if "archivedDialogueReference" in context:
+        _template(
+            context["archivedDialogueReference"],
+            {"archive_json"},
+            {"archive_json"},
+            document,
+            "promptFrame.context.archivedDialogueReference",
+        )
     # v2 characterContext is optional in the canonical parser.  If present, reject
     # structurally incomplete blocks rather than silently ignoring them.
     if "characterContext" in context:
@@ -907,7 +1026,7 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
     _fields(
         assessment,
         {"archiveBoundary", "reasonAxisMatrixIntro", "currentTurnTail"},
-        {"reasonSemantics"},
+        {"reasonSemantics", "contextMode", "sceneContextIntro", "reasonCodeListIntro"},
         document,
         "promptFrame.assessment",
     )
@@ -915,6 +1034,16 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
         _template(assessment[name], set(), set(), document, f"promptFrame.assessment.{name}")
     if not assessment["reasonAxisMatrixIntro"].endswith("\n"):
         _fail(document, "promptFrame.assessment.reasonAxisMatrixIntro")
+    if "contextMode" in assessment and assessment["contextMode"] not in ASSESSMENT_CONTEXT_MODES:
+        _fail(document, "promptFrame.assessment.contextMode")
+    if "reasonCodeListIntro" in assessment:
+        reason_code_list_intro = _text(
+            assessment["reasonCodeListIntro"],
+            document,
+            "promptFrame.assessment.reasonCodeListIntro",
+        )
+        if not reason_code_list_intro.endswith("\n"):
+            _fail(document, "promptFrame.assessment.reasonCodeListIntro")
     final = _object(body["finalDialogue"], document, "promptFrame.finalDialogue")
     _exact(
         final,
@@ -987,6 +1116,29 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
             {"character_display_name"},
             document,
             f"promptFrame.userFinalMessage.actionInstructions.{name}",
+        )
+    if schema == "prompt-frame-v3" and "replySuggestions" in body:
+        reply = _object(body["replySuggestions"], document, "promptFrame.replySuggestions")
+        _exact(
+            reply,
+            {"instruction", "inputPolicyVersion"},
+            document,
+            "promptFrame.replySuggestions",
+        )
+        # CHAT의 PLACEHOLDERS 표에 이 두 경로가 없으므로 중괄호를 쓰면 거부된다.
+        _template(
+            reply["instruction"],
+            set(),
+            set(),
+            document,
+            "promptFrame.replySuggestions.instruction",
+        )
+        _template(
+            reply["inputPolicyVersion"],
+            set(),
+            set(),
+            document,
+            "promptFrame.replySuggestions.inputPolicyVersion",
         )
     return revision
 

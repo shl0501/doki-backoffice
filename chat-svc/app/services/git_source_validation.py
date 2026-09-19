@@ -364,7 +364,10 @@ def _validate_definition_references(
             raise ValueError(
                 f"SPLIT_PROMPT_BUNDLE {revision}: unknown frameRevision {frame_revision}"
             )
-        for role_name in ("dialogue", "assessment", "finalDialogue"):
+        # 추천 role은 bundle-v3의 선택 항목이다. 키가 없거나 null이면(v1/v2 legacy 포함)
+        # 여기서 검사하지 않고, 객체로 저작된 경우에만 다른 role과 같은 방식으로
+        # modelConfigRevision 참조를 닫는다.
+        for role_name in ("dialogue", "assessment", "finalDialogue", "replySuggestions"):
             role = bundle.get(role_name)
             if role is None:
                 continue
