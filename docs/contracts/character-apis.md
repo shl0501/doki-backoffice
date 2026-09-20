@@ -154,6 +154,14 @@ unavailable, incompatible, stale, UID 불일치이거나 bounded list wait 안�
 catalog를 다시 검증한다. 반대로 제공 활성화는 `{"isActive":true,"chatEnabled":true}`를 명시하고
 같은 transaction 안에서 현재 catalog 검증을 통과해야 한다. sync는 두 activation field를 바꾸지 않는다.
 
+## Audience rating
+
+platform 캐릭터의 `audienceRating`은 `ALL` 또는 `ADULT`다. 생성 시 기본값은 `ALL`이며
+backoffice api-svc의 `POST /api/v1/admin/characters`와
+`PATCH /api/v1/admin/characters/{character_id}`에서 지정한다. `ADULT`는 api-svc의 검증된
+회원 생년월일 정책에 따라 목록·프로필·미디어·채팅·통화·상품 구매를 제한한다.
+캐릭터 설정상의 `age` 문자열은 접근 판정에 사용하지 않는다.
+
 ## Platform activation
 
 platform은 숫자 ID와 UUID ledger를 소유한다. 신규 행은 비활성으로 만든다. promotion과 platform

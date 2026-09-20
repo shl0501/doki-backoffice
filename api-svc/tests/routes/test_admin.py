@@ -470,6 +470,42 @@ async def test_character_patch_explicitly_enables_ready_discovery_and_chat(
     assert character.chat_enabled is True
 
 
+async def test_character_audience_rating_defaults_to_all_and_can_be_set_to_adult(
+    client, db, admin_pw
+):
+    from app.models.character.character import Character
+
+    token = await _token(client)
+    created = await client.post(
+        "/api/v1/admin/characters",
+        headers=_auth(token),
+        json={"name": "등급 테스트", "handle": "audience-test"},
+    )
+
+    assert created.status_code == 201, created.text
+    assert created.json()["audienceRating"] == "ALL"
+    character_id = created.json()["id"]
+
+    updated = await client.patch(
+        f"/api/v1/admin/characters/{character_id}",
+        headers=_auth(token),
+        json={"audienceRating": "ADULT"},
+    )
+
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["audienceRating"] == "ADULT"
+    character = await db.get(Character, character_id)
+    await db.refresh(character)
+    assert character.audience_rating == "ADULT"
+
+    invalid = await client.patch(
+        f"/api/v1/admin/characters/{character_id}",
+        headers=_auth(token),
+        json={"audienceRating": "TEEN"},
+    )
+    assert invalid.status_code == 422
+
+
 async def test_character_patch_rolls_back_metadata_and_activation_when_not_ready(
     client, db, admin_pw, monkeypatch
 ):

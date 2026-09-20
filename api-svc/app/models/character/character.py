@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, Boolean, String, Text, Uuid, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -26,6 +26,12 @@ if TYPE_CHECKING:
 
 class Character(Base):
     __tablename__ = "character"
+    __table_args__ = (
+        CheckConstraint(
+            "audience_rating IN ('ALL','ADULT')",
+            name="ck_character_audience_rating",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     character_uid: Mapped[uuid.UUID] = mapped_column(
@@ -47,6 +53,9 @@ class Character(Base):
     hobby: Mapped[Optional[str]] = mapped_column(String(255))
     likes: Mapped[Optional[str]] = mapped_column(String(255))
     tmi: Mapped[Optional[str]] = mapped_column(Text)
+    audience_rating: Mapped[str] = mapped_column(
+        String(10), nullable=False, server_default=text("'ALL'"), default="ALL"
+    )
     #: 통화를 열어 줄지. 영상 세트나 대화 콘텐츠가 아직 없는 캐릭터는 끈다 —
     #: 통화가 되는데 관계가 안 오르면 사용자는 이유를 알 수 없다.
     call_enabled: Mapped[bool] = mapped_column(

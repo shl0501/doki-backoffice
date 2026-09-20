@@ -1,5 +1,5 @@
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import field_validator, BaseModel, ConfigDict, Field
 
@@ -107,6 +107,9 @@ class AdminCharacterCreate(AdminCharacterBase):
     voice_id: uuid.UUID | None = Field(default=None, alias="voiceId")
     is_active: bool = Field(default=False, alias="isActive")
     chat_enabled: bool = Field(default=False, alias="chatEnabled")
+    audience_rating: Literal["ALL", "ADULT"] = Field(
+        default="ALL", alias="audienceRating"
+    )
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -115,6 +118,9 @@ class AdminCharacterUpdate(AdminCharacterBase):
     voice_id: uuid.UUID | None = Field(default=None, alias="voiceId")
     is_active: bool | None = Field(default=None, alias="isActive")
     chat_enabled: bool | None = Field(default=None, alias="chatEnabled")
+    audience_rating: Literal["ALL", "ADULT"] | None = Field(
+        default=None, alias="audienceRating"
+    )
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -161,6 +167,9 @@ class AdminCharacterResponse(BaseModel):
     voice_id: uuid.UUID | None = Field(serialization_alias="voiceId")
     is_active: bool = Field(serialization_alias="isActive")
     chat_enabled: bool = Field(serialization_alias="chatEnabled")
+    audience_rating: Literal["ALL", "ADULT"] = Field(
+        serialization_alias="audienceRating"
+    )
     chapter_slots: list[AdminChapterSlotResponse] = Field(
         default_factory=list, validation_alias="stage_slots", serialization_alias="chapterSlots"
     )
