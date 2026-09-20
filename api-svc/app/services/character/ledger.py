@@ -30,6 +30,7 @@ UNSET: object = object()
 _MUTABLE_FIELDS = (
     "name", "handle", "gender", "age", "description", "job",
     "height", "hobby", "likes", "tmi", "voice_id", "is_active", "chat_enabled",
+    "audience_rating",
 )
 
 DEFAULT_STAGE_SLOTS = (

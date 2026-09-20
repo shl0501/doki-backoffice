@@ -401,6 +401,11 @@ async def admin_update_character(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="chatEnabled는 null일 수 없습니다. true 또는 false를 보내세요.",
         )
+    if "audience_rating" in body.model_fields_set and body.audience_rating is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="audienceRating은 null일 수 없습니다. ALL 또는 ADULT를 보내세요.",
+        )
     current = await ledger_service.get_character_for_update(db, character_id)
     if current is None:
         raise HTTPException(
