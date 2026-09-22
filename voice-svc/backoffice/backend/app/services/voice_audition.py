@@ -1,4 +1,5 @@
-"""Candidate audition — the only paid path in this backend (port of ``voice-audition.mjs``).
+"""Candidate audition — one of the two paid faces of this backend (the other is voice design,
+``app.services.voice_design``) (port of ``voice-audition.mjs``).
 
 The ledger finds the target (a baseline or one candidate) and its Fish reference, the product
 API's ``GET /tts/recipe`` supplies the request body, and Fish is called directly. Nothing is

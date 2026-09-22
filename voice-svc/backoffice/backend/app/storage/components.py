@@ -10,6 +10,7 @@ from app.config import Settings
 from app.db.generation_jobs_repository import GenerationJobsRepository
 from app.db.runs_repository import RunsRepository
 from app.db.session import Database
+from app.db.voice_designs_repository import VoiceDesignsRepository
 from app.db.voice_ledger_repository import VoiceLedgerRepository
 from app.storage.object_store import ObjectStore, s3_config_from_settings
 
@@ -47,6 +48,7 @@ class Storage:
     runs: RunsRepository
     generation_jobs: GenerationJobsRepository
     voice_ledger: VoiceLedgerRepository
+    voice_designs: VoiceDesignsRepository
     # Reported by GET /health as `storage`.
     engine: str = STORAGE_ENGINE
 
@@ -74,4 +76,5 @@ def build_storage(settings: Settings) -> Storage:
         runs=RunsRepository(database, objects),
         generation_jobs=GenerationJobsRepository(database, objects),
         voice_ledger=VoiceLedgerRepository(database, database),
+        voice_designs=VoiceDesignsRepository(database),
     )

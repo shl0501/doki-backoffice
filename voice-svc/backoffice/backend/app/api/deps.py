@@ -18,6 +18,7 @@ LEDGER_UNAVAILABLE = "Voice 원장이 배선되지 않았습니다."
 PUBLISHER_UNAVAILABLE = "발행이 배선되지 않았습니다."
 AUDITION_UNAVAILABLE = "후보 청취가 배선되지 않았습니다."
 VOICE_SVC_UNAVAILABLE = "제품 API 클라이언트가 배선되지 않았습니다."
+VOICE_DESIGN_UNAVAILABLE = "목소리 디자인이 배선되지 않았습니다."
 
 
 def _required(value: Any, message: str) -> Any:
@@ -58,6 +59,10 @@ def publisher(request: Request) -> Any:
 
 def audition(request: Request) -> Any:
     return _required(getattr(request.app.state, "audition", None), AUDITION_UNAVAILABLE)
+
+
+def voice_design(request: Request) -> Any:
+    return _required(getattr(request.app.state, "voice_design", None), VOICE_DESIGN_UNAVAILABLE)
 
 
 def voice_svc(connection: HTTPConnection) -> Any:

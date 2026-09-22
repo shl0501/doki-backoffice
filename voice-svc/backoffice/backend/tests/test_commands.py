@@ -38,7 +38,8 @@ LEGACY_SCHEMA_SHA256 = {
     "run-speaker-scores.sql": "7868389ebde1b9be163c7fbe8b93ae29bd3e395939cdf3f68919e6e29992af3c",
     "runs-blind.view.sql": "f78d6f57e9222d1ff56c5191d6c70bf33c5bf6cff862d4195ee7ad69adb28527",
     "runs.sql": "d0fc320f18b372cf062508d888617d6f76247deebfdd88d8769c2f93d9f3dd00",
-    "voice-ledger.sql": "b7029a213048b49e74f1f25c8ab0a8af0346086942630b21346593f85983e9ca",
+    # 2026-09-22: + voice_designs (목소리 디자인 세션) — the one deliberate edit since the copy.
+    "voice-ledger.sql": "13716b372117b55da2203f2bde2523e899cdc999394fe79466bf3e796bbdf3ee",
 }
 LEGACY_SEED_SHA256 = {
     "1ai.json": "b8c0ec25e4019fd29f586138759b02bcea543f2965df5b34973f50c45176e07b",

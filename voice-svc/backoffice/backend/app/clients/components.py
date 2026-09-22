@@ -20,8 +20,11 @@ from app.media.ffmpeg import FfmpegClient, build_ffmpeg_client
 
 logger = logging.getLogger(__name__)
 
-FISH_KEY_PRESENT = "Fish 키 있음 — 과금은 후보 청취(POST /voices/:id/audition) 한 경로뿐입니다"
-FISH_KEY_MISSING = "Fish 키 없음 — 후보 청취는 503 입니다 (FISH_AUDIO_API_KEY)"
+FISH_KEY_PRESENT = (
+    "Fish 키 있음 — 과금은 후보 청취(POST /voices/:id/audition)와 목소리 디자인"
+    "(POST /voice-designs·/rounds·/clone) 두 면뿐입니다"
+)
+FISH_KEY_MISSING = "Fish 키 없음 — 후보 청취·목소리 디자인은 503 입니다 (FISH_AUDIO_API_KEY)"
 VOICE_SVC_TOKEN_FALLBACK = (
     "VOICE_SVC_BACKOFFICE_TOKEN 이 없어 API_TOKEN 으로 제품 API 를 부릅니다 — "
     "토큰이 분리되면 publish 가 401 입니다."

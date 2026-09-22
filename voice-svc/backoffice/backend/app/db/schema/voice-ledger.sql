@@ -144,3 +144,28 @@ create table if not exists voice_publications (
 -- 동시 발행은 하나. pending 이 있으면 publish 는 409 이고 재시도(/publications/:id/retry)만 된다.
 create unique index if not exists voice_publications_one_pending on voice_publications (voice_id) where status = 'pending';
 create index if not exists voice_publications_voice_idx on voice_publications (voice_id, requested_at desc);
+
+-- 목소리 디자인 세션. 지시문으로 Fish voice-design 을 불러 후보를 듣고, 고른 후보 오디오를 바로 클론해
+-- baseline 으로 등록한다(app/services/voice_design.py). 후보 오디오는 S3 `voice-designs/<id>/…` 에 둔다.
+-- 클론은 2단계로 기록한다 — Fish 모델을 만든 직후 provider_reference_id 를 먼저 적고, 원장 등록(baseline_id)은
+-- 그다음이다. 원장 등록이 실패해도 재시도가 Fish 모델을 두 번 만들지 않는다.
+-- 파이프라인 Stage 2 의 voice-design(런 state.json)과는 별개다.
+create table if not exists voice_designs (
+  id                    uuid primary key,                     -- 백오피스 API 채번
+  voice_id              uuid references voices(id) on delete set null, -- 기존 Voice 의 새 baseline 용. 새 Voice 면 null
+  instruction           text not null,
+  language              text not null default 'ko',
+  reference_text        text,                                 -- 후보가 읽는 문장이자 클론 전사(texts). 없으면 Fish 가 고른다
+  seed                  int not null,
+  status                text not null default 'open' check (status in ('open', 'cloned', 'discarded')),
+  rounds                int not null default 0,               -- voice-design 호출 횟수(상한은 서비스가 강제)
+  candidates            jsonb not null default '[]'::jsonb,   -- [{round,index,object_key,content_type,bytes,text,duration_ms}]
+  selected              jsonb,                                -- {round,index} — 클론한 후보
+  provider_reference_id text,                                 -- 클론 결과(1단계 기록)
+  baseline_id           uuid,                                 -- 원장 등록 결과(2단계 기록)
+  created_by            text,
+  created_at            timestamptz not null default now(),
+  updated_at            timestamptz not null default now()
+);
+create index if not exists voice_designs_voice_idx on voice_designs (voice_id, created_at desc);
+create index if not exists voice_designs_status_idx on voice_designs (status, created_at desc);

@@ -6,6 +6,7 @@ from app.domain.js_values import js_string
 
 DEFAULT_CONTENT_TYPE = "application/octet-stream"
 GENERATION_JOB_PREFIX = "generation-jobs/"
+VOICE_DESIGN_PREFIX = "voice-designs/"
 
 # Call-audio key extension by content type. Unknown types get no extension.
 AUDIO_EXTENSIONS = {
@@ -61,3 +62,27 @@ def is_unsafe_object_name(name: object) -> bool:
     if not isinstance(name, str) or not name:
         return True
     return _has_path_characters(name) or _has_path_characters(unquote(name))
+
+
+def voice_design_candidate_key(
+    design_id: str, round_number: int, index: int, content_type: str
+) -> str:
+    """``voice-designs/<design>/r<round>-c<index>.<ext>`` — one object per candidate, never
+    overwritten."""
+
+    extension = audio_extension(content_type) or "bin"
+    return f"{VOICE_DESIGN_PREFIX}{design_id}/r{round_number}-c{index}.{extension}"
+
+
+def sniff_audio_content_type(data: bytes) -> str:
+    """The container by its first bytes. Fish's voice-design answer does not name the format.
+
+    RIFF…WAVE → ``audio/wav``; an ID3 tag or an MPEG frame sync → ``audio/mpeg``; anything else is
+    ``application/octet-stream`` (still stored and playable where the browser can tell).
+    """
+
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio/wav"
+    if data[:3] == b"ID3" or (len(data) >= 2 and data[0] == 0xFF and (data[1] & 0xE0) == 0xE0):
+        return "audio/mpeg"
+    return DEFAULT_CONTENT_TYPE

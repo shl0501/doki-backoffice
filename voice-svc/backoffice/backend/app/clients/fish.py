@@ -46,6 +46,9 @@ from app.domain.voice.runtime_utils import round_ms, sha256
 FISH_API_BASE = "https://api.fish.audio"
 MODEL_ENDPOINT = f"{FISH_API_BASE}/model"
 DEFAULT_TTS_ENDPOINT = f"{FISH_API_BASE}/v1/tts"
+# The pipeline configs carry the same URL (`fish.voice_design_endpoint`); the screen's design
+# (app.services.voice_design) has no config set, so it uses this.
+DEFAULT_VOICE_DESIGN_ENDPOINT = f"{FISH_API_BASE}/v1/voice-design"
 
 DEFAULT_TIMEOUT_SECONDS = 120.0
 DEFAULT_SEARCH_TIMEOUT_SECONDS = 60.0
@@ -548,7 +551,11 @@ async def create_clone_model(
     client: httpx.AsyncClient | None = None,
     timeout: float = DEFAULT_CLONE_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
-    """Multipart clone-model create. ``voices`` and ``texts`` repeat at the same index."""
+    """Multipart clone-model create. ``voices`` and ``texts`` repeat at the same index.
+
+    A clip is ``{"path"}`` (read from disk) or ``{"data", "filename"?, "content_type"?}`` (bytes in
+    hand — the screen's voice design clones a candidate straight from the object store).
+    """
 
     files: list[tuple[str, tuple[str, bytes, str]]] = []
     if truthy(cover_image_path):
@@ -557,8 +564,14 @@ async def create_clone_model(
     with_texts = all(truthy(prop(clip, "text")) for clip in clips)
     texts: list[str] = []
     for clip in clips:
-        path = js_str(prop(clip, "path"))
-        files.append(("voices", (_base_name(path), Path(path).read_bytes(), guess_mime(path))))
+        data_bytes = prop(clip, "data")
+        if isinstance(data_bytes, bytes | bytearray):
+            name = js_str(coalesce(prop(clip, "filename"), "clip.wav"))
+            mime = js_str(coalesce(prop(clip, "content_type"), guess_mime(name)))
+            files.append(("voices", (name, bytes(data_bytes), mime)))
+        else:
+            path = js_str(prop(clip, "path"))
+            files.append(("voices", (_base_name(path), Path(path).read_bytes(), guess_mime(path))))
         if with_texts:
             texts.append(js_str(prop(clip, "text")))
     data: dict[str, Any] = {

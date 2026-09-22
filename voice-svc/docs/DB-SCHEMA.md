@@ -40,6 +40,7 @@ SQL을 실행하는 코드는 저장 계층 셋이다 — 런·채점·생성 �
 | `voice_emotion_models` | 생성 잡이 만든 감정 모델 후보와 검수 상태 | `id` · `(voice_emotion_id, version)` |
 | `voice_drafts` · `voice_draft_emotions` | 열린 초안(성우당 하나)과 그 감정 선택 | `id` · `(draft_id, voice_emotion_id)` |
 | `voice_publications` | publish 이력 — 보낸 payload 와 제품 API 가 준 version | `id` · `(voice_id, version)` |
+| `voice_designs` | 목소리 디자인 세션 — 지시문·후보(S3)·선택·클론 결과 | `id` |
 | `runs_blind` (뷰) | 평가자용 — 정답 컬럼이 없는 `run_calls` | — |
 
 `run_*` 테이블은 전부 `runs(id)`로 `on delete cascade` FK를 건다. 런을 지우면 딸린 것이 함께 사라진다.
@@ -243,6 +244,15 @@ publish 의 결과라는 위 규칙의 설계 예외다. 두 seed 는 서로를 
 **`active` 와 `review_status` 는 다른 축이다.** 검수는 사람이(승인/반려), 활성은 프루닝
 (`voice-backoffice prune-registry --apply` · 화면의 `PATCH /voice-emotion-models/:id`)이 만진다.
 발행에는 둘 다 필요하다(approved · active · retired 아님).
+
+**디자인 세션은 baseline 의 출처다.** `voice_designs` 는 화면의 목소리 디자인(지시문 → Fish voice-design →
+후보 → 고른 후보 오디오를 바로 클론 → baseline) 한 번을 기록한다. 후보 오디오는 행에 두지 않고 S3
+`voice-designs/<id>/r<round>-c<i>.<ext>` 에 두며 `candidates` jsonb 가 키·형식·문장을 든다. 클론은 두 컬럼으로 두 단계를
+남긴다 — `provider_reference_id`(Fish 모델이 생김)가 먼저, `baseline_id`(원장에 등록됨)가 나중이다. 앞만 차 있으면
+"모델은 있는데 등록이 안 된" 상태이고 재시도가 클론을 건너뛴다. 세션 → baseline 방향의 FK 는 없고, baseline 쪽은
+`provenance.design_id` 로 세션을 가리킨다(수동 등록 baseline 의 provenance 는 `{source:"fish_reference"}`).
+`voice_id` 는 기존 Voice 의 새 baseline 용일 때만 처음부터 차고, 새 Voice 용 세션은 클론 때 채워진다.
+상한(세션당 3라운드·라운드당 후보 4·클론 1회)은 서비스(`app/services/voice_design.py`)가 강제한다.
 
 **언어 축은 설계안이다(미구현).** baseline 이 언어(`ko`·`en`·`ja`)를 갖고 draft·발행이 `(voice_id, language)` 별로
 나뉘는 구조는 [VOICE-LANGUAGES](VOICE-LANGUAGES.md) 에 있다. 구현되면 그 내용이 이 절로 들어온다.

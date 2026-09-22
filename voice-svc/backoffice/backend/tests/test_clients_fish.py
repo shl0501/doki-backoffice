@@ -610,3 +610,31 @@ def test_guess_mime() -> None:
     assert guess_mime("a.wav") == "audio/wav"
     assert guess_mime("a.mp3") == "audio/mpeg"
     assert guess_mime("a.bin") == "application/octet-stream"
+
+
+async def test_clone_accepts_clips_as_bytes_in_hand() -> None:
+    http = FakeHttp(json_response({"_id": "m-1", "state": "trained", "title": "t"}))
+    model = await create_clone_model(
+        api_key="k",
+        title="vd-1",
+        clips=[{"data": b"RIFFxxxxWAVE", "filename": "candidate.wav", "content_type": "audio/wav",
+                "text": "안녕"}],
+        client=http.client,
+    )
+    body = http.calls[0].content.decode("utf-8", errors="replace")
+    assert model["reference_id"] == "m-1"
+    assert 'name="voices"; filename="candidate.wav"' in body
+    assert "Content-Type: audio/wav" in body
+    assert body.count('name="texts"') == 1
+
+
+def test_sniff_audio_content_type() -> None:
+    from app.storage.keys import sniff_audio_content_type, voice_design_candidate_key
+
+    assert sniff_audio_content_type(b"RIFF\x00\x00\x00\x00WAVEfmt ") == "audio/wav"
+    assert sniff_audio_content_type(b"ID3\x04rest") == "audio/mpeg"
+    assert sniff_audio_content_type(b"\xff\xfb\x90\x00") == "audio/mpeg"
+    assert sniff_audio_content_type(b"OggS") == "application/octet-stream"
+    assert voice_design_candidate_key("d", 2, 3, "audio/mpeg") == "voice-designs/d/r2-c3.mp3"
+    octet = voice_design_candidate_key("d", 1, 0, "application/octet-stream")
+    assert octet == "voice-designs/d/r1-c0.bin"

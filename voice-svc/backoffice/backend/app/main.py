@@ -17,6 +17,7 @@ from app.api.routes.health import router as health_router
 from app.api.routes.objects import router as objects_router
 from app.api.routes.runs import router as runs_router
 from app.api.routes.studio import router as studio_router
+from app.api.routes.voice_designs import router as voice_designs_router
 from app.api.routes.voices import router as voices_router
 from app.clients.components import build_clients
 from app.clients.components import log_startup as log_client_startup
@@ -67,12 +68,14 @@ def create_app(
             services = build_services(app.state.storage, app.state.clients)
             app.state.publisher = services.publisher
             app.state.audition = services.audition
+            app.state.voice_design = services.voice_design
         _log_startup(resolved_settings, auth)
         try:
             yield
         finally:
             app.state.publisher = None
             app.state.audition = None
+            app.state.voice_design = None
             if owns_clients:
                 await app.state.clients.close()
                 app.state.clients = None
@@ -99,6 +102,7 @@ def create_app(
     app.state.catalog = None
     app.state.publisher = None
     app.state.audition = None
+    app.state.voice_design = None
 
     secrets = resolved_settings.secret_values()
     install_error_handlers(app, secrets=secrets)
@@ -109,5 +113,6 @@ def create_app(
     app.include_router(runs_router)
     app.include_router(generation_jobs_router)
     app.include_router(voices_router)
+    app.include_router(voice_designs_router)
     app.include_router(studio_router)
     return app
