@@ -9,6 +9,7 @@ import pytest
 from app.api.errors import ApiError
 from app.clients.fish import FishError
 from app.services.voice_design import (
+    FISH_KEY_REJECTED,
     MISSING_KEY_DESIGN,
     ROUNDS_CAP,
     ROUNDS_EXHAUSTED,
@@ -280,3 +281,19 @@ async def test_start_validates_before_calling_fish() -> None:
         with pytest.raises(ApiError):
             await svc.start(body)
     assert record["design"] == []
+
+
+async def test_a_rejected_fish_key_names_the_setting_not_the_screen_token() -> None:
+    async def rejected(**call: Any) -> Any:
+        raise FishError(
+            'voice-design 오류 (401 Unauthorized)\n{"message":"Invalid Token"}',
+            status=401,
+            upstream_status=401,
+        )
+
+    svc, _ = service(design=rejected)
+    with pytest.raises(ApiError) as caught:
+        await svc.start({"instruction": "x"})
+    assert caught.value.status == 502
+    assert FISH_KEY_REJECTED in caught.value.message
+    assert "Invalid Token" not in caught.value.message

@@ -52,6 +52,9 @@ VOICE_TARGET_REQUIRED = "voice.name(새 Voice) 또는 이 세션의 voice_id 가
 N_INVALID = f"n 은 1~{MAX_CANDIDATES} 사이 정수입니다."
 LANGUAGE_INVALID = f"language 는 {', '.join(sorted(LANGUAGES))} 중 하나입니다."
 EMPTY_AUDIO = "voice-design 후보에 오디오가 없습니다."
+FISH_KEY_REJECTED = (
+    "Fish 가 백오피스 API 의 키를 거절했습니다 — 서버 .env 의 FISH_AUDIO_API_KEY 를 확인하세요"
+)
 
 
 def _default_reference_text(language: str) -> str | None:
@@ -65,8 +68,15 @@ def _default_reference_text(language: str) -> str | None:
 
 
 def _fish_failure(error: FishError, action: str) -> ApiError:
-    """Fish refused (or was unreachable): 502 with Fish's own sentence."""
+    """Fish refused (or was unreachable): 502 with Fish's own sentence.
 
+    A 401/403 is this server's key, not the operator's login — Fish only says "Invalid token", which
+    reads like the screen's own token. Name the setting instead.
+    """
+
+    status = error.upstream_status or error.status
+    if status in (401, 403):
+        return ApiError(502, f"{action} 실패: {FISH_KEY_REJECTED} (Fish {status})")
     return ApiError(502, f"{action} 실패: {error.message}")
 
 
