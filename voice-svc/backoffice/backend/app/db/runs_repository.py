@@ -4,7 +4,6 @@ Evaluator-facing clips come only from the ``runs_blind`` view, which has no ``co
 ``profile_id``. Schema: ``app/db/schema``; design: ``docs/DB-SCHEMA.md`` §1–§4.
 """
 
-import datetime as dt
 import hashlib
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -20,7 +19,7 @@ from app.db.params import (
     timestamp_param,
 )
 from app.db.session import Executor, Row
-from app.domain.js_values import coalesce, js_truthy, obj_get
+from app.domain.js_values import coalesce, obj_get
 from app.storage.keys import (
     call_audio_key,
     content_type_or_default,
@@ -37,12 +36,6 @@ def _ts(column: str) -> str:
     """Bind a timestamp as text and let PostgreSQL parse it, as node-postgres did."""
 
     return f"CAST(CAST(:{column} AS text) AS timestamptz)"
-
-
-def js_now_iso() -> str:
-    """``new Date().toISOString()``."""
-
-    return dt.datetime.now(dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 _UPSERT_RUN = f"""
@@ -410,67 +403,3 @@ class RunsRepository:
                 },
             )
         return {"saved": len(segments)}
-
-    async def save_studio_session(self, run_id: str, summary: Mapping[str, Any]) -> dict[str, Any]:
-        """Studio session summary pushed by the product API (``PUT /runs/:id/studio-session``)."""
-
-        routing = coalesce(obj_get(summary, "routing"), {})
-        now = js_now_iso()
-        status = obj_get(summary, "status")
-        classifier = None
-        if js_truthy(obj_get(routing, "classifier_model")):
-            classifier = {"model": routing["classifier_model"]}
-            # JSON.stringify drops undefined properties but keeps explicit nulls.
-            if "classify_strategy" in routing:
-                classifier["strategy"] = routing["classify_strategy"]
-            if "classifier_usage" in routing:
-                classifier["usage"] = routing["classifier_usage"]
-        await self.upsert_run(
-            run_id,
-            {
-                "run": {
-                    "kind": "realtime",
-                    "version": coalesce(obj_get(summary, "version"), 1),
-                    "started_at": coalesce(obj_get(summary, "started_at"), now),
-                    "finished_at": now,
-                    "status": "passed" if status == "ready" else status,
-                    # The product API sends routing.voice_id (Voice UUID); voice_set is a fallback.
-                    "character_id": coalesce(
-                        obj_get(routing, "voice_id"), obj_get(routing, "voice_set")
-                    ),
-                    "model": coalesce(obj_get(summary, "model"), "unknown"),
-                    "classifier": classifier,
-                    # voice_matching stays empty: the product API sends no mapping trail.
-                },
-                "lines": coalesce(obj_get(routing, "lines"), []),
-            },
-        )
-        for stat in coalesce(obj_get(routing, "line_stats"), []):
-            await self.upsert_call(
-                run_id,
-                1,
-                "studio",
-                obj_get(stat, "index"),
-                {
-                    "call": {
-                        "status": coalesce(obj_get(stat, "status"), "passed"),
-                        "profile_id": obj_get(stat, "profile_id"),
-                        "audio_asset_id": obj_get(stat, "asset_id"),
-                    },
-                    "evidence": {
-                        "bytes": obj_get(stat, "bytes"),
-                        "first_audio_ms": obj_get(stat, "first_audio_ms"),
-                        "total_ms": obj_get(stat, "total_ms"),
-                        "content_type": "application/octet-stream",
-                    },
-                },
-            )
-        await self._db.query(
-            "update runs set metrics=:metrics,timeline=:timeline where id=:run_id",
-            {
-                "run_id": run_id,
-                "metrics": json_param(obj_get(summary, "metrics")),
-                "timeline": json_param(obj_get(summary, "timeline")),
-            },
-        )
-        return {"run_id": run_id, "saved": True}

@@ -1,7 +1,6 @@
 """RunsRepository with a scripted executor and an in-memory object store (no Postgres, no S3)."""
 
 import hashlib
-import json
 
 import pytest
 
@@ -154,40 +153,6 @@ async def test_upsert_call_keeps_existing_audio_fields_and_falls_back_to_evidenc
     assert "bytes=coalesce(excluded.bytes,run_calls.bytes)" in sql
     assert params["audio_asset_id"] == "asset-1"
     assert params["condition"] is None and params["error"] is None
-
-
-async def test_studio_session_is_recorded_as_a_realtime_run() -> None:
-    repo, db, _ = make()
-    summary = {
-        "status": "ready",
-        "model": "s2-pro",
-        "routing": {
-            "voice_id": "61a12029-bc92-4753-97b5-1eb3c71b962c",
-            "voice_set": "ignored",
-            "classifier_model": "gpt-5-mini",
-            "classify_strategy": None,
-            "lines": [{"index": 0, "text": "안녕"}],
-            "line_stats": [{"index": 0, "asset_id": "asset-9", "bytes": 1200, "total_ms": 830}],
-        },
-        "metrics": {"ttfa_ms": 410},
-        "timeline": [{"t": 0}],
-    }
-    assert await repo.save_studio_session(RUN_ID, summary) == {"run_id": RUN_ID, "saved": True}
-    (_, run), (_, line), (_, call), (metrics_sql, metrics) = db.calls
-    assert run["kind"] == "realtime" and run["schema_version"] == 1
-    assert run["status"] == "passed"
-    assert run["character_id"] == "61a12029-bc92-4753-97b5-1eb3c71b962c"
-    assert run["finished_at"].endswith("Z") and run["started_at"] == run["finished_at"]
-    # JSON.stringify keeps the explicit null strategy and drops the absent usage.
-    assert json.loads(run["classifier"]) == {"model": "gpt-5-mini", "strategy": None}
-    assert run["voice_matching"] is None
-    assert line["text"] == "안녕"
-    assert (call["repetition"], call["letter"], call["line_index"]) == (1, "studio", 0)
-    assert call["status"] == "passed" and call["audio_asset_id"] == "asset-9"
-    assert call["bytes"] == 1200 and call["total_ms"] == 830.0
-    assert call["content_type"] == "application/octet-stream"
-    assert metrics_sql.startswith("update runs set metrics=:metrics,timeline=:timeline")
-    assert metrics["metrics"] == '{"ttfa_ms":410}'
 
 
 async def test_batch_writes_return_counts() -> None:

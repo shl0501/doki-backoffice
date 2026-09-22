@@ -9,6 +9,37 @@ import { useSocket } from "../hooks/useSocket.js";
 
 const fmtSec = (seconds) => (seconds == null ? "—" : `${seconds.toFixed(1)}초`);
 
+// ── 최근 세션 — 이 브라우저에만 남는다 ──
+// 서버는 제작실 세션을 어디에도 기록하지 않는다(런 카탈로그에도). 세션이 끝나면 `done` 요약의 요점만
+// localStorage 에 최근 N건으로 남겨, 방금 들은 것이 어떤 설정이었는지 되짚을 수 있게 한다.
+const SESSIONS_KEY = "studio.sessions";
+const SESSIONS_MAX = 20;
+
+function loadRecentSessions() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SESSIONS_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberSession(summary) {
+  const entry = {
+    session_id: summary.session_id ?? null,
+    at: new Date().toISOString(),
+    status: summary.status ?? null,
+    voice_id: summary.routing?.voice_id ?? null,
+    model: summary.model ?? null,
+    line_count: summary.routing?.lines?.length ?? 0,
+    first_audio_ms: summary.metrics?.first_audio_ms ?? null,
+    audio_seconds: summary.metrics?.audio_seconds ?? null,
+  };
+  const next = [entry, ...loadRecentSessions().filter((row) => row.session_id !== entry.session_id)].slice(0, SESSIONS_MAX);
+  try { localStorage.setItem(SESSIONS_KEY, JSON.stringify(next)); } catch { /* 저장 공간·프라이빗 창 — 화면만 갱신 */ }
+  return next;
+}
+
 export default function Studio() {
   // ── 서버가 알려주는 것 ──
   const [voiceData, setVoiceData] = useState(null); // models·sets·키 유무
@@ -41,6 +72,7 @@ export default function Studio() {
   const [stalls, setStalls] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [diagOpen, setDiagOpen] = useState(() => localStorage.getItem("diag") === "1");
+  const [recentSessions, setRecentSessions] = useState(loadRecentSessions);
   const playStartRef = useRef(null);
 
   // ── 설정 폼 ──
@@ -136,6 +168,7 @@ export default function Studio() {
         break;
       case "done":
         setDiag((d) => ({ ...d, summary: message.summary }));
+        setRecentSessions(rememberSession(message.summary));
         setStatus(lines.length ? "재생 준비됨" : "완료");
         log("done", message.summary.status);
         break;
@@ -609,6 +642,30 @@ export default function Studio() {
                 <div><dt>재생 대기</dt><dd>{stalls === null ? "—" : String(stalls)}</dd></div>
                 <div><dt>세션</dt><dd>{diag.sessionId ?? "—"}</dd></div>
               </dl>
+            </section>
+
+            <section>
+              <h2>최근 세션 (이 브라우저)</h2>
+              {recentSessions.length === 0 ? (
+                <p className="assist">아직 끝난 세션이 없습니다. 서버는 제작실 세션을 기록하지 않습니다.</p>
+              ) : (
+                <table className="table">
+                  <thead><tr><th>시각</th><th>상태</th><th>Voice</th><th>모델</th><th>줄</th><th>첫 오디오</th><th>길이</th></tr></thead>
+                  <tbody>
+                    {recentSessions.map((row) => (
+                      <tr key={row.session_id ?? row.at}>
+                        <td>{row.at.replace("T", " ").slice(5, 19)}</td>
+                        <td>{row.status ?? "—"}</td>
+                        <td className="cell-text">{row.voice_id ? row.voice_id.slice(0, 8) : "—"}</td>
+                        <td>{row.model ?? "—"}</td>
+                        <td>{row.line_count}</td>
+                        <td>{row.first_audio_ms == null ? "—" : `${row.first_audio_ms}ms`}</td>
+                        <td>{fmtSec(row.audio_seconds)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </section>
 
             <section>

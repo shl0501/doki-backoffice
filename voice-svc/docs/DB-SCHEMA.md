@@ -94,13 +94,13 @@ null로 밀어내지 않게 하려는 것이다.
 
 ## 2. `character_id`는 이 저장소에서 두 뜻으로 산다
 
-- `runs.character_id` — 실체는 **목소리 식별자**다. A/B 배치 런은 보이스 라벨(`1-ai`, `3-ai`)을,
-  Studio 세션 수집(`save_studio_session`)은 제품 API 가 보내는 `routing.voice_id`(Voice UUID)를 넣는다
+- `runs.character_id` — 실체는 **목소리 식별자**다. A/B 배치 런은 보이스 라벨(`1-ai`, `3-ai`)을 넣고,
+  옛 실시간(`realtime`) 행은 제품 API 가 보내던 `routing.voice_id`(Voice UUID)를 담고 있다
   (`runs_repository.py`의 `upsert_run` 은 `character_id` 가 없으면 `voice_set` 을 쓴다). 즉 이 컬럼은
-  **voice 컬럼**이지 등장인물 컬럼이 아니다.
-- `runs.voice_matching`(jsonb) — Studio 세션 수집은 채우지 않는다. 제품 API 는 `voice_id` 직접 지정만
-  받아 매핑 경위를 보내지 않기 때문이고, 값이 있는 행은 그 전에 저장된 Studio 런이다. 등장인물 ↔ Voice
-  매핑의 정의처는 플랫폼 api-svc(캐릭터의 `voice_id` 컬럼)다.
+  **voice 컬럼**이지 등장인물 컬럼이 아니다. 실시간 행은 2026-09-22 이후 새로 생기지 않는다 — 제작실(Studio)
+  세션은 브라우저에만 남는다(`BACKOFFICE-UI.md` §4).
+- `runs.voice_matching`(jsonb) — 값이 있는 행은 옛 Studio 런이다. 등장인물 ↔ Voice 매핑의 정의처는
+  플랫폼 api-svc(캐릭터의 `voice_id` 컬럼)다.
 
 한 런에 둘이 나란히 실릴 수 있으므로 질의할 때 `runs.character_id`와
 `runs.voice_matching->>'character_id'`를 헷갈리지 않는다.
@@ -243,6 +243,9 @@ publish 의 결과라는 위 규칙의 설계 예외다. 두 seed 는 서로를 
 **`active` 와 `review_status` 는 다른 축이다.** 검수는 사람이(승인/반려), 활성은 프루닝
 (`voice-backoffice prune-registry --apply` · 화면의 `PATCH /voice-emotion-models/:id`)이 만진다.
 발행에는 둘 다 필요하다(approved · active · retired 아님).
+
+**언어 축은 설계안이다(미구현).** baseline 이 언어(`ko`·`en`·`ja`)를 갖고 draft·발행이 `(voice_id, language)` 별로
+나뉘는 구조는 [VOICE-LANGUAGES](VOICE-LANGUAGES.md) 에 있다. 구현되면 그 내용이 이 절로 들어온다.
 
 ## 7. 지금 아무 코드도 쓰지 않는 컬럼
 

@@ -6,9 +6,10 @@ import { runCatalog } from "../api/runCatalog.js";
 
 const fmtDate = (value) => (value ? String(value).replace("T", " ").slice(0, 19) : "—");
 
+// 실시간(Studio) 런은 더 이상 카탈로그에 쌓이지 않는다 — 제작실 세션은 브라우저에만 남는다.
+// 옛 realtime 행은 "전체"에서만 보인다.
 const FILTERS = [
   { key: "batch_ab", label: "A/B (평가 대상)" },
-  { key: "realtime", label: "실시간" },
   { key: null, label: "전체" },
 ];
 

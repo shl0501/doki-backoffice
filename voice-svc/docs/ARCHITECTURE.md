@@ -72,10 +72,11 @@ seed 성우(1-ai·3-ai)는 양쪽 seed 가 같은 UUID 로 각자 만든다(`uv 
 캐릭터↔Voice 연결은 두 원장 어디에도 없다 — 플랫폼 api-svc 의 `character.voice_id` 가 다룬다. retire 는 그 연결을
 **바꾸지는 않지만 읽는다** — 그 Voice 를 쓰는 캐릭터가 하나라도 있으면 거절한다(§retire 는 사용 중이면 막는다).
 
-접점은 넷이다 — 나가는 `PUT /api/v1/backoffice/voices/:id/publish`·`POST …/retire`(백오피스 API → 제품 API),
-들어오는 `PUT /runs/:id/studio-session`(제품 API → 백오피스 API, Studio 완료 outbox), 제품 API 경유 런의
-`audio_asset_id` 조회, 그리고 retire 가드가 읽는 api-svc 의 캐릭터 조회. 발행 결과는 응답으로만 전달된다 —
-publish·retire 를 시작하는 쪽이 이 저장소다.
+접점은 셋이다 — 나가는 `PUT /api/v1/backoffice/voices/:id/publish`·`POST …/retire`(백오피스 API → 제품 API),
+제품 API 경유 런의 `audio_asset_id` 조회, 그리고 retire 가드가 읽는 api-svc 의 캐릭터 조회. 발행 결과는 응답으로만
+전달된다 — publish·retire 를 시작하는 쪽이 이 저장소다. **제품 API 가 이 API 를 부르는 일은 없다.** 제작실(Studio)
+세션 요약은 제품 API 가 브라우저에 `done` 프레임으로 내려주고 화면이 localStorage 에만 남긴다 — 옛 `PUT
+/runs/:id/studio-session` 수신 창구와 실시간(realtime) 런 적재는 2026-09-22 에 없앴다.
 스키마 설계는 [DB-SCHEMA.md](DB-SCHEMA.md) §6.
 
 ### 발행은 2단계다

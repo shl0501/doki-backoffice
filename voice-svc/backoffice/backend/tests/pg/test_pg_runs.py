@@ -1,7 +1,6 @@
 """RunsRepository against a disposable PostgreSQL database (object store faked)."""
 
 import hashlib
-from typing import Any
 
 import pytest
 
@@ -142,42 +141,3 @@ async def test_outputs_answer_key_scores_evaluations_and_export(database: Databa
 
     exported = await repo.export_run(RUN_ID)
     assert exported is not None and exported["run"]["id"] == RUN_ID and len(exported["lines"]) == 2
-
-
-async def test_studio_session_collection(database: Database, owner: Any) -> None:
-    repo, _ = runs(database)
-    summary = {
-        "status": "ready",
-        "started_at": "2026-09-11T01:00:00.000Z",
-        "model": "s2-pro",
-        "routing": {
-            "voice_id": "61a12029-bc92-4753-97b5-1eb3c71b962c",
-            "classifier_model": "gpt-5-mini",
-            "classify_strategy": "single",
-            "lines": [{"index": 0, "text": "안녕", "primary_emotion": "neutral"}],
-            "line_stats": [
-                {
-                    "index": 0,
-                    "asset_id": "asset-1",
-                    "bytes": 1200,
-                    "first_audio_ms": 410,
-                    "total_ms": 830,
-                }
-            ],
-        },
-        "metrics": {"ttfa_ms": 410},
-        "timeline": [{"event": "done"}],
-    }
-    assert await repo.save_studio_session(RUN_ID, summary) == {"run_id": RUN_ID, "saved": True}
-    run = await repo.get_run(RUN_ID)
-    assert run is not None
-    assert (run["kind"], run["status"], run["character_id"]) == (
-        "realtime",
-        "passed",
-        "61a12029-bc92-4753-97b5-1eb3c71b962c",
-    )
-    assert run["classifier"] == {"model": "gpt-5-mini", "strategy": "single"}
-    assert run["metrics"] == {"ttfa_ms": 410} and run["timeline"] == [{"event": "done"}]
-    (call,) = await repo.get_calls(RUN_ID)
-    assert (call["letter"], call["audio_asset_id"], call["bytes"]) == ("studio", "asset-1", 1200)
-    assert await owner.fetchval("select count(*)::int from run_lines") == 1

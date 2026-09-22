@@ -1,8 +1,7 @@
 """``/runs`` routes: wrappers, query parsing, the documented errors and the wire shapes.
 
 The frontend bindings these cover are ``listRuns``, ``getRun``, ``getBlind``, ``getAnswerKey``,
-``getScores`` and ``saveEvaluation`` in ``backoffice/frontend/src/api/runCatalog.js``, plus the
-product API's inbound ``PUT /runs/:id/studio-session``.
+``getScores`` and ``saveEvaluation`` in ``backoffice/frontend/src/api/runCatalog.js``.
 """
 
 import datetime as dt
@@ -11,7 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.routes.runs import ANSWER_KEY_WARNING, ROWS_REQUIRED, SUMMARY_REQUIRED
+from app.api.routes.runs import ANSWER_KEY_WARNING, ROWS_REQUIRED
 from tests.conftest import ALLOWED_ORIGIN, AUTH_HEADER
 from tests.route_fakes import RUN_ID, CallLog, Stub, route_client
 
@@ -26,7 +25,6 @@ DEFAULTS: dict[str, Any] = {
     "get_answer_key": [{"repetition": 1, "A": "routed", "B": "baseline"}],
     "get_scores": {"speaker": [{"clip_id": "A-01-001", "cosine": 0.7241}], "prosody": []},
     "save_evaluations": None,
-    "save_studio_session": {"run_id": RUN_ID, "saved": True},
 }
 
 
@@ -158,31 +156,6 @@ def test_evaluation_with_an_empty_body_is_400() -> None:
     assert response.json() == {"error": ROWS_REQUIRED}
 
 
-# ── studio session (inbound from the product API) ────────────────────────────
-
-
-def test_studio_session_hands_the_summary_to_the_repository() -> None:
-    client, log = runs_client()
-    summary = {"status": "ready", "routing": {"voice_id": "v"}}
-    response = client.put(
-        f"{RUNS}/{RUN_ID}/studio-session", json={"summary": summary}, headers=AUTH_HEADER
-    )
-
-    assert response.status_code == 200
-    assert response.json() == {"run_id": RUN_ID, "saved": True}
-    assert log.args("runs.save_studio_session") == (RUN_ID, summary)
-
-
-@pytest.mark.parametrize("body", [{}, {"summary": None}, {"summary": {}}])
-def test_studio_session_without_a_summary_is_400(body: dict[str, Any]) -> None:
-    client, log = runs_client()
-    response = client.put(f"{RUNS}/{RUN_ID}/studio-session", json=body, headers=AUTH_HEADER)
-
-    assert response.status_code == 400
-    assert response.json() == {"error": SUMMARY_REQUIRED}
-    assert log.calls == []
-
-
 # ── gate, CORS and the wire format ───────────────────────────────────────────
 
 
@@ -195,7 +168,6 @@ def test_studio_session_without_a_summary_is_400(body: dict[str, Any]) -> None:
         ("get", f"{RUNS}/{RUN_ID}/answer-key"),
         ("get", f"{RUNS}/{RUN_ID}/scores"),
         ("post", f"{RUNS}/{RUN_ID}/evaluation"),
-        ("put", f"{RUNS}/{RUN_ID}/studio-session"),
     ],
 )
 def test_every_run_route_is_behind_the_token(method: str, path: str) -> None:
