@@ -38,6 +38,25 @@ update generation_jobs set status='running', runner_id=:runner_id, claimed_at=no
 """
 _CONFIG_SET_FILTER = " and config_set = any(CAST(:config_sets AS text[]))"
 
+# A `running` job whose runner has gone quiet: the worker died or was replaced (a new container,
+# another machine). The run itself lives on in the DB snapshot and S3, so any worker can resume it.
+_FAIL_STALE = """
+update generation_jobs j
+   set status = 'failed', note = :note, updated_at = now(), finished_at = now()
+ where j.status = 'running'
+   and not exists (select 1 from generation_runners r
+                    where r.id = j.runner_id
+                      and r.last_seen_at > now() - make_interval(secs => :stale_seconds))
+ returning j.id
+"""
+
+# The newest copy of a run's state: the last job row (first run or a resume) that reported one.
+_LATEST_RUN_STATE = """
+select snapshot -> 'state' as state from generation_jobs
+ where run_id = :run_id and snapshot -> 'state' is not null
+ order by updated_at desc limit 1
+"""
+
 _SAVE_STATE = """
 update generation_jobs set status = coalesce(CAST(:status AS text), status),
   run_id = coalesce(CAST(:run_id AS text), run_id),
@@ -154,6 +173,38 @@ class GenerationJobsRepository:
             params["config_sets"] = allowed
         rows = await self._db.query(sql, params)
         return rows[0] if rows else None
+
+    async def heartbeat(self, runner_id: str, config_sets: Sequence[str] | None = None) -> None:
+        """Keep ``generation_runners.last_seen_at`` fresh while a job runs (claim only beats
+        between jobs, so a long run looked like a dead runner)."""
+
+        if not js_truthy(runner_id):
+            raise ApiError(400, RUNNER_ID_REQUIRED)
+        await self._db.query(
+            _HEARTBEAT,
+            {
+                "runner_id": text_param(runner_id),
+                "config_sets": json_param(claim_config_sets(config_sets)),
+            },
+        )
+
+    async def fail_stale_jobs(self, stale_seconds: float, note: str) -> list[str]:
+        """Close ``running`` jobs whose runner has not beaten for ``stale_seconds`` as failed.
+
+        Resuming them is safe from any worker — the run state is in the DB snapshot and its files
+        in S3 (``app.worker.sync``).
+        """
+
+        rows = await self._db.query(
+            _FAIL_STALE, {"stale_seconds": float(stale_seconds), "note": text_param(note)}
+        )
+        return [row["id"] for row in rows]
+
+    async def latest_run_state(self, run_id: str) -> Any:
+        """The newest ``snapshot.state`` any job of this run reported, or ``None``."""
+
+        rows = await self._db.query(_LATEST_RUN_STATE, {"run_id": text_param(run_id)})
+        return rows[0]["state"] if rows else None
 
     async def save_job_state(self, job_id: str, body: Mapping[str, Any] | None) -> dict[str, Any]:
         """Worker state report.

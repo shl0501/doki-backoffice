@@ -262,7 +262,7 @@ async def test_a_full_run_reaches_done_and_writes_every_artifact(tmp_path: Path)
         assert len(record["passed_clips"]) == 2
         assert record["clone_clips"] == [f"{emotion_id}-s0-a0", f"{emotion_id}-s1-a0"]
     artifact = json.loads(
-        (house.resources / "artifacts" / "emotion-voices.test.json").read_text(encoding="utf-8")
+        (house.work.run_dir(RUN_ID) / "emotion-voices.test.json").read_text(encoding="utf-8")
     )
     assert artifact["version"] == 1
     assert [profile["emotion"] for profile in artifact["profiles"]] == EMOTION_IDS

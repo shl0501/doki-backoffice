@@ -18,6 +18,13 @@ GenerationJobsRepository`, :class:`~app.storage.object_store.ObjectStore` and
   a missing ``FISH_AUDIO_API_KEY`` still refuses to start, as before.
 * Paths inside ``state.json`` are work-root relative, so the uploader resolves them against this
   machine's work root.
+
+The disk is a cache (2026-09-23). The run's record is the DB snapshot (``state``) plus the files
+in S3 (:mod:`app.worker.sync`): every report tick pushes new files, a resume first restores
+``state.json`` from the newest snapshot and pulls what this disk lacks, and a ``done`` run that is
+fully pushed is removed from the disk. So a fresh container or another worker resumes any run.
+The runner beats while a job runs, and a ``running`` job whose runner went quiet is closed as
+failed (resumable) by the next worker that polls.
 """
 
 import asyncio
@@ -25,6 +32,7 @@ import contextlib
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import sys
@@ -48,10 +56,15 @@ from app.domain.voice.runtime_utils import format_run_id, serialize_error
 from app.generation.pipeline import load_config
 from app.generation.run_state import WorkRoot
 from app.resources import BACKEND_ROOT, VOICE_RESOURCES, available_config_sets
+from app.worker.sync import RunFiles, restore_state
 
 POLL_SECONDS = 5.0
 WATCH_SECONDS = 2.0
-KEEPALIVE_SECONDS = 30.0
+KEEPALIVE_SECONDS = 10.0
+# The screen calls a runner offline after 30 s without a beat.
+HEARTBEAT_SECONDS = 10.0
+# A running job whose runner has been silent this long is closed as failed (resumable).
+STALE_RUNNER_SECONDS = 600.0
 LOG_TAIL_LINES = 200
 KILL_GRACE_SECONDS = 10.0
 STATE_READ_ATTEMPTS = 3
@@ -59,6 +72,7 @@ STATE_READ_DELAY = 0.15
 LIST_LIMIT = 200
 
 RESUME_NOTE = "runner 재시작으로 중단 — resume 가능"
+STALE_NOTE = "worker 가 응답하지 않아 닫았습니다 — resume 가능(다른 worker 도 이어 받는다)"
 CANCELLED_BEFORE_START = "실행 전에 취소되었습니다."
 CANCELLED_NOTE = "취소 요청으로 중단했습니다 — resume 가능"
 LEGACY_JOB = "voice_id와 baseline_version_id가 없는 legacy job은 실행할 수 없습니다."
@@ -70,7 +84,9 @@ MISSING_FISH_KEY = (
 )
 
 # The child is a separate process so it can be killed and so a crash cannot take the loop down.
-PIPELINE_COMMAND: tuple[str, ...] = ("uv", "run", "voice-backoffice", "pipeline")
+# Same interpreter as the worker (no `uv run` layer): kill() reaches the pipeline itself, and a
+# container never re-syncs an environment at spawn time.
+PIPELINE_COMMAND: tuple[str, ...] = (sys.executable, "-m", "app.cli", "pipeline")
 
 
 def runner_id(environ: Mapping[str, str] | None = None) -> str:
@@ -89,6 +105,7 @@ class Runner:
         jobs: Any,
         ledger: Any,
         work: WorkRoot,
+        files: RunFiles | None = None,
         secrets: Sequence[Any] = (),
         runner: str | None = None,
         resources_root: Path = VOICE_RESOURCES,
@@ -100,12 +117,16 @@ class Runner:
         poll_seconds: float = POLL_SECONDS,
         watch_seconds: float = WATCH_SECONDS,
         keepalive_seconds: float = KEEPALIVE_SECONDS,
+        heartbeat_seconds: float = HEARTBEAT_SECONDS,
+        stale_seconds: float = STALE_RUNNER_SECONDS,
         kill_grace_seconds: float = KILL_GRACE_SECONDS,
         make_run_id: Callable[[], str] = format_run_id,
     ) -> None:
         self.jobs = jobs
         self.ledger = ledger
         self.work = work
+        # None = no S3 mirror (tests; a bare operator-PC setup still works, disk-only).
+        self.files = files
         self.secrets = [secret for secret in secrets if secret]
         self.runner_id = runner or runner_id()
         self.resources_root = resources_root
@@ -117,6 +138,8 @@ class Runner:
         self.poll_seconds = poll_seconds
         self.watch_seconds = watch_seconds
         self.keepalive_seconds = keepalive_seconds
+        self.heartbeat_seconds = heartbeat_seconds
+        self.stale_seconds = stale_seconds
         self.kill_grace_seconds = kill_grace_seconds
         self.make_run_id = make_run_id
         self.stopping = False
@@ -265,6 +288,7 @@ class Runner:
             return
 
         state_file.parent.mkdir(parents=True, exist_ok=True)
+        seen = await self.hydrate(run_id, resume=bool(flags.get("resume")))
 
         # Clip-review decisions land next to the state file; only the path rides on argv.
         decisions_path = None
@@ -307,7 +331,18 @@ class Runner:
 
         last_mtime: float = 0.0
         last_report_at = time.monotonic()
+        last_beat_at = time.monotonic()
         uploaded: dict[str, Any] = {}
+
+        async def beat() -> None:
+            nonlocal last_beat_at
+            if time.monotonic() - last_beat_at < self.heartbeat_seconds:
+                return
+            last_beat_at = time.monotonic()
+            try:
+                await self.jobs.heartbeat(self.runner_id, config_sets)
+            except Exception as error:  # noqa: BLE001 - a missed beat is not a failed job
+                self.warn(f"하트비트 실패: {self.message_of(error)}")
 
         async def pump() -> None:
             nonlocal last_mtime, last_report_at
@@ -340,11 +375,14 @@ class Runner:
             if answer and answer.get("cancel_requested"):
                 self.say(f"잡 {job['id']} 취소 요청 — 자식을 접습니다.")
                 cancel()
+            await self.push_files(run_id, seen)
 
         while not exited.done():
             await asyncio.wait({exited}, timeout=self.watch_seconds)
             if exited.done():
                 break
+            with contextlib.suppress(Exception):
+                await beat()
             with contextlib.suppress(Exception):
                 await pump()
         exit_code = await exited
@@ -357,6 +395,7 @@ class Runner:
         final_state = await self.upload_listenables(
             job["id"], await self.read_state_file(state_file), uploaded
         )
+        unsynced = await self.push_files(run_id, seen)
         snapshot = build_snapshot(
             state=final_state, budget_caps=budget_caps, log_lines=tail, secrets=self.secrets
         )
@@ -391,6 +430,51 @@ class Runner:
             },
         )
         self.say(f"잡 {job['id']} 종료 — {status} (run {run_id}).")
+        if status == "done":
+            self.prune(run_id, unsynced)
+
+    # -- the run's record outside this disk ----------------------------------------------------
+
+    async def hydrate(self, run_id: str, *, resume: bool) -> dict[str, tuple[int, float]]:
+        """Before the child starts: what S3 holds, and (resume) the state and files this disk lacks.
+
+        Returns the "already pushed" map for :meth:`push_files`. Any failure here is a console
+        line — a disk that still has the run resumes as before.
+        """
+
+        if self.files is None:
+            return {}
+        try:
+            stored = await self.files.stored(run_id)
+            if resume:
+                if restore_state(self.work, run_id, await self.jobs.latest_run_state(run_id)):
+                    self.say(f"run {run_id}: state.json 을 DB 스냅샷에서 복원했습니다.")
+                pulled = await self.files.pull(stored)
+                if pulled:
+                    self.say(f"run {run_id}: 런 파일 {pulled}개를 S3 에서 내려받았습니다.")
+            return self.files.seen_from(run_id, stored)
+        except Exception as error:  # noqa: BLE001 - the local disk may still hold the run
+            self.warn(f"run {run_id} 복원 실패: {self.message_of(error)}")
+            return {}
+
+    async def push_files(self, run_id: str, seen: dict[str, tuple[int, float]]) -> int:
+        """Mirror new run files to S3. Returns the failed count (-1 when there is no mirror)."""
+
+        if self.files is None:
+            return -1
+        try:
+            return await self.files.push(run_id, seen)
+        except Exception as error:  # noqa: BLE001 - retried on the next tick
+            self.warn(f"run {run_id} 파일 동기화 실패: {self.message_of(error)}")
+            return 1
+
+    def prune(self, run_id: str, unsynced: int) -> None:
+        """A ``done`` run that is fully in S3 leaves this disk; the shared caches stay."""
+
+        if unsynced != 0:
+            return
+        for directory in (self.work.run_dir(run_id), self.work.state_dir(run_id)):
+            shutil.rmtree(directory, ignore_errors=True)
 
     async def _drain(self, stream: Any, tail: list[str], log_file: Path) -> None:
         """Append every line to ``runner.log`` and keep the last 200 for the snapshot."""
@@ -480,7 +564,17 @@ class Runner:
             )
         return [job["id"] for job in leftovers]
 
+    async def close_stale_jobs(self) -> list[str]:
+        """Jobs left ``running`` by a runner that stopped beating (died, replaced) → failed."""
+
+        closed = await self.jobs.fail_stale_jobs(self.stale_seconds, STALE_NOTE)
+        for job_id in closed:
+            self.warn(f"응답 없는 worker 의 잡을 닫았습니다: {job_id} (resume 가능)")
+        return closed
+
     async def tick(self) -> bool:
+        with contextlib.suppress(Exception):
+            await self.close_stale_jobs()
         config_sets = self.config_sets()
         job = await self.jobs.claim_job(self.runner_id, config_sets)
         if not job:

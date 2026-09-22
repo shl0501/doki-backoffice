@@ -151,6 +151,7 @@ def _worker(_args: argparse.Namespace) -> int:
     from app.generation.run_state import WorkRoot
     from app.storage.components import build_storage
     from app.worker.runner import MISSING_FISH_KEY, Runner, install_signal_handlers
+    from app.worker.sync import RunFiles
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     settings = get_settings()
@@ -160,10 +161,13 @@ def _worker(_args: argparse.Namespace) -> int:
 
     async def go() -> None:
         storage = build_storage(settings)
+        work = WorkRoot(settings.work_root)
         runner = Runner(
             jobs=storage.generation_jobs,
             ledger=storage.voice_ledger,
-            work=WorkRoot(settings.work_root),
+            work=work,
+            # The run's record: DB snapshot + these S3 files. The disk is a cache.
+            files=RunFiles(storage.objects, work, warn=lambda line: print(line, file=sys.stderr)),
             secrets=settings.secret_values(),
         )
         install_signal_handlers(runner)

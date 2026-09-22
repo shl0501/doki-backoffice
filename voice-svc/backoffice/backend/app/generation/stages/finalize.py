@@ -172,7 +172,10 @@ async def run(ctx: RunContext) -> dict[str, Any]:
         }
     )
 
-    output_path = ctx.resource(coalesce(prop(config, "output_file"), DEFAULT_OUTPUT_FILE))
+    # The set artifact goes into the run folder (mirrored to S3 with the rest of the run), not into
+    # resources/ — that is the source tree / image, and nothing reads the file back from there.
+    output_name = Path(str(coalesce(prop(config, "output_file"), DEFAULT_OUTPUT_FILE))).name
+    output_path = Path(ctx.run_dir) / output_name
     _write_json(output_path, output)
 
     report = {

@@ -6,6 +6,7 @@ services:
     build:
       context: backoffice/backend
       dockerfile: Dockerfile
+      target: api
     ports:
       - "8788:8788"
     environment:
@@ -28,6 +29,40 @@ services:
       API_SVC_ADMIN_TOKEN: ${API_SVC_ADMIN_TOKEN:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  backoffice-worker:
+    # 생성 worker — 잡을 집어 파이프라인을 자식 프로세스로 돌린다. 같은 패키지의 worker 이미지(ml extra + ffmpeg).
+    # 진행 기록은 DB(잡 snapshot)와 S3 generation-work/* 가 기준이고 /work 는 캐시다 — 볼륨을 지워도 재개된다.
+    build:
+      context: backoffice/backend
+      dockerfile: Dockerfile
+      target: worker
+    environment:
+      DATABASE_URL: postgres://dokilabs:dokilabs-local@postgres:5432/voice_svc_backoffice
+      S3_BUCKET: voice-svc-runs
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ap-northeast-2
+      S3_ACCESS_KEY_ID: fish-backoffice-local
+      S3_SECRET_ACCESS_KEY: fish-backoffice-local-secret
+      S3_FORCE_PATH_STYLE: "true"
+      FISH_AUDIO_API_KEY: ${FISH_AUDIO_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      VOICE_SVC_BASE: ${VOICE_SVC_BASE:-http://host.docker.internal:8787}
+      VOICE_SVC_BACKOFFICE_TOKEN: ${VOICE_SVC_BACKOFFICE_TOKEN:-}
+      # 고정 이름 — 부팅 복구가 이 이름의 잡을 찾는다(기본값 hostname 은 컨테이너마다 바뀐다).
+      VOICE_LAB_RUNNER_ID: compose-worker
+    volumes:
+      - voice-work:/work
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # SIGTERM → 자식을 접고(최대 10초) 잡을 "resume 가능" 으로 닫을 시간.
+    stop_grace_period: 30s
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
@@ -93,3 +128,4 @@ services:
 volumes:
   pgdata:
   miniodata:
+  voice-work:

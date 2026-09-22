@@ -8,6 +8,7 @@ exactly as the worker will run it.
 import asyncio
 import io
 import json
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -94,6 +95,20 @@ class FakeJobs:
 
     async def list_jobs(self, *, limit: int = 50) -> dict[str, Any]:
         return {"jobs": self.listed[:limit], "runners": []}
+
+    beats: list[str] = field(default_factory=list)
+    stale: list[str] = field(default_factory=list)
+    run_states: dict[str, Any] = field(default_factory=dict)
+
+    async def heartbeat(self, runner: str, config_sets: Any = None) -> None:
+        self.beats.append(runner)
+
+    async def fail_stale_jobs(self, stale_seconds: float, note: str) -> list[str]:
+        closed, self.stale = self.stale, []
+        return closed
+
+    async def latest_run_state(self, run_id: str) -> Any:
+        return self.run_states.get(run_id)
 
     def statuses(self) -> list[Any]:
         return [body.get("status") for _, body in self.reports]
@@ -281,9 +296,9 @@ async def test_the_child_argv_carries_the_set_the_base_override_and_the_voice_id
 
     assert house.argv == [
         [
-            "uv",
-            "run",
-            "voice-backoffice",
+            sys.executable,
+            "-m",
+            "app.cli",
             "pipeline",
             "--config=test",
             f"--run-id={RUN_ID}",

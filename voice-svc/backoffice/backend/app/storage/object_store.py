@@ -148,6 +148,23 @@ class ObjectStore:
             chunks=_iter_body(response["Body"], chunk_size),
         )
 
+    async def list_keys(self, prefix: str) -> dict[str, int]:
+        """Every key under ``prefix`` with its size (paginated). An empty prefix is refused —
+        never list a whole bucket."""
+
+        if not prefix:
+            raise ValueError("list_keys needs a prefix")
+
+        def listing() -> dict[str, int]:
+            keys: dict[str, int] = {}
+            paginator = self._s3().get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
+                for item in page.get("Contents") or []:
+                    keys[item["Key"]] = int(item.get("Size") or 0)
+            return keys
+
+        return await asyncio.to_thread(listing)
+
     async def get_bytes(self, key: str) -> bytes:
         response = await self._get_object(key)
         body = response["Body"]

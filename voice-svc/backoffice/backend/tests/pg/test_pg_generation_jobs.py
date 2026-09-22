@@ -230,3 +230,37 @@ async def test_job_assets_need_the_job_and_write_no_row(database: Database, owne
     result = await repo.save_job_asset(job_id, "cand-0.wav", b"RIFF", "audio/wav")
     assert result == {"object_key": f"generation-jobs/{job_id}/cand-0.wav", "bytes": 4}
     assert await owner.fetchval("select count(*)::int from generation_jobs") == 1
+
+
+async def test_heartbeat_keeps_a_running_runner_alive_and_stale_jobs_close(
+    database: Database, owner: Any
+) -> None:
+    repo, _ = jobs(database)
+    alive = await enqueue(repo)
+    assert (await repo.claim_job("runner-alive"))["id"] == alive
+    dead = await enqueue(repo)
+    assert (await repo.claim_job("runner-dead"))["id"] == dead
+    await owner.execute(
+        "update generation_runners set last_seen_at = now() - interval '1 hour' "
+        "where id = 'runner-dead'"
+    )
+    await repo.heartbeat("runner-alive", ["smoke"])
+
+    assert await repo.fail_stale_jobs(600, "gone") == [dead]
+    assert (await repo.get_job(dead))["status"] == "failed"
+    assert (await repo.get_job(dead))["note"] == "gone"
+    assert (await repo.get_job(alive))["status"] == "running"
+    assert await repo.fail_stale_jobs(600, "gone") == []
+
+
+async def test_latest_run_state_is_the_newest_snapshot_of_the_run(database: Database) -> None:
+    repo, _ = jobs(database)
+    first = await enqueue(repo)
+    await repo.claim_job("r")
+    await repo.save_job_state(first, {"run_id": "run-1", "snapshot": {"state": {"stage": "a"}}})
+    second = await enqueue(repo, flags={"resume": "run-1"})
+    await repo.claim_job("r")
+    await repo.save_job_state(second, {"run_id": "run-1", "snapshot": {"state": {"stage": "b"}}})
+
+    assert await repo.latest_run_state("run-1") == {"stage": "b"}
+    assert await repo.latest_run_state("run-unknown") is None
