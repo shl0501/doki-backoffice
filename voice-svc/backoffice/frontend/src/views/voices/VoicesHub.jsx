@@ -4,7 +4,8 @@
 // 규칙은 서버가 갖는다 — 막히는 요청은 서버가 돌려준 문장을 그대로 띄운다. 설계: docs/BACKOFFICE-UI.md §5
 import { useCallback, useEffect, useState } from "react";
 import { runCatalog } from "../../api/runCatalog.js";
-import PageHeader from "../../components/PageHeader.jsx";
+import PageHeader, { SectionTabs } from "../../components/PageHeader.jsx";
+import VoiceDesign from "./VoiceDesign.jsx";
 import VoiceDetail from "./VoiceDetail.jsx";
 import { publicationLabel } from "./labels.js";
 
@@ -78,7 +79,13 @@ function VoiceList({ go }) {
   );
 }
 
+const CREATE_WAYS = [
+  { key: "design", label: "목소리 디자인으로" },
+  { key: "fish", label: "이미 있는 Fish 모델로" },
+];
+
 function VoiceCreate({ go }) {
+  const [way, setWay] = useState("design");
   const [name, setName] = useState("");
   const [referenceId, setReferenceId] = useState("");
   const [title, setTitle] = useState("");
@@ -97,8 +104,19 @@ function VoiceCreate({ go }) {
   return (
     <main className="catalog">
       <PageHeader crumbs={[{ label: "Voice", onClick: () => go({ tab: "voices" }) }, { label: "새 Voice" }]} title="새 Voice" />
+      <SectionTabs tabs={CREATE_WAYS} current={way} onSelect={setWay} />
       {error && <p className="error-note">{error}</p>}
-      <section className="page-section">
+      {way === "design" && (
+        <section className="page-section">
+          <h2>목소리 디자인으로</h2>
+          <p className="assist">
+            원하는 목소리를 글로 적으면 Fish 가 후보를 만듭니다. 들어 보고 하나를 고르면 그 후보를 클론해 새 Voice 의
+            baseline v1 으로 등록합니다. 그다음 "생성 잡" 으로 감정 모델을 만듭니다.
+          </p>
+          <VoiceDesign onDone={(result) => go({ tab: "voices", voiceId: result.voice_id, section: "overview" })} />
+        </section>
+      )}
+      {way === "fish" && <section className="page-section">
         <h2>이미 있는 Fish 모델로</h2>
         <p className="assist">Fish 에서 만든(또는 클론한) 모델의 reference ID 를 baseline v1 으로 등록합니다. UUID 는 이 원장이 발급하고, 제품 API 에는 Publish 때 처음 행이 생깁니다.</p>
         <form className="form-grid" onSubmit={create}>
@@ -110,7 +128,7 @@ function VoiceCreate({ go }) {
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="baseline 메모" /></label>
           <div><button className="primary-button small" disabled={!name.trim() || !referenceId.trim()}>Baseline v1 로 등록</button></div>
         </form>
-      </section>
+      </section>}
     </main>
   );
 }

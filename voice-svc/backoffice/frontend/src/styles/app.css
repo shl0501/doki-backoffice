@@ -401,6 +401,11 @@ button.crumb:hover { color:var(--accent); text-decoration:underline; }
 .link-button { padding:0; border:none; background:none; color:var(--accent); font-size:inherit; text-decoration:underline; }
 .ghost-button.attention { border-color:var(--tone-violet); color:var(--tone-violet); }
 .card-title { display:block; margin:0 0 6px; font-size:13px; }
+/* 목소리 디자인 — 지시문 칸은 대본 에디터용 textarea 규칙(큰 높이·그림자)을 되돌린다 */
+textarea.short { min-height:0; padding:8px 10px; font-size:14px; line-height:1.5; box-shadow:none; }
+.spinner.inline { display:inline-block; vertical-align:-2px; }
+.candidate-card.chosen { border-color:var(--accent); background:var(--accent-soft); }
+.design .edit-panel + h3 { margin-top:18px; }
 .catalog-actions { display:flex; gap:8px; margin:12px 0; }
 .run-facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:6px 16px; margin-bottom:12px; }
 .table { width:100%; border-collapse:collapse; font-size:13px; margin:8px 0 20px; }

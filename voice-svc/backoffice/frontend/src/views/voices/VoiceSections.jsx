@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { runCatalog } from "../../api/runCatalog.js";
 import { fmtDate } from "../../lib/format.js";
+import VoiceDesign from "./VoiceDesign.jsx";
 import { provenanceLabel, publicationStatusLabel } from "./labels.js";
 
 const csv = (list) => (list ?? []).join(", ");
@@ -28,6 +29,7 @@ function EvaluationSentence({ evaluationText, setEvaluationText }) {
 export function VoiceOverview({ voice, voiceId, act, listen, evaluationText, setEvaluationText }) {
   const [reference, setReference] = useState("");
   const [title, setTitle] = useState("");
+  const [designing, setDesigning] = useState(false);
   const published = voice.published;
   const draft = voice.draft;
 
@@ -76,6 +78,15 @@ export function VoiceOverview({ voice, voiceId, act, listen, evaluationText, set
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="제목 (선택)" />
           <button className="ghost-button" disabled={!reference.trim()}>추가</button>
         </form>
+        <h3>Baseline 추가 — 목소리 디자인으로</h3>
+        {designing ? (
+          <VoiceDesign voice={voice} onDone={() => {
+            setDesigning(false);
+            act(async () => {}, "디자인한 후보를 클론해 새 baseline 으로 등록했습니다.");
+          }} />
+        ) : (
+          <button type="button" className="ghost-button" onClick={() => setDesigning(true)}>디자인 열기</button>
+        )}
       </section>
 
       {voice.publication_status === "active" && (

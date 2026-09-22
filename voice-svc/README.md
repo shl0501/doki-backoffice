@@ -14,8 +14,9 @@
 
 백오피스 API의 책임은 넷이다 — run 메타데이터·평가·산출물, **생성 잡 우편함**(잡 행을 저장·중계만 한다),
 **잡 청취 자산**(worker 가 올린 후보 오디오·검토 클립을 S3의 `generation-jobs/*`에 두고 `GET /objects`로
-재생한다), **Voice 제작 원장**(성우 UUID 발급·baseline·감정 정의·후보 검수·draft·publish/retire·후보 청취).
-제품 API에는 publish 로 넘긴 발행본만 있다. 백오피스 API의 과금 경로는 후보 청취 하나다. 경계는
+재생한다), **Voice 제작 원장**(성우 UUID 발급·baseline·감정 정의·후보 검수·draft·publish/retire·후보 청취·**목소리 디자인**).
+제품 API에는 publish 로 넘긴 발행본만 있다. 백오피스 API의 과금 면은 둘 — 후보 청취와 목소리 디자인
+(지시문 → Fish voice-design 후보 → 고른 후보 클론 → baseline)이다. 경계는
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 계약은
 [backoffice/backend/docs/contract/v1.md](backoffice/backend/docs/contract/v1.md)에 있다.
 
@@ -115,7 +116,8 @@ uv sync --extra ml        # torch(CPU)·torchaudio·speechbrain·soundfile·pars
 
 파이프라인이 `awaiting_user`로 멈추는 자리는 둘이다.
 
-1. **Stage 2 후보 선택** — voice-design 후보를 듣고 고른다.
+1. **Stage 2 후보 선택** — voice-design 후보를 듣고 고른다. (화면의 생성 잡은 늘 baseline 을 base 로 넘겨 이 단계를
+   건너뛴다. 화면에서 새 목소리를 디자인하는 길은 Voice › 새 Voice/개요의 **목소리 디자인** 이다 — 파이프라인과 별개.)
    `--resume=<id> --select-candidate=<n>` 또는 `--auto-select`로 재개한다.
 2. **Stage 3 클립 검토**(`emotion_loop.human_review`) — 클론 전에 축별 통과 클립을 듣고
    승인/제외/추가 샘플링을 정한다. `--resume=<id> --clip-decisions=<경로>`로 재개한다.

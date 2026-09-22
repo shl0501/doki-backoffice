@@ -11,22 +11,36 @@
 그대로라 화면 코드는 중계를 의식하지 않는다(`docs/product-api-v1.md`). Voice publish·retire 도 백오피스 API 가
 부르고, 화면은 발행 결과를 백오피스 API 에서 받는다.
 
-## 1. 골격 — 라우터를 두지 않는다
+## 1. 골격 — 깊이는 셋, 라우터는 없다
 
-`backoffice/frontend/src/App.jsx`는 `useState` 하나로 화면을 고른다.
+`backoffice/frontend/src/App.jsx`는 view 객체 하나로 화면을 고른다.
 
 ```
-{name:"studio"} | {name:"actors"} | {name:"runs"} | {name:"blind",id} | {name:"scores",id} | {name:"generation"}
+{tab:"studio"}
+{tab:"voices", voiceId?, section?, jobId?, create?}   // section: overview|emotions|jobs|candidates|publish
+{tab:"eval",   runId?,   sub?}                        // sub: overview|blind|scores
 ```
 
-화면이 여섯(탭은 넷)뿐이고 딥링크 요구가 없다. 라우터 라이브러리를 넣으면 번들과 개념이 하나씩
-늘고 돌아오는 것이 없어서 상태 하나로 오간다. 런 계열 셋(`runs`·`blind`·`scores`)은
-`RUN_VIEWS` 배열로 묶여 탭 하나를 공유한다 — 블라인드와 채점은 목록에서 들어가는 자리라
-독립 탭이 아니다.
+**깊이는 셋이다 — 상단 탭(화면) › 페이지(목록·상세) › 하위 영역(탭).** 상단 탭은 셋(제작실 · Voice · 평가)이고,
+나머지는 전부 그 아래로 들어간다. 기준은 "무엇의 하위 작업인가"다.
 
-**탭 넷 중 셋(Voice 관리·런 기록·생성 잡)은 백오피스 API만 있으면 뜬다.** 제작실(Studio)은 백오피스 API 가
-제품 API 에 닿아야 한다 — Voice 제작 원장이 백오피스 API 에 있기 때문이다(§5). 블라인드 평가에서 제품 API 를
-거친 런의 오디오도 같은 중계로 재생된다(§3).
+- **생성 잡은 Voice 아래다.** 잡의 입력이 Voice·baseline 이고 결과(후보)도 그 Voice 로 돌아온다. 예전에 최상위
+  "생성" 탭이었을 때는 잡 상세에 Voice 가 보이지 않았고, 사람이 답할 차례(후보 선택·클립 검토)가 Voice 와 떨어진
+  탭의 3단 밑에 묻혔다. 지금은 Voice 상세의 "생성 잡" 영역이고, 탭 옆 표시(● n)와 Voice 목록의 "사람 차례" 열이
+  기다리는 잡을 먼저 알린다.
+- **블라인드·채점은 런 상세 아래다.** 예전에는 앱 최상위 화면이라 "← 목록" 이 런 상세를 건너뛰었고 둘 사이를
+  오갈 수 없었다. 지금은 런 상세의 하위 탭이다.
+
+모든 페이지는 `components/PageHeader.jsx` 로 시작한다 — **위치 줄(breadcrumb)** · h1 · 상태 배지 · 오른쪽 동작.
+"← 목록" 버튼 대신 위치 줄의 앞 단계를 누른다. 돌아갈 곳이 이름으로 보이기 때문이다. 하위 영역은
+`SectionTabs` 로 나누고 영역마다 h2 하나로 시작한다. 제목 크기는 깊이를 그대로 따른다
+(h1 20 > h2 16 > h3 14 > h4 13, `app.css` 의 골격 절).
+
+**상단 탭을 누르면 언제나 그 탭의 첫 화면(목록)이다.** 탭마다 동작이 다르면 사용자가 탭을 믿지 못한다.
+딥링크 요구가 없어 라우터 라이브러리는 여전히 두지 않는다 — 깊이까지 view 객체에 있으므로 나중에 URL 과 묶기도 쉽다.
+
+**Voice·평가는 백오피스 API만 있으면 뜬다.** 제작실(Studio)은 백오피스 API 가 제품 API 에 닿아야 한다(Studio 중계).
+블라인드 평가에서 제품 API 를 거친 런의 오디오도 같은 중계로 재생된다(§3).
 
 ### API 클라이언트
 
@@ -56,7 +70,7 @@
 
 `backoffice/frontend/src/main.jsx`가 `createRoot` **전에** `document.documentElement.dataset.theme`을 세운다.
 React 렌더 안에서 정하면 밝은 화면이 한 프레임 번쩍인 뒤 어두워진다. 저장값(`localStorage`)이
-없으면 `prefers-color-scheme`을 따르고, 제작실 상단의 토글이 값을 뒤집어 저장한다.
+없으면 `prefers-color-scheme`을 따르고, 상단 탭 줄 오른쪽의 토글(전역)이 값을 뒤집어 저장한다.
 
 ### 팔레트는 전부 토큰이다
 
@@ -64,25 +78,26 @@ React 렌더 안에서 정하면 밝은 화면이 한 프레임 번쩍인 뒤 �
 갈아 끼운다. 컴포넌트는 리터럴 색을 쓰지 않는다 — 브랜드 색이 정해지면 `:root` 블록 하나만
 바꾸면 되고, 다크 모드가 컴포넌트마다 갈리지 않는다.
 
-## 2. Runs — 목록의 기본 필터가 A/B인 이유
+## 2. 평가 › 런 — 목록의 기본 필터가 A/B인 이유
 
-`backoffice/frontend/src/views/Runs.jsx`의 `FILTERS`는 `A/B (평가 대상)` · `전체` 둘이고 **기본값이
+`backoffice/frontend/src/views/eval/Evaluation.jsx`의 `FILTERS`는 `A/B (평가 대상)` · `전체` 둘이고 **기본값이
 `batch_ab`**다.
 
 평가 대상은 A/B 런뿐이다. 제작실(Studio) 세션은 더 이상 런으로 쌓이지 않는다 — 요약은 그 브라우저의
 localStorage 에만 남는다(§4). 옛 실시간(`realtime`) 행은 A·B 짝도 봉인(`run_blind_mappings`)도 없고
 (`docs/DB-SCHEMA.md` §4) "전체"에서만 보인다. 평가하러 오는 것이 이 화면의 주 용도라 A/B를 기본으로 세운다.
 
-같은 이유로 **평가·채점 버튼이 목록 행에 직접 붙어 있다.** 상세를 거치지 않는다 — 목록이
-목적지로 가는 통로지 그 자체가 목적지가 아니다.
+같은 이유로 **평가·채점 버튼이 목록 행에 직접 붙어 있다.** 누르면 그 런 상세의 블라인드·채점 탭으로 바로
+들어간다 — 목록이 목적지로 가는 통로지 그 자체가 목적지가 아니다. 들어간 뒤에는 위치 줄로 런 상세에, 탭으로
+서로에게 간다.
 
 옛 실시간 런 상세에서는 버튼 대신 한 줄을 띄운다: "실시간 런은 A·B 짝이 없어 블라인드 평가
 대상이 아닙니다." **없는 것과 고장난 것을 구분할 수 있어야 한다** — 버튼이 그냥 사라지면
 사용자는 로딩 실패를 의심한다.
 
-## 3. Blind — 봉인이 감추는 것은 라벨뿐이다
+## 3. 평가 › 블라인드 — 봉인이 감추는 것은 라벨뿐이다
 
-`backoffice/frontend/src/views/Blind.jsx`는 `GET /runs/:id/blind`만 읽는다. 그 응답에는 `condition`·`profile_id`가
+`backoffice/frontend/src/views/eval/Blind.jsx`는 `GET /runs/:id/blind`만 읽는다. 그 응답에는 `condition`·`profile_id`가
 구조적으로 없다(`runs_blind` 뷰에 컬럼 자체가 없다).
 
 클립 오디오의 출처는 둘이다. `audio_asset_id`가 있으면 제품 API의 TTS asset 을 백오피스 API 가 중계하고
@@ -167,32 +182,53 @@ localStorage 에만 남는다(§4). 옛 실시간(`realtime`) 행은 A·B 짝도
 첫 소리까지의 기준점은 **[만들기]를 누른 시각**이다(`playStartRef`). 소켓 연결 시각으로 재면
 분류 대기 시간이 함께 들어가 값의 뜻이 달라진다.
 
-## 5. Voices — 초안·발행·청취, 규칙은 서버가 갖는다
+## 5. Voice — 제작 순서가 곧 하위 영역이다, 규칙은 서버가 갖는다
 
-`backoffice/frontend/src/views/Voices.jsx` 는 백오피스 API의 Voice 제작 원장만 부른다
+`backoffice/frontend/src/views/voices/` (`VoicesHub`·`VoiceDetail`·`VoiceSections`·`VoiceJobs`·`VoiceDesign`) 는
+백오피스 API의 Voice 제작 원장만 부른다
 (`runCatalog.js` 의 "Voice 제작 원장" 절). 제품 API는 Studio 가 발행된 성우를 진열할 때만(Studio 중계로) 본다.
 막히는 요청(미승인 후보 발행·baseline 혼용·revision 충돌)은 **서버가 돌려준 문장을 그대로 띄운다.**
 화면이 규칙을 복사하면 한쪽만 고쳐졌을 때 "버튼은 있는데 눌리지 않는" 상태가 된다.
 `publicationLabel`·`publicationStatusLabel` 에 있는 것은 값의 **화면 표기**뿐이고, 모르는 값은 값 그대로 보여준다.
 
-화면의 순서가 곧 제작 순서다.
+Voice 상세의 하위 영역 순서가 곧 제작 순서다. 영역을 넘나드는 값(평가 문장·baseline 선택·초안에 담을 후보)은
+`VoiceDetail` 이 들고, 각 영역은 그 범위 컨트롤을 영역 맨 위에 둔다.
 
-1. **성우 등록** — 이름과 baseline reference. UUID 는 백오피스 API 가 채번한다. 제품 API 에는 발행 전까지 없다.
-2. **Baseline 이력** — 버전 추가, 듣기. 초안은 baseline 하나에 묶이므로 바꾸면 선택이 비워진다.
-3. **감정 정의** — 러너가 후보를 등록하면 감정 이름만으로 생기고, 분류 근거(설명·라벨·적합·부적합·cue)는
+0. **새 Voice** — 두 갈래다. **목소리 디자인으로**(아래 §목소리 디자인) 또는 **이미 있는 Fish 모델로**(reference ID).
+   UUID 는 백오피스 API 가 채번한다. 제품 API 에는 발행 전까지 없다.
+1. **개요** — 요약과 **baseline 표**(버전·출처·reference·제목). 출처는 `provenance.source` 로, 디자인이면 "목소리 디자인",
+   ID 로 넣었으면 "Fish 모델 ID" 다. baseline 추가도 두 갈래이고 듣기(과금)가 여기 있다. 서비스 중지(retire)는
+   맨 아래 위험 영역이다.
+2. **감정 정의** — 러너가 후보를 등록하면 감정 이름만으로 생기고, 분류 근거(설명·라벨·적합·부적합·cue)는
    여기서 채운다. 비어 있으면 제품 API 가 Publish 를 400 으로 거절한다 — 발행 뒤 분류가 터지는 것보다 낫다.
    백오피스 API 는 502 로 답하고 그 발행은 `거절됨`(`failed`)으로 남으며, 거절 사유(제품 API 의 400 과 본문)는 발행 이력의
    오류 칸에 뜬다. 초안은 열린 채로 남는다.
-4. **후보 검수** — 승인/반려(사유 필수)/활성 토글/듣기. 체크박스는 approved 이고 active 인 후보만 열린다.
-5. **초안 저장 → Publish** — 초안은 `expected_revision` 으로 낙관 잠금. Publish 는 2단계 발행이라
-   제품 API 가 답하지 않으면 502 와 함께 `pending` 이 남고, 상단의 재시도가 같은 payload 를 다시 보낸다.
-   pending 이 있는 동안은 초안 저장·Publish 가 잠긴다.
-6. **발행 이력** — 상태·버전·시도·오류. 서비스 중지(retire)는 헤더에 있다. 발행이 성공하면 초안이 닫히므로, 다시 올리려면
-   초안을 다시 저장한 뒤 Publish 한다(제품 API 에서 새 버전). retire 는 api-svc 의 캐릭터 연결을 확인하거나 바꾸지 않는다.
+3. **생성 잡** — 이 Voice 의 잡(§7). 새 잡은 Voice 가 고정이고 baseline 만 고른다.
+4. **후보 검수** — 승인/반려(사유 필수)/활성 토글/듣기, "만든 잡" 링크(후보 → 그 잡 상세). 체크박스는 approved 이고
+   active 인 후보만 열린다.
+5. **발행** — 초안에 담은 후보 목록 → 초안 저장 → Publish, 그리고 발행 이력. 초안은 `expected_revision` 으로 낙관 잠금.
+   Publish 는 2단계 발행이라 제품 API 가 답하지 않으면 502 와 함께 `pending` 이 남고(탭에 ● 표시), 이 영역 맨 위의
+   재시도가 같은 payload 를 다시 보낸다. pending 이 있는 동안은 초안 저장·Publish 가 잠긴다. 발행이 성공하면 초안이
+   닫히므로, 다시 올리려면 초안을 다시 저장한 뒤 Publish 한다(제품 API 에서 새 버전). retire 는 api-svc 의 캐릭터
+   연결을 확인하거나 바꾸지 않는다.
+
+### 목소리 디자인 — 후보를 듣고 고른 것을 그대로 클론한다
+
+`VoiceDesign.jsx` 는 새 Voice 와 기존 Voice 의 새 baseline 둘 다에 쓰인다. 지시문(어떤 목소리인가)·언어·후보 수·
+(선택) 후보가 읽을 문장을 넣으면 백오피스 API 가 Fish voice-design 을 불러 후보를 만들고, 후보 오디오는 S3 에
+남아 `GET /objects` 로 재생된다. 마음에 드는 후보가 없으면 한 라운드 더(세션당 3라운드). 고르면 **그 후보 오디오를
+그대로 클론**해 baseline 으로 등록한다 — 파이프라인 Stage 2 처럼 base 클립을 더 뽑지 않는다. 화자 안정성 검증은
+그다음 생성 잡(neutral 게이트)이 한다.
+
+- **세션은 서버에 남는다**(`voice_designs`). 창을 닫아도 "열린 세션" 에서 이어서 듣고 고른다.
+- **과금은 버튼이 말한다** — "후보 만들기 (Fish voice-design 1회)", "한 라운드 더 (… 남은 n회)",
+  "클론·등록 (Fish 모델 1회)". 클론은 확인 한 번을 더 거친다.
+- **클론됐는데 등록이 막히면**(예: 새 Voice 이름 중복) 세션에 "등록 마무리" 가 뜬다. 서버가 Fish 모델을 먼저 기록해
+  두었으므로 **다시 클론하지 않고** 등록만 한다.
 
 ### 듣기는 과금이다
 
-"Baseline 듣기"·"듣기" 는 백오피스 API 의 `POST /voices/:id/audition` 이고 Fish 1회다. 발행 전 후보는
+baseline·후보의 "듣기" 는 백오피스 API 의 `POST /voices/:id/audition` 이고 Fish 1회다. 발행 전 후보는
 백오피스 API 의 원장에만 있어 제품 API 가 대신 들려줄 수 없다. 응답은 MP3 blob 이고 저장하지 않는다.
 백오피스 API 에 Fish 키가 없으면 503 이 그대로 뜬다.
 
@@ -201,9 +237,9 @@ localStorage 에만 남는다(§4). 옛 실시간(`realtime`) 행은 A·B 짝도
 화면에는 지우는 버튼이 없다. 후보는 지우지 않고 `active` 를 끄거나 반려한다 — 둘 다 되돌릴 수 있다.
 Fish 계정의 원격 모델 정리는 `uv run voice-backoffice prune-registry` 의 후보 목록을 보고 사람이 따로 한다.
 
-## 6. Scores — 게이트 두 개를 나란히
+## 6. 평가 › 채점 — 게이트 두 개를 나란히
 
-`backoffice/frontend/src/views/Scores.jsx`는 화자 cosine과 억양 위반을 함께 그린다. 게이트는
+`backoffice/frontend/src/views/eval/Scores.jsx`는 화자 cosine과 억양 위반을 함께 그린다. 게이트는
 **화자 cosine이 세트 T_op 통과 AND 억양 위반 0**이므로 둘을 따로 보면 합불을 알 수 없다.
 
 `GET /runs/:id/scores`는 이 API에서 유일하게 껍데기를 씌우지 않는 응답이다 — 차트가
@@ -230,9 +266,11 @@ calibration·design 상태에 기록하고, 화면은 채점 차트의 기준선
 > [`calibration.md`](../archive/voice-lab-research-20260916/voice-lab/docs/emotion/calibration.md)(보관)가 맡는다. 세트를 새로 보정하면 그 문서의 표와
 > 여기 상수를 함께 갱신한다.
 
-## 7. GenerationJobs — "queued는 실행 중이 아니다"
+## 7. Voice › 생성 잡 — "queued는 실행 중이 아니다"
 
-`backoffice/frontend/src/views/GenerationJobs.jsx`. **이 화면은 파이프라인을 돌리지 않는다.** 잡을 넣는 쪽은
+`backoffice/frontend/src/views/voices/VoiceJobs.jsx`. 잡 목록과 러너는 `VoiceDetail` 이 폴링해 내려준다 —
+탭 표시(사람 대기)와 후보 갱신(잡 상태가 바뀌면 원장을 다시 읽는다)이 같은 데이터를 쓴다.
+**이 화면은 파이프라인을 돌리지 않는다.** 잡을 넣는 쪽은
 브라우저이고, 꺼내서 실제로 도는 쪽은 운영자 기계의 러너 프로세스다
 (`docs/ARCHITECTURE.md` §생성 잡).
 
@@ -242,7 +280,7 @@ calibration·design 상태에 기록하고, 화면은 채점 차트의 기준선
 폴링 주기는 `POLL_MS = 5000`이다.
 
 같은 사실이 색으로도 나타난다: `backoffice/frontend/src/styles/app.css`의 생성 잡 절이 **도는 색(호박)과 서 있는 색(회청)을
-다르게** 둔다.
+다르게** 둔다. 러너 표는 운영 정보라 접어 두고(`<details>`), 사람이 답할 차례는 잡 상세에서 예산·감정 축 표보다 위에 둔다.
 
 **세트 목록을 화면이 지어내지 않는다.** 고를 수 있는 config 세트는 러너가 하트비트로 신고한
 `config_sets`의 합집합뿐이다. 러너가 한 번도 붙지 않았으면 목록이 비고, 화면은 그 이유를

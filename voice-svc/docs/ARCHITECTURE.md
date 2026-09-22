@@ -37,6 +37,7 @@ browser ── run 조회·평가 ──────────▶ 백오피스
 browser ── 생성 잡 등록·조회 ──────▶ 백오피스 API
 browser ── Voice 제작·검수·publish ▶ 백오피스 API ──publish/retire──▶ 제품 API backoffice 면
 browser ── 후보 청취 ──────────────▶ 백오피스 API ──▶ Fish Audio API (레시피는 제품 API)
+browser ── 목소리 디자인 ──────────▶ 백오피스 API ──▶ Fish voice-design·모델 생성 ──▶ 백오피스 DB/S3·원장 baseline
 백오피스 API ── retire 가드(캐릭터 조회) ─▶ backoffice api-svc 어드민
 평가 명령 ── 분류·레시피 조회 ─────▶ 제품 API
 평가 명령 ── 평가 TTS ─────────────▶ Fish Audio API
@@ -52,10 +53,17 @@ worker ── 잡 claim·state·청취 자산·후보 등록 ──▶ 백오피
 `GET /tts/recipe`([product-api-v1.md](product-api-v1.md) §`GET /tts/recipe`)이고, 키는 이
 저장소 `.env`의 `FISH_AUDIO_API_KEY`다. 레시피가 없으면 평가를 돌리지 않는다 — 기본값을 지어내지 않는다.
 
-**백오피스 API도 같은 Fish 키를 갖는다 — 과금 경로는 후보 청취(`POST /voices/:id/audition`) 하나다.**
-발행 전 후보는 이 저장소의 원장에만 있어 제품 API 가 대신 들려줄 수 없기 때문이다. 요청 조립은 역시
-`GET /tts/recipe` 를 따르고(`backoffice/backend/app/clients/fish.py`), 아무것도 저장하지 않는다.
-키가 없으면 그 경로만 503 이고 나머지 면은 그대로 산다.
+**백오피스 API도 같은 Fish 키를 갖는다 — 과금 면은 둘이다.**
+
+- **후보 청취**(`POST /voices/:id/audition`) — 발행 전 후보는 이 저장소의 원장에만 있어 제품 API 가 대신 들려줄 수 없다.
+  요청 조립은 역시 `GET /tts/recipe` 를 따르고(`backoffice/backend/app/clients/fish.py`), 아무것도 저장하지 않는다.
+- **목소리 디자인**(`POST /voice-designs`·`/rounds`·`/clone`) — 이미 있는 Fish 모델 없이 Voice 를 시작하는 길이다.
+  지시문으로 Fish voice-design 후보를 만들어 S3(`voice-designs/*`)에 두고, 고른 후보 오디오를 그대로 클론해 baseline 으로
+  등록한다(`app/services/voice_design.py`). ffmpeg·msgpack 이 필요 없어 API 이미지에서 돈다. 세션당 3라운드·클론 1회이고,
+  클론은 Fish reference 를 먼저 세션에 적는 2단계라 원장 등록 실패 뒤 재시도가 모델을 다시 만들지 않는다.
+  파이프라인 Stage 2 의 voice-design 과는 별개다 — 화면의 생성 잡은 늘 baseline 을 base 로 넘긴다.
+
+키가 없으면 두 면만 503 이고 나머지 면은 그대로 산다.
 
 ### 소유가 분리돼 있다 — 제작 원장은 여기, 발행본은 제품
 
@@ -148,7 +156,7 @@ CORS 쪽은 정책이 하나 더 붙는다. **허용 오리진은 `ALLOWED_ORIGI
 그래서 `API_TOKEN` 을 제품 API 와 같은 값으로 맞출 이유가 없다(예전에는 화면이 토큰 하나로 두 백엔드에 붙느라
 같은 값을 썼다). 로컬에서 값이 같아도 동작은 같다.
 
-백오피스 API의 과금 경로는 후보 청취 하나다. 토큰을 거는 것은 런 기록·정답지·채점 결과가 사내
+백오피스 API의 과금 면은 후보 청취와 목소리 디자인 둘이다. 토큰을 거는 것은 런 기록·정답지·채점 결과가 사내
 자료이고, 생성 잡과 Voice 발행을 넣는 **쓰기 면**이기도 하기 때문이다.
 
 `API_TOKEN`이 없으면 검사를 끄되 부팅 때 크게 경고한다 — 로컬에서 바로 돌려보는 흐름을 막지
@@ -324,7 +332,8 @@ A/B 평가자는 화면의 Blind 뷰만 쓴다. 그 뷰는 백오피스 API 의 
   torch·speechbrain·parselmouth 가 들어오지 않고, ffmpeg 도 설치하지 않는다** — 이 프로세스는
   오디오를 만들지 않고 S3에서 흘려보내기만 한다.
 - 이미지에 들어가는 것은 `app/`과 `resources/` 둘이다. 실행은 `voice-backoffice serve`(8788).
-- **Fish 키는 있되 경로는 하나다.** `FISH_AUDIO_API_KEY` 는 후보 청취(`POST /voices/:id/audition`)만 쓴다.
+- **Fish 키는 있되 면은 둘이다.** `FISH_AUDIO_API_KEY` 는 후보 청취(`POST /voices/:id/audition`)와 목소리 디자인
+  (`POST /voice-designs`·`/rounds`·`/clone`)만 쓴다.
   OpenAI 는 부르지 않는다. 생성·평가의 키는 이 저장소 `.env`를 읽는 CLI 프로세스
   (worker·파이프라인·평가 명령)에 있다.
 - `VOICE_SVC_BASE`·`VOICE_SVC_BACKOFFICE_TOKEN` 으로 제품 API에 publish·retire 를 보내고 Studio 중계를 하며

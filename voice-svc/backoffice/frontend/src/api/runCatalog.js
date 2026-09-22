@@ -78,8 +78,26 @@ export const runCatalog = {
   publishVoice: (id, expectedRevision = null) => postJson(`/api/v1/voices/${id}/publish`, { expected_revision: expectedRevision }),
   retryPublication: (id, publicationId) => postJson(`/api/v1/voices/${id}/publications/${publicationId}/retry`),
   retireVoice: (id) => postJson(`/api/v1/voices/${id}/retire`),
-  /** 후보·baseline 청취 — 이 백엔드의 유일한 과금 경로(Fish 1회). MP3 blob. */
+  /** 후보·baseline 청취 — Fish TTS 1회 과금. MP3 blob. */
   auditionVoice: (id, payload) => fetchBlob(`/api/v1/voices/${id}/audition`, payload),
+
+  // ── 목소리 디자인 ───────────────────────────────────────
+  // 지시문 → Fish voice-design 후보 → 고른 후보를 클론해 baseline. 후보 재생은 objectUrl(object_key).
+  // 과금: 세션 열기·라운드 추가 = voice-design 1회, clone = 모델 생성 1회. 설계: docs/BACKOFFICE-UI.md §5
+
+  listVoiceDesigns: ({ voiceId = null, status = null } = {}) => {
+    const query = new URLSearchParams();
+    if (voiceId) query.set("voice_id", voiceId);
+    if (status) query.set("status", status);
+    const text = query.toString();
+    return getJson(`/api/v1/voice-designs${text ? `?${text}` : ""}`);
+  },
+  getVoiceDesign: (id) => getJson(`/api/v1/voice-designs/${id}`),
+  startVoiceDesign: (body) => postJson("/api/v1/voice-designs", body),
+  addVoiceDesignRound: (id) => postJson(`/api/v1/voice-designs/${id}/rounds`),
+  /** { round, index, voice?: { name }, title? } — name 이 있으면 새 Voice, 없으면 세션의 Voice 에 새 baseline. */
+  cloneVoiceDesign: (id, body) => postJson(`/api/v1/voice-designs/${id}/clone`, body),
+  discardVoiceDesign: (id) => postJson(`/api/v1/voice-designs/${id}/discard`),
 
   // ── Studio 중계 ─────────────────────────────────────────
   // 제품 API 제품 면을 이 백엔드가 대신 부른다. 응답·소켓 프레임은 제품 API 것 그대로다.

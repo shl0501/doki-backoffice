@@ -104,6 +104,10 @@ stage를 `design-base`로 건너뛴다. 같은 논리다 — 임계는 화자 �
 
 ### Stage 2 — design-base
 
+> 화면의 **목소리 디자인**(`POST /voice-designs`, `app/services/voice_design.py`)은 이 스테이지와 별개다. 그쪽은 고른
+> 후보 오디오를 그대로 클론해 원장 baseline 으로 넣고, 화면의 생성 잡은 늘 그 baseline 을 `base_reference_id` 로 넘기므로
+> 아래 1번 경로를 탄다. 2·3번(파이프라인 안의 voice-design)은 CLI 로 base 없이 돌릴 때만 쓰인다.
+
 경로가 셋이다.
 
 1. `base.reference_id`가 있으면 그 모델을 base로 삼고 voice-design을 통째로 건너뛴다.
