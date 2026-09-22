@@ -212,6 +212,7 @@ async def test_clone_into_a_new_voice_records_provenance() -> None:
     kind, body = record["parts"]["ledger"].calls[0]
     assert kind == "create_voice" and body["name"] == "새 성우"
     assert body["baseline"]["provider_reference_id"] == "fish-ref-1"
+    assert body["baseline"]["title"] == "디자인 r1 #2"  # a short name, not the instruction
     assert body["baseline"]["provenance"] == {
         "source": "voice_design",
         "design_id": DESIGN_ID,

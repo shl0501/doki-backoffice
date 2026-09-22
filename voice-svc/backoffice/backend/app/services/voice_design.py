@@ -279,7 +279,9 @@ class VoiceDesignService:
         baseline_body = {
             "provider": "fish",
             "provider_reference_id": reference_id,
-            "title": obj_get(body, "title") or row["instruction"][:80],
+            # The baseline's title is its short name; the instruction stays in provenance.
+            "title": obj_get(body, "title")
+            or f"디자인 r{selected['round']} #{selected['index'] + 1}",
             "provenance": provenance,
         }
         if new_name:

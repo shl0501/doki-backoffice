@@ -14,6 +14,7 @@ export default function VoiceDesign({ voice = null, onDone }) {
   const [design, setDesign] = useState(null);
   const [form, setForm] = useState({ instruction: "", language: "ko", reference_text: "", n: 4 });
   const [name, setName] = useState("");
+  const [baselineName, setBaselineName] = useState("");
   const [busy, setBusy] = useState(null); // 진행 중인 일의 문장
   const [error, setError] = useState(null);
   const [confirm, setConfirm] = useState(null); // { round, index }
@@ -52,6 +53,7 @@ export default function VoiceDesign({ voice = null, onDone }) {
   async function clone(round, index) {
     const result = await run("고른 후보를 클론해 등록하는 중입니다.", () => runCatalog.cloneVoiceDesign(design.id, {
       round, index, ...(voice ? {} : { voice: { name: name.trim() } }),
+      ...(baselineName.trim() ? { title: baselineName.trim() } : {}),
     }));
     setConfirm(null);
     if (result) { setDesign(result.design); loadSessions(); onDone(result); }
@@ -70,11 +72,21 @@ export default function VoiceDesign({ voice = null, onDone }) {
   const cloned = Boolean(design?.provider_reference_id);
   const needsName = !voice && !name.trim();
   // 새 Voice 는 등록할 때 이름이 있어야 한다 — 이름 칸을 등록 버튼 바로 위에 둔다(멀리 두면 버튼이 왜 꺼졌는지 모른다).
-  const nameField = voice ? null : (
-    <label className="field">
-      <span className="field-label">새 Voice 이름 (외부 공개, 필수)</span>
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 5-ai" maxLength={64} autoFocus />
-    </label>
+  // baseline 이름은 짧은 구분용이다(비우면 "디자인 r1 #3"). 지시문은 이름이 아니라 출처로 따로 남는다.
+  const nameField = (
+    <>
+      {!voice && (
+        <label className="field">
+          <span className="field-label">새 Voice 이름 (외부 공개, 필수)</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 5-ai" maxLength={64} autoFocus />
+        </label>
+      )}
+      <label className="field">
+        <span className="field-label">baseline 이름 (선택)</span>
+        <input value={baselineName} onChange={(e) => setBaselineName(e.target.value)}
+          placeholder="비우면 “디자인 r라운드 #번호”" maxLength={80} />
+      </label>
+    </>
   );
 
   return (

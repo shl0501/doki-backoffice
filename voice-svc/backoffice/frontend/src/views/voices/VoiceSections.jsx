@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { runCatalog } from "../../api/runCatalog.js";
 import { fmtDate } from "../../lib/format.js";
 import VoiceDesign from "./VoiceDesign.jsx";
-import { provenanceLabel, publicationStatusLabel } from "./labels.js";
+import { baselineLabel, provenanceLabel, publicationStatusLabel } from "./labels.js";
 
 const csv = (list) => (list ?? []).join(", ");
 const parseCsv = (text) => String(text ?? "").split(",").map((item) => item.trim()).filter(Boolean);
@@ -55,13 +55,14 @@ export function VoiceOverview({ voice, voiceId, act, listen, evaluationText, set
         </p>
         <EvaluationSentence evaluationText={evaluationText} setEvaluationText={setEvaluationText} />
         <table className="table">
-          <thead><tr><th>버전</th><th>출처</th><th>Reference</th><th>제목</th><th>등록</th><th /></tr></thead>
+          <thead><tr><th>이름</th><th>버전</th><th>Fish ID</th><th>출처</th><th>지시문</th><th>등록</th><th /></tr></thead>
           <tbody>{voice.baselines.map((baseline) => (
             <tr key={baseline.id}>
+              <td>{baseline.title || "이름 없음"}</td>
               <td>v{baseline.version}{draft?.baseline_id === baseline.id ? " · 초안" : ""}</td>
-              <td>{provenanceLabel(baseline.provenance)}</td>
               <td><code>{baseline.provider_reference_id}</code></td>
-              <td>{baseline.title ?? "—"}</td>
+              <td>{provenanceLabel(baseline.provenance)}</td>
+              <td className="cell-text">{baseline.provenance?.instruction ?? "—"}</td>
               <td>{fmtDate(baseline.created_at)}</td>
               <td><button type="button" className="ghost-button" disabled={!evaluationText.trim()}
                 onClick={() => listen({ baseline_id: baseline.id })}>듣기</button></td>
@@ -75,7 +76,7 @@ export function VoiceOverview({ voice, voiceId, act, listen, evaluationText, set
           setReference(""); setTitle("");
         }}>
           <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Fish reference ID" />
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="제목 (선택)" />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="이름 (선택)" />
           <button className="ghost-button" disabled={!reference.trim()}>추가</button>
         </form>
         <h3>Baseline 추가 — 목소리 디자인으로</h3>
@@ -187,7 +188,7 @@ export function VoiceCandidates({
         <label className="field inline">
           <span className="field-label">Baseline</span>
           <select value={baselineId} onChange={(e) => { setBaselineId(e.target.value); setSelectedModels([]); }}>
-            {voice.baselines.map((baseline) => <option key={baseline.id} value={baseline.id}>v{baseline.version} · {provenanceLabel(baseline.provenance)}</option>)}
+            {voice.baselines.map((baseline) => <option key={baseline.id} value={baseline.id}>{baselineLabel(baseline)}</option>)}
           </select>
         </label>
         <EvaluationSentence evaluationText={evaluationText} setEvaluationText={setEvaluationText} />
@@ -249,7 +250,7 @@ export function VoicePublish({ voice, voiceId, act, pending, baselineId, selecte
       <section className="page-section">
         <h2>초안</h2>
         <dl className="metrics run-facts">
-          <div><dt>Baseline</dt><dd>{baseline ? `v${baseline.version}` : "—"}</dd></div>
+          <div><dt>Baseline</dt><dd>{baselineLabel(baseline)}</dd></div>
           <div><dt>저장된 초안</dt><dd>{draft ? `rev ${draft.revision}` : "없음"}</dd></div>
           <div><dt>담은 후보</dt><dd>{picked.length}</dd></div>
         </dl>

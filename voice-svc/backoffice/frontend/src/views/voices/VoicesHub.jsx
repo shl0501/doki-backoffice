@@ -124,7 +124,7 @@ function VoiceCreate({ go }) {
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 1-ai" /></label>
           <label className="field"><span className="field-label">Fish reference ID</span>
             <input value={referenceId} onChange={(e) => setReferenceId(e.target.value)} placeholder="32자 모델 ID" /></label>
-          <label className="field"><span className="field-label">제목 (선택)</span>
+          <label className="field"><span className="field-label">baseline 이름 (선택)</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="baseline 메모" /></label>
           <div><button className="primary-button small" disabled={!name.trim() || !referenceId.trim()}>Baseline v1 로 등록</button></div>
         </form>

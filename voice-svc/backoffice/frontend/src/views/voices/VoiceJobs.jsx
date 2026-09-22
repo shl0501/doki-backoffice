@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { runCatalog } from "../../api/runCatalog.js";
 import { fmtDate } from "../../lib/format.js";
+import { baselineLabel as formatBaseline } from "./labels.js";
 
 /** 마지막 하트비트가 이보다 오래되면 러너를 오프라인으로 표시한다. */
 const RUNNER_STALE_MS = 30000;
@@ -102,10 +103,7 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
     return rows;
   }, [jobs]);
 
-  const baselineLabel = (id) => {
-    const baseline = voice.baselines.find((entry) => entry.id === id);
-    return baseline ? `v${baseline.version}` : "—";
-  };
+  const baselineLabel = (id) => formatBaseline(voice.baselines.find((entry) => entry.id === id));
 
   async function act(fn) {
     setBusy(true);
@@ -185,7 +183,7 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
         <span className="field-label">Baseline</span>
         <select value={baselineId} disabled={busy} onChange={(event) => setBaselineId(event.target.value)}>
           {voice.baselines.map((baseline) => (
-            <option key={baseline.id} value={baseline.id}>v{baseline.version} · {baseline.provider_reference_id}</option>
+            <option key={baseline.id} value={baseline.id}>{formatBaseline(baseline)}</option>
           ))}
         </select>
         <button type="submit" className="primary-button small" disabled={!chosenSet || !baselineId || busy}>
