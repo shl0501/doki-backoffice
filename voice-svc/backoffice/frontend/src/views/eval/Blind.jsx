@@ -1,8 +1,8 @@
-// 블라인드 청취·평가 — `/runs/:id/blind`만 읽는다.
+// 블라인드 청취·평가 — 평가 › 런 상세의 하위 영역. `/runs/:id/blind`만 읽는다.
 // 그 응답에는 condition·profile_id가 없고, 정답은 저장 뒤 answer-key로 따로 연다.
 // 설계: docs/BACKOFFICE-UI.md §3
 import { useEffect, useMemo, useState } from "react";
-import { runCatalog } from "../api/runCatalog.js";
+import { runCatalog } from "../../api/runCatalog.js";
 
 const CRITERIA = [
   ["emotion_fit", "감정 적합"],
@@ -12,7 +12,7 @@ const CRITERIA = [
   ["not_overacted", "과장 없음"],
 ];
 
-export default function Blind({ runId, onBack }) {
+export default function Blind({ runId }) {
   const [clips, setClips] = useState(null);
   const [error, setError] = useState(null);
   const [scores, setScores] = useState({});    // `${rep}|${letter}|${criterion}` → 1..5
@@ -61,15 +61,11 @@ export default function Blind({ runId, onBack }) {
     }
   }
 
-  if (error && !clips) return <main className="catalog"><p className="error-note">{error}</p></main>;
-  if (!clips) return <main className="catalog"><p className="assist">불러오는 중…</p></main>;
+  if (error && !clips) return <p className="error-note">{error}</p>;
+  if (!clips) return <p className="assist">불러오는 중…</p>;
 
   return (
-    <main className="catalog">
-      <div className="catalog-head">
-        <button type="button" className="ghost-button" onClick={onBack}>← 목록</button>
-        <h2>블라인드 평가 — {runId}</h2>
-      </div>
+    <section className="page-section">
       <p className="assist">
         A·B 중 어느 쪽이 어느 조건인지 이 화면은 모릅니다(서버가 보내지 않음).
         다 듣고 점수를 매긴 뒤에만 정답을 여세요.
@@ -77,11 +73,11 @@ export default function Blind({ runId, onBack }) {
 
       {repetitions.map(([repetition, group]) => (
         <section key={repetition} className="blind-rep">
-          <h3>{repetition}회차</h3>
+          <h2>{repetition}회차</h2>
           <div className="blind-grid">
             {["A", "B"].map((letter) => (
               <div key={letter} className="blind-side">
-                <h4>{letter}</h4>
+                <h3>{letter}</h3>
                 {group[letter].map((clip) => (
                   <div key={clip.line_index} className="blind-clip">
                     <span className="clip-label">{clip.line_index + 1}</span>
@@ -152,6 +148,6 @@ export default function Blind({ runId, onBack }) {
           </table>
         )}
       </div>
-    </main>
+    </section>
   );
 }

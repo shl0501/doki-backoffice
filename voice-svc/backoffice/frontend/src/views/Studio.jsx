@@ -402,12 +402,6 @@ export default function Studio() {
     return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", onKey); };
   }, [settingsOpen]);
 
-  function toggleTheme() {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("theme", next);
-  }
-
   // ── 파생값 ──
   const readyCount = lines.filter((line) => isReady(line.index)).length;
   const staleCount = lines.length - readyCount;
@@ -443,7 +437,7 @@ export default function Studio() {
     <>
       <header className="topbar">
         <div className="topbar-left">
-          <h1>보이스 미리듣기</h1>
+          <h1>제작실</h1>
           <div className="controls">
             <label className="field inline">
               <span className="field-label">목소리(Voice)</span>
@@ -541,7 +535,6 @@ export default function Studio() {
         </div>
         <div className="topbar-right">
           <span className="status" role="status" aria-live="polite" data-tone={status.tone}>{status.text}</span>
-          <button className="icon-button" type="button" aria-label="밝은 화면과 어두운 화면 전환" title="테마 전환" onClick={toggleTheme}>◐</button>
           <button className="ghost-button" type="button" aria-pressed={diagOpen} onClick={() => setDiagOpen((open) => !open)}>진단</button>
         </div>
       </header>

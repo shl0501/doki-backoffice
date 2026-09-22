@@ -1,17 +1,17 @@
-// 채점 결과 — 화자 cosine과 억양 위반을 나란히 그린다.
+// 채점 결과 — 평가 › 런 상세의 하위 영역. 화자 cosine과 억양 위반을 나란히 그린다.
 // 게이트 = 화자 cosine이 세트 T_op 통과 AND 억양 위반 0.
 // 설계: docs/BACKOFFICE-UI.md §6
 import { useEffect, useMemo, useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { runCatalog } from "../api/runCatalog.js";
+import { runCatalog } from "../../api/runCatalog.js";
 
 // 세트별 운용 임계값(T_op) — 차트 기준선으로 쓴다.
 // 값을 계산하는 곳은 backoffice/backend/app/domain/voice/thresholds.py의 operational_threshold()다.
 const T_OP = { "1-ai": 0.4903, "3-ai": 0.6149 };
 
-export default function Scores({ runId, onBack }) {
+export default function Scores({ runId }) {
   const [data, setData] = useState(null);
   const [run, setRun] = useState(null);
   const [error, setError] = useState(null);
@@ -35,8 +35,8 @@ export default function Scores({ runId, onBack }) {
     return Object.entries(counts).map(([verdict, count]) => ({ verdict, count }));
   }, [data]);
 
-  if (error) return <main className="catalog"><p className="error-note">{error}</p></main>;
-  if (!data) return <main className="catalog"><p className="assist">불러오는 중…</p></main>;
+  if (error) return <p className="error-note">{error}</p>;
+  if (!data) return <p className="assist">불러오는 중…</p>;
 
   const tOp = T_OP[run?.character_id] ?? null;
   const violations = (data.prosody ?? []).filter((row) => row.verdict === "violation").length;
@@ -44,16 +44,14 @@ export default function Scores({ runId, onBack }) {
   const gatePassed = speakerRows.length > 0 && belowGate === 0 && violations === 0;
 
   return (
-    <main className="catalog">
-      <div className="catalog-head">
-        <button type="button" className="ghost-button" onClick={onBack}>← 목록</button>
-        <h2>채점 결과 — {runId}</h2>
-        {speakerRows.length > 0 && (
+    <section className="page-section">
+      {speakerRows.length > 0 && (
+        <p>
           <span className={`badge ${gatePassed ? "status-passed" : "status-failed"}`}>
             게이트 {gatePassed ? "통과" : "미달"}
           </span>
-        )}
-      </div>
+        </p>
+      )}
 
       {speakerRows.length === 0 && data.prosody.length === 0 ? (
         <p className="assist">
@@ -64,7 +62,7 @@ export default function Scores({ runId, onBack }) {
       ) : (
         <>
           <section>
-            <h3>화자 동일성 (cosine{tOp !== null ? ` · 통과선 ${tOp}` : ""})</h3>
+            <h2>화자 동일성 (cosine{tOp !== null ? ` · 통과선 ${tOp}` : ""})</h2>
             <p className="assist">
               {speakerRows.length}클립 · 통과선 미달 {belowGate}개
               {tOp === null ? " · 이 세트의 T_op을 알 수 없어 통과선을 표시하지 않습니다" : ""}
@@ -88,7 +86,7 @@ export default function Scores({ runId, onBack }) {
           </section>
 
           <section>
-            <h3>억양 판정 (위반 {violations}건)</h3>
+            <h2>억양 판정 (위반 {violations}건)</h2>
             <div className="chart-box">
               <ResponsiveContainer width="100%" height={180}>
                 <BarChart data={prosodySummary} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
@@ -118,6 +116,6 @@ export default function Scores({ runId, onBack }) {
           </p>
         </>
       )}
-    </main>
+    </section>
   );
 }

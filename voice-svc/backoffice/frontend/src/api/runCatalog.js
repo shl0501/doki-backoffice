@@ -50,12 +50,15 @@ export const runCatalog = {
   // publish 로 넘긴 발행본만 있다. 설계: docs/BACKOFFICE-UI.md §5
 
   listVoices: () => getJson("/api/v1/voices"),
+  /** 이미 있는 Fish 모델로 새 Voice(baseline v1). 출처는 provenance.source 로 남긴다. */
   createVoice: ({ name, providerReferenceId, title = null }) => postJson("/api/v1/voices", {
-    name, baseline: { provider: "fish", provider_reference_id: providerReferenceId, title },
+    name,
+    baseline: { provider: "fish", provider_reference_id: providerReferenceId, title, provenance: { source: "fish_reference" } },
   }),
   getVoice: (id) => getJson(`/api/v1/voices/${id}`),
   addVoiceBaseline: (id, providerReferenceId, title = null) => postJson(
-    `/api/v1/voices/${id}/baselines`, { provider: "fish", provider_reference_id: providerReferenceId, title },
+    `/api/v1/voices/${id}/baselines`,
+    { provider: "fish", provider_reference_id: providerReferenceId, title, provenance: { source: "fish_reference" } },
   ),
   /** 분류 근거(voice_description·labels·best_for·avoid_for·default_cues)가 비면 publish 가 400 이다. */
   upsertVoiceEmotion: (id, emotion, metadata) => sendJson(
