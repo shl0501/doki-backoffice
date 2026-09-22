@@ -220,7 +220,7 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 
 `utterance_id`(scripts 는 `script_id`) 가 **이 서버가 발급한 전달 id** 다. 호출자는 이 값을 저장해 두고 아래 조회로 오디오를 찾는다. 응답을 잃었으면 `idempotency_key` 로 찾는다. pull 모드는 `cue_id`, ws-push 모드는 `asset_id`/`combined_asset_id` 가 추가로 실린다.
 
-발행된 오프닝을 흘린 접수는 `stored_asset_id`·`opening_id` 가 더 실리고 `classifier` 는 `null`, `lines` 는 자산의
+발행된 오프닝을 흘린 접수는 `stored_asset_id` 가 더 실리고 `classifier` 는 `null`, `lines` 는 자산의
 문장 하나(줄별 감정 없음)다. ws-push(휴면 모드)는 저장본 재생을 모른다 — 언제나 합성한다.
 
 ### 전달 원장 조회
@@ -264,6 +264,8 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 ### asset 조회
 
 - `GET /api/v1/tts/assets/:asset_id` — 위 `assets[]` 원소와 같은 모양에 `delivery_id`·`sha256`·`model` 이 더해진다. `404` 는 없는 asset.
+  오프닝 자산(`source: "opening"`)은 `opening` 이 더 실린다 — 발행된 적 없으면 `null`, 아니면
+  `{ "status": "published" | "retired", "published_at", "retired_at" }`(아래 "저작 오프닝 자산").
 - `GET /api/v1/tts/assets/:asset_id/content` — `status` 가 `stored` 일 때만 `200` 으로 원본 바이트(`content_type` 그대로) 를 스트리밍한다. 아직 저장 중이면 `409`. 인증은 `Authorization: Bearer` 또는 `?token=` 쿼리(둘 다 `API_TOKEN`·`BACKOFFICE_TOKEN` 허용).
 
 제품 면은 provider reference(`reference_id`)·S3 키를 내지 않는다. 자산의 목소리 귀속은 `voice_id`·`voice_version_id` 하나다.
@@ -273,16 +275,15 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 캐릭터가 세션을 여는 첫 마디(turn 0). 사용자에 종속되지 않은 **캐릭터 단위 합성 요청 하나**이고, 소리는
 **일반 발화와 똑같은 과정**으로 만든다 — `POST /tts/openings` 가 줄바꿈으로 줄을 나눠 분류기를 한 번 돌리고,
 줄마다 그 감정으로 합성해 120ms 무음으로 이어 붙여 **다른 배달 저장본과 같은 WAV** 로 `source: "opening"` 자산
-(`tts_audio_assets`)을 남긴다. 발행은 backoffice 면(`PUT /api/v1/backoffice/openings/:opening_id/publish`, backoffice
-계약 문서)이 한다: "어느 자산을 어느 자리(`character_ref`, `label`)에 냈나"를 기록(`opening_assets`)할 뿐 객체를
-옮기지 않는다.
+(`tts_audio_assets`)을 남긴다. 발행은 backoffice 면(`PUT /api/v1/backoffice/tts/assets/:asset_id/publish`, backoffice
+계약 문서)이 한다: 그 자산 행에 "이 목소리로 이 문장은 이 소리로 읽는다"는 표시(`opening_published_at`)를 둘 뿐
+객체를 옮기지 않고 따로 기록하는 표도 없다.
 
 발행본이 쓰이는 자리는 **발화 발행 창구 하나**다. chat-svc 는 첫 마디도 다른 턴처럼 문장과 `voice_id` 를 보내고,
 이 서버가 `(voice_id, 문장)` 으로 published 오프닝 자산을 찾아 있으면 합성 대신 그 저장본을 회선에 흘린다(위
-"delivery client 발행"). 그래서 chat-svc 는 오프닝 id 를 들고 다니지 않고, 플랫폼이 CDN 주소를 조립하지도
-않는다. 다시 듣기는 전달 원장 경로 그대로다. (2026-09-17 이전에는 mp3 를 CDN 공개 접두사로 복사하고 플랫폼이
-`audioUrl` 을 냈다 — 그 사슬은 폐지됐다. 옛 mp3 자산·자산 없는 seed 행은 발행본 조회에 잡히지 않으므로
-`ops:openings:reissue` 로 다시 합성·발행한다.)
+"delivery client 발행"). 그래서 chat-svc 는 자산 id 를 들고 다니지 않고, 플랫폼이 CDN 주소를 조립하지도 않는다.
+다시 듣기는 전달 원장 경로 그대로다. published 인 `(voice_id, 문장)` 은 하나다 — 발행이 같은 키의 이전 발행을
+은퇴시키고, DB 가 그 불변식을 지킨다(`tts_audio_assets_published_opening_idx`).
 
 ### `POST /api/v1/tts/openings`
 
@@ -326,31 +327,13 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 ```
 
 - `201`. 업로드 워커가 S3 에 올리면 `GET /tts/assets/:asset_id` 의 `status` 가 `stored` 가 된다 — 발행은 그 뒤에만
-  된다(`409`). 청취는 `content_path`(+ `?token=`).
+  된다(`409`). 청취는 `content_path`(+ `?token=`). 발행 상태는 같은 조회의 `opening` 이 답한다.
 - `text` 는 실제 합성에 들어간 문장이다(줄바꿈 포함). 발행 뒤 발화 발행이 이 문장(공백을 접어)과 `voice_id` 로
   이 자산을 찾으므로, chat-svc 챕터의 `opening.text` 와 **글자가 같아야** 저장본이 쓰인다.
 - 줄별 감정은 `lines[]` 가 답한다. 최상위 `emotion`·`emotion_model_*` 은 **줄 감정이 전부 같을 때만** 값이 있다 —
   자산 표의 감정 컬럼이 하나뿐이라, 섞인 경우 첫 줄을 적으면 거짓 귀속이 된다.
 - 줄 하나라도 합성이 실패하면 자산은 `failed` 로 닫히고 `502` 다. 반쪽 오디오를 발행 후보로 남기지 않는다.
 - `501` 은 자산 저장소 미배선(스트리밍 폴백이 없다). Fish 거절은 `502`(`upstream_status` 동봉).
-
-### `GET /api/v1/openings/:opening_id`
-
-```json
-{
-  "opening_id": "3da9908e-7876-4fca-a515-dafd50a459af",
-  "asset_id": "asset_2dcb40ce-52cd-487e-ab25-ee3421d48dee",
-  "character_ref": "2", "label": "stage-1",
-  "status": "published", "published_at": "…", "retired_at": null
-}
-```
-
-- `404` 는 없는 오프닝. id 가 UUID 모양이 아니어도 `404` 다.
-- 객체 키는 내지 않는다 — 소리는 발화 발행이 회선으로 흘리고 다시 듣기는 원장이 중계한다. 문장·목소리·bytes 는
-  `asset_id` 로 `GET /tts/assets/:asset_id` 에서 본다.
-- `status` 가 `retired` 면 발행본 조회에 잡히지 않는다(그 문장은 다시 합성된다). 재발행은 새 `opening_id` 다.
-- `character_ref`·`label` 은 사람용 정보다. 조회 키는 `opening_id` 뿐이다. `asset_id` 는 옛 seed 행이면 `null`
-  (재발행 대상).
 
 ## Studio WebSocket
 

@@ -26,8 +26,8 @@ Voice **제작**(UUID 발급·baseline·감정 정의·후보·검수·draft·�
 | `POST` | `/voices/:voice_id/retire` | 서비스 중지(`inactive`). 멱등 | 백오피스 API `app/services/voice_publisher.py` |
 | `GET` | `/voices/:voice_id` | 발행 이력 — 각 버전의 `source.publication_id` 로 재시도가 대조한다 | 백오피스 API `app/services/voice_publisher.py`(retry) |
 | `GET` | `/voices` | 발행된 Voice 목록(inactive 포함) | (운영 확인용) |
-| `PUT` | `/openings/:opening_id/publish` | 오프닝 합성 자산을 CDN 공개 접두사로 복사해 자리(`character_ref`·`label`)에 낸다. 같은 자리의 이전 발행은 `retired` 로. 멱등 | 제품 저장소 운영 CLI(`ops:openings:reissue`) |
-| `POST` | `/openings/:opening_id/retire` | 오프닝 발행 거둠(`status = retired`). 멱등 | (두 저장소에 부르는 코드 없음) |
+| `PUT` | `/tts/assets/:asset_id/publish` | 오프닝 합성 자산(`source=opening`)을 그 `(voice_id, 문장)` 의 발행본으로 낸다 — 발행 상태는 자산 행에 있고 같은 문장의 이전 발행은 은퇴한다. 몸통 없음. 멱등 | 제품 저장소 운영 CLI(`ops:openings:reissue`) |
+| `POST` | `/tts/assets/:asset_id/retire` | 오프닝 발행 거둠. 멱등 | (두 저장소에 부르는 코드 없음) |
 | `GET` | `/tts/delivery/clients` | 붙어 있는 delivery 회선 | (운영 확인용) |
 
 ## `PUT /voices/:voice_id/publish`
