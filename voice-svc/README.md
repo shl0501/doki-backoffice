@@ -47,7 +47,7 @@ docker compose run --rm backoffice-api voice-backoffice db-apply
 docker compose run --rm backoffice-api voice-backoffice seed-voices
 ```
 
-화면의 Runs·Scores·GenerationJobs·Voices는 백오피스 API만 있으면 뜬다. Studio(제작실)는 `VITE_EMOTION_VOICE_BASE`가 가리키는 제품 API가 필요하다. Blind는 런 데이터를 백오피스 API에서 읽고, 제품 API를 거친 런(`audio_asset_id`)의 오디오는 제품 API에서 재생한다. 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.
+화면은 백오피스 API 하나만 부른다. Runs·Scores·GenerationJobs·Voices는 백오피스 API만 있으면 뜬다. Studio(제작실)와 제품 API를 거친 런(`audio_asset_id`)의 Blind 오디오는 백오피스 API 의 **Studio 중계**(`/api/v1/studio/*`)를 거치므로, 백오피스 API 가 `VOICE_SVC_BASE`의 제품 API 에 닿아야 한다(제품 API 는 내부 전용 — 브라우저가 직접 부르지 않는다). 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.
 
 ## 운영자 PC 준비 — worker·파이프라인·평가 명령
 
@@ -166,13 +166,13 @@ worker 가 같은 argv 를 만든다. 자세한 규약은
 
 | 변수 | 누가 쓰나 | 없으면 |
 |---|---|---|
-| `API_TOKEN` | 백오피스 API + 화면 (제품 API와 **같은 값**) | 인증을 끄고 경고 |
-| `ALLOWED_ORIGINS` | 백오피스 API의 CORS allowlist | Vite dev 오리진 하나. `*`는 거절한다 |
+| `API_TOKEN` | 백오피스 API + 화면(`VITE_API_TOKEN`). 제품 API 토큰과 같을 필요 없다 | 인증을 끄고 경고 |
+| `ALLOWED_ORIGINS` | 백오피스 API의 CORS allowlist + Studio 소켓의 Origin 검사 | Vite dev 오리진 하나. `*`는 거절한다 |
 | `DATABASE_URL` · `S3_*` | 백오피스 API · worker · 평가 명령 | 백엔드가 뜨지 않는다 |
 | `DATABASE_POOL_SIZE` | 백오피스 API 프로세스당 연결 수 | 5 (1–100) |
 | `RUN_CATALOG_SERVER` | compose 화면 빌드(`VITE_RUN_CATALOG_BASE`) | 기본 `http://127.0.0.1:8788` |
-| `EMOTION_VOICE_SERVER` · `VOICE_SVC_BASE` | 평가 명령·compose 화면 빌드(`VITE_EMOTION_VOICE_BASE`) → 제품 API · 백오피스 API → 제품 API publish/retire/레시피(`VOICE_SVC_BASE`) | 기본 `http://127.0.0.1:8787`. `VOICE_SVC_BASE`는 `EMOTION_VOICE_SERVER`로 폴백 |
-| `VOICE_SVC_BACKOFFICE_TOKEN` | 백오피스 API → 제품 API의 backoffice 면(`/api/v1/backoffice`) | `API_TOKEN`으로 폴백(부팅 경고) |
+| `EMOTION_VOICE_SERVER` · `VOICE_SVC_BASE` | 평가 명령 → 제품 API · 백오피스 API → 제품 API publish/retire/레시피/Studio 중계(`VOICE_SVC_BASE`) | 기본 `http://127.0.0.1:8787`. `VOICE_SVC_BASE`는 `EMOTION_VOICE_SERVER`로 폴백 |
+| `VOICE_SVC_BACKOFFICE_TOKEN` | 백오피스 API → 제품 API(backoffice 면 publish/retire + 제품 면 Studio 중계, superset 토큰). 제품 API 의 `BACKOFFICE_TOKEN` 값 | `API_TOKEN`으로 폴백(부팅 경고) |
 | `API_SVC_BASE_URL` · `API_SVC_ADMIN_TOKEN` | 백오피스 API의 **retire 가드** → api-svc 어드민 캐릭터 조회 | retire 가 503 으로 막힌다(fail closed) |
 | `FISH_AUDIO_API_KEY` | 파이프라인·worker·평가 명령 · api-tests · **백오피스 API의 후보 청취** | worker 는 부팅 실패, 청취는 503 |
 | `OPENAI_API_KEY` | 평가 명령의 분류·대본 생성 | 해당 경로 실패 |

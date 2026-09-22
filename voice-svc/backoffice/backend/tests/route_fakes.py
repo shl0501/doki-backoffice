@@ -142,6 +142,8 @@ def route_app(
     objects: Any = None,
     publisher: Any = None,
     audition: Any = None,
+    voice_svc: Any = None,
+    studio_connect: Any = None,
     api_token: str | None = TOKEN,
     allowed_origins: Iterable[str] = (ALLOWED_ORIGIN,),
 ) -> FastAPI:
@@ -158,6 +160,9 @@ def route_app(
     app.state.catalog = storage
     app.state.publisher = publisher
     app.state.audition = audition
+    if voice_svc is not None:
+        app.state.clients = SimpleNamespace(voice_svc=voice_svc)
+    app.state.studio_connect = studio_connect
     return app
 
 

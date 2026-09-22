@@ -1366,6 +1366,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
 ]
 
 [package.optional-dependencies]
@@ -1405,6 +1406,7 @@ requires-dist = [
     { name = "torch", marker = "extra == 'ml'", specifier = ">=2.4.0" },
     { name = "torchaudio", marker = "extra == 'ml'", specifier = ">=2.4.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30.0" },
+    { name = "websockets", specifier = ">=13.0" },
 ]
 provides-extras = ["ml"]
 

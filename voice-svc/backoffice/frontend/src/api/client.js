@@ -1,6 +1,6 @@
 // HTTP·WebSocket 호출의 공통 자리. base URL 한 벌마다 클라이언트를 하나 만들고,
-// 바인딩 파일(emotionVoice.js·runCatalog.js)이 각자 한 벌씩 든다.
-// 토큰은 VITE_API_TOKEN 하나이며 두 백엔드가 같은 값을 검사한다.
+// 바인딩 파일(runCatalog.js)이 한 벌을 든다 — 화면이 부르는 백엔드는 백오피스 API 하나다.
+// 토큰은 VITE_API_TOKEN 하나이며 백오피스 API 가 검사한다(제품 API 토큰은 브라우저에 없다).
 // 설계: docs/BACKOFFICE-UI.md §1
 
 const TOKEN = import.meta.env.VITE_API_TOKEN || "";

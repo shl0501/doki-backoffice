@@ -165,12 +165,25 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 
 큐에 넣을 때 기록한 `voice_version_id`가 pull 시점의 current 버전과 다르면 `409`로 중단한다. 다른 버전으로 조용히 재라우팅하지 않는다.
 
+**저장본 재생**(발행된 오프닝)은 합성이 아니다. 발행 창구가 (voice_id, 문장) 으로 발행본을 찾았으면 cue 몸통이
+줄 계획 대신 자산 id 를 싣고, 이 창구는 그 WAV 자산의 PCM(헤더 제외)을 그대로 흘린다 — 분류 복원도 Fish 도
+없고 과금 0 이다. 자산이 없거나 아직 `stored` 가 아니거나 WAV 가 아니면 헤더 전에 `404`/`409`/`400`.
+
+```json
+{ "version": 2, "delivery_id": "u_...", "stored_asset_id": "asset_...", "config": { "model": "s2.1-pro-free", "sample_rate": 44100 } }
+```
+
 ### delivery client 발행
 
 - `POST /api/v1/tts/delivery/clients/:client_id/utterances`
 - `POST /api/v1/tts/delivery/clients/:client_id/scripts`
 
 둘 다 `{ voice_id, text, ... }`를 받고 서버가 줄별 emotion을 자동 선택한다. `emotion` 직접 지정은 허용하지 않는다. 접수 성공은 `202`이며 응답에 Voice 버전 provenance가 포함된다.
+
+**첫 마디(turn 0)도 같은 창구다.** 접수마다 이 서버가 먼저 `(voice_id, 문장)` 으로 발행된 오프닝 자산(아래 "저작
+오프닝 자산")을 찾는다. 있으면 분류·합성 없이 그 저장본을 회선에 흘리고(과금 0), 없으면 평소처럼 분류(과금)하고
+합성한다. 호출자는 힌트를 싣지 않는다 — 판별은 여기 한 곳이고 몸통은 같다. 문장 비교는 앞뒤 공백을 잘라내고
+연속 공백·줄바꿈을 한 칸으로 접은 **정확 일치**다(한 글자라도 다르면 합성 — 안전한 miss).
 
 요청 본문:
 
@@ -207,6 +220,9 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 
 `utterance_id`(scripts 는 `script_id`) 가 **이 서버가 발급한 전달 id** 다. 호출자는 이 값을 저장해 두고 아래 조회로 오디오를 찾는다. 응답을 잃었으면 `idempotency_key` 로 찾는다. pull 모드는 `cue_id`, ws-push 모드는 `asset_id`/`combined_asset_id` 가 추가로 실린다.
 
+발행된 오프닝을 흘린 접수는 `stored_asset_id`·`opening_id` 가 더 실리고 `classifier` 는 `null`, `lines` 는 자산의
+문장 하나(줄별 감정 없음)다. ws-push(휴면 모드)는 저장본 재생을 모른다 — 언제나 합성한다.
+
 ### 전달 원장 조회
 
 접수한 발화/대본마다 원장 행 하나가 남는다(`tts_deliveries`). 상태는 `accepted → rendering → completed | failed | cancelled` 다. 텍스트 원문·분류 줄·trace·귀속과, 그 전달로 만들어진 asset 목록을 함께 낸다.
@@ -241,6 +257,7 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 ```
 
 - `assets` 는 `line_index`, 예약 순으로 정렬된다. 게이트웨이가 같은 전달을 다시 당기면 같은 `line_index` 에 asset 이 둘 이상일 수 있다 — 소비자는 index 별 최신 `stored` 를 취한다. `source: "delivery_script"` 는 줄 합본(WAV) 이고 `line_index`·`text` 가 null 이다.
+- 저장본 재생 행은 접수 때부터 `combined_asset_id` 가 그 오프닝 자산(`source: "opening"`, WAV)이고 `assets[]` 에 그 자산 하나가 실린다 — 줄 asset 은 없다(합성하지 않았다). 다시 듣기는 이 행을 다른 행과 똑같이 읽는다.
 - `content_path` 는 경로다. 호출자가 base URL 과(`<audio>` 태그처럼 헤더를 못 붙이면) `?token=` 을 붙인다.
 - 보존·삭제 정책은 아직 없다. `text` 는 사용자에게 읽어 준 대사 원문이다.
 
@@ -255,16 +272,17 @@ Fish를 직접 부르는 호출자(voice-lab 평가 배치)를 위한 창구다 
 
 캐릭터가 세션을 여는 첫 마디(turn 0). 사용자에 종속되지 않은 **캐릭터 단위 합성 요청 하나**이고, 소리는
 **일반 발화와 똑같은 과정**으로 만든다 — `POST /tts/openings` 가 줄바꿈으로 줄을 나눠 분류기를 한 번 돌리고,
-줄마다 그 감정으로 합성해 120ms 무음으로 이어 붙인 뒤 mp3 로 인코딩해 `source: "opening"` 자산
-(`tts_audio_assets`)을 남긴다. 발행은 backoffice 면
-(`PUT /api/v1/backoffice/openings/:opening_id/publish`, backoffice 계약 문서)이 한다: 그 자산의 객체를 CDN
-공개 하위 접두사 `voice-svc/public/openings/<opening_id>.mp3` 로 복사하고 발행 기록(`opening_assets`)을 만든다.
+줄마다 그 감정으로 합성해 120ms 무음으로 이어 붙여 **다른 배달 저장본과 같은 WAV** 로 `source: "opening"` 자산
+(`tts_audio_assets`)을 남긴다. 발행은 backoffice 면(`PUT /api/v1/backoffice/openings/:opening_id/publish`, backoffice
+계약 문서)이 한다: "어느 자산을 어느 자리(`character_ref`, `label`)에 냈나"를 기록(`opening_assets`)할 뿐 객체를
+옮기지 않는다.
 
-chat-svc 챕터 콘텐츠가 문장과 함께 발행 기록의 UUID 를 `openingAssetId` 로 들고, 플랫폼(api-svc)이
-`opening:stream` 중계 때 여기서 객체 키를 받아 자기 CDN base 에 붙여 앱에 `audioUrl` 로 내준다. 실시간
-합성 자산과 달리 **객체가 CDN 공개 하위 접두사**에 있으므로 `object_key` 를 낸다. 키는 표에 없고
-`opening_id` 에서 계산된다. 문장·목소리·감정·bytes 는 `asset_id` 로 `GET /tts/assets/:asset_id` 에서 본다.
-seed 파일(`pnpm ops:db:seed-openings`)이 고정 UUID로 소유한 오프닝 15자리의 발행 행은 `asset_id` 가 `null` 이다.
+발행본이 쓰이는 자리는 **발화 발행 창구 하나**다. chat-svc 는 첫 마디도 다른 턴처럼 문장과 `voice_id` 를 보내고,
+이 서버가 `(voice_id, 문장)` 으로 published 오프닝 자산을 찾아 있으면 합성 대신 그 저장본을 회선에 흘린다(위
+"delivery client 발행"). 그래서 chat-svc 는 오프닝 id 를 들고 다니지 않고, 플랫폼이 CDN 주소를 조립하지도
+않는다. 다시 듣기는 전달 원장 경로 그대로다. (2026-09-17 이전에는 mp3 를 CDN 공개 접두사로 복사하고 플랫폼이
+`audioUrl` 을 냈다 — 그 사슬은 폐지됐다. 옛 mp3 자산·자산 없는 seed 행은 발행본 조회에 잡히지 않으므로
+`ops:openings:reissue` 로 다시 합성·발행한다.)
 
 ### `POST /api/v1/tts/openings`
 
@@ -281,8 +299,7 @@ seed 파일(`pnpm ops:db:seed-openings`)이 고정 UUID로 소유한 오프닝 1
 
 과정과 과금: **분류기(Gemini) 1회 + Fish 줄 수만큼**. 줄 나누기·줄 상한(32)·분류·생성 계획은 발화 경로와
 같은 코드(`application/delivery/script.mjs` 의 `prepare`)를 탄다. 합본은 스트리밍 저장본과 같은 120ms 무음을
-끼우고, mp3 인코딩은 이미지에 ffmpeg 가 없으므로 순수 JS 인코더로 한다(비트레이트는
-`config/tts-defaults.json` 의 `defaults.mp3_bitrate`).
+끼우고 44바이트 WAV 헤더를 붙여 저장한다 — 인코더가 없다.
 
 산출물은 오디오가 아니라 자산 하나다 — 오디오를 응답에 흘리지 않는다.
 
@@ -310,11 +327,12 @@ seed 파일(`pnpm ops:db:seed-openings`)이 고정 UUID로 소유한 오프닝 1
 
 - `201`. 업로드 워커가 S3 에 올리면 `GET /tts/assets/:asset_id` 의 `status` 가 `stored` 가 된다 — 발행은 그 뒤에만
   된다(`409`). 청취는 `content_path`(+ `?token=`).
-- `text` 는 실제 합성에 들어간 문장이다(줄바꿈 포함). chat-svc `opening.text`(자막)와 대조하는 근거다.
+- `text` 는 실제 합성에 들어간 문장이다(줄바꿈 포함). 발행 뒤 발화 발행이 이 문장(공백을 접어)과 `voice_id` 로
+  이 자산을 찾으므로, chat-svc 챕터의 `opening.text` 와 **글자가 같아야** 저장본이 쓰인다.
 - 줄별 감정은 `lines[]` 가 답한다. 최상위 `emotion`·`emotion_model_*` 은 **줄 감정이 전부 같을 때만** 값이 있다 —
   자산 표의 감정 컬럼이 하나뿐이라, 섞인 경우 첫 줄을 적으면 거짓 귀속이 된다.
 - 줄 하나라도 합성이 실패하면 자산은 `failed` 로 닫히고 `502` 다. 반쪽 오디오를 발행 후보로 남기지 않는다.
-- `501` 은 자산 저장소나 mp3 인코더 미배선(스트리밍 폴백이 없다). Fish 거절은 `502`(`upstream_status` 동봉).
+- `501` 은 자산 저장소 미배선(스트리밍 폴백이 없다). Fish 거절은 `502`(`upstream_status` 동봉).
 
 ### `GET /api/v1/openings/:opening_id`
 
@@ -323,24 +341,42 @@ seed 파일(`pnpm ops:db:seed-openings`)이 고정 UUID로 소유한 오프닝 1
   "opening_id": "3da9908e-7876-4fca-a515-dafd50a459af",
   "asset_id": "asset_2dcb40ce-52cd-487e-ab25-ee3421d48dee",
   "character_ref": "2", "label": "stage-1",
-  "object_key": "voice-svc/public/openings/3da9908e-7876-4fca-a515-dafd50a459af.mp3",
   "status": "published", "published_at": "…", "retired_at": null
 }
 ```
 
 - `404` 는 없는 오프닝. id 가 UUID 모양이 아니어도 `404` 다.
-- `status` 가 `retired` 면 플랫폼은 재생하지 않는다(`audioUrl: null`). 객체는 1년 immutable 캐시로
-  서빙되므로 같은 키를 덮어쓰지 않는다 — 재발행은 새 `opening_id` 다.
-- `character_ref`·`label` 은 사람용 정보다. 조회 키는 `opening_id` 뿐이다. `asset_id` 는 seed 행이면 `null`.
+- 객체 키는 내지 않는다 — 소리는 발화 발행이 회선으로 흘리고 다시 듣기는 원장이 중계한다. 문장·목소리·bytes 는
+  `asset_id` 로 `GET /tts/assets/:asset_id` 에서 본다.
+- `status` 가 `retired` 면 발행본 조회에 잡히지 않는다(그 문장은 다시 합성된다). 재발행은 새 `opening_id` 다.
+- `character_ref`·`label` 은 사람용 정보다. 조회 키는 `opening_id` 뿐이다. `asset_id` 는 옛 seed 행이면 `null`
+  (재발행 대상).
 
 ## Studio WebSocket
 
-경로는 `WS /api/v1/tts/studio`이다.
+경로는 `WS /api/v1/tts/studio`이다. 소켓 하나가 세션 하나다. 호출자는 **백오피스 API 의 Studio 중계**다 —
+이 서버는 내부 전용이라 브라우저가 직접 붙지 않고, 중계가 프레임을 그대로 양방향으로 넘긴다
+(백오피스 계약 `backoffice/backend/docs/contract/v1.md` §Studio 중계).
 
-- `classify`: `{ type, voice_id, text, config, ... }`
-- `synthesize`: `{ type, lines: [{ index, text, emotion, cues }], only?, force?, config }`
-- `classified`/`classified-line`: 줄별 `emotion` 사용
-- `line-start`: `{ index, emotion }`
+**인증은 첫 프레임이다** — `{ "type": "auth", "token": "<API_TOKEN 또는 BACKOFFICE_TOKEN>" }` → `{ "type": "authed" }`.
+토큰이 틀리거나 인증 전에 다른 프레임이 오면 `{ "type": "failed", "message": … }` 이고, 세션이 시작 전이면 소켓을 닫는다.
+토큰 검사가 꺼져 있으면(두 토큰 모두 미설정) 처음부터 통과 상태이고 auth 프레임에도 `authed` 로 답한다.
+업그레이드 요청에는 헤더·쿼리 토큰·Origin 검사가 없다.
+
+호출자 → 서버 (텍스트 JSON 만, 바이너리는 무시):
+
+- `auth`: `{ type, token }`
+- `classify`: `{ type, voice_id, text, config, classifier_model?, service_tier?, classify_strategy? }`
+- `synthesize`: `{ type, lines: [{ index, text, emotion, cues }], only?, force?, config }` — `force` 는 비지 않은 `only` 와만
+- `select-take`: `{ type, index, take }`
+- `abort`: `{ type }`
+
+서버 → 호출자:
+
+- `classifying` · `classified-line`(줄별 `emotion`) · `classified` · `plan` · `timeline` · `take-selected` · `line-all-cached`
+- 줄마다 `line-start: { index, emotion }` → **바이너리 프레임(헤더 없는 PCM s16le mono)** 여러 개 → `line-end: { index, stats, take }`.
+  바이너리는 앞선 `line-start` 의 줄에 속하므로 **순서를 바꾸면 안 된다**(중계 포함)
+- `failed: { message }` · `done: { summary }` — 요약은 서버가 보관하지 않는다
 
 ## Gateway WebSocket
 
@@ -352,8 +388,9 @@ seed 파일(`pnpm ops:db:seed-openings`)이 고정 UUID로 소유한 오프닝 1
 
 ### 인증 (업그레이드 요청 헤더)
 
-스튜디오 소켓이 첫 프레임으로 토큰을 받는 것은 브라우저가 헤더를 붙일 수 없기
-때문이고, 게이트웨이는 서버이므로 그 제약이 없다. 따라서 핸드셰이크에서 끝낸다.
+스튜디오 소켓이 첫 프레임으로 토큰을 받는 것은 원래 브라우저가 헤더를 붙일 수 없었기
+때문이다(지금은 백오피스 API 가 중계하지만 프로토콜은 그대로 둔다). 게이트웨이는 서버이므로
+그 제약이 없다. 따라서 핸드셰이크에서 끝낸다.
 
 ```
 GET /api/v1/tts/delivery/gateway HTTP/1.1

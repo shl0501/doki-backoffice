@@ -1,17 +1,17 @@
 # Architecture
 
-이 저장소는 운영 화면과 백오피스 백엔드(API·생성·평가)를 소유하고, 제품 API는 HTTP/WS로 부르는 외부 서비스로 취급한다.
+이 저장소는 운영 화면과 백오피스 백엔드(API·생성·평가)를 소유하고, 제품 API는 백오피스 백엔드가 HTTP/WS로 부르는 외부 서비스로 취급한다.
 
 ## 실행 경계
 
 | 구성 | 주소 | 책임 |
 |---|---|---|
 | 백오피스 화면 | nginx 정적 이미지 · 로컬은 vite dev | 운영·검수 UI |
-| 백오피스 API | `RUN_CATALOG_SERVER` (8788, Python FastAPI) | run 메타데이터, 평가, run 산출물, 생성 잡 우편함, **Voice 제작 원장**(UUID 발급·후보·검수·draft·publish), 후보 청취 |
+| 백오피스 API | `RUN_CATALOG_SERVER` (8788, Python FastAPI) | run 메타데이터, 평가, run 산출물, 생성 잡 우편함, **Voice 제작 원장**(UUID 발급·후보·검수·draft·publish), 후보 청취, **Studio 중계**(화면 → 제품 API) |
 | 생성 worker | 없음 | 잡 폴링·파이프라인 자식 프로세스 실행·DB/S3 직접 기록 (`voice-backoffice worker`) |
 | 생성 파이프라인 | 없음 | 잡 1건 = 프로세스 1회 (`voice-backoffice pipeline`) |
 | 평가·운영 명령 | 없음 | A/B 배치·배터리·채점·인수 증거·스트레스·프루닝 (`voice-backoffice ab-batch` 등) |
-| 제품 API (외부) | `EMOTION_VOICE_SERVER` · `VOICE_SVC_BASE` | 분류, 레시피, **published Voice 원장**과 TTS asset, Studio TTS |
+| 제품 API (외부, **내부 전용**) | `EMOTION_VOICE_SERVER` · `VOICE_SVC_BASE` | 분류, 레시피, **published Voice 원장**과 TTS asset, Studio TTS. 브라우저가 닿지 않는다 |
 | Fish API (외부) | 없음 | 파이프라인·평가 명령과 후보 청취가 직접 부르는 TTS 합성 |
 
 **API·worker·파이프라인·평가 명령은 같은 Python 패키지(`backoffice/backend`)의 서브커맨드다.**
@@ -19,18 +19,20 @@
 `uv run voice-backoffice <명령>`으로 돈다(§배포 경계). 프로세스가 갈리는 자리는 하나다 —
 API 프로세스와 생성 worker 프로세스.
 
-브라우저는 제품 API·백오피스 API를 HTTP/WS로 호출한다. 이 저장소와 제품 저장소(`sm-doki-labs/voice-svc`)는 HTTP/WS로만 연결된다.
+**브라우저는 백오피스 API 만 부른다.** 제품 API 는 내부 전용이라(클라우드에서 ALB·CDN 오리진이 없다) 화면이 닿을 수 없고,
+제작실(Studio)·블라인드의 제품 API 오디오는 백오피스 API 의 Studio 중계(`/api/v1/studio/*`)를 거친다 —
+**백오피스 backend 가 제품 backend 를 부른다.** 이 저장소와 제품 저장소(`sm-doki-labs/voice-svc`)는 HTTP/WS로만 연결된다.
 
 제품 API는 두 면이다 — 제품 면 `/api/v1/…`([product-api-v1.md](product-api-v1.md))과
 publish·retire 를 받는 backoffice 면 `/api/v1/backoffice/…`([backoffice-api-v1.md](backoffice-api-v1.md)).
-제품 면의 호출자는 화면(`backoffice/frontend/src/api/emotionVoice.js`, Studio·Blind 오디오)과
-평가 명령(`backoffice/backend/app/clients/voice_svc.py`)이다. backoffice 면에서 이 저장소가 부르는
+제품 면의 호출자는 백오피스 API(Studio 중계·후보 청취의 레시피)와 평가 명령이고, 둘 다
+`backoffice/backend/app/clients/voice_svc.py` 한 벌로 부른다. 화면은 제품 API 를 어느 면도 부르지 않는다. backoffice 면에서 이 저장소가 부르는
 것은 Voice publish·retire·발행 이력 조회 셋뿐이고, 같은 클라이언트가 보낸다. 오프닝 발행은 제품 저장소
-운영 CLI(`ops:openings:reissue`)가 부른다. 화면은 backoffice 면을 부르지 않는다.
+운영 CLI(`ops:openings:reissue`)가 부른다.
 **운영 큐(asset-deletions)는 이 저장소에서 폐기했다** — 부르는 코드가 없다.
 
 ```text
-browser ── Studio·asset 재생 ───────▶ 제품 API
+browser ── Studio 소켓·asset 재생 ─▶ 백오피스 API ──Studio 중계──▶ 제품 API 제품 면
 browser ── run 조회·평가 ──────────▶ 백오피스 API ──▶ 백오피스 DB/S3
 browser ── 생성 잡 등록·조회 ──────▶ 백오피스 API
 browser ── Voice 제작·검수·publish ▶ 백오피스 API ──publish/retire──▶ 제품 API backoffice 면
@@ -43,7 +45,8 @@ worker ── 잡 claim·state·청취 자산·후보 등록 ──▶ 백오피
 파이프라인 ── 생성 TTS·클론 ───────▶ Fish Audio API
 ```
 
-제품 API를 거쳐 만든 오디오(Studio 런 등)는 `audio_asset_id`로만 기록하고 제품 API에서 재생한다. 평가 명령이 직접 만든 줄별 오디오와 run 합본은 전용 S3의 `runs/*`에 두고 `object_key`로 기록한다.
+제품 API를 거쳐 만든 오디오(Studio 런 등)는 `audio_asset_id`로만 기록하고 제품 API에서 재생한다 — 화면은 백오피스 API 의
+`GET /studio/assets/:id/content` 를 거친다. 평가 명령이 직접 만든 줄별 오디오와 run 합본은 전용 S3의 `runs/*`에 두고 `object_key`로 기록한다.
 
 평가 TTS는 평가 명령 프로세스가 Fish를 직접 부른다. 요청 조립의 정본은 제품 API의
 `GET /tts/recipe`([product-api-v1.md](product-api-v1.md) §`GET /tts/recipe`)이고, 키는 이
@@ -73,7 +76,7 @@ seed 성우(1-ai·3-ai)는 양쪽 seed 가 같은 UUID 로 각자 만든다(`uv 
 **바꾸지는 않지만 읽는다** — 그 Voice 를 쓰는 캐릭터가 하나라도 있으면 거절한다(§retire 는 사용 중이면 막는다).
 
 접점은 셋이다 — 나가는 `PUT /api/v1/backoffice/voices/:id/publish`·`POST …/retire`(백오피스 API → 제품 API),
-제품 API 경유 런의 `audio_asset_id` 조회, 그리고 retire 가드가 읽는 api-svc 의 캐릭터 조회. 발행 결과는 응답으로만
+Studio 중계(제작실 소켓·발행 Voice 목록·제품 API 경유 런의 `audio_asset_id` 재생 — 백오피스 API → 제품 API), 그리고 retire 가드가 읽는 api-svc 의 캐릭터 조회. 발행 결과는 응답으로만
 전달된다 — publish·retire 를 시작하는 쪽이 이 저장소다. **제품 API 가 이 API 를 부르는 일은 없다.** 제작실(Studio)
 세션 요약은 제품 API 가 브라우저에 `done` 프레임으로 내려주고 화면이 localStorage 에만 남긴다 — 옛 `PUT
 /runs/:id/studio-session` 수신 창구와 실시간(realtime) 런 적재는 2026-09-22 에 없앴다.
@@ -138,11 +141,12 @@ CORS 쪽은 정책이 하나 더 붙는다. **허용 오리진은 `ALLOWED_ORIGI
 한계도 같은 모양이다 —
 **지연 import 는 정적 스캔으로 잡히지 않으므로 이 규약은 규약일 뿐 검사가 아니다.**
 
-### `API_TOKEN`을 제품 API와 공유하는 이유
+### 토큰 — 브라우저는 백오피스 토큰 하나, 제품 토큰은 서버에만
 
-백오피스 API는 제품 API와 **같은 `API_TOKEN` 값**을 검사한다. 화면이 토큰 하나만 들고 두 백엔드에 모두
-붙기 위해서다. 브라우저에 박히는 것은 `VITE_API_TOKEN` 하나이고, 토큰을 둘로 나누면 빌드 인자·
-배포 시크릿·프론트 코드가 전부 두 벌이 된다.
+화면이 부르는 백엔드는 백오피스 API 하나라서 브라우저에 박히는 것은 이 API 의 `VITE_API_TOKEN`(= `API_TOKEN`)
+하나다. **제품 API 의 토큰은 브라우저에 없다** — Studio 중계가 서버에서 `VOICE_SVC_BACKOFFICE_TOKEN` 으로 붙는다.
+그래서 `API_TOKEN` 을 제품 API 와 같은 값으로 맞출 이유가 없다(예전에는 화면이 토큰 하나로 두 백엔드에 붙느라
+같은 값을 썼다). 로컬에서 값이 같아도 동작은 같다.
 
 백오피스 API의 과금 경로는 후보 청취 하나다. 토큰을 거는 것은 런 기록·정답지·채점 결과가 사내
 자료이고, 생성 잡과 Voice 발행을 넣는 **쓰기 면**이기도 하기 때문이다.
@@ -151,8 +155,9 @@ CORS 쪽은 정책이 하나 더 붙는다. **허용 오리진은 `ALLOWED_ORIGI
 않으면서, 열린 상태를 모르고 지나치지 않게 한다.
 
 제품 API의 backoffice 면(`/api/v1/backoffice`)은 `BACKOFFICE_TOKEN`을 요구하되 그 값이 없으면 `API_TOKEN`으로
-연다. 화면은 그 면을 부르지 않아 `BACKOFFICE_TOKEN`은 브라우저 번들에 들어가지 않는다 —
-백오피스 API가 `VOICE_SVC_BACKOFFICE_TOKEN`으로 부르는 것이 그 면의 유일한 호출이다.
+연다. `BACKOFFICE_TOKEN` 은 제품 면도 통과하는 superset 이라 백오피스 API 는 이 값 하나(`VOICE_SVC_BACKOFFICE_TOKEN`)로
+publish·retire 와 Studio 중계를 모두 부른다. 브라우저 번들에는 들어가지 않는다.
+Studio 중계가 **투명 프록시가 아니라 다섯 경로만** 여는 것은 이 superset 토큰의 사정거리를 화면에 그대로 넘기지 않기 위해서다.
 **배포에서는 `VOICE_SVC_BACKOFFICE_TOKEN`을 `API_TOKEN`과 다른 값으로 둔다.** 비어 있으면 `API_TOKEN`으로
 폴백하고 부팅 때 경고한다(`backoffice/backend/app/clients/components.py`).
 
@@ -322,7 +327,8 @@ A/B 평가자는 화면의 Blind 뷰만 쓴다. 그 뷰는 백오피스 API 의 
 - **Fish 키는 있되 경로는 하나다.** `FISH_AUDIO_API_KEY` 는 후보 청취(`POST /voices/:id/audition`)만 쓴다.
   OpenAI 는 부르지 않는다. 생성·평가의 키는 이 저장소 `.env`를 읽는 CLI 프로세스
   (worker·파이프라인·평가 명령)에 있다.
-- `VOICE_SVC_BASE`·`VOICE_SVC_BACKOFFICE_TOKEN` 으로 제품 API에 publish·retire 를 보내고,
+- `VOICE_SVC_BASE`·`VOICE_SVC_BACKOFFICE_TOKEN` 으로 제품 API에 publish·retire 를 보내고 Studio 중계를 하며
+  (클라우드에서는 제품 API 의 내부 주소 `voice.<namespace>:8787` — 이 이미지의 태스크가 그 주소에 닿아야 한다),
   `API_SVC_BASE_URL`·`API_SVC_ADMIN_TOKEN` 으로 retire 가드의 캐릭터 조회를 한다.
 - 화면은 이 이미지에 들어가지 않는다 — nginx 이미지가 따로 짓는다.
 - 저장 설정(`DATABASE_URL`·`S3_*`·`DATABASE_POOL_SIZE`)은 런타임 env로 받는다.
@@ -344,23 +350,22 @@ A/B 평가자는 화면의 Blind 뷰만 쓴다. 그 뷰는 백오피스 API 의 
 ### 정적 이미지 (`backoffice/frontend/Dockerfile`)
 
 - vite로 빌드한 뒤 nginx가 정적 파일만 서빙한다. **API를 프록시하지 않는다** — 화면이 백엔드를
-  절대 URL로 부른다. 프록시를 두면 nginx가 두 백엔드의 경로 지도를 알아야 하고, 그 지도가
+  절대 URL로 부른다. 프록시를 두면 nginx가 백엔드의 경로 지도를 알아야 하고, 그 지도가
   계약과 따로 노는 세 번째 진실이 된다.
 - **`VITE_*`는 빌드 시점에 번들에 박힌다.** 런타임 env로는 못 바꾼다. 백엔드 주소가 달라지면
   이미지를 다시 빌드해야 한다:
 
   ```powershell
-  # compose로 — 값은 .env의 EMOTION_VOICE_SERVER·RUN_CATALOG_SERVER·API_TOKEN에서 온다
+  # compose로 — 값은 .env의 RUN_CATALOG_SERVER·API_TOKEN에서 온다
   docker compose build backoffice-web
 
   # 값을 직접 주려면
   docker build -f backoffice/frontend/Dockerfile `
-    --build-arg VITE_EMOTION_VOICE_BASE=https://api.example.com `
     --build-arg VITE_RUN_CATALOG_BASE=https://runs.example.com -t backoffice-web .
   ```
 
-  ARG는 셋이다 — `VITE_EMOTION_VOICE_BASE`(제품 API), `VITE_RUN_CATALOG_BASE`(백오피스 API),
-  `VITE_API_TOKEN`. 기본값은 호스트에 공개된 로컬 포트다.
+  ARG는 둘이다 — `VITE_RUN_CATALOG_BASE`(백오피스 API), `VITE_API_TOKEN`. 기본값은 호스트에 공개된 로컬 포트다.
+  제품 API 주소는 화면이 모른다(Studio 중계).
 
   **빌드 컨텍스트는 저장소 루트다** — pnpm 워크스페이스 락파일(`pnpm-lock.yaml`·
   `pnpm-workspace.yaml`)이 루트에 있어서다. 락파일 COPY 블록은 워크스페이스의 전 패키지

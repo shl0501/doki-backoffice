@@ -12,6 +12,8 @@ dependencies = [
     "pydantic-settings>=2.7.0",
     "sqlalchemy[asyncio]>=2.0.36,<3",
     "uvicorn[standard]>=0.30.0",
+    # The Studio relay opens the product socket (app.services.studio_relay).
+    "websockets>=13.0",
 ]
 
 [project.optional-dependencies]

@@ -9,6 +9,7 @@ database), so these 501s only appear in a partially wired app — which is what 
 from typing import Any
 
 from fastapi import Request
+from starlette.requests import HTTPConnection
 
 from app.api.errors import ApiError
 
@@ -16,6 +17,7 @@ STORAGE_UNAVAILABLE = "저장 계층이 배선되지 않았습니다."
 LEDGER_UNAVAILABLE = "Voice 원장이 배선되지 않았습니다."
 PUBLISHER_UNAVAILABLE = "발행이 배선되지 않았습니다."
 AUDITION_UNAVAILABLE = "후보 청취가 배선되지 않았습니다."
+VOICE_SVC_UNAVAILABLE = "제품 API 클라이언트가 배선되지 않았습니다."
 
 
 def _required(value: Any, message: str) -> Any:
@@ -56,3 +58,10 @@ def publisher(request: Request) -> Any:
 
 def audition(request: Request) -> Any:
     return _required(getattr(request.app.state, "audition", None), AUDITION_UNAVAILABLE)
+
+
+def voice_svc(connection: HTTPConnection) -> Any:
+    """The product API client. Takes an ``HTTPConnection`` so the Studio socket can use it too."""
+
+    clients = getattr(connection.app.state, "clients", None)
+    return _required(getattr(clients, "voice_svc", None), VOICE_SVC_UNAVAILABLE)

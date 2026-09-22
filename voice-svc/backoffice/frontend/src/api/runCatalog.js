@@ -1,4 +1,5 @@
-// 백오피스 API(런 카탈로그·생성 잡·Voice 제작 원장)의 엔드포인트 바인딩.
+// 백오피스 API(런 카탈로그·생성 잡·Voice 제작 원장·Studio 중계)의 엔드포인트 바인딩.
+// 화면이 부르는 백엔드는 이것 하나다 — 제품 API 는 내부 전용이라 Studio 중계(/api/v1/studio/*)를 거친다.
 // 계약: backoffice/backend/docs/contract/v1.md
 //
 // base가 비어 있을 때의 코드 기본값을 이 바인딩만 갖는다.
@@ -6,7 +7,7 @@
 
 import { apiToken, createClient } from "./client.js";
 
-const { apiUrl, getJson, postJson, sendJson, fetchBlob } = createClient({
+const { apiUrl, getJson, postJson, sendJson, fetchBlob, socketUrl } = createClient({
   base: import.meta.env.VITE_RUN_CATALOG_BASE || "http://localhost:8788",
 });
 
@@ -76,4 +77,18 @@ export const runCatalog = {
   retireVoice: (id) => postJson(`/api/v1/voices/${id}/retire`),
   /** 후보·baseline 청취 — 이 백엔드의 유일한 과금 경로(Fish 1회). MP3 blob. */
   auditionVoice: (id, payload) => fetchBlob(`/api/v1/voices/${id}/audition`, payload),
+
+  // ── Studio 중계 ─────────────────────────────────────────
+  // 제품 API 제품 면을 이 백엔드가 대신 부른다. 응답·소켓 프레임은 제품 API 것 그대로다.
+  // 설계: docs/BACKOFFICE-UI.md §4
+
+  /** 발행된(active) Voice 만. 발행 전 성우는 listVoices(원장)에 있다. */
+  studioVoices: () => getJson("/api/v1/studio/voices"),
+  studioTones: () => getJson("/api/v1/studio/tones"),
+  studioVoiceCapabilities: () => getJson("/api/v1/studio/voice-capabilities"),
+  /** 제작실 소켓. 토큰은 URL 이 아니라 첫 프레임(auth)으로 보낸다 — useSocket 이 한다. */
+  studioSocketUrl: () => socketUrl("/api/v1/studio/socket"),
+  /** <audio src>용 TTS asset 스트림 URL(제품 API 를 거친 런). 토큰을 쿼리로 붙인다. */
+  studioAssetUrl: (id) =>
+    apiUrl(`/api/v1/studio/assets/${encodeURIComponent(id)}/content${apiToken ? `?token=${encodeURIComponent(apiToken)}` : ""}`),
 };

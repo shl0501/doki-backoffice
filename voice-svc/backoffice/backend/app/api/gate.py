@@ -4,9 +4,13 @@
 2. CORS headers go on every response for an allowed origin, error responses included.
 3. Paths outside ``/api/v1/`` are 404 with an "API only" hint (no static files are served).
 4. ``GET /api/v1/health`` stands in front of the auth gate.
-5. ``GET /api/v1/objects`` accepts the header token or the ``?token=`` query token.
+5. ``GET /api/v1/objects`` and ``GET /api/v1/studio/assets/:id/content`` accept the header token
+   or the ``?token=`` query token (``paths.accepts_query_token``).
 6. Everything else needs ``Authorization: Bearer <API_TOKEN>``, so an unknown path is 401 before
    it can be 404.
+
+WebSocket scopes pass straight through: the Studio relay (``app.services.studio_relay``) checks the
+``Origin`` and the first-frame token itself, because a browser cannot put a header on a socket.
 
 Unhandled exceptions become 500 ``{"error": "internal server error"}``. If the response has already
 started, the connection is dropped instead of writing an error body over it.
@@ -23,7 +27,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.api.auth import Auth
 from app.api.cors import Cors
 from app.api.errors import INTERNAL_ERROR, NOT_FOUND, error_response, log_unexpected_error
-from app.api.paths import API_ONLY_HINT, API_PREFIX, HEALTH_PATH, OBJECTS_PATH
+from app.api.paths import API_ONLY_HINT, API_PREFIX, HEALTH_PATH, accepts_query_token
 
 
 class ApiGateMiddleware:
@@ -64,7 +68,7 @@ class ApiGateMiddleware:
             return
 
         if not (method == "GET" and path == HEALTH_PATH):
-            if method == "GET" and path == OBJECTS_PATH:
+            if accepts_query_token(method, path):
                 denied = self.auth.check_request_or_query_token(connection)
             else:
                 denied = self.auth.check_request(connection)

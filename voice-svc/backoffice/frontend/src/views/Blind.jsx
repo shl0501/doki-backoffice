@@ -3,7 +3,6 @@
 // 설계: docs/BACKOFFICE-UI.md §3
 import { useEffect, useMemo, useState } from "react";
 import { runCatalog } from "../api/runCatalog.js";
-import { emotionVoice } from "../api/emotionVoice.js";
 
 const CRITERIA = [
   ["emotion_fit", "감정 적합"],
@@ -87,7 +86,7 @@ export default function Blind({ runId, onBack }) {
                   <div key={clip.line_index} className="blind-clip">
                     <span className="clip-label">{clip.line_index + 1}</span>
                     <audio controls preload="none" src={clip.audio_asset_id
-                      ? emotionVoice.assetUrl(clip.audio_asset_id)
+                      ? runCatalog.studioAssetUrl(clip.audio_asset_id)
                       : runCatalog.objectUrl(clip.object_key)} />
                   </div>
                 ))}

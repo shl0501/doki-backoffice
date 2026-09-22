@@ -9,7 +9,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, HERE, "");
-  const target = env.VITE_DEV_PROXY_TARGET || "http://localhost:8787";
+  const target = env.VITE_DEV_PROXY_TARGET || "http://localhost:8788";
   return {
     plugins: [react()],
     server: {

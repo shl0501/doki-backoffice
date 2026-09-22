@@ -16,6 +16,7 @@ from app.api.routes.generation_jobs import router as generation_jobs_router
 from app.api.routes.health import router as health_router
 from app.api.routes.objects import router as objects_router
 from app.api.routes.runs import router as runs_router
+from app.api.routes.studio import router as studio_router
 from app.api.routes.voices import router as voices_router
 from app.clients.components import build_clients
 from app.clients.components import log_startup as log_client_startup
@@ -108,4 +109,5 @@ def create_app(
     app.include_router(runs_router)
     app.include_router(generation_jobs_router)
     app.include_router(voices_router)
+    app.include_router(studio_router)
     return app

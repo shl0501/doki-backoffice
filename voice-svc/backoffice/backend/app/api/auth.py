@@ -50,7 +50,8 @@ class Auth:
     def check_request_or_query_token(self, connection: HTTPConnection) -> str | None:
         """Header token or ``?token=``; denied only when both fail, with the header's reason.
 
-        Only ``GET /api/v1/objects`` uses this form (audio elements cannot send headers).
+        Only the audio GETs use this form (``paths.accepts_query_token`` — audio elements cannot
+        send headers).
         """
 
         header_denied = self.check_request(connection)

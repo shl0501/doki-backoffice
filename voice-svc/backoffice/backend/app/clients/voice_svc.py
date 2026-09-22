@@ -20,11 +20,16 @@ on ``upstream_status``:
 
 The product-face callers (evaluation) only showed ``error.message``, so they are unaffected
 beyond the message text.
+
+**The Studio relay** (``app.api.routes.studio``) is the screen's way to the product face — the
+browser never calls this API directly. It uses ``voices``·``voice_capabilities``·``tones``,
+``open_audio_asset`` and ``studio_socket_url``/``token`` for the socket.
 """
 
 import json
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
@@ -52,6 +57,26 @@ _NO_BODY: Any = object()
 
 class VoiceSvcError(ClientError):
     """The product API refused the call or could not be reached."""
+
+
+# What the product API answers for a line asset (raw PCM) when S3 recorded no type.
+DEFAULT_ASSET_CONTENT_TYPE = "application/octet-stream"
+
+
+@dataclass
+class AssetStream:
+    """A TTS asset body still on the wire. The caller forwards it and must ``aclose`` it."""
+
+    content_type: str
+    content_length: int | None
+    response: httpx.Response
+
+    async def aiter_bytes(self) -> AsyncIterator[bytes]:
+        async for chunk in self.response.aiter_bytes():
+            yield chunk
+
+    async def aclose(self) -> None:
+        await self.response.aclose()
 
 
 def strip_trailing_slashes(base: Any) -> str:
@@ -217,12 +242,73 @@ class VoiceSvcClient:
             "POST", self.classify_endpoint, body=body, timeout=self._product_timeout
         )
 
-    async def audio_asset(self, asset_id: Any) -> bytes:
+    async def tones(self) -> Any:
+        """The emotion vocabulary's display hints (label, hue, order). No paid call."""
+
+        return await self._send_json(
+            "GET", self._endpoint("/tones"), timeout=self._product_timeout
+        )
+
+    def _asset_content(self, asset_id: Any) -> str:
         path = f"/tts/assets/{quote(js_str(asset_id), safe=_URI_COMPONENT_SAFE)}/content"
+        return self._endpoint(path)
+
+    async def audio_asset(self, asset_id: Any) -> bytes:
         response = await self._request(
-            "GET", self._endpoint(path), timeout=self._product_timeout
+            "GET", self._asset_content(asset_id), timeout=self._product_timeout
         )
         return response.content
+
+    async def open_audio_asset(self, asset_id: Any) -> AssetStream:
+        """The same asset, undrained — the Studio relay streams it to an ``<audio>`` element.
+
+        Errors keep the one shape: non-2xx → ``status=502`` with ``upstream_status`` (the relay
+        passes a 404/409 through), connect failure → ``status=502`` without it.
+        """
+
+        url = self._asset_content(asset_id)
+        http = self._http()
+        outgoing = http.build_request(
+            "GET", url, headers=self._headers(), timeout=self._product_timeout
+        )
+        try:
+            response = await http.send(outgoing, stream=True)
+        except httpx.HTTPError as cause:
+            raise VoiceSvcError(
+                f"제품 API 에 닿지 못했습니다 ({url}): {cause}", status=502
+            ) from cause
+        if not response.is_success:
+            try:
+                await response.aread()
+                detail = _detail(response)
+            finally:
+                await response.aclose()
+            raise VoiceSvcError(
+                f"제품 API {response.status_code} ({url}): {detail}",
+                status=502,
+                upstream_status=response.status_code,
+                upstream_body=detail,
+            )
+        length = response.headers.get("content-length")
+        return AssetStream(
+            content_type=response.headers.get("content-type") or DEFAULT_ASSET_CONTENT_TYPE,
+            content_length=int(length) if length and length.isdigit() else None,
+            response=response,
+        )
+
+    @property
+    def studio_socket_url(self) -> str:
+        """``WS /api/v1/tts/studio`` on the same host: ``http`` → ``ws``, ``https`` → ``wss``."""
+
+        scheme, separator, rest = self._base.partition("://")
+        ws_scheme = {"http": "ws", "https": "wss"}.get(scheme.lower(), scheme)
+        return f"{ws_scheme}{separator}{rest}{API_PREFIX}/tts/studio"
+
+    @property
+    def token(self) -> str | None:
+        """The token this client sends — the Studio relay puts it in the socket's auth frame."""
+
+        return self._token
 
     async def recipe(self) -> Any:
         """The Fish request recipe (product face, no paid call), cached for 60 seconds."""

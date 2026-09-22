@@ -13,16 +13,14 @@ RUN pnpm install --frozen-lockfile --filter voice-svc
 
 COPY backoffice/ backoffice/
 
-# 브라우저가 부를 백엔드 주소 둘. 기본값은 호스트에 공개된 로컬 포트다.
-#   VITE_EMOTION_VOICE_BASE = 제품 API (Studio·Blind 오디오)
-#   VITE_RUN_CATALOG_BASE   = 백오피스 API (런 카탈로그·생성 잡·Voice 제작 원장)
+# 브라우저가 부를 백엔드 주소. 기본값은 호스트에 공개된 로컬 포트다.
+#   VITE_RUN_CATALOG_BASE = 백오피스 API (런 카탈로그·생성 잡·Voice 제작 원장·Studio 중계)
+# 제품 API 는 내부 전용이라 브라우저가 부르지 않는다 — 백오피스 API 가 중계한다.
 # 값은 빌드 시점에 번들에 박힌다. 주소를 바꾸려면 다시 빌드한다:
 #   docker compose build backoffice-web
-ARG VITE_EMOTION_VOICE_BASE=http://localhost:8787
 ARG VITE_RUN_CATALOG_BASE=http://localhost:8788
 ARG VITE_API_TOKEN=
-ENV VITE_EMOTION_VOICE_BASE=$VITE_EMOTION_VOICE_BASE \
-    VITE_RUN_CATALOG_BASE=$VITE_RUN_CATALOG_BASE \
+ENV VITE_RUN_CATALOG_BASE=$VITE_RUN_CATALOG_BASE \
     VITE_API_TOKEN=$VITE_API_TOKEN
 RUN pnpm --dir backoffice build
 

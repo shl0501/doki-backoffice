@@ -3,14 +3,13 @@
 `backoffice/frontend`(React + Vite)의 **설계 원칙과 그 근거**를 적는다. 무엇이 어떻게 그려지는지는
 코드가 말하고, 이 문서는 "왜 이 형태를 골랐나"를 맡는다.
 
-화면은 두 백엔드에 붙는다 — Studio 는 제품 API(`VITE_EMOTION_VOICE_BASE`), Voice 제작 원장·런 카탈로그·
-생성 잡은 백오피스 API(`VITE_RUN_CATALOG_BASE`). 계약은 각 백엔드의 문서가 정한다
-(`backoffice/backend/docs/contract/v1.md`, `docs/product-api-v1.md`).
+화면은 **백오피스 API 하나**(`VITE_RUN_CATALOG_BASE`)에만 붙는다. 계약은 `backoffice/backend/docs/contract/v1.md`.
 
-화면이 제품 API 에서 부르는 것은 제품 면(`/api/v1/…`)뿐이다 — 어휘(`GET /tones`)·발행된 성우(`GET /voices`)·
-Studio 세션(`WS /tts/studio`)·TTS asset 재생(`backoffice/frontend/src/api/emotionVoice.js`). 제품 API 의 backoffice 면
-(`/api/v1/backoffice/…`, `docs/backoffice-api-v1.md`)은 부르지 않는다 — Voice publish·retire 는 백오피스 API 가 부르고,
-화면은 발행 결과를 백오피스 API 에서 받는다.
+제품 API 는 내부 전용이라 화면이 닿을 수 없다. 제작실(Studio)이 쓰는 제품 면 — 어휘(`GET /tones`)·발행된 성우
+(`GET /voices`)·능력(`GET /voice-capabilities`)·Studio 세션(`WS /tts/studio`)·TTS asset 재생 — 은 백오피스 API 의
+**Studio 중계**(`/api/v1/studio/*`, `runCatalog.js` 의 "Studio 중계" 절)를 거친다. 응답과 소켓 프레임은 제품 API 것
+그대로라 화면 코드는 중계를 의식하지 않는다(`docs/product-api-v1.md`). Voice publish·retire 도 백오피스 API 가
+부르고, 화면은 발행 결과를 백오피스 API 에서 받는다.
 
 ## 1. 골격 — 라우터를 두지 않는다
 
@@ -25,21 +24,21 @@ Studio 세션(`WS /tts/studio`)·TTS asset 재생(`backoffice/frontend/src/api/e
 `RUN_VIEWS` 배열로 묶여 탭 하나를 공유한다 — 블라인드와 채점은 목록에서 들어가는 자리라
 독립 탭이 아니다.
 
-**탭 넷 중 셋(Voice 관리·런 기록·생성 잡)은 백오피스 API만 있으면 뜬다.** 제작실(Studio)만
-제품 API가 있어야 한다 — Voice 제작 원장이 백오피스 API 에 있기 때문이다(§5). 다만 블라인드 평가에서
-제품 API 를 거친 런의 오디오는 제품 API 에서 재생된다(§3).
+**탭 넷 중 셋(Voice 관리·런 기록·생성 잡)은 백오피스 API만 있으면 뜬다.** 제작실(Studio)은 백오피스 API 가
+제품 API 에 닿아야 한다 — Voice 제작 원장이 백오피스 API 에 있기 때문이다(§5). 블라인드 평가에서 제품 API 를
+거친 런의 오디오도 같은 중계로 재생된다(§3).
 
-### API 클라이언트가 둘인 이유
+### API 클라이언트
 
 `backoffice/frontend/src/api/client.js`의 `createClient({ base })`는 base를 **모듈 상수가 아니라 인자**로 받는다.
-백엔드가 둘이라 클라이언트도 두 벌 필요하고, 바인딩 파일(`backoffice/frontend/src/api/emotionVoice.js`·`backoffice/frontend/src/api/runCatalog.js`)이
-각자 한 벌씩 든다. 백엔드가 더 붙어도 `backoffice/frontend/src/api/client.js`는 그대로고 바인딩 파일만 는다.
+지금 붙는 백엔드는 백오피스 API 하나이고 바인딩 파일은 `backoffice/frontend/src/api/runCatalog.js` 하나다.
+예전에는 제품 API 바인딩(`emotionVoice.js`)이 따로 있었지만 Studio 중계로 옮기며 없앴다.
 
-**토큰은 하나다** — 두 백엔드가 같은 `API_TOKEN`을 검사한다(`docs/ARCHITECTURE.md` §실행 경계).
-`VITE_API_TOKEN` 하나만 빌드에 박으면 양쪽에 붙는다.
+**토큰은 하나다** — 백오피스 API 의 `API_TOKEN`(`VITE_API_TOKEN`). 제품 API 토큰은 브라우저에 없다
+(`docs/ARCHITECTURE.md` §토큰).
 
-`backoffice/frontend/src/api/runCatalog.js`만 코드 기본값(로컬 백오피스 API 주소)을 갖는다. base가 비면 vite dev 프록시가
-제품 API로 보내 404가 나기 때문이다. 컨테이너 빌드는 `backoffice/frontend/Dockerfile`의 ARG가 같은
+`backoffice/frontend/src/api/runCatalog.js`는 코드 기본값(로컬 백오피스 API 주소)을 갖는다. base 를 비우면 vite dev
+프록시(기본 대상도 백오피스 API)를 탄다. 컨테이너 빌드는 `backoffice/frontend/Dockerfile`의 ARG가 같은
 값을 채우고, 배포에서는 실제 주소로 덮어쓴다 — **VITE_\*는 빌드 시점에 번들에 박히므로
 런타임 env로는 못 바꾼다.**
 
@@ -86,9 +85,9 @@ localStorage 에만 남는다(§4). 옛 실시간(`realtime`) 행은 A·B 짝도
 `backoffice/frontend/src/views/Blind.jsx`는 `GET /runs/:id/blind`만 읽는다. 그 응답에는 `condition`·`profile_id`가
 구조적으로 없다(`runs_blind` 뷰에 컬럼 자체가 없다).
 
-클립 오디오의 출처는 둘이다. `audio_asset_id`가 있으면 제품 API의 TTS asset(`emotionVoice.assetUrl`),
-없으면 백오피스 API의 `GET /objects`(`runCatalog.objectUrl`)다. 그래서 제품 API 를 거친 런을 평가하려면
-제품 API 도 떠 있어야 한다.
+클립 오디오의 출처는 둘이다. `audio_asset_id`가 있으면 제품 API의 TTS asset 을 백오피스 API 가 중계하고
+(`runCatalog.studioAssetUrl` → `GET /studio/assets/:id/content`), 없으면 백오피스 API의 `GET /objects`
+(`runCatalog.objectUrl`)다. 그래서 제품 API 를 거친 런을 평가하려면 백오피스 API 가 제품 API 에 닿아야 한다.
 
 **그러나 이 화면은 완전한 블라인드가 아니다.** 두 가지 새는 곳이 있다:
 
@@ -116,6 +115,7 @@ localStorage 에만 남는다(§4). 옛 실시간(`realtime`) 행은 A·B 짝도
   소켓을 돌려준다 — 서버는 authed 전에 어떤 작업도 받지 않고, 과금이 전부 그 아래 있다.
 - `backoffice/frontend/src/hooks/useAudioPlayer.js` — Web Audio 스케줄링. 줄 사이 `LINE_GAP_MS = 120`은 서버 합본과
   같은 값이다. 화면에서 들은 것과 저장본이 다르게 들리면 검수가 성립하지 않는다.
+
 ### 세션 기록은 이 브라우저에만 남는다
 
 제작실 세션은 런 카탈로그에 쌓이지 않는다 — 제품 API 는 세션 요약을 `done` 프레임으로 이 화면에 내려줄 뿐
@@ -123,7 +123,6 @@ localStorage 에만 남는다(§4). 옛 실시간(`realtime`) 행은 A·B 짝도
 없앴다). 화면이 요약의 요점(시각·상태·Voice·모델·줄 수·첫 오디오·길이)을 `localStorage["studio.sessions"]` 에
 최근 20건으로 남기고 진단 패널 "최근 세션 (이 브라우저)" 에 보여 준다. 청취 도구의 일회성 결과라 이 정도면
 되고, 브라우저를 바꾸면 사라지는 것이 맞다 — 남겨야 할 것은 A/B 런으로 뽑는다.
-
 
 ### 테이크를 전부 남기는 이유
 
@@ -171,7 +170,7 @@ localStorage 에만 남는다(§4). 옛 실시간(`realtime`) 행은 A·B 짝도
 ## 5. Voices — 초안·발행·청취, 규칙은 서버가 갖는다
 
 `backoffice/frontend/src/views/Voices.jsx` 는 백오피스 API의 Voice 제작 원장만 부른다
-(`runCatalog.js` 의 "Voice 제작 원장" 절). 제품 API는 Studio 가 발행된 성우를 진열할 때만 본다.
+(`runCatalog.js` 의 "Voice 제작 원장" 절). 제품 API는 Studio 가 발행된 성우를 진열할 때만(Studio 중계로) 본다.
 막히는 요청(미승인 후보 발행·baseline 혼용·revision 충돌)은 **서버가 돌려준 문장을 그대로 띄운다.**
 화면이 규칙을 복사하면 한쪽만 고쳐졌을 때 "버튼은 있는데 눌리지 않는" 상태가 된다.
 `publicationLabel`·`publicationStatusLabel` 에 있는 것은 값의 **화면 표기**뿐이고, 모르는 값은 값 그대로 보여준다.

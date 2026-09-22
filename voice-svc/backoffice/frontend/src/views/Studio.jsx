@@ -3,7 +3,7 @@
 // WS 세션과 Web Audio 스케줄링은 훅 둘(useSocket·useAudioPlayer)이 맡는다.
 // 설계: docs/BACKOFFICE-UI.md §4
 import { useEffect, useMemo, useRef, useState } from "react";
-import { emotionVoice } from "../api/emotionVoice.js";
+import { runCatalog } from "../api/runCatalog.js";
 import { useAudioPlayer } from "../hooks/useAudioPlayer.js";
 import { useSocket } from "../hooks/useSocket.js";
 
@@ -182,7 +182,7 @@ export default function Studio() {
     incomingRef.current?.push(chunk);
   }
 
-  const socket = useSocket({ url: emotionVoice.socketUrl(), onEvent, onBinary });
+  const socket = useSocket({ url: runCatalog.studioSocketUrl(), onEvent, onBinary });
 
   function finishLine(index, stats, takeInfo) {
     const chunks = incomingRef.current ?? [];
@@ -368,7 +368,7 @@ export default function Studio() {
 
   // ── 부팅: 세트·톤 로드, 테마·진단 상태 ──
   useEffect(() => {
-    Promise.all([emotionVoice.voices(), emotionVoice.voiceCapabilities(), emotionVoice.tones()])
+    Promise.all([runCatalog.studioVoices(), runCatalog.studioVoiceCapabilities(), runCatalog.studioTones()])
       .then(([catalog, capabilities, tonesData]) => {
         const voices = { ...capabilities, ...catalog };
         setVoiceData(voices);

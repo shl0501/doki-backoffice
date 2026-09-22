@@ -197,3 +197,67 @@ async def test_an_owned_client_is_created_lazily_and_closed() -> None:
     client._client = httpx.AsyncClient(transport=transport)
     await client.aclose()
     assert client._client is None
+
+
+# ----- Studio relay --------------------------------------------------------------------------
+
+
+async def test_tones_is_a_product_face_get() -> None:
+    client, http = make_client(json_response({"tones": {"sad": {"hue": "blue"}}}))
+    assert await client.tones() == {"tones": {"sad": {"hue": "blue"}}}
+    assert (http.methods, http.urls) == (["GET"], ["http://voice:8787/api/v1/tones"])
+    assert http.calls[0].headers["authorization"] == "Bearer bo-token"
+
+
+async def test_open_audio_asset_streams_the_body_with_its_type_and_length() -> None:
+    client, http = make_client(
+        httpx.Response(
+            200,
+            content=b"RIFFdata",
+            headers={"content-type": "audio/wav", "content-length": "8"},
+        )
+    )
+    stream = await client.open_audio_asset("asset 1")
+    chunks = [chunk async for chunk in stream.aiter_bytes()]
+    await stream.aclose()
+
+    assert b"".join(chunks) == b"RIFFdata"
+    assert (stream.content_type, stream.content_length) == ("audio/wav", 8)
+    assert http.urls == ["http://voice:8787/api/v1/tts/assets/asset%201/content"]
+    assert http.calls[0].headers["authorization"] == "Bearer bo-token"
+
+
+async def test_open_audio_asset_defaults_the_type_for_raw_pcm() -> None:
+    client, _ = make_client(httpx.Response(200, content=b"\x00\x01"))
+    stream = await client.open_audio_asset("a")
+    assert stream.content_type == "application/octet-stream"
+    await stream.aclose()
+
+
+async def test_open_audio_asset_refusal_keeps_the_upstream_status() -> None:
+    client, _ = make_client(json_response({"error": "asset not stored", "status": "pending"}, 409))
+    with pytest.raises(VoiceSvcError) as caught:
+        await client.open_audio_asset("a")
+    error = caught.value
+    assert (error.status, error.upstream_status) == (502, 409)
+    assert "asset not stored" in error.message
+
+
+async def test_open_audio_asset_connect_failure_has_no_upstream_status() -> None:
+    client, _ = make_client(httpx.ConnectError("refused"))
+    with pytest.raises(VoiceSvcError) as caught:
+        await client.open_audio_asset("a")
+    assert (caught.value.status, caught.value.upstream_status) == (502, None)
+
+
+def test_studio_socket_url_swaps_the_scheme() -> None:
+    assert (
+        VoiceSvcClient("http://voice:8787/").studio_socket_url
+        == "ws://voice:8787/api/v1/tts/studio"
+    )
+    assert (
+        VoiceSvcClient("https://voice.internal").studio_socket_url
+        == "wss://voice.internal/api/v1/tts/studio"
+    )
+    assert VoiceSvcClient("http://v", "t").token == "t"
+    assert VoiceSvcClient("http://v", "").token is None

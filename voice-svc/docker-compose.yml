@@ -18,7 +18,7 @@ services:
       S3_SECRET_ACCESS_KEY: fish-backoffice-local-secret
       S3_FORCE_PATH_STYLE: "true"
       ALLOWED_ORIGINS: http://localhost:8080,http://localhost:5173
-      # Voice 제작 원장 → 제품 API publish/retire, 후보 청취용 Fish 키
+      # 제품 API 호출(publish/retire·Studio 중계)과 후보 청취용 Fish 키. 화면은 제품 API 를 부르지 않는다.
       FISH_AUDIO_API_KEY: ${FISH_AUDIO_API_KEY:-}
       VOICE_SVC_BASE: ${VOICE_SVC_BASE:-http://host.docker.internal:8787}
       VOICE_SVC_BACKOFFICE_TOKEN: ${VOICE_SVC_BACKOFFICE_TOKEN:-}
@@ -39,7 +39,6 @@ services:
       context: .
       dockerfile: backoffice/frontend/Dockerfile
       args:
-        VITE_EMOTION_VOICE_BASE: ${EMOTION_VOICE_SERVER:-http://localhost:8787}
         VITE_RUN_CATALOG_BASE: ${RUN_CATALOG_SERVER:-http://localhost:8788}
         VITE_API_TOKEN: ${API_TOKEN:-}
     ports:
