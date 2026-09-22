@@ -18,6 +18,22 @@
 
 ## 1. 세트와 런의 관계
 
+> **세트는 이제 "생성 프로필"이다 — 정책이지 성우가 아니다.** 옛 voice-lab 에서는 성우 하나 = 설정 파일 하나였다
+> (`1ai`·`3ai` 가 base ID·성우 이름·서명 대사·모델 이름 규칙을 들었다). 지금은 성우가 Voice 원장에 있고, 잡이
+> `voice_id`·baseline 을 싣고 오면 worker 가 **baseline 의 Fish ID 를 base 로, Voice 이름을 `voice_actor_name` 으로
+> 덮어쓴다.** 그래서 파일에서 실제로 쓰이는 것은 규칙(승격·사람 검토·게이트·예산·공개 범위)뿐이다.
+> `config/profiles.json` 이 세트마다 표시 이름·설명·**새 잡에 쓸 수 있는지(`new_jobs`)**를 적는다.
+>
+> | 프로필 | 새 잡 | 무엇 |
+> |---|---|---|
+> | `standard` (표준) | ✅ | anyvoice 정책(neutral 승격 + 사람 클립 검토, 모델 private). 서명 대사는 공통 파일, 모델 이름은 `{voice}-{title_ko}-{version}` |
+> | `smoke` (빠른 확인) | ✅ | 파이프라인이 도는지만 보는 초소형 |
+> | `anyvoice` · `1ai` · `3ai` | — | 예전 세트. 그 런을 **재개할 때만** 쓰인다(재개는 잡의 원래 세트를 그대로 쓴다) |
+>
+> 화면은 `GET /generation-profiles` 로 이 목록을 받아 새 잡용만 보여 준다. 예전 세트 파일을 지우지 않는 이유는
+> 진행 중이던 런의 `state.config_path` 가 그 파일을 가리키기 때문이다. worker 는 여전히 모든 세트를 하트비트로
+> 신고한다 — 신고에서 빼면 예전 런의 재개 잡을 아무도 집어 가지 않는다.
+
 `resources/voice/config/pipeline-config.<세트>.json` 하나가 세트 하나를 정의한다. 세트 이름(`set_name`)은
 **검증 캐시·레지스트리 폴더를 가르는 열쇠**이고, `voice_actor_name`은 제작 이력이 달릴
 PostgreSQL 원장의 성우 이름이다. 둘은 다르다 — `3ai` ≠ `3-ai`. 세트 이름에서 성우 이름을

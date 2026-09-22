@@ -49,6 +49,7 @@ function runnerHealth(runners) {
 }
 
 export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOpen, reloadJobs }) {
+  const [profiles, setProfiles] = useState([]); // 생성 프로필 — 서버의 profiles.json
   const [actionError, setActionError] = useState(null); // 넣기·재개·취소의 오류(409 포함)
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -57,14 +58,23 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
   const [confirmCancel, setConfirmCancel] = useState(null);
 
   const { newestSeen, live: runnerLive } = runnerHealth(runners);
+  useEffect(() => {
+    runCatalog.listGenerationProfiles().then(({ profiles: list }) => setProfiles(list))
+      .catch((err) => setActionError(err.message));
+  }, []);
 
-  // 고를 수 있는 세트 = 러너들이 하트비트로 신고한 config_sets의 합집합.
+  // 생성 프로필 = 파이프라인을 어떤 규칙으로 돌릴지(목소리는 이 Voice·baseline 이 정한다).
+  // 고를 수 있는 것 = 새 잡용 프로필 중 러너가 하트비트로 신고한 것. 예전 성우별 세트(1ai·3ai)는
+  // 그 런을 재개할 때만 쓰이므로 여기 나오지 않는다 — 재개는 잡의 원래 세트를 그대로 쓴다.
   const configSets = useMemo(() => {
     const seen = new Set();
     for (const runner of runners) for (const set of runner.config_sets ?? []) seen.add(set);
-    return [...seen].sort();
+    return seen;
   }, [runners]);
-  const chosenSet = configSets.includes(configSet) ? configSet : configSets[0] ?? "";
+  const choices = profiles.filter((profile) => profile.new_jobs && configSets.has(profile.name));
+  const chosenSet = choices.some((p) => p.name === configSet) ? configSet : choices[0]?.name ?? "";
+  const chosenProfile = choices.find((p) => p.name === chosenSet);
+  const profileLabel = (name) => profiles.find((p) => p.name === name)?.label ?? name;
 
   // 대기·실행 중인 잡이 걸고 있는 런 id 집합. 여기 든 런은 재개 버튼을 막는다.
   const busyRuns = useMemo(() => {
@@ -132,6 +142,7 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
     return (
       <JobDetail
         jobId={jobId} summary={summary} busy={busy} banner={banner} baselineLabel={baselineLabel}
+        profileLabel={profileLabel}
         error={actionError} notice={notice} runnerLive={runnerLive}
         busyRuns={busyRuns} confirmCancel={confirmCancel} setConfirmCancel={setConfirmCancel}
         onResume={(job, flags, message, review) => enqueue(
@@ -163,13 +174,13 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
 
       <form className="job-new" onSubmit={(event) => {
         event.preventDefault();
-        if (chosenSet && baselineId) enqueue(chosenSet, null, `${chosenSet} 잡을 대기열에 넣었습니다.`);
+        if (chosenSet && baselineId) enqueue(chosenSet, null, `${profileLabel(chosenSet)} 프로필로 잡을 대기열에 넣었습니다.`);
       }}>
-        <span className="field-label">설정 세트</span>
-        <select value={chosenSet} disabled={!configSets.length || busy}
+        <span className="field-label">생성 프로필</span>
+        <select value={chosenSet} disabled={!choices.length || busy}
           onChange={(event) => setConfigSet(event.target.value)}>
-          {configSets.length === 0 && <option value="">—</option>}
-          {configSets.map((set) => <option key={set} value={set}>{set}</option>)}
+          {choices.length === 0 && <option value="">—</option>}
+          {choices.map((profile) => <option key={profile.name} value={profile.name}>{profile.label}</option>)}
         </select>
         <span className="field-label">Baseline</span>
         <select value={baselineId} disabled={busy} onChange={(event) => setBaselineId(event.target.value)}>
@@ -180,19 +191,20 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
         <button type="submit" className="primary-button small" disabled={!chosenSet || !baselineId || busy}>
           새 잡 넣기
         </button>
-        {configSets.length === 0 && (
+        {choices.length === 0 && (
           <span className="assist">
-            고를 세트가 없습니다 — 세트 목록은 러너가 하트비트로 신고하는 것이라
-            러너가 한 번도 붙지 않으면 화면이 알 수 없습니다.
+            고를 프로필이 없습니다 — 러너가 하트비트로 신고한 것만 고를 수 있어서,
+            러너가 한 번도 붙지 않았거나 새 프로필을 모르는 옛 러너면 비어 있습니다.
           </span>
         )}
       </form>
+      {chosenProfile?.description && <p className="assist">{chosenProfile.description}</p>}
 
       {runners.length > 0 && (
         <details className="fold">
           <summary>러너 {runners.length}대</summary>
           <table className="table">
-            <thead><tr><th>러너</th><th>마지막 하트비트</th><th>맡은 세트</th></tr></thead>
+            <thead><tr><th>러너</th><th>마지막 하트비트</th><th>맡은 프로필</th></tr></thead>
             <tbody>
               {runners.map((runner) => (
                 <tr key={runner.id}>
@@ -213,7 +225,7 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
             {group.runId && busyRuns.has(group.runId) && <span className="badge status-running">진행 중</span>}
           </h3>
           <table className="table">
-            <thead><tr><th>상태</th><th>세트</th><th>Baseline</th><th>플래그</th><th>러너</th><th>생성</th><th>갱신</th></tr></thead>
+            <thead><tr><th>상태</th><th>프로필</th><th>Baseline</th><th>플래그</th><th>러너</th><th>생성</th><th>갱신</th></tr></thead>
             <tbody>
               {group.jobs.map((job) => (
                 <tr key={job.id} className="row-link" onClick={() => onOpen(job.id)}>
@@ -222,7 +234,7 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
                     {job.cancel_requested && !["cancelled", "done", "failed"].includes(job.status)
                       && <span className="badge">취소 요청됨</span>}
                   </td>
-                  <td>{job.config_set}</td>
+                  <td>{profileLabel(job.config_set)}</td>
                   <td>{baselineLabel(job.baseline_version_id)}</td>
                   <td className="cell-cues">{flagSummary(job.flags)}</td>
                   <td>{job.runner_id ?? "—"}</td>
@@ -242,7 +254,7 @@ export default function VoiceJobs({ voice, jobs, runners, loadError, jobId, onOp
 
 /** 잡 하나 — 진행 상황과 멈춘 자리의 답. 위치 줄(Voice › 이름 › 생성 잡 › 잡)이 돌아갈 길이다. */
 function JobDetail({
-  jobId, summary, busy, banner, baselineLabel, error, notice, runnerLive, busyRuns,
+  jobId, summary, busy, banner, baselineLabel, profileLabel, error, notice, runnerLive, busyRuns,
   confirmCancel, setConfirmCancel, onResume, onCancel,
 }) {
   // 목록 행에는 snapshot.log_tail 이 없다 — 상세는 GET /:id 로 따로 읽고, 목록이 갱신될 때 다시 읽는다.
@@ -282,7 +294,7 @@ function JobDetail({
   return (
     <section className="page-section">
       <div className="section-head">
-        <h2>{job.config_set} 잡</h2>
+        <h2>{profileLabel(job.config_set)} 잡</h2>
         <span className={`badge status-${job.status}`}>{STATUS_LABEL[job.status] ?? job.status}</span>
         {job.cancel_requested && <span className="badge">취소 요청됨</span>}
       </div>
@@ -292,6 +304,7 @@ function JobDetail({
       {notice && <p className="assist">{notice}</p>}
 
       <dl className="metrics run-facts">
+        <div><dt>프로필</dt><dd>{job.config_set}</dd></div>
         <div><dt>Baseline</dt><dd>{baselineLabel(job.baseline_version_id)}</dd></div>
         <div><dt>잡 ID</dt><dd>{job.id}</dd></div>
         <div><dt>런 ID</dt><dd>{job.run_id ?? "—"}</dd></div>

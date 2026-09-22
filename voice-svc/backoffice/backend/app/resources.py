@@ -21,6 +21,7 @@ into the committed config files) is dropped, so ``generation/artifacts/x.json`` 
 ``artifacts/x.json``.
 """
 
+import json
 import ntpath
 import re
 from pathlib import Path
@@ -79,6 +80,41 @@ def available_config_sets(*, root: Path | None = None) -> list[str]:
         if match and entry.is_file():
             names.append(match.group(1))
     return sorted(names)
+
+
+PROFILES_FILE = "profiles.json"
+
+
+def generation_profiles(*, root: Path | None = None) -> list[dict[str, object]]:
+    """Every shipped config set as a **generation profile**: name, label, description, ``new_jobs``.
+
+    A set is a policy for how the pipeline runs (promotion, human review, budgets); the voice comes
+    from the job. ``config/profiles.json`` names the sets and marks the ones a new job may use —
+    the rest are the old per-actor sets (``1ai``·``3ai``) kept for resuming their runs. A set the
+    registry does not mention is listed by its bare name with ``new_jobs`` off.
+    """
+
+    directory = (root or VOICE_RESOURCES) / "config"
+    registry: dict[str, dict[str, object]] = {}
+    path = directory / PROFILES_FILE
+    if path.is_file():
+        raw = json.loads(path.read_text(encoding="utf-8")).get("profiles") or {}
+        registry = {str(key): value for key, value in raw.items() if isinstance(value, dict)}
+    profiles = []
+    for name in available_config_sets(root=root):
+        entry = registry.get(name, {})
+        profiles.append({
+            "name": name,
+            "label": str(entry.get("label") or name),
+            "description": str(entry.get("description") or ""),
+            "new_jobs": bool(entry.get("new_jobs", False)),
+        })
+    # New-job profiles first, in the registry's order; the rest after, by name.
+    order = {name: index for index, name in enumerate(registry)}
+    profiles.sort(
+        key=lambda p: (not p["new_jobs"], order.get(str(p["name"]), len(order)), p["name"])
+    )
+    return profiles
 
 
 def config_set_of(config_path: str) -> str | None:

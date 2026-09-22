@@ -10,7 +10,7 @@ from app.domain.voice.pipeline_config import validate_pipeline_config
 from app.generation.pipeline import load_config
 from app.generation.run_state import WorkRoot, resolve_config_set, state_config_path
 
-SHIPPED_SETS = ["1ai", "3ai", "anyvoice", "smoke"]
+SHIPPED_SETS = ["1ai", "3ai", "anyvoice", "smoke", "standard"]
 SHIPPED_ASSETS = [
     "acceptance-emotional-script-ko.json",
     "acceptance-script-ko.json",
@@ -19,6 +19,7 @@ SHIPPED_ASSETS = [
     "emotion-script-ko.json",
     "emotion-signature-texts.1ai.json",
     "emotion-signature-texts.3ai.json",
+    "emotion-signature-texts.common.json",
     "prosody-stress-script-ko.json",
     "validation-script-ko.txt",
 ]
@@ -165,3 +166,35 @@ def test_the_shipped_artifacts_match_the_voice_lab_originals() -> None:
     )
     assert artifact["version"] == 1
     assert len(artifact["profiles"]) == 7
+
+
+def test_generation_profiles_put_new_job_profiles_first() -> None:
+    profiles = resources.generation_profiles()
+    names = [p["name"] for p in profiles]
+    assert sorted(names) == SHIPPED_SETS
+    new_jobs = [p["name"] for p in profiles if p["new_jobs"]]
+    assert new_jobs == ["standard", "smoke"]
+    assert names[:2] == ["standard", "smoke"]
+    standard = profiles[0]
+    assert standard["label"] == "표준" and standard["description"]
+
+
+def test_a_set_the_registry_does_not_name_is_listed_bare(tmp_path) -> None:
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "pipeline-config.extra.json").write_text("{}", encoding="utf-8")
+    assert resources.generation_profiles(root=tmp_path) == [
+        {"name": "extra", "label": "extra", "description": "", "new_jobs": False}
+    ]
+
+
+def test_the_standard_profile_is_a_valid_config_named_after_the_voice() -> None:
+    from app.domain.voice.stage_helpers import clone_title
+    from app.generation.pipeline import load_config
+
+    config = load_config("standard")
+    assert config["base"]["promotion"] == "neutral_clone"
+    assert config["emotion_loop"]["human_review"] is True
+    assert config["emotion_loop"]["visibility"] == "private"
+    named = {**config, "voice_actor_name": "테스트음성"}
+    title = clone_title(named, {"id": "sad", "label_ko": "슬픔", "title_ko": "슬픔"}, 2)
+    assert title == "테스트음성-슬픔-2"

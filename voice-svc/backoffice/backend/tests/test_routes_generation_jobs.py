@@ -208,3 +208,12 @@ def test_every_job_route_is_behind_the_token(method: str, path: str) -> None:
     client, log = jobs_client()
     assert getattr(client, method)(path).status_code == 401
     assert log.calls == []
+
+
+def test_generation_profiles_are_listed_behind_the_token() -> None:
+    client = route_client()
+    assert client.get("/api/v1/generation-profiles").status_code == 401
+    response = client.get("/api/v1/generation-profiles", headers=AUTH_HEADER)
+    profiles = response.json()["profiles"]
+    assert response.status_code == 200
+    assert profiles[0]["name"] == "standard" and profiles[0]["new_jobs"] is True

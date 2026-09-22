@@ -15,6 +15,7 @@ from app.api.deps import generation_jobs_repository, optional_voice_ledger
 from app.api.errors import NOT_FOUND, ApiError
 from app.api.paths import API_PREFIX, is_word_id
 from app.api.wire import first_query, js_limit, js_response, read_body
+from app.resources import generation_profiles
 from app.services.generation_jobs import enqueue_job
 
 router = APIRouter()
@@ -27,6 +28,16 @@ def job_id_or_404(job_id: str) -> str:
     if not is_word_id(job_id):
         raise ApiError(404, NOT_FOUND)
     return job_id
+
+
+@router.get(f"{API_PREFIX}/generation-profiles")
+async def list_generation_profiles(request: Request) -> Response:
+    """The config sets as profiles (label, description, whether a new job may use it).
+
+    Which of them a job can actually run on is still the runners' heartbeat (``config_sets``).
+    """
+
+    return js_response({"profiles": generation_profiles()})
 
 
 @router.get(f"{API_PREFIX}/generation-jobs")

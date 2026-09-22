@@ -24,6 +24,8 @@ export const runCatalog = {
   // ── 생성 잡 우편함 ───────────────────────────────────────
   // 잡을 대기열에 넣고 상태를 읽는 면. 실행은 운영자 기계의 러너가 한다.
 
+  /** 생성 프로필(= 파이프라인 규칙 한 벌) — 이름·표시 이름·설명·새 잡에 쓸 수 있는지. */
+  listGenerationProfiles: () => getJson("/api/v1/generation-profiles"),
   /** 목록 + 러너 하트비트. 목록 응답에는 snapshot.log_tail이 없다. */
   listGenerationJobs: (limit = 50) => getJson(`/api/v1/generation-jobs?limit=${limit}`),
   /** 잡 하나 — snapshot을 자르지 않은 전체 행(log_tail 포함). */

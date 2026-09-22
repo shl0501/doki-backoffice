@@ -21,8 +21,11 @@ def work_directory(run_directory: str, *segments: str) -> str:
 
 def clone_title(config: Mapping[str, Any], emotion: Mapping[str, Any], version: Any) -> str:
     template = coalesce(prop(config["emotion_loop"], "title_template"), DEFAULT_TITLE_TEMPLATE)
+    # `{voice}` is the Voice (the worker puts the ledger name in `voice_actor_name`) — the standard
+    # profile names models after the Voice instead of a hard-coded actor.
     return (
-        template.replace("{id}", js_str(emotion["id"]))
+        template.replace("{voice}", js_str(coalesce(prop(config, "voice_actor_name"), "voice")))
+        .replace("{id}", js_str(emotion["id"]))
         .replace("{label_ko}", js_str(emotion["label_ko"]))
         .replace("{title_ko}", js_str(emotion["title_ko"]))
         .replace("{version}", js_str(version))
