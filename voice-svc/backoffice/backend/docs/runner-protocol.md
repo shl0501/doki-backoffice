@@ -36,9 +36,13 @@
 위해 Fish 를 부르는 것은 worker 가 띄운 자식이다. 백오피스 API가 Fish 를 부르는 경로는 후보 청취(audition) 하나이고
 그것도 사람이 화면에서 누를 때뿐이다 — 백오피스 API를 로컬 밖에 열어도 생성 과금은 worker 기계에서만 일어난다.
 
-worker 는 운영자 기계에 산다. 그 기계에만 `uv sync --extra ml` 로 깐 torch·speechbrain·
-parselmouth 와 ffmpeg, Fish 키가 있고, 생성 오디오도 그 디스크(`VOICE_WORK_ROOT`)에만 쌓인다.
-API 이미지에는 그 셋이 전부 없다.
+worker 는 **백오피스 구성의 한 컨테이너**다(`docker-compose.yml` 의 `backoffice-worker`, `Dockerfile` 의
+`worker` 단계 — ml extra + ffmpeg). API 이미지에는 torch·ffmpeg 가 없다. 운영자 PC 에서
+`uv run voice-backoffice worker` 로 돌려도 코드는 같다.
+
+**worker 의 디스크(`VOICE_WORK_ROOT`)는 캐시다.** 런의 기록은 DB 잡 행의 `snapshot.state` 와 S3
+`generation-work/*` 의 런 파일이다(§5 진실의 방향). 그래서 컨테이너를 새로 만들어도, 다른 worker 가
+재개 잡을 집어도 이어서 돈다 — 공유 디스크(EFS)가 필요 없다.
 
 ### 한 번에 자식 하나
 
@@ -162,17 +166,39 @@ Voice 만 명시 인자로 넘기고 나머지 둘은 없앴다.
 
 ## 5. 보고와 취소
 
-### 진실의 방향
+### 진실의 방향 — 디스크는 캐시, 기록은 DB+S3
 
 ```
-디스크 state.json  ──(worker 가 읽어 그대로 실음)──▶  DB 잡 행의 snapshot.state  ──▶  화면
+실행 중:  자식 ─쓴다─▶ 디스크 state.json·runs/<run>/…
+                         │ worker 가 2초마다 본다
+                         ├─▶ DB 잡 행 snapshot.state   (state 전체)
+                         └─▶ S3 generation-work/runs/<run>/…·state/<run>/runner.log
+                               ·runs/acceptance-*·runs/stress-*   (새로 생기거나 바뀐 파일만)
+재개 전:  디스크에 state.json 이 없으면 ← 그 런의 가장 최근 snapshot.state 로 복원
+          디스크에 없는 런 파일          ← S3 에서 내려받기
+끝(done): 전부 올라갔으면 디스크의 runs/<run>/·state/<run>/ 를 지운다(캐시만 남는다)
 ```
 
-**DB에 있는 것은 사본이다.** 보고가 실패해도 자식은 계속 돈다 — DB가 잠깐 안 되어도
-생성은 이어지고, 다음 보고가 최신 상태를 다시 싣는다. 실패는 콘솔 한 줄이다.
+**자식은 여전히 디스크의 `state.json` 에 쓰고 읽는다** — 파이프라인은 바뀌지 않았다. 달라진 것은
+그 파일과 그것이 가리키는 파일(클론 재료 클립·centroid·게이트 클립)이 **디스크에만 있지 않다**는 것이다.
+state 는 DB 사본이 이미 전체였고(지금까지는 재개 때 읽지 않았을 뿐이다), 파일은 S3 에 같은 상대경로로
+올라간다(`app/worker/sync.py`). 재개 잡은 자식을 띄우기 전에 이 둘로 디스크를 채운다. 교차 런 캐시
+(인수·스트레스 음원)도 올린다 — 잃으면 Fish 를 다시 부르고 예산을 이중으로 센다.
+
+**보고·동기화가 실패해도 자식은 계속 돈다** — DB·S3 가 잠깐 안 되어도 생성은 이어지고, 다음 틱이 다시
+싣는다. 실패는 콘솔 한 줄이다. 동기화가 한 번이라도 실패한 채 끝난 런은 디스크에서 지우지 않는다.
 
 보고 주기는 `state.json`의 mtime을 2초마다 보고 바뀌었을 때다. 상태가 안 바뀌어도
-30초마다 keepalive 보고를 한 번 낸다 — 화면이 "멈춘 것"과 "조용한 것"을 구분해야 한다.
+10초마다 keepalive 보고를 한 번 낸다 — 화면이 "멈춘 것"과 "조용한 것"을 구분해야 하고, 취소도 이
+응답으로 닿는다.
+
+### 하트비트와 멈춘 잡 회수
+
+worker 는 **잡을 돌리는 동안에도 10초마다** `generation_runners.last_seen_at` 을 갱신한다(예전에는 claim 때만
+갱신해서 긴 런 동안 화면이 "러너 응답 없음" 이었다). 폴링할 때마다 먼저 **하트비트가 10분 넘게 끊긴 러너의
+`running` 잡**을 `failed "worker 가 응답하지 않아 닫았습니다 — resume 가능"` 으로 닫는다 — worker 가 죽었거나
+다른 컨테이너로 바뀐 경우다. 기록이 DB+S3 에 있으므로 그 재개는 어느 worker 에서도 된다. 같은 이름으로 다시
+뜬 worker 의 부팅 복구(§4)도 그대로다. 그래서 컨테이너는 `VOICE_LAB_RUNNER_ID` 를 고정한다.
 
 `state.json`을 읽다 실패할 수 있다. 쓰는 쪽이 임시 파일 + `rename`이라 그 순간을 만나면
 파일이 잠깐 없다. 150ms 간격으로 세 번 다시 보고, 그래도 안 되면 `null`이다
@@ -182,8 +208,9 @@ Voice 만 명시 인자로 넘기고 나머지 둘은 없앴다.
 
 **상태 저장이 돌려주는 `cancel_requested`가 취소가 worker 에 닿는 유일한 경로다.**
 화면의 `POST /generation-jobs/:id/cancel` 은 DB에 플래그를 세울 뿐이고, 그 플래그를 읽어
-자식을 죽이는 쪽은 언제나 worker 다(worker 는 NAT 뒤 운영자 기계에 있고, API 프로세스는
-그 기계의 프로세스를 죽일 수단이 없다). 그래서 취소는 폴링의 반대 방향에 얹어 보낸다.
+자식을 죽이는 쪽은 언제나 worker 다(worker 는 API 와 다른 프로세스·컨테이너·기계에 있고, API 프로세스는
+그 프로세스를 죽일 수단이 없다). 자식은 worker 와 같은 인터프리터로 띄운다(`python -m app.cli pipeline`) — `kill`
+이 중간 `uv` 프로세스가 아니라 파이프라인에 바로 닿는다. 그래서 취소는 폴링의 반대 방향에 얹어 보낸다.
 잡을 집자마자 내는 첫 보고에서도 이 값을 보므로, 큐에서 기다리는 동안 취소된 잡은
 자식을 띄우지 않고 `cancelled` 로 닫힌다.
 
@@ -200,7 +227,7 @@ map_result_to_status(state, exit_code)
   그 외 (state 없음·모르는 상태)                        → failed
 ```
 
-**디스크의 `state.json`이 진실이고 종료코드는 거부권이다.** 0으로 끝났어도 state가
+**자식이 남긴 `state.json`(실행 중 디스크, 같은 내용이 DB 에 있다)이 판정의 근거이고 종료코드는 거부권이다.** 0으로 끝났어도 state가
 없거나 모르는 상태면 실패로 본다 — 파이프라인이 상태를 남기지 못했다는 것 자체가
 사람이 봐야 할 일이다.
 
@@ -217,7 +244,7 @@ map_result_to_status(state, exit_code)
 
 로그만 손댄다. 자식의 stdout에 키가 섞여 나올 수 있고 이 스냅샷은 **DB에 남기** 때문이다
 (`redact_secrets` 가 설정된 시크릿 값을 지운다). DB로 가는 것은 마지막 200줄뿐이고, 전문은
-worker 기계의 `<VOICE_WORK_ROOT>/state/<run-id>/runner.log`에만 남는다.
+`<VOICE_WORK_ROOT>/state/<run-id>/runner.log` 에 쌓여 S3 `generation-work/state/<run-id>/runner.log` 로 올라간다.
 
 ---
 

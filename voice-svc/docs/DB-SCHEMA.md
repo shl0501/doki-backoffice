@@ -152,6 +152,11 @@ create or replace view runs_blind as
 
 ## 5. `generation_jobs`는 큐일 뿐 실행이 아니다
 
+> **`snapshot.state` 는 런 기록의 기준이다(2026-09-23).** worker 가 몇 초마다 `state.json` 전체를 싣고, 재개 잡은
+> 디스크에 state 가 없으면 그 런의 가장 최근 snapshot 으로 복원한다. 파일(클립·centroid)은 S3 `generation-work/*` 에
+> 있다(`backoffice/backend/docs/runner-protocol.md` §5). 아래에서 "디스크가 진실" 이라 한 대목은 실행 중 자식이 쓰는
+> 파일을 말한다 — 디스크는 캐시다.
+
 백오피스 API는 잡을 **저장·중계만** 하고 잡 경로에서 Fish를 부르지 않는다(`docs/ARCHITECTURE.md` §생성 잡).
 그래서:
 

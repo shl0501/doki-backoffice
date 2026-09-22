@@ -50,7 +50,13 @@ docker compose run --rm backoffice-api voice-backoffice seed-voices
 
 화면은 백오피스 API 하나만 부른다. Runs·Scores·GenerationJobs·Voices는 백오피스 API만 있으면 뜬다. Studio(제작실)와 제품 API를 거친 런(`audio_asset_id`)의 Blind 오디오는 백오피스 API 의 **Studio 중계**(`/api/v1/studio/*`)를 거치므로, 백오피스 API 가 `VOICE_SVC_BASE`의 제품 API 에 닿아야 한다(제품 API 는 내부 전용 — 브라우저가 직접 부르지 않는다). 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.
 
-## 운영자 PC 준비 — worker·파이프라인·평가 명령
+## 생성 worker — 구성에 들어 있다
+
+`docker compose up -d --build` 가 `backoffice-worker` 컨테이너(ml extra + ffmpeg)도 띄운다. 따로 켤 것이 없다.
+worker 의 디스크(`voice-work` 볼륨)는 캐시이고 런 기록은 DB(잡 snapshot)와 S3 `generation-work/*` 에 있어서,
+볼륨을 지우거나 컨테이너를 새로 만들어도 멈춘 런을 재개할 수 있다. 첫 실행은 이미지가 커서(torch) 빌드가 오래 걸린다.
+
+## 운영자 PC 에서 돌릴 때 (선택) — worker·파이프라인·평가 명령
 
 API 는 컨테이너로 돌지만 **생성과 평가는 운영자 기계에서 돈다.** 그 기계에만 ML 의존과 ffmpeg,
 Fish·OpenAI 키가 있다.

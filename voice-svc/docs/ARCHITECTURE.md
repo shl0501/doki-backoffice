@@ -8,14 +8,15 @@
 |---|---|---|
 | 백오피스 화면 | nginx 정적 이미지 · 로컬은 vite dev | 운영·검수 UI |
 | 백오피스 API | `RUN_CATALOG_SERVER` (8788, Python FastAPI) | run 메타데이터, 평가, run 산출물, 생성 잡 우편함, **Voice 제작 원장**(UUID 발급·후보·검수·draft·publish), 후보 청취, **Studio 중계**(화면 → 제품 API) |
-| 생성 worker | 없음 | 잡 폴링·파이프라인 자식 프로세스 실행·DB/S3 직접 기록 (`voice-backoffice worker`) |
+| 생성 worker | 없음 (compose `backoffice-worker`) | 잡 폴링·파이프라인 자식 프로세스 실행·DB/S3 직접 기록 (`voice-backoffice worker`). 디스크는 캐시, 런 기록은 DB snapshot + S3 `generation-work/*` |
 | 생성 파이프라인 | 없음 | 잡 1건 = 프로세스 1회 (`voice-backoffice pipeline`) |
 | 평가·운영 명령 | 없음 | A/B 배치·배터리·채점·인수 증거·스트레스·프루닝 (`voice-backoffice ab-batch` 등) |
 | 제품 API (외부, **내부 전용**) | `EMOTION_VOICE_SERVER` · `VOICE_SVC_BASE` | 분류, 레시피, **published Voice 원장**과 TTS asset, Studio TTS. 브라우저가 닿지 않는다 |
 | Fish API (외부) | 없음 | 파이프라인·평가 명령과 후보 청취가 직접 부르는 TTS 합성 |
 
 **API·worker·파이프라인·평가 명령은 같은 Python 패키지(`backoffice/backend`)의 서브커맨드다.**
-별도의 Voice Lab 패키지는 없다. API만 컨테이너 이미지로 돌고, 나머지 셋은 운영자 PC에서
+별도의 Voice Lab 패키지는 없다. API 와 worker 가 같은 Dockerfile 의 두 이미지(`api`·`worker` 단계)로 돌고,
+파이프라인은 worker 가 띄우는 자식이다. 평가 명령은 worker 이미지나 운영자 PC 에서
 `uv run voice-backoffice <명령>`으로 돈다(§배포 경계). 프로세스가 갈리는 자리는 하나다 —
 API 프로세스와 생성 worker 프로세스.
 
@@ -322,9 +323,11 @@ A/B 평가자는 화면의 Blind 뷰만 쓴다. 그 뷰는 백오피스 API 의 
 
 ## 배포 경계
 
-백오피스 API와 화면은 별도 이미지다. worker·파이프라인·평가 명령은 운영자 PC 에서 도는 CLI 이고 서비스 이미지에 포함하지 않는다. 로컬 Compose의 PostgreSQL·MinIO는 제품 저장소의 로컬 인프라와 다른 포트·볼륨·버킷을 사용한다.
+백오피스는 이미지 셋이다 — API(`backoffice/backend/Dockerfile` 의 `api` 단계, 기본), **worker**(같은 파일의 `worker`
+단계), 화면(nginx). worker 는 구성(`docker-compose.yml` 의 `backoffice-worker`)에 들어 있고 파이프라인은 그 worker 가
+띄우는 자식이다. 평가 명령은 worker 이미지 안에서나 운영자 PC 에서 CLI 로 돈다. 로컬 Compose의 PostgreSQL·MinIO는 제품 저장소의 로컬 인프라와 다른 포트·볼륨·버킷을 사용한다.
 
-### API 이미지 (`backoffice/backend/Dockerfile`)
+### API 이미지 (`backoffice/backend/Dockerfile`, `api` 단계 — 기본)
 
 - **빌드 컨텍스트는 `backoffice/backend/` 다** — 저장소 루트가 아니다(`docker build -t voice-backoffice backoffice/backend`).
   루트를 컨텍스트로 쓰던 Node 이미지는 없어졌다.
@@ -334,17 +337,28 @@ A/B 평가자는 화면의 Blind 뷰만 쓴다. 그 뷰는 백오피스 API 의 
 - 이미지에 들어가는 것은 `app/`과 `resources/` 둘이다. 실행은 `voice-backoffice serve`(8788).
 - **Fish 키는 있되 면은 둘이다.** `FISH_AUDIO_API_KEY` 는 후보 청취(`POST /voices/:id/audition`)와 목소리 디자인
   (`POST /voice-designs`·`/rounds`·`/clone`)만 쓴다.
-  OpenAI 는 부르지 않는다. 생성·평가의 키는 이 저장소 `.env`를 읽는 CLI 프로세스
-  (worker·파이프라인·평가 명령)에 있다.
+  OpenAI 는 부르지 않는다. 생성·평가의 Fish·OpenAI 호출은 worker 와 그 자식이 한다.
 - `VOICE_SVC_BASE`·`VOICE_SVC_BACKOFFICE_TOKEN` 으로 제품 API에 publish·retire 를 보내고 Studio 중계를 하며
   (클라우드에서는 제품 API 의 내부 주소 `voice.<namespace>:8787` — 이 이미지의 태스크가 그 주소에 닿아야 한다),
   `API_SVC_BASE_URL`·`API_SVC_ADMIN_TOKEN` 으로 retire 가드의 캐릭터 조회를 한다.
 - 화면은 이 이미지에 들어가지 않는다 — nginx 이미지가 따로 짓는다.
 - 저장 설정(`DATABASE_URL`·`S3_*`·`DATABASE_POOL_SIZE`)은 런타임 env로 받는다.
 
-### 운영자 PC (worker · 파이프라인 · 평가 명령)
+### worker 이미지 (`backoffice/backend/Dockerfile`, `worker` 단계)
 
-이미지가 아니라 소스 체크아웃에서 돈다.
+- API 와 같은 패키지에 `uv sync --extra ml`(torch·torchaudio·speechbrain·soundfile·parselmouth·msgpack)과
+  `ffmpeg`·`fonts-nanum`(커버 이미지 글꼴, `FFMPEG_FONT_PATH`)을 더한다. 실행은 `voice-backoffice worker`.
+  torch 가 lock 대로 CUDA 휠을 끌어와 이미지가 크다 — CPU 전용 인덱스로 줄이는 것은 후속이다.
+- **`/work`(`VOICE_WORK_ROOT`)는 캐시다.** 런 기록은 DB 잡 snapshot 과 S3 `generation-work/*` 이고
+  (`backoffice/backend/docs/runner-protocol.md` §5), 재개 잡이 시작 전에 디스크를 채운다. 그래서 클라우드에서도
+  공유 디스크(EFS) 없이 돈다. 볼륨은 화자 모델(`HF_HOME=/work/hf-cache`)과 인수·스트레스 음원 캐시를 데워 두는 용도다.
+- `VOICE_LAB_RUNNER_ID` 를 고정한다(부팅 복구가 이름으로 잔해를 찾는다). 하트비트가 10분 끊긴 러너의 잡은 다음
+  worker 가 닫는다.
+- 자식은 같은 인터프리터로 띄운다(`python -m app.cli pipeline`).
+
+### 운영자 PC (선택 — worker · 파이프라인 · 평가 명령)
+
+구성의 worker 대신 소스 체크아웃에서 돌릴 수도 있다. 코드는 같고, 런 기록도 같은 DB·S3 로 간다.
 
 - `uv sync --extra ml` — torch(CPU)·torchaudio·speechbrain·soundfile·parselmouth·msgpack 이
   여기서만 들어온다. 화자 임베딩과 운율 측정은 **in-process** 라 자식 Python 프로세스도
