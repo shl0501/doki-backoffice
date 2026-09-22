@@ -69,6 +69,13 @@ export default function VoiceDesign({ voice = null, onDone }) {
   const rounds = design ? [...new Set(design.candidates.map((c) => c.round))].sort((a, b) => a - b) : [];
   const cloned = Boolean(design?.provider_reference_id);
   const needsName = !voice && !name.trim();
+  // 새 Voice 는 등록할 때 이름이 있어야 한다 — 이름 칸을 등록 버튼 바로 위에 둔다(멀리 두면 버튼이 왜 꺼졌는지 모른다).
+  const nameField = voice ? null : (
+    <label className="field">
+      <span className="field-label">새 Voice 이름 (외부 공개, 필수)</span>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 5-ai" maxLength={64} autoFocus />
+    </label>
+  );
 
   return (
     <div className="design">
@@ -141,20 +148,21 @@ export default function VoiceDesign({ voice = null, onDone }) {
             {design.reference_text ? ` · 문장 “${design.reference_text}”` : ""}
           </p>
 
-          {!voice && design.status === "open" && (
-            <label className="field inline scope-field">
-              <span className="field-label">새 Voice 이름</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="외부 공개 이름 (등록 때 필요)" maxLength={64} />
-            </label>
-          )}
-
           {cloned && design.status === "open" && (
             <p className="warn-note">
               후보 r{design.selected?.round}·#{design.selected?.index} 를 이미 클론했습니다(Fish 모델 {design.provider_reference_id}).
-              등록만 남았습니다 — 다시 클론하지 않습니다.{" "}
-              <button type="button" className="primary-button small" disabled={Boolean(busy) || needsName}
-                onClick={() => clone(design.selected.round, design.selected.index)}>등록 마무리</button>
+              등록만 남았습니다 — 다시 클론하지 않습니다.
             </p>
+          )}
+          {cloned && design.status === "open" && (
+            <div className="confirm-box">
+              {nameField}
+              <div className="control-row">
+                <button type="button" className="primary-button small" disabled={Boolean(busy) || needsName}
+                  onClick={() => clone(design.selected.round, design.selected.index)}>등록 마무리</button>
+                {needsName && <span className="assist">새 Voice 이름을 넣으면 켜집니다.</span>}
+              </div>
+            </div>
           )}
 
           {rounds.map((round) => (
@@ -170,10 +178,14 @@ export default function VoiceDesign({ voice = null, onDone }) {
                       <audio controls preload="none" src={runCatalog.objectUrl(candidate.object_key)} />
                       <p className="assist">{candidate.text ?? "—"}{candidate.duration_ms ? ` · ${(candidate.duration_ms / 1000).toFixed(1)}초` : ""}</p>
                       {design.status === "open" && !cloned && (confirm === key ? (
-                        <div className="control-row">
-                          <button type="button" className="primary-button small" disabled={Boolean(busy) || needsName}
-                            onClick={() => clone(candidate.round, candidate.index)}>클론·등록 (Fish 모델 1회)</button>
-                          <button type="button" className="ghost-button" onClick={() => setConfirm(null)}>취소</button>
+                        <div className="confirm-box">
+                          {nameField}
+                          <div className="control-row">
+                            <button type="button" className="primary-button small" disabled={Boolean(busy) || needsName}
+                              onClick={() => clone(candidate.round, candidate.index)}>클론·등록 (Fish 모델 1회)</button>
+                            <button type="button" className="ghost-button" onClick={() => setConfirm(null)}>취소</button>
+                          </div>
+                          {needsName && <span className="assist">새 Voice 이름을 넣으면 켜집니다.</span>}
                         </div>
                       ) : (
                         <button type="button" className="ghost-button" disabled={Boolean(busy)}
@@ -188,7 +200,6 @@ export default function VoiceDesign({ voice = null, onDone }) {
           {design.status === "open" && design.rounds === 0 && (
             <p className="assist">아직 후보가 없습니다(첫 라운드가 실패했을 수 있습니다). 라운드를 다시 돌리세요.</p>
           )}
-          {needsName && design.status === "open" && <p className="assist">새 Voice 이름을 넣어야 등록할 수 있습니다.</p>}
 
           {design.status === "open" && !cloned && (
             <div className="control-row">
