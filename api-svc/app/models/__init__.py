@@ -28,6 +28,7 @@ from app.models.member.member_auth import MemberAuth
 from app.models.member.member_character import MemberCharacter
 from app.models.member.member_device import MemberDevice
 from app.models.character.character_stage_intro_page import CharacterStageIntroPage
+from app.models.character.character_voice import CharacterVoice, CharacterVoiceLanguage
 from app.models.observability.event_log import EventLog
 from app.models.member.member_social_auth import MemberSocialAuth
 from app.models.member.member_photo_unlock import MemberPhotoUnlock
@@ -77,6 +78,8 @@ __all__ = [
     "MemberCharacter",
     "MemberDevice",
     "CharacterStageIntroPage",
+    "CharacterVoice",
+    "CharacterVoiceLanguage",
     "EventLog",
     "MemberSocialAuth",
     "MemberPhotoUnlock",

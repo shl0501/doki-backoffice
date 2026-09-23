@@ -1,0 +1,84 @@
+# Voice 다국어 — 제작 원장은 Voice 마다 언어 하나
+
+**상태: 결정 · 2026-09-23 · 백오피스 쪽 코드는 미구현(§3).** 2026-09-22 의 설계안("Voice 하나 안에 언어별 baseline·
+`voice_languages`·언어별 draft/publication")은 사용자 결정으로 **폐기**했고 이 문서가 그 자리를 잇는다. 제품 쪽은 제품
+저장소의 `voice-svc/docs/VOICE-LANGUAGES.md` 가, 플랫폼 매핑은 api-svc `llmwiki/decisions/ADR-0025-character-voice-language.md` 가
+같은 결정을 각자의 경계에서 적는다. 이 문서는 **제작 원장**(Voice·baseline·후보·draft·발행 이력)이 언어를 어떻게 갖는가만 다룬다.
+
+## 1. 결정 요약 (제작 원장 관점)
+
+| 결정 | 값 |
+|---|---|
+| **Voice = 언어 하나** | 한 Voice(UUID)는 언어 특화 모델 하나다. 같은 캐릭터의 ko·en 은 **서로 다른 Voice** 로 만든다. 음색을 맞추는 일(같은 원본 참조에서 두 언어 클론을 만드는 것)은 제작 절차의 문제이지 원장 구조의 문제가 아니다 |
+| 언어는 Voice 의 속성 | `voices.language` 하나. 생성 때 정하고 바꾸지 않는다(다른 언어면 새 Voice) |
+| baseline·draft·publication 에 언어 없음 | 전부 `voice_id` 를 경유해 언어가 정해진다. "열린 draft 는 Voice 당 하나"·"pending 발행은 Voice 당 하나" 부분 유니크는 지금 그대로다 |
+| 캐릭터↔언어↔Voice | 플랫폼 api-svc `character_voice`(묶음) + `character_voice_language`(묶음 × 언어 → Voice UUID). 이 원장은 캐릭터 연결을 갖지 않는다(변경 없음) |
+| 발행 몸통 | `PUT /api/v1/backoffice/voices/:voice_id/publish` 에 `language` 를 싣는다. 제품이 Voice 의 언어를 알아야 `GET /api/v1/voices`·`validate` 로 운영자에게 보여 줄 수 있다 |
+| 감정 정의 | Voice 마다 따로(지금 그대로). "언어 공통 감정" 강제는 폐기 |
+
+**디자인 언어와 다르다.** `app/services/voice_design.py` 의 `language`(Fish voice-design 프롬프트 언어, `ko/ja/en/zh`)는
+"어떤 언어로 디자인을 시켰나"이고, `voices.language` 는 "이 Voice 가 어느 언어 대본을 자연스럽게 읽는 모델인가"다.
+`design_base.py` 가 JA 디자인 → KO 대본 클립으로 클론하는 흐름에서 전자는 `ja`, 후자는 `ko` 다. 디자인 언어는 지금처럼
+`provenance` 에 남긴다. Fish 클론 생성에는 언어 파라미터가 없다 — 언어는 우리가 준 대본 클립이 정한다.
+
+폐기된 것: `voice_baselines.language`·`derived_from_baseline_id`, `voice_drafts.language`·`voice_publications.language`
+비정규화와 복합 FK, `voice_languages` 발행 미러 표, `voices.default_language`, seed v2 의 언어별 baseline 트리.
+
+## 2. `app/db/schema/voice-ledger.sql` 변경 (구현 순서 ②, 미구현)
+
+(1) `create table if not exists voices` 블록에 컬럼을 더해 새 DB 가 바로 그 모양이 되게 하고, (2) 파일 끝의 이행 절에
+`add column if not exists` 로 기존 DB 를 올린다. 새 DB 에서 (2) 는 no-op 이다.
+
+```sql
+-- (1) create 블록
+create table if not exists voices (
+  id                 uuid primary key,
+  name               text not null unique check (length(trim(name)) between 1 and 64),
+  publication_status text not null default 'created'
+                     check (publication_status in ('created', 'active', 'inactive')),
+  language           text not null check (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$'),  -- 이 Voice 가 읽는 대본 언어. 생성 때 정한다
+  provenance         jsonb,
+  created_by         text,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+
+-- (2) 이행 절 — 지금까지의 Voice 는 전부 한국어 대본으로 만들었다
+alter table voices add column if not exists language text not null default 'ko';
+alter table voices alter column language drop default;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'voices_language_check') then
+    alter table voices add constraint voices_language_check
+      check (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$');
+  end if;
+end $$;
+```
+
+다른 표는 손대지 않는다.
+
+## 3. 코드·계약·seed (구현 순서 ②)
+
+- `create_voice`(Voice 생성 API·화면 폼)가 `language` 를 받는다(필수, 기본 `ko`). `voice_design.py` 의 디자인 언어와 별개 필드다.
+- `voice_publisher.py` 의 publish 몸통에 `voices.language` 를 싣는다. 제품이 409 `language_mismatch` 를 돌려주면
+  publish 실패로 기록한다(제품 쪽 언어는 첫 발행이 정하고 바뀌지 않는다).
+- `voice_snapshot.py` 등 제품 미러 읽기에 `language` 를 더한다.
+- seed `resources/voice/seed-data/voices/*.json` 에 `language: "ko"` 한 줄. 없으면 `ko` 로 읽되 경고.
+- 언어 상수 `app/domain/voice/languages.py`: `LANGUAGE_TAG` 정규식 하나만. 허용 목록(`ko`·`en`·`ja`)은 화면의 셀렉트가
+  갖고 원장은 문법만 검사한다.
+- 테스트: Voice 생성 언어 필수·문법, publish 몸통 `language`, seed 하위호환.
+
+## 4. 화면 (구현 순서 ③)
+
+- Voice Lab(`backoffice/voice-svc/backoffice/frontend/src/views/voices/`): Voice 생성 폼에 언어 셀렉트, Voice 목록·상세에
+  언어 배지. baseline·draft·발행 이력에는 언어 열을 두지 않는다(Voice 의 언어가 곧 그것이다).
+- 캐릭터 화면(백오피스 프론트 `frontend/screens/` 09 캐릭터 › 목소리 탭): 캐릭터의 음성 묶음(api-svc admin
+  `/api/v1/admin/character-voices`)을 편집한다. 언어마다 Voice 를 고르는 셀렉트는 제품 `GET /api/v1/voices` 를 그 언어로
+  필터한 목록이다. 지금 정적 프로토타입 `character-voice.html`(V4 "Voice 교체 모달")은 "언어별 Voice 편집"으로 바뀐다.
+
+## 5. 구현 순서
+
+1. api-svc 093 + backoffice api-svc(완료, 2026-09-23).
+2. 이 문서 §2·§3 + 제품 voice-svc 0013(제품 문서 §3).
+3. 이 문서 §4.
+
+②③이 끝나면 이 내용은 [DB-SCHEMA](DB-SCHEMA.md) §6 과 [ARCHITECTURE](ARCHITECTURE.md) 로 흡수하고 이 파일은 지운다.

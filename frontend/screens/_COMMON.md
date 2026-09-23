@@ -20,7 +20,7 @@
  ├ 목소리 면 (voice 서비스): 이 캐릭터가 쓰는 Voice(api-svc `character.voice_id`), 감정 7축 현역 모델, Studio 세션, 런/평가, 생성 잡
  └ 영상 면 (video 서비스) : 아바타·템플릿, 렌더 잡, 산출물
 ```
-- 캐릭터 1 : Voice 0..1 — 연결은 api-svc `character.voice_id`가 정본이고, 운영자는 backoffice api-svc 어드민 `POST /api/v1/admin/characters`·`PATCH /api/v1/admin/characters/{character_id}`의 `voiceId`(UUID 또는 null)로 바꾼다. null이면 통화는 자막만 나온다. **Voice는 캐릭터에 귀속되지 않는 독립 원장 객체**다 — 유일 제약이 없어 여러 캐릭터가 같은 Voice를 쓸 수 있고, "소속 캐릭터"나 "미배정" 상태가 없다. Voice 교체는 캐릭터의 `voiceId`만 바꾸며 Voice 상태는 변하지 않는다. 계획(구현 전): 쓰는 캐릭터가 있는 Voice는 retire(서비스 중지)를 막고 그 캐릭터를 알려 준다.
+- 캐릭터 1 : 음성 묶음 0..1, 묶음 1 : 언어별 Voice N — 연결은 api-svc `character.voice_id` → `character_voice`(묶음) → `character_voice_language`(언어 → Voice UUID)가 정본이다(api-svc ADR-0025). 운영자는 backoffice api-svc 어드민 `/api/v1/admin/character-voices`로 묶음과 언어 행(`PUT /{id}/languages/{language} {voiceId}`)을 만들고, 캐릭터의 `voiceId`(묶음 id 또는 null)로 묶음을 연결한다. 통화는 계정 콘텐츠 언어(`member.content_locale`, api-svc ADR-0023)의 행으로 열리고, 그 언어 행이 없거나 묶음이 null이면 통화가 409로 거절된다(자막 폴백 없음). **Voice는 캐릭터에 귀속되지 않는 독립 원장 객체이고 언어 하나짜리 모델**이다 — 유일 제약이 없어 여러 묶음이 같은 Voice를 쓸 수 있고, "소속 캐릭터"나 "미배정" 상태가 없다. Voice 교체는 묶음의 언어 행만 바꾸며 Voice 상태는 변하지 않는다. 쓰는 캐릭터가 있는 Voice(어느 언어 행이든)는 retire(서비스 중지)가 막히고 그 캐릭터를 알려 준다.
 - 캐릭터 1 : 아바타 1(현역) + 템플릿 n.
 - 모든 운영 객체(런·생성 잡·렌더 잡·대화 세션·신고)는 `character_id`를 갖고, 목록에 "캐릭터" 컬럼/필터가 있다.
 - **캐릭터 공개 게이트**: 채팅 프롬프트 검수 ✓ + 목소리 성우 approved·active ✓ + 영상 아바타 승인 ✓ 셋이 모두 충족돼야 공개. 캐릭터 상세 개요에 면별 준비도(readiness) 체크리스트가 있다.

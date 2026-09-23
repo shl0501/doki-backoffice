@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.character.character import Character
+from app.models.character.character_voice import CharacterVoiceLanguage
 from app.models.character.character_stage import (
     EntryRelationshipStage,
     StageMode,
@@ -67,15 +68,20 @@ async def list_characters(db: AsyncSession) -> list[Character]:
 
 
 async def list_characters_using_voice(db: AsyncSession, voice_id: UUID) -> list:
-    """`character.voice_id` 가 이 Voice UUID 인 캐릭터의 (id, name, handle), id 오름차순.
+    """음성 묶음의 어느 언어 행이든 이 Voice UUID 를 쓰는 캐릭터의 (id, name, handle), id 오름차순.
 
-    백오피스 voice-svc 가 Voice 를 retire 하기 전에 사용처를 묻는 용도라 활성 여부와
+    백오피스 voice-svc 가 Voice 를 retire 하기 전에 사용처를 묻는 용도라 활성 여부·언어와
     무관하게 전부 돌려준다 — 꺼 둔 캐릭터도 다시 켜면 그 Voice 로 통화한다. 목록 화면용
-    `list_characters` 와 달리 단계·chat-ready 를 계산하지 않는 가벼운 SELECT 한 번이다.
+    `list_characters` 와 달리 단계·chat-ready 를 계산하지 않는 SELECT 한 번이다.
+
+    093(ADR-0025) 이후 매핑은 `character.voice_id` → `character_voice` → `character_voice_language`
+    다. 이 조인을 빼먹으면 200 + 빈 목록이 되어 retire 가드가 fail-open 이 된다.
     """
     result = await db.execute(
         select(Character.id, Character.name, Character.handle)
-        .where(Character.voice_id == voice_id)
+        .join(CharacterVoiceLanguage, CharacterVoiceLanguage.character_voice_id == Character.voice_id)
+        .where(CharacterVoiceLanguage.voice_id == voice_id)
+        .distinct()
         .order_by(Character.id)
     )
     return list(result.all())
@@ -166,12 +172,12 @@ async def get_character_for_update(
 
 
 async def create_character(
-    db: AsyncSession, *, name: str, handle: str, voice_id: UUID | None = None, **fields
+    db: AsyncSession, *, name: str, handle: str, voice_id: int | None = None, **fields
 ) -> Character:
     """원장에 행을 만든다.
 
-    `voice_id` 는 voice-svc 의 Voice UUID(FK 없음, 060). None 이면 그 캐릭터의 통화는
-    음성 없이(자막만) 돈다 — 옛 placeholder `voice` 행은 더 만들지 않는다.
+    `voice_id` 는 캐릭터 음성 묶음(`character_voice.id`, 093)이다. None 이면 묶음이 없는
+    캐릭터라 chat-svc 위임 통화가 409 로 거절된다 — 묶음은 `voice_ledger` 로 따로 만든다.
     """
     row = Character(name=name, handle=handle, voice_id=voice_id, **fields)
     db.add(row)

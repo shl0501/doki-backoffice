@@ -686,6 +686,17 @@ VOICE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 VOICE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 
 
+async def _bundle(db, name, **languages):
+    """음성 묶음 하나(언어 → Voice UUID). 캐릭터는 `voice_id=bundle.id` 로 가리킨다."""
+    from uuid import UUID
+
+    from app.services.character import voice_ledger
+
+    return await voice_ledger.create_bundle(
+        db, name=name, languages={tag: UUID(value) for tag, value in languages.items()}
+    )
+
+
 async def test_voice_characters_requires_admin_token(client):
     r = await client.get(f"/api/v1/admin/voices/{VOICE_A}/characters")
     assert r.status_code == 401
@@ -700,12 +711,11 @@ async def test_voice_characters_rejects_non_uuid(client, admin_pw):
 
 
 async def test_voice_characters_empty_for_unused_voice(client, db, admin_pw):
-    from uuid import UUID
-
     from app.services.character import ledger
 
+    other = await _bundle(db, "other", ko=VOICE_B)
     await ledger.create_character(
-        db, name="다른 목소리", handle="voice-unused-other", voice_id=UUID(VOICE_B)
+        db, name="다른 목소리", handle="voice-unused-other", voice_id=other.id
     )
     await db.commit()
     token = await _token(client)
@@ -721,19 +731,19 @@ async def test_voice_characters_empty_for_unused_voice(client, db, admin_pw):
 async def test_voice_characters_lists_only_characters_using_that_voice(
     client, db, admin_pw
 ):
-    from uuid import UUID
-
     from app.services.character import ledger
 
+    shared = await _bundle(db, "shared", ko=VOICE_A)
+    other = await _bundle(db, "other", ko=VOICE_B)
     first = await ledger.create_character(
-        db, name="첫째", handle="voice-shared-1", voice_id=UUID(VOICE_A)
+        db, name="첫째", handle="voice-shared-1", voice_id=shared.id
     )
     await ledger.create_character(
-        db, name="다른 목소리", handle="voice-other", voice_id=UUID(VOICE_B)
+        db, name="다른 목소리", handle="voice-other", voice_id=other.id
     )
-    await ledger.create_character(db, name="자막만", handle="voice-null")
+    await ledger.create_character(db, name="묶음 없음", handle="voice-null")
     second = await ledger.create_character(
-        db, name="둘째", handle="voice-shared-2", voice_id=UUID(VOICE_A)
+        db, name="둘째", handle="voice-shared-2", voice_id=shared.id
     )
     await db.commit()
     token = await _token(client)
@@ -751,23 +761,40 @@ async def test_voice_characters_lists_only_characters_using_that_voice(
     }
 
 
-async def test_voice_characters_includes_inactive_characters(client, db, admin_pw):
-    from uuid import UUID
-
+async def test_voice_characters_sees_every_language_row_once(client, db, admin_pw):
+    """en 행으로만 쓰는 캐릭터도 사용처다. 두 언어가 같은 Voice 여도 한 줄이다(retire 가드 fail-closed)."""
     from app.services.character import ledger
 
+    en_only = await _bundle(db, "en-only", ko=VOICE_B, en=VOICE_A)
+    both = await _bundle(db, "both", ko=VOICE_A, en=VOICE_A)
+    first = await ledger.create_character(db, name="영어만", handle="voice-en", voice_id=en_only.id)
+    second = await ledger.create_character(db, name="둘 다", handle="voice-both", voice_id=both.id)
+    await db.commit()
+    token = await _token(client)
+
+    r = await client.get(
+        f"/api/v1/admin/voices/{VOICE_A}/characters", headers=_auth(token)
+    )
+
+    assert [item["id"] for item in r.json()["items"]] == [first.id, second.id]
+
+
+async def test_voice_characters_includes_inactive_characters(client, db, admin_pw):
+    from app.services.character import ledger
+
+    bundle = await _bundle(db, "a", ko=VOICE_A)
     active = await ledger.create_character(
         db,
         name="활성",
         handle="voice-active",
-        voice_id=UUID(VOICE_A),
+        voice_id=bundle.id,
         is_active=True,
     )
     inactive = await ledger.create_character(
         db,
         name="비활성",
         handle="voice-inactive",
-        voice_id=UUID(VOICE_A),
+        voice_id=bundle.id,
         is_active=False,
     )
     await db.commit()
@@ -779,6 +806,128 @@ async def test_voice_characters_includes_inactive_characters(client, db, admin_p
 
     assert r.status_code == 200, r.text
     assert [item["id"] for item in r.json()["items"]] == [active.id, inactive.id]
+
+
+# ---------------- 캐릭터 음성 묶음 CRUD(character_voice, ADR-0025) ----------------
+async def test_character_voice_crud_round_trip(client, db, admin_pw):
+    token = await _token(client)
+
+    created = await client.post(
+        "/api/v1/admin/character-voices",
+        headers=_auth(token),
+        json={"name": "비비안", "languages": {"ko": VOICE_A}},
+    )
+    assert created.status_code == 201, created.text
+    bundle_id = created.json()["id"]
+    assert created.json() == {"id": bundle_id, "name": "비비안", "languages": {"ko": VOICE_A}}
+
+    # 언어 행 upsert — 새 언어는 추가, 있는 언어는 교체.
+    put_en = await client.put(
+        f"/api/v1/admin/character-voices/{bundle_id}/languages/en",
+        headers=_auth(token),
+        json={"voiceId": VOICE_B},
+    )
+    assert put_en.status_code == 200, put_en.text
+    assert put_en.json()["languages"] == {"en": VOICE_B, "ko": VOICE_A}
+    put_ko = await client.put(
+        f"/api/v1/admin/character-voices/{bundle_id}/languages/ko",
+        headers=_auth(token),
+        json={"voiceId": VOICE_B},
+    )
+    assert put_ko.json()["languages"] == {"en": VOICE_B, "ko": VOICE_B}
+
+    renamed = await client.patch(
+        f"/api/v1/admin/character-voices/{bundle_id}",
+        headers=_auth(token),
+        json={"name": "비비안 v2"},
+    )
+    assert renamed.status_code == 200 and renamed.json()["name"] == "비비안 v2"
+
+    listed = await client.get("/api/v1/admin/character-voices", headers=_auth(token))
+    assert listed.json() == {"items": [renamed.json()]}
+
+    removed = await client.delete(
+        f"/api/v1/admin/character-voices/{bundle_id}/languages/en", headers=_auth(token)
+    )
+    assert removed.status_code == 200 and removed.json()["languages"] == {"ko": VOICE_B}
+    missing = await client.delete(
+        f"/api/v1/admin/character-voices/{bundle_id}/languages/en", headers=_auth(token)
+    )
+    assert missing.status_code == 404
+
+    deleted = await client.delete(
+        f"/api/v1/admin/character-voices/{bundle_id}", headers=_auth(token)
+    )
+    assert deleted.status_code == 204
+    assert (
+        await client.get(f"/api/v1/admin/character-voices/{bundle_id}", headers=_auth(token))
+    ).status_code == 404
+
+
+async def test_character_voice_rejects_bad_language_tags(client, admin_pw):
+    token = await _token(client)
+
+    bad_create = await client.post(
+        "/api/v1/admin/character-voices",
+        headers=_auth(token),
+        json={"name": "x", "languages": {"KO": VOICE_A}},
+    )
+    assert bad_create.status_code == 422
+    created = await client.post(
+        "/api/v1/admin/character-voices", headers=_auth(token), json={"name": "x"}
+    )
+    bundle_id = created.json()["id"]
+    bad_put = await client.put(
+        f"/api/v1/admin/character-voices/{bundle_id}/languages/ko-KR-x-toolong",
+        headers=_auth(token),
+        json={"voiceId": VOICE_A},
+    )
+    assert bad_put.status_code == 422
+
+
+async def test_character_voice_in_use_cannot_be_deleted(client, db, admin_pw):
+    from app.services.character import ledger
+
+    bundle = await _bundle(db, "in-use", ko=VOICE_A)
+    character = await ledger.create_character(db, name="사용 중", handle="voice-in-use", voice_id=bundle.id)
+    await db.commit()
+    token = await _token(client)
+
+    r = await client.delete(f"/api/v1/admin/character-voices/{bundle.id}", headers=_auth(token))
+
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"]["characterIds"] == [character.id]
+
+
+async def test_character_voice_id_on_character_must_point_at_a_bundle(client, db, admin_pw):
+    token = await _token(client)
+
+    created = await client.post(
+        "/api/v1/admin/characters",
+        headers=_auth(token),
+        json={"name": "묶음 없음", "handle": "no-bundle", "voiceId": 999},
+    )
+    assert created.status_code == 422
+
+    bundle = await _bundle(db, "b", ko=VOICE_A, en=VOICE_B)
+    await db.commit()
+    created = await client.post(
+        "/api/v1/admin/characters",
+        headers=_auth(token),
+        json={"name": "묶음 있음", "handle": "with-bundle", "voiceId": bundle.id},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["voiceId"] == bundle.id
+    assert created.json()["voice"] == {"id": bundle.id, "name": "b", "languages": {"en": VOICE_B, "ko": VOICE_A}}
+
+    character_id = created.json()["id"]
+    cleared = await client.patch(
+        f"/api/v1/admin/characters/{character_id}",
+        headers=_auth(token),
+        json={"voiceId": None},
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["voiceId"] is None and cleared.json()["voice"] is None
 
 
 # ---------------- character-scoped media CRUD ----------------

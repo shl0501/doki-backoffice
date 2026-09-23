@@ -49,7 +49,7 @@ def test_consolidated_stage_models_match_api_service():
     from app.db.base import Base
     from sqlalchemy.dialects.postgresql import dialect
 
-    names = ("character_stage", "character_clip", "character_media", "character_stage_intro_page", "member_character", "video_chatting")
+    names = ("character", "character_voice", "character_voice_language", "character_stage", "character_clip", "character_media", "character_stage_intro_page", "member_character", "video_chatting")
     def describe(metadata):
         return {name: {
             "columns": [(c.name, c.type.dialect_impl(dialect()).compile(dialect=dialect()), c.nullable) for c in metadata.tables[name].c],

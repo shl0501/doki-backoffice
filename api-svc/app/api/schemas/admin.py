@@ -1,5 +1,5 @@
 import uuid
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import field_validator, BaseModel, ConfigDict, Field
 
@@ -103,8 +103,8 @@ class AdminCharacterBase(BaseModel):
 class AdminCharacterCreate(AdminCharacterBase):
     name: str
     handle: str
-    #: voice-svc Voice UUID(FK 없음). null 이면 통화는 자막만.
-    voice_id: uuid.UUID | None = Field(default=None, alias="voiceId")
+    #: 캐릭터 음성 묶음 id(`character_voice.id`, ADR-0025). null 이면 위임 통화는 409 다.
+    voice_id: int | None = Field(default=None, alias="voiceId")
     is_active: bool = Field(default=False, alias="isActive")
     chat_enabled: bool = Field(default=False, alias="chatEnabled")
     audience_rating: Literal["ALL", "ADULT"] = Field(
@@ -114,8 +114,8 @@ class AdminCharacterCreate(AdminCharacterBase):
 
 
 class AdminCharacterUpdate(AdminCharacterBase):
-    # UNSET 구분: 요청에 없던 필드는 model_fields_set에 없다. `voiceId: null` 은 음성 해제다.
-    voice_id: uuid.UUID | None = Field(default=None, alias="voiceId")
+    # UNSET 구분: 요청에 없던 필드는 model_fields_set에 없다. `voiceId: null` 은 묶음 해제다.
+    voice_id: int | None = Field(default=None, alias="voiceId")
     is_active: bool | None = Field(default=None, alias="isActive")
     chat_enabled: bool | None = Field(default=None, alias="chatEnabled")
     audience_rating: Literal["ALL", "ADULT"] | None = Field(
@@ -164,7 +164,12 @@ class AdminCharacterResponse(BaseModel):
     hobby: str | None
     likes: str | None
     tmi: str | None
-    voice_id: uuid.UUID | None = Field(serialization_alias="voiceId")
+    voice_id: int | None = Field(serialization_alias="voiceId")
+    #: 가리키는 묶음의 언어별 Voice. 라우트가 따로 읽어 채운다(ORM relationship 을 직접
+    #: 읽으면 비동기 세션에서 지연 로딩이 터진다).
+    voice_bundle: "AdminCharacterVoiceResponse | None" = Field(
+        default=None, serialization_alias="voice"
+    )
     is_active: bool = Field(serialization_alias="isActive")
     chat_enabled: bool = Field(serialization_alias="chatEnabled")
     audience_rating: Literal["ALL", "ADULT"] = Field(
@@ -191,3 +196,45 @@ class AdminVoiceCharacterItem(BaseModel):
 class AdminVoiceCharacterListResponse(BaseModel):
     # 비어 있으면 그 Voice 를 쓰는 캐릭터가 없다.
     items: list[AdminVoiceCharacterItem]
+
+
+# ---------------- 캐릭터 음성 묶음(character_voice, ADR-0025) ----------------
+#: 언어 토큰 문법 — api-svc 093 CHECK·chat-svc `chapter_runs.locale` 과 같다.
+LANGUAGE_TAG_PATTERN = r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$"
+LanguageTag = Annotated[str, Field(pattern=LANGUAGE_TAG_PATTERN, max_length=16)]
+
+
+class AdminCharacterVoiceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    #: 언어 → voice-svc Voice UUID. 빈 채로 만들고 `PUT .../languages/{language}` 로 채워도 된다.
+    languages: dict[LanguageTag, uuid.UUID] = Field(default_factory=dict)
+
+
+class AdminCharacterVoiceRename(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class AdminCharacterVoiceLanguageSet(BaseModel):
+    voice_id: uuid.UUID = Field(alias="voiceId")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class AdminCharacterVoiceResponse(BaseModel):
+    id: int
+    name: str
+    languages: dict[str, uuid.UUID]
+
+    @classmethod
+    def from_row(cls, row) -> "AdminCharacterVoiceResponse":
+        return cls(
+            id=row.id,
+            name=row.name,
+            languages={item.language: item.voice_id for item in row.languages},
+        )
+
+
+class AdminCharacterVoiceListResponse(BaseModel):
+    items: list[AdminCharacterVoiceResponse]
+
+
+AdminCharacterResponse.model_rebuild()

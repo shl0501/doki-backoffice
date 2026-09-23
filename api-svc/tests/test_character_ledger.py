@@ -70,7 +70,7 @@ async def test_create_character_issues_uid_and_slots_without_a_voice(db):
         )
     )
 
-    # voice 표는 060 에서 사라졌다 — 지정하지 않으면 NULL(통화는 자막만), placeholder 를 만들지 않는다.
+    # 음성 묶음은 따로 만든다(voice_ledger) — 지정하지 않으면 NULL(위임 통화는 409), placeholder 를 만들지 않는다.
     assert row.voice_id is None
     assert row.character_uid is not None
     assert [(slot.stage_no, slot.mode, slot.entry_relationship_stage) for slot in slots] == [
@@ -83,10 +83,47 @@ async def test_create_character_issues_uid_and_slots_without_a_voice(db):
     assert [slot.turn_limit for slot in slots] == [10, 10, 10, None]
 
 
-async def test_create_character_pins_the_given_voice_uuid(db):
-    voice_id = UUID("61a12029-bc92-4753-97b5-1eb3c71b962c")
-    row = await ledger.create_character(db, name="B", handle="b-char", voice_id=voice_id)
-    assert row.voice_id == voice_id
+async def test_create_character_pins_the_given_voice_bundle(db):
+    from app.services.character import voice_ledger
+
+    bundle = await voice_ledger.create_bundle(
+        db, name="b", languages={"ko": UUID("61a12029-bc92-4753-97b5-1eb3c71b962c")}
+    )
+    row = await ledger.create_character(db, name="B", handle="b-char", voice_id=bundle.id)
+    assert row.voice_id == bundle.id
+
+
+async def test_voice_bundle_language_rows_are_upserted_and_removed(db):
+    from app.services.character import voice_ledger
+
+    ko = UUID("61a12029-bc92-4753-97b5-1eb3c71b962c")
+    en = UUID("7c1f8f3e-2a6b-4d1c-9e5f-0b2a4c6d8e10")
+    bundle = await voice_ledger.create_bundle(db, name="b", languages={"ko": ko})
+
+    bundle = await voice_ledger.set_language(db, bundle.id, language="en", voice_id=en)
+    assert {item.language: item.voice_id for item in bundle.languages} == {"ko": ko, "en": en}
+    bundle = await voice_ledger.set_language(db, bundle.id, language="ko", voice_id=en)
+    assert {item.language: item.voice_id for item in bundle.languages} == {"ko": en, "en": en}
+    bundle = await voice_ledger.remove_language(db, bundle.id, language="ko")
+    assert [item.language for item in bundle.languages] == ["en"]
+    assert await voice_ledger.remove_language(db, bundle.id, language="ko") is None
+    assert await voice_ledger.set_language(db, 9999, language="ko", voice_id=ko) is None
+
+
+async def test_voice_bundle_in_use_refuses_deletion(db):
+    from app.services.character import voice_ledger
+
+    bundle = await voice_ledger.create_bundle(db, name="b", languages={})
+    row = await ledger.create_character(db, name="B", handle="b-char", voice_id=bundle.id)
+
+    with pytest.raises(voice_ledger.VoiceBundleInUse) as error:
+        await voice_ledger.delete_bundle(db, bundle.id)
+    assert error.value.character_ids == [row.id]
+
+    await ledger.update_character(db, row.id, voice_id=None)
+    assert await voice_ledger.delete_bundle(db, bundle.id) is True
+    assert await voice_ledger.get_bundle(db, bundle.id) is None
+    assert await voice_ledger.delete_bundle(db, bundle.id) is False
 
 
 async def test_update_character_changes_mutable_metadata(db):

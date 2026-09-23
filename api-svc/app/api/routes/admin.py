@@ -6,7 +6,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path as PathParam, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field as PydanticField
@@ -16,8 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_admin
 from app.api.schemas.admin import (
+    LANGUAGE_TAG_PATTERN,
     AdminCharacterCreate,
     AdminCharacterResponse,
+    AdminCharacterVoiceCreate,
+    AdminCharacterVoiceLanguageSet,
+    AdminCharacterVoiceListResponse,
+    AdminCharacterVoiceRename,
+    AdminCharacterVoiceResponse,
     AdminChapterSlotResponse,
     AuthoringLedgerResponse,
     AdminCharacterUpdate,
@@ -53,6 +61,7 @@ from app.services.character import availability as availability_service
 from app.services.character import clip as clip_service
 from app.services.character import stage_sync as stage_sync_service
 from app.services.character import ledger as ledger_service
+from app.services.character import voice_ledger as voice_ledger_service
 from app.services.character import media as media_service
 from app.services.character import photo as photo_service
 from app.services.character import video as video_service
@@ -221,11 +230,11 @@ async def get_authoring_ledger(character_id: int, db: AsyncSession = Depends(get
 async def list_voice_characters(
     voice_id: uuid.UUID, db: AsyncSession = Depends(get_db)
 ):
-    """이 Voice UUID 를 `voice_id` 로 쓰는 캐릭터 목록(활성 여부 무관, id 순).
+    """음성 묶음의 어느 언어 행이든 이 Voice UUID 를 쓰는 캐릭터 목록(활성 여부 무관, id 순).
 
     백오피스 voice-svc 가 Voice 를 retire 하기 전에 호출한다. items 가 비어 있지 않거나
-    호출이 실패하면 retire 는 막히고, 운영자는 여기 어드민에서 캐릭터의 `voiceId` 를 먼저
-    바꾼다(api-svc ADR-0018). 캐릭터가 없는 UUID 도 404 가 아니라 빈 목록이다.
+    호출이 실패하면 retire 는 막히고, 운영자는 여기 어드민에서 묶음의 그 언어 행을 먼저
+    바꾼다(api-svc ADR-0025). 캐릭터가 없는 UUID 도 404 가 아니라 빈 목록이다.
     """
     rows = await ledger_service.list_characters_using_voice(db, voice_id)
     return AdminVoiceCharacterListResponse(
@@ -234,6 +243,147 @@ async def list_voice_characters(
             for row in rows
         ]
     )
+
+
+# ---------------- 캐릭터 음성 묶음(character_voice, ADR-0025) ----------------
+_LanguageTag = Annotated[str, PathParam(pattern=LANGUAGE_TAG_PATTERN, max_length=16)]
+
+
+def _bundle_not_found() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND, detail="음성 묶음을 찾을 수 없습니다."
+    )
+
+
+async def _require_bundle_exists(db: AsyncSession, bundle_id: int | None) -> None:
+    """캐릭터의 `voiceId` 는 있는 묶음이어야 한다. FK 는 PG 에서만 서므로 여기서 먼저 본다."""
+    if bundle_id is not None and not await voice_ledger_service.bundle_exists(db, bundle_id):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="voiceId: 음성 묶음이 없습니다. 먼저 /character-voices 로 만드세요.",
+        )
+
+
+@router.get(
+    "/character-voices",
+    response_model=AdminCharacterVoiceListResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def list_character_voices(db: AsyncSession = Depends(get_db)):
+    rows = await voice_ledger_service.list_bundles(db)
+    return AdminCharacterVoiceListResponse(
+        items=[AdminCharacterVoiceResponse.from_row(row) for row in rows]
+    )
+
+
+@router.post(
+    "/character-voices",
+    response_model=AdminCharacterVoiceResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
+async def create_character_voice(
+    body: AdminCharacterVoiceCreate, db: AsyncSession = Depends(get_db)
+):
+    row = await voice_ledger_service.create_bundle(
+        db, name=body.name, languages=body.languages
+    )
+    await db.commit()
+    return AdminCharacterVoiceResponse.from_row(row)
+
+
+@router.get(
+    "/character-voices/{bundle_id}",
+    response_model=AdminCharacterVoiceResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def get_character_voice(bundle_id: int, db: AsyncSession = Depends(get_db)):
+    row = await voice_ledger_service.get_bundle(db, bundle_id)
+    if row is None:
+        raise _bundle_not_found()
+    return AdminCharacterVoiceResponse.from_row(row)
+
+
+@router.patch(
+    "/character-voices/{bundle_id}",
+    response_model=AdminCharacterVoiceResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def rename_character_voice(
+    bundle_id: int, body: AdminCharacterVoiceRename, db: AsyncSession = Depends(get_db)
+):
+    row = await voice_ledger_service.rename_bundle(db, bundle_id, name=body.name)
+    if row is None:
+        raise _bundle_not_found()
+    await db.commit()
+    return AdminCharacterVoiceResponse.from_row(row)
+
+
+@router.put(
+    "/character-voices/{bundle_id}/languages/{language}",
+    response_model=AdminCharacterVoiceResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def set_character_voice_language(
+    bundle_id: int,
+    language: _LanguageTag,
+    body: AdminCharacterVoiceLanguageSet,
+    db: AsyncSession = Depends(get_db),
+):
+    """묶음의 한 언어에 voice-svc Voice UUID 를 넣거나 바꾼다(upsert).
+
+    UUID 가 voice-svc 에 있는지는 확인하지 않는다 — 잘못 넣으면 그 언어의 통화 음성이
+    voice-svc 400 으로 자막 폴백이 된다(ADR-0018 accepted debt 를 잇는다).
+    """
+    row = await voice_ledger_service.set_language(
+        db, bundle_id, language=language, voice_id=body.voice_id
+    )
+    if row is None:
+        raise _bundle_not_found()
+    await db.commit()
+    return AdminCharacterVoiceResponse.from_row(row)
+
+
+@router.delete(
+    "/character-voices/{bundle_id}/languages/{language}",
+    response_model=AdminCharacterVoiceResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def remove_character_voice_language(
+    bundle_id: int, language: _LanguageTag, db: AsyncSession = Depends(get_db)
+):
+    """언어 행을 지운다. 그 언어 회원의 통화는 이제 409 로 거절된다."""
+    row = await voice_ledger_service.remove_language(db, bundle_id, language=language)
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="음성 묶음 또는 그 언어 행을 찾을 수 없습니다.",
+        )
+    await db.commit()
+    return AdminCharacterVoiceResponse.from_row(row)
+
+
+@router.delete(
+    "/character-voices/{bundle_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)],
+)
+async def delete_character_voice(bundle_id: int, db: AsyncSession = Depends(get_db)):
+    """묶음을 지운다(언어 행도 함께). 캐릭터가 쓰는 묶음은 409 — 캐릭터의 `voiceId` 를 먼저 바꾼다."""
+    try:
+        deleted = await voice_ledger_service.delete_bundle(db, bundle_id)
+    except voice_ledger_service.VoiceBundleInUse as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "voice_bundle_in_use",
+                "message": "이 음성 묶음을 쓰는 캐릭터가 있습니다.",
+                "characterIds": error.character_ids,
+            },
+        )
+    if not deleted:
+        raise _bundle_not_found()
+    await db.commit()
 
 
 async def _admin_character_response(
@@ -251,12 +401,20 @@ async def _admin_character_response(
         if verified_chat_ready is None
         else verified_chat_ready
     )
+    bundle = (
+        await voice_ledger_service.get_bundle(db, row.voice_id)
+        if row.voice_id is not None
+        else None
+    )
     return response.model_copy(
         update={
             "chapter_slots": [
                 AdminChapterSlotResponse.model_validate(slot) for slot in slots
             ],
             "chat_ready": chat_ready,
+            "voice_bundle": (
+                AdminCharacterVoiceResponse.from_row(bundle) if bundle is not None else None
+            ),
         }
     )
 
@@ -362,6 +520,7 @@ async def admin_create_character(
     body: AdminCharacterCreate, db: AsyncSession = Depends(get_db)
 ):
     data = body.model_dump(exclude={"name", "handle", "voice_id"}, exclude_none=True)
+    await _require_bundle_exists(db, body.voice_id)
     try:
         row = await ledger_service.create_character(
             db, name=body.name, handle=body.handle, voice_id=body.voice_id, **data
@@ -427,6 +586,8 @@ async def admin_update_character(
     )
     if activation_verified:
         await _require_activation_allowed(db, current)
+    if "voice_id" in body.model_fields_set:
+        await _require_bundle_exists(db, body.voice_id)
     fields = {k: getattr(body, k) for k in body.model_fields_set}
     try:
         row = await ledger_service.update_character(db, character_id, **fields)

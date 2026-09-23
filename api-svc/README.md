@@ -19,9 +19,14 @@ uv run uvicorn app.main:app --port 8001   # api-svc(8000)와 포트 충돌 방�
 
 - 관리 화면: `http://localhost:8001/admin` (미디어·DB뷰어), `/admin/actions`, `/admin/photos`
 - 관리 API: `/api/v1/admin/*` — `POST /api/v1/admin/login` (비밀번호는 `ADMIN_PASSWORD`)
-- `GET /api/v1/admin/voices/{voice_id}/characters` — 그 Voice UUID 를 `voice_id` 로 쓰는
-  캐릭터 목록(활성 여부 무관, id 순, `{"items": [{id, name, handle}]}`). 백오피스 voice-svc 가
-  Voice retire 전에 사용처를 확인하는 용도. 인증은 다른 관리 API 와 같은 어드민 Bearer JWT.
+- `GET /api/v1/admin/voices/{voice_id}/characters` — 음성 묶음의 어느 언어 행이든 그 Voice
+  UUID 를 쓰는 캐릭터 목록(활성 여부 무관, id 순, `{"items": [{id, name, handle}]}`). 백오피스
+  voice-svc 가 Voice retire 전에 사용처를 확인하는 용도. 인증은 다른 관리 API 와 같은 어드민 Bearer JWT.
+- `/api/v1/admin/character-voices` — 캐릭터 음성 묶음(api-svc ADR-0025). 묶음은 언어별로
+  voice-svc Voice UUID 를 한 벌 들고, 캐릭터는 `voiceId`(묶음 id)로 묶음 하나를 가리킨다.
+  `GET`·`POST {name, languages: {ko: uuid}}`·`GET/PATCH/DELETE /{id}`·
+  `PUT/DELETE /{id}/languages/{language} {voiceId}`. 캐릭터가 쓰는 묶음은 지울 수 없다(409).
+  계정 콘텐츠 언어(`member.content_locale`)의 행이 없는 캐릭터는 제품에서 통화가 409 로 거절된다.
 
 ## 설정 (.env)
 
