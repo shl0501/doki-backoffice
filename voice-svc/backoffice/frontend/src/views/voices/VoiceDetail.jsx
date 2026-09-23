@@ -70,6 +70,12 @@ export default function VoiceDetail({ voiceId, section, jobId, go }) {
     try { await work(); setNote(message); setError(null); await reload(); }
     catch (err) { setError(err.message); await reload(); }
   }
+  // 삭제는 act() 를 못 쓴다 — 성공하면 이 Voice 를 다시 읽을 수 없어 reload 가 404 만 띄운다. 목록으로
+  // 돌아가며 결과 문장을 들고 간다. 실패하면 Voice 는 살아 있으니 reload 가 맞다.
+  async function remove(work) {
+    try { const note = await work(); go({ tab: "voices", note }); }
+    catch (err) { setError(err.message); await reload(); }
+  }
   async function listen(target) {
     try {
       const blob = await runCatalog.auditionVoice(voiceId, { text: evaluationText, ...target });
@@ -119,7 +125,7 @@ export default function VoiceDetail({ voiceId, section, jobId, go }) {
       {error && <p className="error-note">{error}</p>}
       {note && <p className="assist">{note}</p>}
 
-      {current.key === "overview" && <VoiceOverview {...shared} go={go} />}
+      {current.key === "overview" && <VoiceOverview {...shared} go={go} remove={remove} />}
       {current.key === "emotions" && <VoiceEmotions {...shared} />}
       {current.key === "jobs" && (
         <VoiceJobs voice={voice} jobs={jobsData.jobs} runners={jobsData.runners} loadError={jobsError}

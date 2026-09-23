@@ -69,6 +69,18 @@ PUBLISHER_DEFAULTS: dict[str, Any] = {
         "voice": VOICE_ROW,
     },
     "retire": {"voice": {**VOICE_ROW, "publication_status": "inactive"}},
+    "delete": {
+        "deleted": {
+            "voice_id": VOICE_ID,
+            "name": "1-ai",
+            "published_version": 3,
+            "design_ids": [],
+            "job_ids": [],
+        },
+        "published_openings": 2,
+        "objects": {"prefixes": [], "listed": 0, "failed": []},
+        "fish": None,
+    },
 }
 
 
@@ -354,6 +366,58 @@ def test_lock_contention_is_409() -> None:
     assert response.json() == {"error": LOCK_BUSY}
 
 
+# ── delete ───────────────────────────────────────────────────────────────────
+
+
+def test_delete_returns_what_the_publisher_removed() -> None:
+    client, log = voices_client()
+    response = client.delete(f"{VOICES}/{VOICE_ID}", headers=AUTH_HEADER)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"deleted", "published_openings", "objects", "fish"}
+    assert body["deleted"]["voice_id"] == VOICE_ID
+    assert body["published_openings"] == 2
+    assert log.args("publisher.delete") == (VOICE_ID,)
+    assert log.calls[0].kwargs == {"purge_remote": False}
+
+
+def test_delete_purge_remote_is_only_the_literal_true() -> None:
+    for query, expected in (("?purge_remote=true", True), ("?purge_remote=1", False), ("", False)):
+        client, log = voices_client()
+        client.delete(f"{VOICES}/{VOICE_ID}{query}", headers=AUTH_HEADER)
+        assert log.calls[0].kwargs == {"purge_remote": expected}, query
+
+
+def test_delete_of_a_voice_in_use_is_409_with_the_characters() -> None:
+    from app.clients.api_svc import VoiceCharacter
+    from app.services.voice_publisher import VoiceInUseError
+
+    blocked = VoiceInUseError([VoiceCharacter(id=7, name="루나", handle="luna")])
+    client, _ = voices_client(delete=blocked)
+    response = client.delete(f"{VOICES}/{VOICE_ID}", headers=AUTH_HEADER)
+
+    assert response.status_code == 409
+    body = response.json()
+    assert set(body) == {"error", "characters"}
+    assert body["characters"] == [{"id": 7, "name": "루나", "handle": "luna"}]
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        (409, "voice must be retired before deletion"),
+        (404, VOICE_NOT_FOUND),
+        (503, "FISH_AUDIO_API_KEY 가 없어 Fish 모델을 지울 수 없습니다."),
+    ],
+)
+def test_delete_passes_the_service_errors_through(status: int, message: str) -> None:
+    client, _ = voices_client(delete=ApiError(status, message))
+    response = client.delete(f"{VOICES}/{VOICE_ID}", headers=AUTH_HEADER)
+    assert response.status_code == status
+    assert response.json() == {"error": message}
+
+
 # ── audition ─────────────────────────────────────────────────────────────────
 
 
@@ -422,16 +486,17 @@ def test_without_a_ledger_the_voice_face_is_501(method: str, path: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "path",
+    ("method", "path"),
     [
-        f"{VOICES}/{VOICE_ID}/publish",
-        f"{VOICES}/{VOICE_ID}/publications/{PUBLICATION_ID}/retry",
-        f"{VOICES}/{VOICE_ID}/retire",
+        ("post", f"{VOICES}/{VOICE_ID}/publish"),
+        ("post", f"{VOICES}/{VOICE_ID}/publications/{PUBLICATION_ID}/retry"),
+        ("post", f"{VOICES}/{VOICE_ID}/retire"),
+        ("delete", f"{VOICES}/{VOICE_ID}"),
     ],
 )
-def test_without_a_publisher_publication_paths_are_501(path: str) -> None:
+def test_without_a_publisher_publication_paths_are_501(method: str, path: str) -> None:
     client, _ = voices_client(publisher=None)
-    response = client.post(path, headers=AUTH_HEADER)
+    response = getattr(client, method)(path, headers=AUTH_HEADER)
     assert response.status_code == 501
     assert response.json() == {"error": PUBLISHER_UNAVAILABLE}
 
@@ -460,6 +525,7 @@ def test_without_an_audition_service_the_path_is_501() -> None:
         ("post", f"{VOICES}/{VOICE_ID}/publish"),
         ("post", f"{VOICES}/{VOICE_ID}/publications/{PUBLICATION_ID}/retry"),
         ("post", f"{VOICES}/{VOICE_ID}/retire"),
+        ("delete", f"{VOICES}/{VOICE_ID}"),
         ("post", f"{VOICES}/{VOICE_ID}/audition"),
         ("patch", f"{MODELS}/{MODEL_ID}"),
         ("patch", f"{MODELS}/{MODEL_ID}/review"),

@@ -80,6 +80,13 @@ export const runCatalog = {
   publishVoice: (id, expectedRevision = null) => postJson(`/api/v1/voices/${id}/publish`, { expected_revision: expectedRevision }),
   retryPublication: (id, publicationId) => postJson(`/api/v1/voices/${id}/publications/${publicationId}/retry`),
   retireVoice: (id) => postJson(`/api/v1/voices/${id}/retire`),
+  /**
+   * 하드 삭제 — 제품 발행본(있으면)·원장 전체·제작 S3. active 면 409(먼저 retire). 몸통 없음.
+   * purgeRemote 는 이 Voice 만 쥐던 Fish 모델까지 지운다(복구 불가·다시 만들려면 클론 과금).
+   */
+  deleteVoice: (id, { purgeRemote = false } = {}) => sendJson(
+    "DELETE", `/api/v1/voices/${id}${purgeRemote ? "?purge_remote=true" : ""}`,
+  ),
   /** 후보·baseline 청취 — Fish TTS 1회 과금. MP3 blob. */
   auditionVoice: (id, payload) => fetchBlob(`/api/v1/voices/${id}/audition`, payload),
 

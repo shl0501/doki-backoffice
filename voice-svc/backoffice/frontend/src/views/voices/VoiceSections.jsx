@@ -26,12 +26,35 @@ function EvaluationSentence({ evaluationText, setEvaluationText }) {
 
 // ── 개요 ─────────────────────────────────────────────────────────────────────
 
-export function VoiceOverview({ voice, voiceId, act, listen, evaluationText, setEvaluationText }) {
+/** 이 Voice 가 기록한 Fish 모델 수(baseline·후보). 디자인 세션의 클론은 상세에 없어 빠진다 — 서버가 더 안다. */
+function fishModelCount(voice) {
+  const references = [...voice.baselines, ...voice.emotion_models].map((row) => row.provider_reference_id);
+  return new Set(references.filter(Boolean)).size;
+}
+
+/** 삭제 응답 → 목록 화면에 들고 갈 한 줄. 실패한 정리는 숨기지 않는다 — 로그가 유일한 근거라서다. */
+function deleteSummary(result) {
+  const parts = [`"${result.deleted.name}" 을(를) 지웠습니다.`];
+  if (result.published_openings) parts.push(`발행돼 있던 오프닝 ${result.published_openings}개는 더 이상 조회되지 않습니다.`);
+  if (result.objects.failed.length) parts.push(`S3 정리 실패 ${result.objects.failed.length}건 — 서버 로그(voice.delete.result)를 보세요.`);
+  if (result.fish) {
+    const failed = result.fish.failed.length ? ` · 실패 ${result.fish.failed.length}개(${result.fish.failed.join(", ")})` : "";
+    parts.push(`Fish 모델 ${result.fish.removed.length}개 삭제${failed}.`);
+  }
+  return parts.join(" ");
+}
+
+export function VoiceOverview({ voice, voiceId, act, remove, listen, evaluationText, setEvaluationText }) {
   const [reference, setReference] = useState("");
   const [title, setTitle] = useState("");
   const [designing, setDesigning] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [purgeRemote, setPurgeRemote] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const published = voice.published;
   const draft = voice.draft;
+  const everPublished = Boolean(voice.published_version);
+  const fishCount = fishModelCount(voice);
 
   return (
     <>
@@ -90,15 +113,41 @@ export function VoiceOverview({ voice, voiceId, act, listen, evaluationText, set
         )}
       </section>
 
-      {voice.publication_status === "active" && (
-        <div className="danger-zone">
-          <button type="button" className="ghost-button" onClick={() => act(
-            () => runCatalog.retireVoice(voiceId),
-            "서비스에서 내렸습니다. 다시 올리려면 초안을 다시 저장한 뒤 Publish 합니다(제품 API 에서 새 버전).",
-          )}>서비스 중지</button>
-          <span className="assist">이 Voice 를 쓰는 캐릭터가 있으면 거절됩니다(api-svc 확인).</span>
-        </div>
-      )}
+      {/* 되돌릴 수 없는 조작은 맨 아래 위험 영역에 둔다. active 면 중지만 보이고, 삭제는 중지 뒤에야 나온다 —
+          발행본은 두 단계, 발행된 적 없는 Voice 는 바로. 확인 줄은 발행 이력에 따라 문장이 다르다. */}
+      <div className="danger-zone">
+        {voice.publication_status === "active" ? (
+          <>
+            <button type="button" className="ghost-button" onClick={() => act(
+              () => runCatalog.retireVoice(voiceId),
+              "서비스에서 내렸습니다. 다시 올리려면 초안을 다시 저장한 뒤 Publish 합니다(제품 API 에서 새 버전).",
+            )}>서비스 중지</button>
+            <span className="assist">이 Voice 를 쓰는 캐릭터가 있으면 거절됩니다(api-svc 확인). 삭제하려면 먼저 중지하세요.</span>
+          </>
+        ) : confirmDelete ? (
+          <>
+            <span className="error-note">
+              {everPublished
+                ? "제품 발행본·버전 이력, 이 원장, 제작 S3 를 완전히 지웁니다. 되돌릴 수 없습니다. 이 목소리로 발행된 오프닝은 더 이상 조회되지 않습니다."
+                : "제품에 발행된 적 없습니다. 이 원장과 제작 S3 만 지웁니다."}
+              {" "}진행 중인 목소리 디자인 세션도 함께 사라집니다. 쓰는 캐릭터가 있으면 거절됩니다.
+            </span>
+            <label className="assist">
+              <input type="checkbox" checked={purgeRemote} onChange={(e) => setPurgeRemote(e.target.checked)} />
+              {" "}Fish 원격 모델 {fishCount}개도 삭제 — 다른 Voice 가 쓰는 것은 남깁니다 (복구 불가, 다시 만들려면 클론 과금)
+            </label>
+            <button type="button" className="primary-button small" disabled={deleting} onClick={async () => {
+              setDeleting(true);
+              try {
+                await remove(async () => deleteSummary(await runCatalog.deleteVoice(voiceId, { purgeRemote })));
+              } finally { setDeleting(false); }
+            }}>삭제한다</button>
+            <button type="button" className="ghost-button" disabled={deleting} onClick={() => setConfirmDelete(false)}>그만두기</button>
+          </>
+        ) : (
+          <button type="button" className="ghost-button" onClick={() => setConfirmDelete(true)}>Voice 삭제…</button>
+        )}
+      </div>
     </>
   );
 }

@@ -17,7 +17,7 @@ from fastapi.responses import StreamingResponse
 from app.api.deps import audition, publisher, voice_ledger
 from app.api.errors import ApiError, error_response
 from app.api.paths import API_PREFIX
-from app.api.wire import js_response, read_body
+from app.api.wire import first_query, js_response, read_body
 from app.services.voice_publisher import VoiceInUseError
 
 router = APIRouter()
@@ -132,14 +132,32 @@ async def retire_voice(request: Request, voice_id: str) -> Response:
     try:
         return js_response(await service.retire(voice_id))
     except VoiceInUseError as error:
-        return error_response(
-            error.status,
-            error.message,
-            characters=[
-                {"id": character.id, "name": character.name, "handle": character.handle}
-                for character in error.characters
-            ],
-        )
+        return _in_use(error)
+
+
+@router.delete(f"{VOICES}/{{voice_id}}")
+async def delete_voice(request: Request, voice_id: str) -> Response:
+    """Hard delete — product row (if ever published), the whole ledger, production S3 objects.
+    An active Voice is 409 (retire first); characters still using it are 409 with the list, as
+    for retire. ``?purge_remote=true`` also deletes the Fish clone models nobody else uses."""
+
+    service = publisher(request)
+    purge_remote = first_query(request, "purge_remote") == "true"
+    try:
+        return js_response(await service.delete(voice_id, purge_remote=purge_remote))
+    except VoiceInUseError as error:
+        return _in_use(error)
+
+
+def _in_use(error: VoiceInUseError) -> Response:
+    return error_response(
+        error.status,
+        error.message,
+        characters=[
+            {"id": character.id, "name": character.name, "handle": character.handle}
+            for character in error.characters
+        ],
+    )
 
 
 # ── audition ─────────────────────────────────────────────────────────────────

@@ -26,7 +26,13 @@ class Services:
 def build_services(storage: Storage, clients: Clients) -> Services:
     ledger = storage.voice_ledger
     return Services(
-        publisher=VoicePublisher(ledger, clients.voice_svc, clients.api_svc),
+        publisher=VoicePublisher(
+            ledger,
+            clients.voice_svc,
+            clients.api_svc,
+            objects=storage.objects,
+            fish_api_key=clients.fish_api_key,
+        ),
         audition=VoiceAudition(ledger, clients.voice_svc, api_key=clients.fish_api_key),
         voice_design=VoiceDesignService(
             storage.voice_designs, ledger, storage.objects, api_key=clients.fish_api_key

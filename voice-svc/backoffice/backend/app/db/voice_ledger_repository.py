@@ -42,6 +42,11 @@ LOCK_BUSY = "another publication operation is in progress for this voice"
 NOT_PENDING = "publication is not pending"
 PENDING_BLOCKS_RETIREMENT = "pending publication must be retried before retirement"
 NEVER_PUBLISHED = "voice has never been published"
+PENDING_BLOCKS_DELETION = "pending publication must be retried before deletion"
+ACTIVE_BLOCKS_DELETION = "voice must be retired before deletion"
+OPEN_JOB_BLOCKS_DELETION = "a generation job for this voice is still open"
+# generation_jobs.status values a job cannot come back from (generation-jobs.sql).
+FINISHED_JOB_STATUSES = ("done", "failed", "cancelled")
 MAX_ERROR_LENGTH = 2000
 
 
@@ -821,6 +826,120 @@ class VoiceLedgerRepository:
             return rows[0]
 
         return await self._db.transaction(work)
+
+    # ── deletion ─────────────────────────────────────────────────────────────
+
+    async def prepare_deletion(self, raw_voice_id: Any) -> Row:
+        """Preflight for a hard delete. 404 unknown · 409 pending publication · 409 still active
+        (retire first — the product API refuses the same way) · 409 an unfinished generation
+        job (``awaiting_user``/``needs_attention`` can resume and would then 404 on the ledger).
+
+        The returned row's ``published_version`` tells the caller whether the product API holds
+        this Voice at all."""
+
+        voice_id = uuid_value(raw_voice_id, "voice_id")
+
+        async def work(tx: Query) -> Row:
+            voice = await _lock_voice(tx, voice_id)
+            if await tx(
+                "select id from voice_publications where voice_id=:voice_id and status='pending'",
+                {"voice_id": voice_id},
+            ):
+                raise ApiError(409, PENDING_BLOCKS_DELETION)
+            if voice["publication_status"] == "active":
+                raise ApiError(409, ACTIVE_BLOCKS_DELETION)
+            if await tx(
+                "select id from generation_jobs where voice_id=:voice_id "
+                "and status<>all(CAST(:finished AS text[])) limit 1",
+                {"voice_id": voice_id, "finished": list(FINISHED_JOB_STATUSES)},
+            ):
+                raise ApiError(409, OPEN_JOB_BLOCKS_DELETION)
+            return voice
+
+        return await self._db.transaction(work)
+
+    async def delete_voice(self, raw_voice_id: Any) -> dict[str, Any]:
+        """Hard delete of the whole production ledger of one Voice, in one transaction.
+
+        What the caller needs afterwards is collected **before** the rows go: design session ids
+        and generation job ids (their S3 prefixes) and every Fish ``provider_reference_id`` this
+        Voice recorded (``voice_designs`` included — a clone whose ledger registration failed is
+        recorded there and nowhere else). ``voice_designs.voice_id`` is ``on delete set null``, so
+        it could not be found once the voice row is gone.
+
+        A bare ``delete from voices`` fails: ``voice_emotion_models → voice_baselines`` is
+        ``restrict`` and sibling cascades have no order. Children go in dependency order.
+        """
+
+        voice_id = uuid_value(raw_voice_id, "voice_id")
+
+        async def work(tx: Query) -> dict[str, Any]:
+            voice = await _lock_voice(tx, voice_id)
+            params = {"voice_id": voice_id}
+            design_ids = [
+                str(row["id"])
+                for row in await tx("select id from voice_designs where voice_id=:voice_id", params)
+            ]
+            job_ids = [
+                row["id"]
+                for row in await tx(
+                    "select id from generation_jobs where voice_id=:voice_id", params
+                )
+            ]
+            fish_candidates = [
+                row["provider_reference_id"]
+                for row in await tx(
+                    "select provider_reference_id from voice_baselines "
+                    "where voice_id=:voice_id and provider_reference_id is not null "
+                    "union select provider_reference_id from voice_emotion_models "
+                    "where voice_id=:voice_id and provider_reference_id is not null "
+                    "union select provider_reference_id from voice_designs "
+                    "where voice_id=:voice_id and provider_reference_id is not null",
+                    params,
+                )
+            ]
+            for table in (
+                "voice_draft_emotions",
+                "voice_emotion_models",
+                "voice_publications",
+                "voice_drafts",
+                "voice_emotions",
+                "voice_baselines",
+                "voice_designs",
+                "generation_jobs",
+            ):
+                await tx(f"delete from {table} where voice_id=:voice_id", params)
+            await tx("delete from voices where id=:voice_id", params)
+            return {
+                "voice": voice,
+                "design_ids": design_ids,
+                "job_ids": job_ids,
+                "fish_candidates": sorted(fish_candidates),
+            }
+
+        return await self._db.transaction(work)
+
+    async def unreferenced_models(self, references: list[str]) -> list[str]:
+        """Which of ``references`` no ledger row holds any more — safe to delete on Fish.
+
+        Run **after** the deleting transaction committed: inside it, a ``voice_designs`` row with
+        ``voice_id is null`` means "belongs to nobody", not "in use", so an in-transaction
+        ``voice_id <> :voice_id`` filter would be wrong for that table."""
+
+        if not references:
+            return []
+        rows = await self._db.query(
+            "select distinct candidate from unnest(CAST(:references AS text[])) as candidate "
+            "where not exists (select 1 from voice_baselines "
+            "where provider_reference_id=candidate) "
+            "and not exists (select 1 from voice_emotion_models "
+            "where provider_reference_id=candidate) "
+            "and not exists (select 1 from voice_designs "
+            "where provider_reference_id=candidate) "
+            "order by candidate",
+            {"references": [js_string(reference) for reference in references]},
+        )
+        return [row["candidate"] for row in rows]
 
     async def published_snapshot(self, raw_voice_id: Any) -> Any:
         """Payload of the latest in-service publication; ``None`` if retired or never published."""

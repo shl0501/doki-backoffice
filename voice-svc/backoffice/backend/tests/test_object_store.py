@@ -110,6 +110,77 @@ async def test_other_s3_errors_propagate(s3: Any) -> None:
             await store.get_bytes("k")
 
 
+async def test_delete_keys_batches_by_1000_and_returns_the_keys_s3_refused(s3: Any) -> None:
+    store = ObjectStore(BUCKET, lambda: s3)
+    keys = [f"voice-designs/d/r0-c{i}.mp3" for i in range(1001)]
+    with Stubber(s3) as stub:
+        stub.add_response(
+            "delete_objects",
+            {"Errors": [{"Key": keys[3], "Code": "AccessDenied", "Message": "no"}]},
+            {
+                "Bucket": BUCKET,
+                "Delete": {"Objects": [{"Key": key} for key in keys[:1000]], "Quiet": True},
+            },
+        )
+        stub.add_response(
+            "delete_objects",
+            {},
+            {"Bucket": BUCKET, "Delete": {"Objects": [{"Key": keys[1000]}], "Quiet": True}},
+        )
+        failed = await store.delete_keys(keys)
+        stub.assert_no_pending_responses()
+    # A partial failure is in the body, not an exception — it must surface as a return value.
+    assert failed == [keys[3]]
+
+
+async def test_delete_keys_with_nothing_to_delete_makes_no_call(s3: Any) -> None:
+    store = ObjectStore(BUCKET, lambda: s3)
+    with Stubber(s3):
+        assert await store.delete_keys([]) == []
+
+
+async def test_delete_prefix_lists_then_deletes_and_refuses_an_empty_prefix(s3: Any) -> None:
+    store = ObjectStore(BUCKET, lambda: s3)
+    with Stubber(s3) as stub:
+        stub.add_response(
+            "list_objects_v2",
+            {
+                "Contents": [
+                    {"Key": "generation-jobs/j/a.wav", "Size": 1},
+                    {"Key": "generation-jobs/j/b.wav", "Size": 2},
+                ]
+            },
+            {"Bucket": BUCKET, "Prefix": "generation-jobs/j/"},
+        )
+        stub.add_response(
+            "delete_objects",
+            {},
+            {
+                "Bucket": BUCKET,
+                "Delete": {
+                    "Objects": [
+                        {"Key": "generation-jobs/j/a.wav"},
+                        {"Key": "generation-jobs/j/b.wav"},
+                    ],
+                    "Quiet": True,
+                },
+            },
+        )
+        assert await store.delete_prefix("generation-jobs/j/") == {"listed": 2, "failed": []}
+        stub.assert_no_pending_responses()
+
+    with pytest.raises(ValueError, match="prefix"):
+        await store.delete_prefix("")
+
+
+async def test_delete_prefix_with_no_objects_deletes_nothing(s3: Any) -> None:
+    store = ObjectStore(BUCKET, lambda: s3)
+    with Stubber(s3) as stub:
+        stub.add_response("list_objects_v2", {}, {"Bucket": BUCKET, "Prefix": "voice-designs/x/"})
+        assert await store.delete_prefix("voice-designs/x/") == {"listed": 0, "failed": []}
+        stub.assert_no_pending_responses()
+
+
 def test_is_missing_object_recognises_head_404() -> None:
     error = ClientError(
         {"Error": {"Code": "404"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "HeadObject"

@@ -11,7 +11,8 @@
 
 **오디오 삭제 대기열(`/operations/asset-deletions`)은 이 저장소에서 폐기했다** — 부르던 도구
 (`voice-lab/tools/apply-asset-deletions.mjs`)를 이식하지 않았고 대체 명령도 만들지 않았다.
-제품 저장소 쪽 경로 제거는 그쪽 일이다.
+제품 저장소 쪽 경로 제거는 그쪽 일이다. 대신 Voice 하나를 통째로 지우는 `DELETE /voices/:voice_id` 가
+있다 — 발행본과 버전 이력은 사라지고 음원(`tts_audio_assets`·S3)은 감사 기록으로 남는다.
 
 Voice **제작**(UUID 발급·baseline·감정 정의·후보·검수·draft·후보 청취)은 이 면에 없다 — 이 저장소의 원장이고
 계약은 [`backoffice/backend/docs/contract/v1.md`](../backoffice/backend/docs/contract/v1.md) §Voice 제작 원장이다.
@@ -24,6 +25,7 @@ Voice **제작**(UUID 발급·baseline·감정 정의·후보·검수·draft·�
 |---|---|---|---|
 | `PUT` | `/voices/:voice_id/publish` | 발행본 전체를 받아 불변 버전 생성, 번호 부여. 멱등 | 백오피스 API `app/services/voice_publisher.py` |
 | `POST` | `/voices/:voice_id/retire` | 서비스 중지(`inactive`). 멱등 | 백오피스 API `app/services/voice_publisher.py` |
+| `DELETE` | `/voices/:voice_id` | 하드 삭제 — 행과 버전 이력 제거. `inactive` 만(active 는 409). 두 번째는 404 | 백오피스 API `app/services/voice_publisher.py`(delete) |
 | `GET` | `/voices/:voice_id` | 발행 이력 — 각 버전의 `source.publication_id` 로 재시도가 대조한다 | 백오피스 API `app/services/voice_publisher.py`(retry) |
 | `GET` | `/voices` | 발행된 Voice 목록(inactive 포함) | (운영 확인용) |
 | `PUT` | `/tts/assets/:asset_id/publish` | 오프닝 합성 자산(`source=opening`)을 그 `(voice_id, 문장)` 의 발행본으로 낸다 — 발행 상태는 자산 행에 있고 같은 문장의 이전 발행은 은퇴한다. 몸통 없음. 멱등 | 제품 저장소 운영 CLI(`ops:openings:reissue`) |
@@ -65,6 +67,17 @@ Voice **제작**(UUID 발급·baseline·감정 정의·후보·검수·draft·�
 `200 { voice_id, publication_status: "inactive", current_version_id }`, 없으면 `404`(백오피스 API 는 이를 "발행된 적 없음" 409 로 옮긴다).
 제품 면 `GET /voices` 에서 사라지고 `POST /voices/validate` 는 `usable: false`. 다시 올리려면 publish(N+1).
 retire 는 api-svc 의 캐릭터 연결(`character.voice_id`)을 확인하거나 바꾸지 않는다.
+
+## `DELETE /voices/:voice_id`
+
+`200 { voice_id, name, deleted: true, version_count, published_openings }`. 없으면 `404`(백오피스 API 는 이를
+"이미 없다"로 읽고 자기 원장을 마저 지운다 — 재실행 멱등성의 전부), 아직 `active` 면 `409`(백오피스 API 는
+그 문장을 502 로 실어 나른다). publish 와 같은 advisory lock 을 쓴다.
+
+`voices` 행과 `voice_versions`·`voice_version_emotions` 가 사라지고 이름은 다시 쓸 수 있다.
+`tts_audio_assets` 는 `voice_id`·`voice_version_id` 만 `null` 이 되고 행·S3 객체는 남는다. 이 Voice 로 발행된
+오프닝은 `(voice_id, 문장)` 조회에서 영원히 빠진다 — `published_openings` 가 그 수다. api-svc 캐릭터 가드는
+백오피스 API 가 삭제 전에 한다(retire 와 같다). 정본: 제품 저장소 `server/docs/contract/backoffice-api-v1.md` §Delete.
 
 ## `GET /voices/:voice_id`
 

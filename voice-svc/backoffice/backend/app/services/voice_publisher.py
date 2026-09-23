@@ -1,4 +1,4 @@
-"""publish · retry · retire — two-phase publication between the local ledger and the product API.
+"""publish · retry · retire · delete — the local ledger and the product API, kept in step.
 
 Port of ``backoffice/backend/services/voice-publisher.mjs``:
 
@@ -28,15 +28,30 @@ Two deliberate differences from the JS (both recorded in the parity inventory):
   Voice. Only a 200 with an empty list lets the retire through; characters in use are 409 with the
   list, and everything else — 401, 5xx, timeout, connection failure, an unconfigured client —
   blocks the retire too (fail closed). The JS had no such step.
+
+**Delete** (:meth:`VoicePublisher.delete`) is the one destructive verb. A Voice that was ever
+published must be retired first (the ledger and the product API both refuse ``active``); one that
+never was has no product row and is the ledger's alone. Order under the per-voice lock: local
+preflight → the same character guard → product ``DELETE`` (a 404 there means "already gone" and
+is what makes a re-run after a half failure idempotent) → the ledger's rows. Only then, outside
+the lock and best effort, the production objects on S3 and — opt-in — the Fish clone models
+nobody else references. Those two cannot be re-run once the rows are gone, so the intent is
+logged before them and the outcome after.
 """
 
+import json
+import logging
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from app.api.errors import ApiError
 from app.clients.api_svc import NOT_CONFIGURED, ApiSvcClient, VoiceCharacter, VoiceUsageUnavailable
+from app.clients.fish import MISSING_KEY_PURGE, delete_voice_model
 from app.db.voice_ledger_rules import REMOTE_PUBLICATION_STATUSES
 from app.domain.js_values import coalesce, is_js_integer, js_string, js_truthy, obj_get
+from app.storage.keys import GENERATION_JOB_PREFIX, VOICE_DESIGN_PREFIX
+
+logger = logging.getLogger(__name__)
 
 PUBLICATION_NOT_FOUND = "publication not found"
 NOT_CONFIRMED = "발행이 제품 API 에서 확인되지 않았습니다 — 재시도하세요."
@@ -45,6 +60,7 @@ NEVER_PUBLISHED_REMOTELY = "제품 API 에 발행된 적 없는 Voice 입니다.
 UNKNOWN_STATUS = "제품 API 가 알 수 없는 발행 상태를 반환했습니다"
 VOICE_IN_USE = "이 Voice 를 쓰는 캐릭터가 있습니다"
 CHANGE_IN_API_SVC = "api-svc 어드민에서 먼저 바꾸세요."
+REMOTE_DELETE_FAILED = "제품 API delete 실패"
 
 
 class PublishError(ApiError):
@@ -92,12 +108,20 @@ class VoicePublisher:
         ledger: Any,
         voice_svc: Any,
         api_svc: ApiSvcClient | None = None,
+        *,
+        objects: Any = None,
+        fish_api_key: str | None = None,
+        delete_model: Any = delete_voice_model,
     ) -> None:
         if ledger is None or voice_svc is None:
             raise ValueError("VoicePublisher requires ledger and voice_svc")
         self._ledger = ledger
         self._voice_svc = voice_svc
         self._api_svc = api_svc
+        # Delete only: the S3 store for production objects and the Fish key for the opt-in purge.
+        self._objects = objects
+        self._fish_api_key = fish_api_key
+        self._delete_model = delete_model
 
     # ── phase 3 ──────────────────────────────────────────────────────────────
 
@@ -272,11 +296,116 @@ class VoicePublisher:
         if characters:
             raise VoiceInUseError(characters)
 
+    # ── delete ───────────────────────────────────────────────────────────────
+
+    async def delete(self, voice_id: Any, *, purge_remote: bool = False) -> dict[str, Any]:
+        """Hard delete. Under the lock: preflight, character guard, product ``DELETE`` (only if
+        the Voice was ever published), ledger rows. After commit, best effort: S3 prefixes and,
+        with ``purge_remote``, the Fish models no surviving row references."""
+
+        # Refuse before anything is gone — a 503 after the rows are deleted would be a lie.
+        if purge_remote and not js_truthy(self._fish_api_key):
+            raise ApiError(503, MISSING_KEY_PURGE)
+
+        async def work(ledger: Any) -> dict[str, Any]:
+            voice = await ledger.prepare_deletion(voice_id)
+            await self.assert_unused(voice_id)
+            remote: Any = None
+            if js_truthy(obj_get(voice, "published_version")):
+                try:
+                    remote = await self._voice_svc.delete(voice_id)
+                except Exception as error:
+                    upstream = upstream_status_of(error)
+                    # 404: the product already lost it (an earlier run died after this step).
+                    # This one rule is what makes the whole delete re-runnable.
+                    if upstream != 404:
+                        raise PublishError(
+                            502,
+                            f"{REMOTE_DELETE_FAILED}: {error_message(error)}",
+                            upstream_status=upstream if is_js_integer(upstream) else None,
+                        ) from error
+            removed = await ledger.delete_voice(voice_id)
+            return {**removed, "remote": remote}
+
+        removed = await self._with_lock(voice_id, work)
+        voice = removed["voice"]
+        prefixes = [f"{VOICE_DESIGN_PREFIX}{design_id}/" for design_id in removed["design_ids"]]
+        prefixes += [f"{GENERATION_JOB_PREFIX}{job_id}/" for job_id in removed["job_ids"]]
+        fish_targets = (
+            await self._ledger.unreferenced_models(removed["fish_candidates"])
+            if purge_remote
+            else []
+        )
+        deleted = {
+            "voice_id": js_string(voice["id"]),
+            "name": voice.get("name"),
+            "published_version": voice.get("published_version"),
+            "design_ids": removed["design_ids"],
+            "job_ids": removed["job_ids"],
+        }
+        published_openings = coalesce(obj_get(removed["remote"], "published_openings"), 0)
+        # The rows are gone; what follows cannot be re-run. Say what is about to happen first.
+        self._log(
+            "voice.delete.intent",
+            {
+                **deleted,
+                "prefixes": prefixes,
+                "fish": fish_targets,
+                "published_openings": published_openings,
+            },
+        )
+        objects = await self._purge_objects(prefixes)
+        fish = await self._purge_fish(fish_targets) if purge_remote else None
+        self._log(
+            "voice.delete.result",
+            {"voice_id": deleted["voice_id"], "objects": objects, "fish": fish},
+        )
+        return {
+            "deleted": deleted,
+            "published_openings": published_openings,
+            "objects": objects,
+            "fish": fish,
+        }
+
+    async def _purge_objects(self, prefixes: list[str]) -> dict[str, Any]:
+        """Every listed prefix, one at a time; a prefix that raises counts as failed whole."""
+
+        listed, failed = 0, []
+        if self._objects is None:
+            return {"prefixes": prefixes, "listed": 0, "failed": list(prefixes)}
+        for prefix in prefixes:
+            try:
+                result = await self._objects.delete_prefix(prefix)
+            except Exception as error:  # noqa: BLE001 - best effort; the log is the ledger now
+                logger.warning("voice.delete S3 prefix 실패 %s: %s", prefix, error)
+                failed.append(prefix)
+                continue
+            listed += int(result.get("listed") or 0)
+            failed.extend(result.get("failed") or [])
+        return {"prefixes": prefixes, "listed": listed, "failed": failed}
+
+    async def _purge_fish(self, references: list[str]) -> dict[str, Any]:
+        removed, failed = [], []
+        for reference in references:
+            try:
+                await self._delete_model(api_key=self._fish_api_key, reference_id=reference)
+            except Exception as error:  # noqa: BLE001 - best effort, as the pipeline's re-clone
+                logger.warning("voice.delete Fish 모델 삭제 실패 %s: %s", reference, error)
+                failed.append(reference)
+                continue
+            removed.append(reference)
+        return {"targets": references, "removed": removed, "failed": failed}
+
+    @staticmethod
+    def _log(event: str, payload: Mapping[str, Any]) -> None:
+        # No structured logger in this backend (stdlib logging) — one JSON line per event.
+        logger.info("%s %s", event, json.dumps(payload, ensure_ascii=False, default=str))
+
     # ── lock ─────────────────────────────────────────────────────────────────
 
     async def _with_lock(
         self, voice_id: Any, work: Callable[[Any], Awaitable[dict[str, Any]]]
     ) -> dict[str, Any]:
-        """One publish/retry/retire per voice at a time; contention is 409, never a wait."""
+        """One publish/retry/retire/delete per voice at a time; contention is 409, never a wait."""
 
         return await self._ledger.with_publication_lock(voice_id, work)

@@ -232,10 +232,37 @@ baseline·후보의 "듣기" 는 백오피스 API 의 `POST /voices/:id/audition
 백오피스 API 의 원장에만 있어 제품 API 가 대신 들려줄 수 없다. 응답은 MP3 blob 이고 저장하지 않는다.
 백오피스 API 에 Fish 키가 없으면 503 이 그대로 뜬다.
 
-### 삭제가 없는 이유
+### 삭제 — 지우는 것은 Voice 하나뿐이고, 발행본은 두 단계다
 
-화면에는 지우는 버튼이 없다. 후보는 지우지 않고 `active` 를 끄거나 반려한다 — 둘 다 되돌릴 수 있다.
-Fish 계정의 원격 모델 정리는 `uv run voice-backoffice prune-registry` 의 후보 목록을 보고 사람이 따로 한다.
+후보는 지우지 않고 `active` 를 끄거나 반려한다 — 둘 다 되돌릴 수 있다. 되돌릴 수 없는 것은 개요 맨 아래
+위험 영역의 **"Voice 삭제…"** 하나이고(`DELETE /voices/:id`), 확인 줄은 발행 이력에 따라 다르다:
+
+- **발행된 적 있는 Voice** 는 `active` 인 동안 삭제 버튼이 없다. 먼저 "서비스 중지"(retire)로 `inactive` 를
+  만든 뒤에야 삭제할 수 있다 — 백오피스 원장과 제품 API 가 둘 다 `active` 를 409 로 거절한다. 삭제는
+  제품 API 의 발행본·버전 이력 → 이 원장 → 제작 S3 순서다.
+- **발행된 적 없는 Voice** 는 제품 API 에 행이 없으므로 바로 지운다. 원장과 제작 S3 만 사라진다.
+
+공통으로 걸리는 것: pending 발행(먼저 재시도), 끝나지 않은 생성 잡(`done`·`failed`·`cancelled` 이외 —
+`awaiting_user` 도 재개할 수 있어 막는다), 그리고 retire 와 같은 **api-svc 캐릭터 가드**(쓰는 캐릭터가
+있으면 409 + 목록, 확인 못 하면 503/502).
+
+**Fish 원격 모델은 옵션이다.** 확인 줄의 체크박스(기본 꺼짐)를 켜면 이 Voice 가 기록한
+`provider_reference_id` 중 **다른 행이 더는 쥐지 않는 것만** Fish 에서 지운다(복구 불가, 다시 만들려면 클론
+과금). 끄면 `uv run voice-backoffice prune-registry` 의 후보 목록을 보고 사람이 따로 정리한다 — 지금까지의
+방식 그대로다.
+
+**남는 것.** 제품 `tts_audio_assets` 행과 S3 음원은 감사 기록으로 남는다(`voice_id` 만 `null`). 이 Voice 로
+발행된 오프닝은 행은 남지만 `(voice_id, 문장)` 조회에서 영원히 빠진다 — 응답의 `published_openings` 가 그
+개수다. `runs`(평가 증거)는 지우지 않고, chat-svc 의 과거 통화 기록과 api-svc `character.voice_id` 에는
+죽은 UUID 가 남을 수 있다(가드가 살아 있는 매핑만 보기 때문. 통화는 자막 폴백으로 degrade).
+
+**묘비는 로그다.** 원장 행이 사라진 뒤의 S3·Fish 정리는 best-effort 라 재실행할 수 없다. 백엔드가 지우기
+직전 `voice.delete.intent`(prefix·reference 전체), 끝난 뒤 `voice.delete.result`(실패 목록) 두 줄을 JSON
+으로 남기므로 수동 청소는 그 로그로 한다. 반대로 제품 API 삭제 뒤 원장 삭제 전에 죽었으면 원장 행이 남아
+**같은 삭제를 다시 누르면 된다**(제품 404 를 "이미 없다"로 읽는다).
+
+시드 Voice(`1-ai`·`3-ai`)를 지웠다가 되살리려면 백오피스 `seed-voices` 와 제품 `ops:db:seed-voices` 를
+**둘 다** 다시 돌린다 — 한쪽만 있으면 백오피스 시드가 `VoiceSeedConflict` 로 멈춘다.
 
 ## 6. 평가 › 채점 — 게이트 두 개를 나란히
 

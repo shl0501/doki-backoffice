@@ -1,6 +1,7 @@
 // Voice — 제작의 중심. 목록 → (새 Voice | Voice 상세[개요·감정 정의·생성 잡·후보 검수·발행]).
 // 백오피스 API 의 Voice 제작 원장만 부른다. 제품 API 에는 publish 로 넘긴 발행본만 있다.
-// 상태는 앱의 view 객체 하나(`{tab:"voices", voiceId?, section?, jobId?, create?}`)가 든다.
+// 상태는 앱의 view 객체 하나(`{tab:"voices", voiceId?, section?, jobId?, create?, note?}`)가 든다.
+// `note` 는 상세에서 목록으로 돌아올 때 들고 오는 한 줄(삭제 결과) — 상세는 이미 사라진 Voice 라 띄울 곳이 없다.
 // 규칙은 서버가 갖는다 — 막히는 요청은 서버가 돌려준 문장을 그대로 띄운다. 설계: docs/BACKOFFICE-UI.md §5
 import { useCallback, useEffect, useState } from "react";
 import { runCatalog } from "../../api/runCatalog.js";
@@ -15,10 +16,10 @@ export default function VoicesHub({ view, go }) {
       jobId={view.jobId ?? null} go={go} />;
   }
   if (view.create) return <VoiceCreate go={go} />;
-  return <VoiceList go={go} />;
+  return <VoiceList go={go} note={view.note ?? null} />;
 }
 
-function VoiceList({ go }) {
+function VoiceList({ go, note }) {
   const [voices, setVoices] = useState(null);
   const [awaiting, setAwaiting] = useState({}); // voice_id → 사람 대기 잡 수
   const [error, setError] = useState(null);
@@ -48,6 +49,7 @@ function VoiceList({ go }) {
         actions={<button type="button" className="primary-button small" onClick={() => go({ tab: "voices", create: true })}>새 Voice</button>}
       />
       {error && <p className="error-note">{error}</p>}
+      {note && <p className="assist">{note}</p>}
       {!voices ? <p className="assist">불러오는 중…</p> : (
         <>
           <table className="table">

@@ -44,6 +44,27 @@ async def test_backoffice_and_product_faces_use_one_token() -> None:
     assert http.body(1) == {}
 
 
+async def test_delete_is_a_bodiless_backoffice_delete_with_the_same_error_shape() -> None:
+    client, http = make_client(
+        json_response({"voice_id": "v-1", "deleted": True, "published_openings": 1}),
+        json_response({"error": "voice not found"}, 404),
+        json_response({"error": "voice is active"}, 409),
+    )
+    assert (await client.delete("v-1"))["published_openings"] == 1
+    assert (http.methods[0], http.urls[0]) == (
+        "DELETE",
+        "http://voice:8787/api/v1/backoffice/voices/v-1",
+    )
+    assert http.calls[0].headers["authorization"] == "Bearer bo-token"
+    assert "content-type" not in http.calls[0].headers
+
+    for upstream, detail in ((404, "voice not found"), (409, "voice is active")):
+        with pytest.raises(VoiceSvcError) as raised:
+            await client.delete("v-1")
+        assert (raised.value.status, raised.value.upstream_status) == (502, upstream)
+        assert raised.value.upstream_body == detail
+
+
 async def test_publish_without_idempotency_key_sends_no_header() -> None:
     client, http = make_client(json_response({"ok": True}))
     await client.publish("v-1", {"name": "n"})

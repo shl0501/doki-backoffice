@@ -36,6 +36,25 @@ PENDING = {
 }
 
 
+RETIRED_VOICE = {
+    "id": VOICE_ID,
+    "name": "1-ai",
+    "publication_status": "inactive",
+    "published_version": 3,
+}
+NEVER_PUBLISHED_VOICE = {
+    **RETIRED_VOICE,
+    "publication_status": "created",
+    "published_version": None,
+}
+REMOVED = {
+    "voice": RETIRED_VOICE,
+    "design_ids": ["d-1"],
+    "job_ids": ["j-1", "j-2"],
+    "fish_candidates": ["fish-base", "fish-happy", "fish-shared"],
+}
+
+
 def completed(publication_id: Any, response: Any) -> dict[str, Any]:
     return {
         "publication": {
@@ -57,6 +76,9 @@ def ledger_stub(log: CallLog, **overrides: Any) -> Stub:
         "get_publication": PENDING,
         "prepare_retirement": {"id": VOICE_ID, "publication_status": "active"},
         "mark_retired": {"id": VOICE_ID, "publication_status": "inactive"},
+        "prepare_deletion": RETIRED_VOICE,
+        "delete_voice": REMOVED,
+        "unreferenced_models": ["fish-base", "fish-happy"],
         **overrides,
     }
     stub = Stub(log, "ledger", **methods)
@@ -75,14 +97,28 @@ def upstream_error(status: int | None, body: str | None = "nope") -> VoiceSvcErr
 
 
 def publisher(
-    log: CallLog, *, ledger: Any = None, api_svc: Any = "unused", **voice_svc: Any
+    log: CallLog,
+    *,
+    ledger: Any = None,
+    api_svc: Any = "unused",
+    objects: Any = "unused",
+    fish_api_key: str | None = "fish-key",
+    delete_model: Any = "unused",
+    **voice_svc: Any,
 ) -> VoicePublisher:
     if api_svc == "unused":
         api_svc = Stub(log, "api_svc", voice_characters=[])
+    if objects == "unused":
+        objects = Stub(log, "objects", delete_prefix={"listed": 1, "failed": []})
+    if delete_model == "unused":
+        delete_model = Stub(log, "fish", delete_voice_model=None).delete_voice_model
     return VoicePublisher(
         ledger if ledger is not None else ledger_stub(log),
         Stub(log, "voice_svc", **voice_svc),
         api_svc,
+        objects=objects,
+        fish_api_key=fish_api_key,
+        delete_model=delete_model,
     )
 
 
@@ -206,11 +242,12 @@ async def test_lock_contention_is_409_before_any_remote_effect() -> None:
         service.publish(VOICE_ID),
         service.retry(VOICE_ID, PUBLICATION_ID),
         service.retire(VOICE_ID),
+        service.delete(VOICE_ID),
     ):
         with pytest.raises(ApiError) as raised:
             await call
         assert (raised.value.status, raised.value.message) == (409, LOCK_BUSY)
-    assert log.names == ["ledger.with_publication_lock"] * 3
+    assert log.names == ["ledger.with_publication_lock"] * 4
 
 
 # ── retry ────────────────────────────────────────────────────────────────────
@@ -445,3 +482,197 @@ async def test_a_guard_that_cannot_confirm_fails_closed(api_svc: Any, status: in
     assert not log.called("ledger.mark_retired")
     if api_svc is None:
         assert raised.value.message == NOT_CONFIGURED
+
+
+# ── delete ───────────────────────────────────────────────────────────────────
+
+
+async def test_delete_of_a_published_voice_goes_product_first_then_ledger_then_objects() -> None:
+    log = CallLog()
+    service = publisher(
+        log, delete={"voice_id": VOICE_ID, "deleted": True, "published_openings": 2}
+    )
+    result = await service.delete(VOICE_ID)
+
+    assert log.names == [
+        "ledger.with_publication_lock",
+        "ledger.prepare_deletion",
+        "api_svc.voice_characters",
+        "voice_svc.delete",
+        "ledger.delete_voice",
+        "objects.delete_prefix",
+        "objects.delete_prefix",
+        "objects.delete_prefix",
+    ]
+    # Prefixes come from the ids collected before the rows went, never from a bucket listing.
+    assert [call.args[0] for call in log.calls if call.name == "objects.delete_prefix"] == [
+        "voice-designs/d-1/",
+        "generation-jobs/j-1/",
+        "generation-jobs/j-2/",
+    ]
+    assert result["deleted"] == {
+        "voice_id": VOICE_ID,
+        "name": "1-ai",
+        "published_version": 3,
+        "design_ids": ["d-1"],
+        "job_ids": ["j-1", "j-2"],
+    }
+    assert result["published_openings"] == 2
+    assert result["objects"] == {
+        "prefixes": ["voice-designs/d-1/", "generation-jobs/j-1/", "generation-jobs/j-2/"],
+        "listed": 3,
+        "failed": [],
+    }
+    # Fish is opt-in: nothing was even looked up.
+    assert result["fish"] is None
+    assert not log.called("ledger.unreferenced_models")
+    assert not log.called("fish.delete_voice_model")
+
+
+async def test_delete_of_a_never_published_voice_skips_the_product_api() -> None:
+    log = CallLog()
+    never = {**REMOVED, "voice": NEVER_PUBLISHED_VOICE}
+    service = publisher(
+        log,
+        ledger=ledger_stub(log, prepare_deletion=NEVER_PUBLISHED_VOICE, delete_voice=never),
+        delete={},
+    )
+    result = await service.delete(VOICE_ID)
+
+    assert not log.called("voice_svc.delete")
+    assert log.called("ledger.delete_voice")
+    assert result["deleted"]["published_version"] is None
+    assert result["published_openings"] == 0
+
+
+async def test_a_product_404_means_already_gone_and_the_ledger_is_still_deleted() -> None:
+    """A previous run that died between the product DELETE and the ledger delete left the
+    ledger row behind; re-running must finish the job instead of stopping at the 404."""
+
+    log = CallLog()
+    service = publisher(log, delete=upstream_error(404, "voice not found"))
+    result = await service.delete(VOICE_ID)
+
+    assert log.called("ledger.delete_voice")
+    assert result["published_openings"] == 0
+
+
+@pytest.mark.parametrize("status", [409, 500, None])
+async def test_any_other_product_failure_is_502_before_the_ledger_is_touched(
+    status: int | None,
+) -> None:
+    log = CallLog()
+    service = publisher(log, delete=upstream_error(status, "voice is active"))
+    with pytest.raises(PublishError) as raised:
+        await service.delete(VOICE_ID)
+
+    assert raised.value.status == 502
+    assert raised.value.upstream_status == status
+    assert raised.value.message.startswith("제품 API delete 실패:")
+    if status is not None:
+        # The product's own sentence (e.g. a 409 "still active" drift) reaches the operator.
+        assert "voice is active" in raised.value.message
+    assert not log.called("ledger.delete_voice")
+    assert not log.called("objects.delete_prefix")
+
+
+async def test_delete_preflight_and_guard_stop_before_any_deletion() -> None:
+    log = CallLog()
+    blocked = publisher(
+        log,
+        ledger=ledger_stub(log, prepare_deletion=ApiError(409, "voice must be retired")),
+        delete={},
+    )
+    with pytest.raises(ApiError, match="must be retired"):
+        await blocked.delete(VOICE_ID)
+    assert log.names == ["ledger.with_publication_lock", "ledger.prepare_deletion"]
+
+    log = CallLog()
+    in_use = publisher(
+        log,
+        api_svc=Stub(log, "api_svc", voice_characters=[VoiceCharacter(id=7, name="루나")]),
+        delete={},
+    )
+    with pytest.raises(VoiceInUseError):
+        await in_use.delete(VOICE_ID)
+    assert not log.called("voice_svc.delete")
+    assert not log.called("ledger.delete_voice")
+
+
+async def test_purge_remote_without_a_fish_key_is_503_before_anything_is_deleted() -> None:
+    from app.clients.fish import MISSING_KEY_PURGE
+
+    log = CallLog()
+    service = publisher(log, fish_api_key=None, delete={})
+    with pytest.raises(ApiError) as raised:
+        await service.delete(VOICE_ID, purge_remote=True)
+
+    assert (raised.value.status, raised.value.message) == (503, MISSING_KEY_PURGE)
+    assert log.names == []
+
+    # Without the flag the missing key does not matter.
+    await service.delete(VOICE_ID)
+    assert log.called("ledger.delete_voice")
+
+
+async def test_purge_remote_deletes_only_the_models_no_surviving_row_references() -> None:
+    log = CallLog()
+    service = publisher(log, delete={})
+    result = await service.delete(VOICE_ID, purge_remote=True)
+
+    # The survivor check runs after the ledger transaction, on the unlocked ledger, with every
+    # reference the deleted rows held.
+    assert log.names.index("ledger.unreferenced_models") > log.names.index("ledger.delete_voice")
+    assert log.args("ledger.unreferenced_models") == (["fish-base", "fish-happy", "fish-shared"],)
+    fish_calls = [call for call in log.calls if call.name == "fish.delete_voice_model"]
+    assert [call.kwargs for call in fish_calls] == [
+        {"api_key": "fish-key", "reference_id": "fish-base"},
+        {"api_key": "fish-key", "reference_id": "fish-happy"},
+    ]
+    assert result["fish"] == {
+        "targets": ["fish-base", "fish-happy"],
+        "removed": ["fish-base", "fish-happy"],
+        "failed": [],
+    }
+
+
+async def test_object_and_fish_failures_are_reported_but_never_fail_the_delete() -> None:
+    log = CallLog()
+    calls = {"n": 0}
+
+    async def flaky_prefix(prefix: str) -> dict[str, Any]:
+        calls["n"] += 1
+        if prefix.startswith("generation-jobs/j-1/"):
+            raise RuntimeError("S3 down")
+        return {"listed": 2, "failed": ["generation-jobs/j-2/x.wav"] if "j-2" in prefix else []}
+
+    async def flaky_model(*, api_key: str, reference_id: str) -> None:
+        if reference_id == "fish-happy":
+            raise RuntimeError("Fish 500")
+
+    service = publisher(
+        log,
+        objects=Stub(log, "objects", delete_prefix=flaky_prefix),
+        delete_model=flaky_model,
+        delete={},
+    )
+    result = await service.delete(VOICE_ID, purge_remote=True)
+
+    assert result["objects"] == {
+        "prefixes": ["voice-designs/d-1/", "generation-jobs/j-1/", "generation-jobs/j-2/"],
+        "listed": 4,
+        "failed": ["generation-jobs/j-1/", "generation-jobs/j-2/x.wav"],
+    }
+    assert result["fish"] == {
+        "targets": ["fish-base", "fish-happy"],
+        "removed": ["fish-base"],
+        "failed": ["fish-happy"],
+    }
+
+
+async def test_without_an_object_store_every_prefix_is_reported_as_failed() -> None:
+    log = CallLog()
+    service = publisher(log, objects=None, delete={})
+    result = await service.delete(VOICE_ID)
+    assert result["objects"]["failed"] == result["objects"]["prefixes"]
+    assert result["objects"]["listed"] == 0

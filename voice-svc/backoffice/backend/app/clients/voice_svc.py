@@ -9,7 +9,9 @@ Merges the two legacy JS clients:
   compares against, plus the 60-second recipe cache.
 
 **Not ported (plan item (a)):** the audio deletion queue. The product API removed
-``/api/v1/backoffice/operations/asset-deletions…``; those paths answer 404 now.
+``/api/v1/backoffice/operations/asset-deletions…``; those paths answer 404 now. What exists
+instead is ``DELETE …/voices/:id`` (:meth:`VoiceSvcClient.delete`) — a hard delete of the
+published Voice and its versions that leaves audio assets in place as audit rows.
 
 **One error shape.** The two JS files raised different errors for the same failure. The port
 keeps the backoffice adapter's shape everywhere, because ``voice_publisher`` splits 4xx from 5xx
@@ -344,6 +346,14 @@ class VoiceSvcClient:
         return await self._send_json(
             "POST", self._backoffice(f"/voices/{quoted}/retire"), body={}
         )
+
+    async def delete(self, voice_id: Any) -> Any:
+        """``DELETE …/voices/:id`` — 200 ``{voice_id, name, deleted, version_count,
+        published_openings}``. 404 when the product never held (or no longer holds) the Voice,
+        409 while it is still active; both arrive as ``VoiceSvcError`` with ``upstream_status``."""
+
+        quoted = quote(js_str(voice_id), safe=_URI_COMPONENT_SAFE)
+        return await self._send_json("DELETE", self._backoffice(f"/voices/{quoted}"))
 
     async def published(self, voice_id: Any) -> Any:
         """Publication history. Publish retry matches ``versions[].source.publication_id``."""

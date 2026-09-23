@@ -516,6 +516,82 @@ async def test_retirement_guards_keep_the_legacy_check_order() -> None:
     await expect_error(409, ledger(db()).mark_retired(VOICE), "voice has never been published")
 
 
+async def test_deletion_preflight_checks_pending_then_active_then_open_jobs() -> None:
+    from app.db.voice_ledger_repository import (
+        ACTIVE_BLOCKS_DELETION,
+        OPEN_JOB_BLOCKS_DELETION,
+        PENDING_BLOCKS_DELETION,
+    )
+
+    def db(status: str = "inactive", pending: bool = False, job: bool = False) -> FakeExecutor:
+        return (
+            FakeExecutor()
+            .on(LOCK_VOICE, [{"id": VOICE, "publication_status": status, "published_version": 2}])
+            .on(r"^select id from voice_publications", [{"id": PUBLICATION}] if pending else [])
+            .on(r"^select id from generation_jobs", [{"id": JOB}] if job else [])
+        )
+
+    await expect_error(404, ledger(FakeExecutor()).prepare_deletion(VOICE), "voice not found")
+    for blocked, message in (
+        (db(pending=True), PENDING_BLOCKS_DELETION),
+        (db(status="active"), ACTIVE_BLOCKS_DELETION),
+        (db(job=True), OPEN_JOB_BLOCKS_DELETION),
+    ):
+        await expect_error(409, ledger(blocked).prepare_deletion(VOICE), message)
+    # A never-published voice is deletable outright — no product row exists.
+    ok = db(status="created")
+    voice = await ledger(ok).prepare_deletion(VOICE)
+    assert voice["publication_status"] == "created"
+    # Only jobs that can still resume block; the finished statuses are excluded in SQL.
+    ((_, params),) = ok.matching(r"from generation_jobs")
+    assert params["finished"] == ["done", "failed", "cancelled"]
+
+
+async def test_delete_voice_collects_before_deleting_children_in_dependency_order() -> None:
+    db = (
+        FakeExecutor()
+        .on(LOCK_VOICE, [{"id": VOICE, "name": "V", "published_version": None}])
+        .on(r"^select id from voice_designs", [{"id": DRAFT}])
+        .on(r"^select id from generation_jobs", [{"id": JOB}])
+        .on(
+            r"^select provider_reference_id from voice_baselines",
+            [{"provider_reference_id": "ref-b"}, {"provider_reference_id": "ref-a"}],
+        )
+    )
+    removed = await ledger(db).delete_voice(VOICE)
+
+    assert removed["voice"]["id"] == VOICE
+    assert removed["design_ids"] == [DRAFT]
+    assert removed["job_ids"] == [JOB]
+    assert removed["fish_candidates"] == ["ref-a", "ref-b"]
+    assert db.transactions == 1
+    deletes = [sql for sql in db.sql() if sql.startswith("delete from")]
+    # voice_emotion_models → voice_baselines and voice_draft_emotions → voice_emotion_models are
+    # `restrict`, so children go strictly before what they point at; the voice row goes last.
+    assert deletes == [
+        "delete from voice_draft_emotions where voice_id=:voice_id",
+        "delete from voice_emotion_models where voice_id=:voice_id",
+        "delete from voice_publications where voice_id=:voice_id",
+        "delete from voice_drafts where voice_id=:voice_id",
+        "delete from voice_emotions where voice_id=:voice_id",
+        "delete from voice_baselines where voice_id=:voice_id",
+        "delete from voice_designs where voice_id=:voice_id",
+        "delete from generation_jobs where voice_id=:voice_id",
+        "delete from voices where id=:voice_id",
+    ]
+    # Everything is collected before the first delete.
+    first_delete = db.sql().index(deletes[0])
+    assert all(not sql.startswith("delete") for sql in db.sql()[:first_delete])
+    assert len(db.sql()[:first_delete]) == 4  # lock + designs + jobs + references
+
+
+async def test_unreferenced_models_binds_a_text_array_and_skips_an_empty_list() -> None:
+    db = FakeExecutor().on(r"from unnest", [{"candidate": "ref-a"}])
+    assert await ledger(db).unreferenced_models(["ref-a", "ref-b"]) == ["ref-a"]
+    assert db.calls[0][1] == {"references": ["ref-a", "ref-b"]}
+    assert await ledger(FakeExecutor()).unreferenced_models([]) == []
+
+
 async def test_audition_target() -> None:
     db = (
         FakeExecutor()

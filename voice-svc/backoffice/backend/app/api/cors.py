@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 
 ALLOW_HEADERS = "authorization, content-type, idempotency-key"
-ALLOW_METHODS = "GET, POST, PUT, PATCH, OPTIONS"
+ALLOW_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
 MAX_AGE_SECONDS = "600"
 
 

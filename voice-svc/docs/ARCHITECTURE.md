@@ -127,6 +127,21 @@ retire 순서는 잠금 안에서 **로컬 준비 → api-svc 캐릭터 조회 �
 통과한다 — 감수하기로 한 한계이고 api-svc ADR-0018 에 적혀 있다. "조회 → retire" 순서가 이 가드의
 전부다.
 
+### 삭제는 제품 먼저, 원장 나중, 객체는 그 뒤
+
+`DELETE /voices/:id` 는 같은 잠금 안에서 **로컬 준비(pending·active·열린 잡이면 409) → 같은 캐릭터 가드 →
+제품 `DELETE`(발행된 적 있을 때만; 404 는 "이미 없다") → 원장 삭제** 순서다. 제품을 먼저 지우는 이유는
+실패 지점이 어디든 재실행이 되게 하려는 것이다 — 제품 뒤·원장 전에 죽으면 원장 행이 남아 같은 요청을
+다시 보내면 되고(제품은 404 로 통과), 반대 순서면 원장 없이 제품에 `inactive` 유령이 남아 화면에서 더는
+지울 수 없다. 원장은 `restrict` FK 때문에 자식부터 명시 순서로 지운다(캐스케이드에 맡기면
+`voice_emotion_models → voice_baselines` 에서 터진다 — 실측).
+
+원장이 커밋된 뒤 잠금 밖에서 제작 S3 prefix 와(옵션) Fish 모델을 best-effort 로 지운다. 이 둘은 행이 사라진
+뒤라 재실행할 수 없으므로 지우기 직전 `voice.delete.intent`, 끝난 뒤 `voice.delete.result` 를 JSON 한 줄씩
+남긴다 — 묘비 표 대신 로그가 수동 청소의 근거다. Fish 는 `voice_baselines`·`voice_emotion_models`·
+`voice_designs` 어디에도 더는 없는 `provider_reference_id` 만 지운다(커밋 뒤에 판정해야 `voice_designs.
+voice_id is null` 을 "사용 중"으로 오독하지 않는다).
+
 `DATABASE_URL`·`S3_BUCKET`이 없으면 이 노드는 뜨지 않는다. 빈 카탈로그를 조용히 내주는 것보다
 부팅 실패가 낫다.
 

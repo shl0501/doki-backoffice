@@ -9,7 +9,7 @@ EXPECTED_HEADERS = {
     "access-control-allow-origin": ALLOWED_ORIGIN,
     "vary": "origin",
     "access-control-allow-headers": "authorization, content-type, idempotency-key",
-    "access-control-allow-methods": "GET, POST, PUT, PATCH, OPTIONS",
+    "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "access-control-max-age": "600",
 }
 

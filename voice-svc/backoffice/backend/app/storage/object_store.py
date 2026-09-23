@@ -20,6 +20,8 @@ OBJECT_NOT_FOUND = "object not found"
 DEFAULT_CONTENT_TYPE = "application/octet-stream"
 STREAM_CHUNK_BYTES = 64 * 1024
 MISSING_BUCKET = "S3_BUCKET이 없습니다."
+# S3 DeleteObjects takes at most 1000 keys per call.
+DELETE_BATCH = 1000
 
 
 @dataclass(frozen=True)
@@ -172,6 +174,31 @@ class ObjectStore:
             return await asyncio.to_thread(body.read)
         finally:
             body.close()
+
+    async def delete_keys(self, keys: list[str]) -> list[str]:
+        """Delete ``keys`` in batches. Returns the keys S3 refused — ``DeleteObjects`` reports a
+        partial failure in the response body (``Errors``), never as an exception, so a caller
+        that ignores the return value cannot tell "best effort" from "done"."""
+
+        def batch(chunk: list[str]) -> list[str]:
+            response = self._s3().delete_objects(
+                Bucket=self.bucket,
+                Delete={"Objects": [{"Key": key} for key in chunk], "Quiet": True},
+            )
+            return [str(error.get("Key")) for error in response.get("Errors") or []]
+
+        failed: list[str] = []
+        for start in range(0, len(keys), DELETE_BATCH):
+            failed.extend(await asyncio.to_thread(batch, keys[start : start + DELETE_BATCH]))
+        return failed
+
+    async def delete_prefix(self, prefix: str) -> dict[str, Any]:
+        """Everything under ``prefix`` (listed first, so an empty prefix is refused the same
+        way). ``{"listed": n, "failed": [keys]}``."""
+
+        keys = list(await self.list_keys(prefix))
+        failed = await self.delete_keys(keys) if keys else []
+        return {"listed": len(keys), "failed": failed}
 
     def close(self) -> None:
         with self._client_lock:
