@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from sqlalchemy import (
     JSON,
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -123,6 +124,18 @@ class CharacterClip(Base):
         ),
 
         Index("ix_character_clip_stage_status", "character_stage_id", "status"),
+        CheckConstraint(
+            "access_tier IN ('free','paid')",
+            name="ck_character_clip_access_tier",
+        ),
+        CheckConstraint(
+            "audience_rating IN ('ALL','ADULT')",
+            name="ck_character_clip_audience_rating",
+        ),
+        CheckConstraint(
+            "action_category IN ('aegyo','touch','sexy','private')",
+            name="ck_character_clip_action_category",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -148,6 +161,13 @@ class CharacterClip(Base):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default=ClipStatus.DRAFT, server_default=ClipStatus.DRAFT
     )
+    access_tier: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="free", server_default="free"
+    )
+    audience_rating: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="ALL", server_default="ALL"
+    )
+    action_category: Mapped[Optional[str]] = mapped_column(String(20))
     # 'pipeline' | 'manual'
     source: Mapped[Optional[str]] = mapped_column(String(30))
     # 생성 계보(motion_prompt·reference_image·category·group·tier·valence·model·loop_score 등).

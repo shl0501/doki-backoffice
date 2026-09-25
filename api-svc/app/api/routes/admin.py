@@ -41,6 +41,7 @@ from app.api.schemas.admin import (
 )
 from app.api.schemas.chapter import ChapterItem, ChapterSyncResponse
 from app.api.schemas.clip import (
+    ClipContentFlagsUpdate,
     ClipDeleteResponse,
     ClipItem,
     ClipListResponse,
@@ -69,7 +70,11 @@ from app.services import gallery as gallery_service
 from app.services import shorts as shorts_service
 from app.api.schemas.shorts import ShortsCreateResponse
 from app.services.media import tags as tag_service
-from app.api.schemas.action import CharacterActionItem, CharacterActionListResponse
+from app.api.schemas.action import (
+    ActionContentFlagsUpdate,
+    CharacterActionItem,
+    CharacterActionListResponse,
+)
 
 logger = logging.getLogger("dokilabs.admin")
 
@@ -917,6 +922,9 @@ def _action_item(a, key: str) -> CharacterActionItem:
         is_active=a.is_active,
         url=storage.public_url(key),
         asset_id=storage.asset_id_from_key(key),
+        access_tier=a.access_tier,
+        audience_rating=a.audience_rating,
+        action_category=a.action_category,
     )
 
 
@@ -947,6 +955,9 @@ async def create_action(
     icon: str | None = Form(None),
     description: str | None = Form(None),
     sort_order: int | None = Form(None),
+    access_tier: str = Form("free"),
+    audience_rating: str = Form("ALL"),
+    action_category: str | None = Form(None),
     db: AsyncSession = Depends(get_db),
 ):
     """캐릭터 고유 행동 영상 업로드 + character_action 등록. 유저가 통화 화면에서 버튼으로 발동한다."""
@@ -954,6 +965,26 @@ async def create_action(
     if not (label or "").strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="label(버튼 이름)은 필수입니다."
+        )
+    if access_tier not in {"free", "paid"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="access_tier는 free 또는 paid여야 합니다.",
+        )
+    if audience_rating not in {"ALL", "ADULT"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="audience_rating은 ALL 또는 ADULT여야 합니다.",
+        )
+    if action_category is not None and action_category not in {
+        "aegyo",
+        "touch",
+        "sexy",
+        "private",
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="action_category는 aegyo, touch, sexy, private 중 하나여야 합니다.",
         )
     if not await video_service.character_exists(db, character_id):
         raise HTTPException(
@@ -994,6 +1025,9 @@ async def create_action(
         icon=(icon or "").strip() or None,
         description=(description or "").strip() or None,
         sort_order=sort_order,
+        access_tier=access_tier,
+        audience_rating=audience_rating,
+        action_category=action_category,
     )
     await db.commit()
     logger.info(
@@ -1001,6 +1035,36 @@ async def create_action(
         character_id, action.label, result["key"],
     )
     return _action_item(action, result["key"])
+
+
+@router.patch(
+    "/characters/{character_id}/actions/{asset_id}/content-flags",
+    response_model=CharacterActionItem,
+    dependencies=[Depends(require_admin)],
+)
+async def update_action_content_flags(
+    character_id: int,
+    asset_id: str,
+    body: ActionContentFlagsUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    """레거시 특별행동의 유료·성인 표시를 DB에 저장한다."""
+    prefix = storage.asset_prefix(character_id, "actions", asset_id)
+    stored = await action_service.get_action_by_key_prefix(db, prefix)
+    if stored is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="행동 영상을 찾을 수 없습니다.",
+        )
+    action, key = stored
+    if body.access_tier is not None:
+        action.access_tier = body.access_tier
+    if body.audience_rating is not None:
+        action.audience_rating = body.audience_rating
+    if "action_category" in body.model_fields_set:
+        action.action_category = body.action_category
+    await db.commit()
+    return _action_item(action, key)
 
 
 @router.delete(
@@ -1114,6 +1178,9 @@ def _clip_item(clip, fs) -> ClipItem:
         description=clip.description,
         mood=clip.mood,
         status=clip.status,
+        access_tier=clip.access_tier,
+        audience_rating=clip.audience_rating,
+        action_category=clip.action_category,
         source=clip.source,
         url=storage.public_url(fs.key),
         key=fs.key,
@@ -1156,6 +1223,9 @@ async def upload_clip(
     description: str | None = Form(None),
     mood: str | None = Form(None),
     clip_status: str = Form(ClipStatus.DRAFT),
+    access_tier: str | None = Form(None),
+    audience_rating: str | None = Form(None),
+    action_category: str | None = Form(None),
     source: str | None = Form(None),
     trigger: str | None = Form(None),
     width: int | None = Form(None),
@@ -1192,6 +1262,26 @@ async def upload_clip(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"status는 {sorted(ClipStatus.ALL)} 중 하나여야 합니다.",
+        )
+    if access_tier is not None and access_tier not in {"free", "paid"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="access_tier는 free 또는 paid여야 합니다.",
+        )
+    if audience_rating is not None and audience_rating not in {"ALL", "ADULT"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="audience_rating은 ALL 또는 ADULT여야 합니다.",
+        )
+    if action_category is not None and action_category not in {
+        "aegyo",
+        "touch",
+        "sexy",
+        "private",
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="action_category는 aegyo, touch, sexy, private 중 하나여야 합니다.",
         )
     if file.content_type not in ALLOWED_UPLOAD_TYPES:
         raise HTTPException(
@@ -1243,6 +1333,9 @@ async def upload_clip(
         description=description,
         mood=mood,
         status=clip_status,
+        access_tier=access_tier,
+        audience_rating=audience_rating,
+        action_category=action_category,
         source=source,
         meta=meta_dict,
         width=width,
@@ -1291,6 +1384,44 @@ async def list_clips(
     rows = await clip_service.list_clips(db, character_id, status=clip_status, stage=stage)
     items = [_clip_item(clip, fs) for clip, fs in rows]
     return ClipListResponse(character_id=character_id, items=items, count=len(items))
+
+
+@router.patch(
+    "/characters/{character_id}/clips/{clip_key}/content-flags",
+    response_model=ClipItem,
+    dependencies=[Depends(require_admin)],
+)
+async def update_clip_content_flags(
+    character_id: int,
+    clip_key: str,
+    body: ClipContentFlagsUpdate,
+    stage: int = ClipStage.DEFAULT,
+    db: AsyncSession = Depends(get_db),
+):
+    """특별행동 클립의 유료·성인 표시를 DB에 저장한다."""
+    key_value = _parse_clip_key(clip_key)
+    if stage not in ClipStage.ALL:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"stage는 {sorted(ClipStage.ALL)} 중 하나여야 합니다.",
+        )
+    clip = await clip_service.get_clip(db, character_id, key_value, stage=stage)
+    if clip is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="클립을 찾을 수 없습니다.",
+        )
+    if body.access_tier is not None:
+        clip.access_tier = body.access_tier
+    if body.audience_rating is not None:
+        clip.audience_rating = body.audience_rating
+    if "action_category" in body.model_fields_set:
+        clip.action_category = body.action_category
+    clip_service.invalidate_call_clips(character_id)
+    await db.commit()
+    rows = await clip_service.list_clips(db, character_id, stage=stage)
+    stored = next(row for row in rows if row[0].id == clip.id)
+    return _clip_item(*stored)
 
 
 @router.post(
