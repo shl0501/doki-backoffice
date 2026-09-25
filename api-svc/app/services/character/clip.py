@@ -60,6 +60,9 @@ async def register_clip(
     description: str | None = None,
     mood: str | None = None,
     status: str = ClipStatus.DRAFT,
+    access_tier: str | None = None,
+    audience_rating: str | None = None,
+    action_category: str | None = None,
     source: str | None = None,
     meta: dict[str, Any] | None = None,
     width: int | None = None,
@@ -91,7 +94,8 @@ async def register_clip(
         )
     )
 
-    if clip is None:
+    is_new = clip is None
+    if is_new:
         media = Media(media_type="video" if is_video else "image", status="ready")
         db.add(media)
         await db.flush()
@@ -109,6 +113,16 @@ async def register_clip(
     clip.description = description
     clip.mood = mood
     clip.status = status
+    if access_tier is not None:
+        clip.access_tier = access_tier
+    elif is_new:
+        clip.access_tier = "free"
+    if audience_rating is not None:
+        clip.audience_rating = audience_rating
+    elif is_new:
+        clip.audience_rating = "ALL"
+    if action_category is not None:
+        clip.action_category = action_category
     clip.source = source
     clip.meta = meta
 
@@ -353,6 +367,9 @@ async def _load_call_clips(
                 "description": clip.description,
                 "mood": clip.mood,
                 "triggers": triggers,
+                "access_tier": clip.access_tier,
+                "audience_rating": clip.audience_rating,
+                "action_category": clip.action_category,
             }
             if slot.play_type == ClipPlayType.IDLE:
                 idle.setdefault(clip.mood or ClipMood.DEFAULT, []).append(

@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel
 
@@ -26,6 +26,9 @@ class ClipItem(BaseModel):
     description: Optional[str] = None
     mood: Optional[str] = None
     status: str
+    access_tier: str = "free"
+    audience_rating: str = "ALL"
+    action_category: Optional[str] = None
     source: Optional[str] = None
     url: str
     key: str
@@ -41,6 +44,14 @@ class ClipListResponse(BaseModel):
     character_id: int
     items: list[ClipItem]
     count: int
+
+
+class ClipContentFlagsUpdate(BaseModel):
+    """클립별 유료·성인 표시 메타데이터."""
+
+    access_tier: Literal["free", "paid"] | None = None
+    audience_rating: Literal["ALL", "ADULT"] | None = None
+    action_category: Literal["aegyo", "touch", "sexy", "private"] | None = None
 
 
 class ClipDeleteResponse(BaseModel):
@@ -70,6 +81,9 @@ class CallClip(BaseModel):
     label: Optional[str] = None
     icon: Optional[str] = None
     sort_order: Optional[int] = None
+    access_tier: str = "free"
+    audience_rating: str = "ALL"
+    action_category: Optional[str] = None
 
 
 class CallClipsResponse(BaseModel):

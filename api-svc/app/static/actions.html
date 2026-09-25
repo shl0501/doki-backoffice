@@ -65,6 +65,15 @@
   figure.item .lbl .ic { font-family:var(--mono); font-size:11px; color:var(--accent); background:rgba(109,139,255,.14); padding:2px 7px; border-radius:6px; }
   figure.item .desc { font-size:12px; color:var(--muted); line-height:1.45; }
   figure.item .meta { font-family:var(--mono); font-size:11px; color:var(--faint); display:flex; justify-content:space-between; }
+  figure.item .flags { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  figure.item .flags label { color:var(--faint); font-size:10px; }
+  figure.item .flags select { margin-top:4px; padding:7px 8px; font-size:11px; }
+  .flag-badges { display:flex; gap:6px; }
+  .flag { padding:3px 7px; border-radius:999px; font-size:10px; font-weight:700; }
+  .flag.paid { color:#ffe4a5; background:rgba(255,182,72,.16); }
+  .flag.free { color:#b9f5c2; background:rgba(87,179,104,.14); }
+  .flag.adult { color:#ffc1d7; background:rgba(232,112,154,.16); }
+  .flag.all { color:#cbd3dd; background:#252c38; }
   figure.item .row { display:flex; gap:6px; }
   figure.item .row .btn { flex:1; padding:6px; font-size:11.5px; text-align:center; }
   .del { color:var(--danger); border-color:transparent; background:rgba(232,112,154,.12); }
@@ -123,6 +132,18 @@
       <div class="field">
         <label class="f">sort_order — 순서 (선택, 비우면 맨 뒤)</label>
         <input id="order" type="number" inputmode="numeric" placeholder="예: 0">
+      </div>
+      <div class="field">
+        <label class="f">유료 콘텐츠</label>
+        <select id="accessTier"><option value="free">무료</option><option value="paid">유료</option></select>
+      </div>
+      <div class="field">
+        <label class="f">성인 콘텐츠</label>
+        <select id="audienceRating"><option value="ALL">전체 이용</option><option value="ADULT">성인</option></select>
+      </div>
+      <div class="field full">
+        <label class="f">특별행동 종류</label>
+        <select id="actionCategory"><option value="">분류 전</option><option value="aegyo">애교</option><option value="touch">연인 터치</option><option value="sexy">섹시·유혹</option><option value="private">프라이빗</option></select>
       </div>
       <div class="field full">
         <label class="f">description — 설명 (선택)</label>
@@ -209,19 +230,43 @@ async function loadActions(){
       const fig = document.createElement("figure"); fig.className="item";
       const icon = a.icon ? `<span class="ic">${esc(a.icon)}</span>` : "";
       const desc = a.description ? `<div class="desc">${esc(a.description)}</div>` : "";
+      const accessTier = a.access_tier || "free";
+      const audienceRating = a.audience_rating || "ALL";
+      const actionCategory = a.action_category || "";
       fig.innerHTML = `
         <video src="${a.url}" muted playsinline loop preload="metadata"
                onmouseover="this.play()" onmouseout="this.pause()"></video>
         <figcaption>
           <div class="lbl">${esc(a.label)}${icon}</div>
           ${desc}
+          <div class="flag-badges"><span class="flag ${accessTier}">${accessTier === "paid" ? "유료 콘텐츠" : "무료"}</span><span class="flag ${audienceRating === "ADULT" ? "adult" : "all"}">${audienceRating === "ADULT" ? "성인 콘텐츠" : "전체 이용"}</span></div>
+          <div class="flags">
+            <label>결제<select class="access-tier"><option value="free"${accessTier === "free" ? " selected" : ""}>무료</option><option value="paid"${accessTier === "paid" ? " selected" : ""}>유료</option></select></label>
+            <label>연령<select class="audience-rating"><option value="ALL"${audienceRating === "ALL" ? " selected" : ""}>전체 이용</option><option value="ADULT"${audienceRating === "ADULT" ? " selected" : ""}>성인</option></select></label>
+          </div>
+          <div class="flags"><label>특별행동 종류<select class="action-category"><option value=""${actionCategory === "" ? " selected" : ""}>분류 전</option><option value="aegyo"${actionCategory === "aegyo" ? " selected" : ""}>애교</option><option value="touch"${actionCategory === "touch" ? " selected" : ""}>연인 터치</option><option value="sexy"${actionCategory === "sexy" ? " selected" : ""}>섹시·유혹</option><option value="private"${actionCategory === "private" ? " selected" : ""}>프라이빗</option></select></label></div>
           <div class="meta"><span>순서 ${a.sort_order ?? "—"}</span><span>${a.is_active?"활성":"비활성"}</span></div>
-          <div class="row"><button class="btn copy">URL</button><button class="btn del">삭제</button></div>
+          <div class="row"><button class="btn save-flags">분류 저장</button><button class="btn copy">URL</button><button class="btn del">삭제</button></div>
         </figcaption>`;
+      fig.querySelector(".save-flags").onclick = ()=>saveContentFlags(a, fig);
       fig.querySelector(".copy").onclick = ()=>{ navigator.clipboard.writeText(a.url); toast("URL 복사됨","ok"); };
       fig.querySelector(".del").onclick = ()=>removeAction(a);
       grid.appendChild(fig);
     }
+  } catch(err){ toast(err.message,"err"); }
+}
+
+async function saveContentFlags(action, fig){
+  const body = {
+    access_tier: fig.querySelector(".access-tier").value,
+    audience_rating: fig.querySelector(".audience-rating").value,
+    action_category: fig.querySelector(".action-category").value || null,
+  };
+  try {
+    await api(`/characters/${cid()}/actions/${action.asset_id}/content-flags`, {
+      method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
+    });
+    toast("유료·성인 분류가 DB에 저장됐습니다","ok"); loadActions();
   } catch(err){ toast(err.message,"err"); }
 }
 
@@ -244,12 +289,17 @@ async function addAction(){
   if (icon) fd.append("icon", icon);
   if (desc) fd.append("description", desc);
   if (order!=="") fd.append("sort_order", order);
+  fd.append("access_tier", $("#accessTier").value);
+  fd.append("audience_rating", $("#audienceRating").value);
+  if ($("#actionCategory").value) fd.append("action_category", $("#actionCategory").value);
   const btn=$("#add"); btn.disabled=true;
   try {
     await api(`/characters/${cid()}/actions`,{method:"POST",body:fd});
     toast("행동 추가됨","ok");
     staged=null; $("#picked").textContent="선택된 파일 없음";
     $("#label").value=""; $("#icon").value=""; $("#desc").value=""; $("#order").value="";
+    $("#accessTier").value="free"; $("#audienceRating").value="ALL";
+    $("#actionCategory").value="";
     loadActions();
   } catch(err){ toast(err.message,"err"); }
   finally { btn.disabled=false; }

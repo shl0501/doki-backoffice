@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel
 
@@ -14,6 +14,17 @@ class CharacterActionItem(BaseModel):
     is_active: bool = True
     url: str
     asset_id: Optional[str] = None
+    access_tier: str = "free"
+    audience_rating: str = "ALL"
+    action_category: Optional[str] = None
+
+
+class ActionContentFlagsUpdate(BaseModel):
+    """레거시 특별행동의 유료·성인 표시 메타데이터."""
+
+    access_tier: Literal["free", "paid"] | None = None
+    audience_rating: Literal["ALL", "ADULT"] | None = None
+    action_category: Literal["aegyo", "touch", "sexy", "private"] | None = None
 
 
 class CharacterActionListResponse(BaseModel):

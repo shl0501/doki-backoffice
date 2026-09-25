@@ -48,6 +48,9 @@ async def test_clip_upload_carries_metadata_and_clip_key_in_key(client, db, admi
         description="정중하게 인사한다",
         mood="good",
         source="pipeline",
+        access_tier="paid",
+        audience_rating="ADULT",
+        action_category="aegyo",
         trigger="greeting,farewell",
         width="1080", height="1920", duration="10",
         meta=json.dumps(meta),
@@ -61,6 +64,9 @@ async def test_clip_upload_carries_metadata_and_clip_key_in_key(client, db, admi
     assert body["status"] == "draft"          # 검수 전이라 기본은 draft
     assert body["mood"] == "good"
     assert body["source"] == "pipeline"
+    assert body["access_tier"] == "paid"
+    assert body["audience_rating"] == "ADULT"
+    assert body["action_category"] == "aegyo"
     assert body["triggers"] == ["greeting", "farewell"]
     assert [s["play_type"] for s in body["slots"]] == ["reaction"]
     assert (body["width"], body["height"], body["duration"]) == (1080, 1920, 10)
@@ -91,7 +97,18 @@ async def test_reupload_same_clip_key_updates_in_place(client, db, admin_pw, s3_
     cid = await _seed_character(db)
     tok = await _token(client)
 
-    await _upload(client, tok, cid, "wave", play_type="reaction", title="손 흔들기", mood="good")
+    await _upload(
+        client,
+        tok,
+        cid,
+        "wave",
+        play_type="reaction",
+        title="손 흔들기",
+        mood="good",
+        access_tier="paid",
+        audience_rating="ADULT",
+        action_category="touch",
+    )
     r2 = await _upload(
         client, tok, cid, "wave", play_type="followup", title="손 흔들기 v2", mood="bad"
     )
@@ -100,7 +117,40 @@ async def test_reupload_same_clip_key_updates_in_place(client, db, admin_pw, s3_
     assert await db.scalar(select(func.count()).select_from(CharacterClip)) == 1
     assert await db.scalar(select(func.count()).select_from(Media)) == 1
     assert r2.json()["title"] == "손 흔들기 v2"
+    assert r2.json()["access_tier"] == "paid"
+    assert r2.json()["audience_rating"] == "ADULT"
+    assert r2.json()["action_category"] == "touch"
     assert [s["play_type"] for s in r2.json()["slots"]] == ["followup"]  # 슬롯도 교체된다
+
+
+async def test_update_clip_content_flags(client, db, admin_pw, s3_on):
+    cid = await _seed_character(db)
+    tok = await _token(client)
+    await _upload(client, tok, cid, "cheek_poke", play_type="followup")
+
+    response = await client.patch(
+        f"/api/v1/admin/characters/{cid}/clips/cheek_poke/content-flags?stage=1",
+        headers=_hdr(tok),
+        json={
+            "access_tier": "paid",
+            "audience_rating": "ADULT",
+            "action_category": "sexy",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["access_tier"] == "paid"
+    assert response.json()["audience_rating"] == "ADULT"
+    assert response.json()["action_category"] == "sexy"
+    clip = await db.scalar(
+        select(CharacterClip).where(CharacterClip.clip_key == "cheek_poke")
+    )
+    await db.refresh(clip)
+    assert (clip.access_tier, clip.audience_rating, clip.action_category) == (
+        "paid",
+        "ADULT",
+        "sexy",
+    )
 
 
 async def test_generation_keeps_previous_take(client, db, admin_pw, s3_on):

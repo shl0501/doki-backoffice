@@ -3,7 +3,16 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -23,6 +32,20 @@ class CharacterAction(Base):
     """
 
     __tablename__ = "character_action"
+    __table_args__ = (
+        CheckConstraint(
+            "access_tier IN ('free','paid')",
+            name="ck_character_action_access_tier",
+        ),
+        CheckConstraint(
+            "audience_rating IN ('ALL','ADULT')",
+            name="ck_character_action_audience_rating",
+        ),
+        CheckConstraint(
+            "action_category IN ('aegyo','touch','sexy','private')",
+            name="ck_character_action_action_category",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     character_id: Mapped[int] = mapped_column(
@@ -44,6 +67,16 @@ class CharacterAction(Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )
+    access_tier: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="free",
+        server_default="free",
+    )
+    audience_rating: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="ALL", server_default="ALL"
+    )
+    action_category: Mapped[Optional[str]] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

@@ -29,13 +29,23 @@ async def test_action_create_list_public_delete(client, db, admin_pw, s3_on):
     up = await client.post(
         f"/api/v1/admin/characters/{cid}/actions",
         headers=_hdr(tok),
-        data={"label": "머리 쓰다듬기", "icon": "hand.wave", "sort_order": "0"},
+        data={
+            "label": "머리 쓰다듬기",
+            "icon": "hand.wave",
+            "sort_order": "0",
+            "access_tier": "paid",
+            "audience_rating": "ADULT",
+            "action_category": "touch",
+        },
         files={"file": ("act.mp4", b"x" * 10, "video/mp4")},
     )
     assert up.status_code == 201, up.text
     body = up.json()
     assert body["label"] == "머리 쓰다듬기"
     assert body["icon"] == "hand.wave"
+    assert body["access_tier"] == "paid"
+    assert body["audience_rating"] == "ADULT"
+    assert body["action_category"] == "touch"
     aid = body["asset_id"]
 
     # 두 번째(순서 자동 append)
@@ -52,6 +62,20 @@ async def test_action_create_list_public_delete(client, db, admin_pw, s3_on):
     lst = await client.get(f"/api/v1/admin/characters/{cid}/actions", headers=_hdr(tok))
     assert lst.json()["count"] == 2
     assert [a["label"] for a in lst.json()["actions"]] == ["머리 쓰다듬기", "하트 뿅"]
+
+    update = await client.patch(
+        f"/api/v1/admin/characters/{cid}/actions/{aid}/content-flags",
+        headers=_hdr(tok),
+        json={
+            "access_tier": "free",
+            "audience_rating": "ALL",
+            "action_category": "private",
+        },
+    )
+    assert update.status_code == 200, update.text
+    assert update.json()["access_tier"] == "free"
+    assert update.json()["audience_rating"] == "ALL"
+    assert update.json()["action_category"] == "private"
 
     # 삭제
     dele = await client.delete(
