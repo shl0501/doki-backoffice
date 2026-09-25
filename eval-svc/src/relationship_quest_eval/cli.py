@@ -140,6 +140,12 @@ def _parser() -> argparse.ArgumentParser:
         help="Execute a previously reviewed frozen runtime plan against an isolated target.",
     )
 
+    suggestions_validate = subparsers.add_parser("reply-suggestions-validate")
+    suggestions_validate.add_argument("--records", type=Path, required=True)
+    suggestions_report = subparsers.add_parser("reply-suggestions-report")
+    suggestions_report.add_argument("--records", type=Path, required=True)
+    suggestions_report.add_argument("--output", type=Path, required=True)
+
     turn_validate = subparsers.add_parser("turn-validate")
     turn_validate.add_argument("--item", type=Path, required=True)
     turn_validate.add_argument("--judge-spec", type=Path, required=True)
@@ -393,9 +399,7 @@ def _turn_evaluate(args: argparse.Namespace) -> int:
         recorded_at=args.recorded_at,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if args.execute and (
-        result["judgment"]["status"] == "ERROR" or result["failure"] is not None
-    ):
+    if args.execute and (result["judgment"]["status"] == "ERROR" or result["failure"] is not None):
         return 1
     return 0
 
@@ -430,15 +434,33 @@ def _turn_publish_score(args: argparse.Namespace) -> int:
         submission_id=args.submission_id,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if (
-        args.execute
-        and result["scoreReference"]["transmissionStatus"] != "API_ACCEPTED"
-    ):
+    if args.execute and result["scoreReference"]["transmissionStatus"] != "API_ACCEPTED":
         return 1
     return 0
 
 
+def _reply_suggestions_validate(args):
+    from relationship_quest_eval.reply_suggestions import validate_artifact
+
+    samples = validate_artifact(json.loads(args.records.read_text(encoding="utf-8")))
+    print(json.dumps({"status": "VALID", "sampleCount": len(samples)}))
+    return 0
+
+
+def _reply_suggestions_report(args):
+    from relationship_quest_eval.reply_suggestions import build_report
+
+    report = build_report(json.loads(args.records.read_text(encoding="utf-8")))
+    args.output.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(json.dumps({"status": "REPORTED", "sampleCount": report["sampleCount"]}))
+    return 0
+
+
 _HANDLERS = {
+    "reply-suggestions-validate": _reply_suggestions_validate,
+    "reply-suggestions-report": _reply_suggestions_report,
     "judge-calibrate": _judge_calibrate,
     "judge-report": _judge_report,
     "push-annotation-queue": _push_annotation_queue,

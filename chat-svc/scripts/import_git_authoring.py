@@ -59,7 +59,10 @@ from app.services.validation import canonical_digest, validate_snapshot
 
 DEFAULT_MODEL_CONFIG_REVISIONS = {
     "dialogue": "dialogue-gemini-3-6-flash-native-minimal-v1",
-    "assessor": "assessor-gemini-3-6-flash-low-v1",
+    # CHAT의 생성 정책(domain/prompting/models.py)과 같은 값이어야 한다. 활성 번들
+    # 전부가 assessment role에 이 revision을 pin하므로, 여기가 어긋나면 generation
+    # profile의 pin 검사에서 4개 role 전부 막힌다.
+    "assessor": "assessor-gemini-3-6-flash-minimal-v1",
     "final": "final-dialogue-gemini-3-6-flash-minimal-v1",
     "user_final": "dialogue-gemini-3-6-flash-minimal-v1",
 }
@@ -470,6 +473,26 @@ class CanonicalGitCompiler:
                 },
                 "modelConfigs": configs,
             }
+            # 추천 role은 v3 번들이 저작한 경우에만 실린다. 네 기본 role과 달리 전역
+            # 기본 revision을 쓰지 않고, 번들이 pin한 revision을 그대로 따른다.
+            recommendation = bundle.get("replySuggestions")
+            if recommendation is not None:
+                if not isinstance(recommendation, dict):
+                    raise ImportSourceInvalid(
+                        "SPLIT_PROMPT_BUNDLE.replySuggestions must be an object or null"
+                    )
+                if not isinstance(frame.get("replySuggestions"), dict):
+                    raise ImportSourceInvalid(
+                        "SPLIT_PROMPT_BUNDLE.replySuggestions requires a frame block"
+                    )
+                generation["promptRoles"]["replySuggestions"] = recommendation
+                generation["modelConfigs"]["reply_suggester"] = source.definition(
+                    "model_config",
+                    _required_text(
+                        recommendation.get("modelConfigRevision"),
+                        "SPLIT_PROMPT_BUNDLE.replySuggestions.modelConfigRevision",
+                    ),
+                )
             uid_key = str(chapter_uid)
             documents.extend(
                 [
