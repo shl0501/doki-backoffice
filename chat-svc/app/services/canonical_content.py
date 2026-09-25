@@ -15,7 +15,45 @@ from uuid import UUID
 
 STAGES = frozenset({"STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING"})
 MEETING_CONTEXTS = frozenset({"ARRANGED_INTRODUCTION", "CHANCE_ENCOUNTER"})
-SPEECH_LEVELS = frozenset({"POLITE_KOREAN", "CASUAL_KOREAN", "FLEXIBLE"})
+# 관계 설정의 말투 값. `_KOREAN` 접미 값은 과거에 pin된 revision의 표기이고, 새 자산은
+# 접미 없는 값을 쓴다. chat-svc는 어느 쪽이든 frame의 두 블록 키 집합 모두에서 해소한다.
+SPEECH_LEVELS = frozenset({"POLITE", "CASUAL", "POLITE_KOREAN", "CASUAL_KOREAN", "FLEXIBLE"})
+# frame의 말투 블록은 둘 중 한 키 집합과 정확히 같아야 한다.
+SPEECH_LEVEL_BLOCK_KEY_SETS = (
+    frozenset({"POLITE", "FLEXIBLE", "CASUAL"}),
+    frozenset({"POLITE_KOREAN", "FLEXIBLE", "CASUAL_KOREAN"}),
+)
+RELATIONSHIP_PROFILE_V2 = "chapter-relationship-profile-v2"
+# 고정 공개·애정 한도 대신 매 턴 움직이는 지금 마음을 싣는 세대(chat-svc 2026-09-25).
+RELATIONSHIP_PROFILE_V3 = "chapter-relationship-profile-v3"
+_PROFILE_COMMON_FIELDS = frozenset(
+    {
+        "schemaVersion",
+        "profileId",
+        "revision",
+        "personaId",
+        "chapterId",
+        "appliesToStage",
+        "entryPosture",
+        "addresseeStance",
+        "speechLevel",
+        "initiativePolicy",
+        "enabledLoopRefs",
+        "loopModifiers",
+        "expressionDelta",
+    }
+)
+_PROFILE_FIELDS = {
+    RELATIONSHIP_PROFILE_V2: _PROFILE_COMMON_FIELDS
+    | {"disclosureCeiling", "affectionExpressionCeiling"},
+    RELATIONSHIP_PROFILE_V3: _PROFILE_COMMON_FIELDS
+    | {"sceneWant", "presenceReason", "speakingWay", "moodRange", "trustedStory"},
+}
+# 게이트 없는 챕터(자유 통화)는 start 한 단계만, 공략도 게이트가 있는 챕터는 네 단계를 모두 갖는다.
+MOOD_STEPS = ("down", "start", "middle", "top")
+# frame의 관계 설정 템플릿이 세대별로만 채울 수 있는 자리표시자.
+_PROFILE_V2_ONLY_PLACEHOLDERS = frozenset({"disclosure_ceiling", "affection_expression_ceiling"})
+_PROFILE_V3_ONLY_PLACEHOLDERS = frozenset({"presence_reason"})
 TERMINAL_ACTIONS = (
     "USER_PROPOSE_ACTIVITY",
     "USER_CONFIRM_MUTUAL_INTEREST",
@@ -591,46 +629,34 @@ def validate_relationship_profile(
     chapter_id: str,
     stage: str,
     loop_ids: frozenset[str],
+    affinity_gated: bool = False,
 ) -> None:
+    """관계 설정 v2·v3를 chat-svc 파서와 같은 규칙으로 본다.
+
+    `affinity_gated`는 공략도 게이트가 있는 챕터인지다. v3는 그런 챕터에서 네 단계
+    지금 마음을 모두 가져야 한다(chat-svc `validate_for`와 같다).
+    """
     document = "RELATIONSHIP_PROFILE"
-    _exact(
-        body,
-        {
-            "schemaVersion",
-            "profileId",
-            "revision",
-            "personaId",
-            "chapterId",
-            "appliesToStage",
-            "entryPosture",
-            "addresseeStance",
-            "speechLevel",
-            "disclosureCeiling",
-            "affectionExpressionCeiling",
-            "initiativePolicy",
-            "enabledLoopRefs",
-            "loopModifiers",
-            "expressionDelta",
-        },
-        document,
-        "fields",
-    )
-    if body.get("schemaVersion") != "chapter-relationship-profile-v2":
+    schema = body.get("schemaVersion")
+    if schema not in _PROFILE_FIELDS:
         _fail(document, "schemaVersion")
+    _exact(body, _PROFILE_FIELDS[schema], document, "fields")
     if _text(body["revision"], document, "revision") != expected_revision:
         _fail(document, "revision")
     if body["personaId"] != persona_id or body["chapterId"] != chapter_id:
         _fail(document, "ownership")
     if body["appliesToStage"] != stage or body["appliesToStage"] not in STAGES:
         _fail(document, "appliesToStage")
-    for name in (
-        "profileId",
-        "addresseeStance",
-        "disclosureCeiling",
-        "affectionExpressionCeiling",
-        "initiativePolicy",
-    ):
+    for name in ("profileId", "addresseeStance", "initiativePolicy"):
         _text(body[name], document, name)
+    if schema == RELATIONSHIP_PROFILE_V3:
+        for name in ("sceneWant", "presenceReason", "speakingWay"):
+            _text(body[name], document, name)
+        _validate_mood_range(body["moodRange"], affinity_gated=affinity_gated)
+        _optional_text(body["trustedStory"], document, "trustedStory")
+    else:
+        for name in ("disclosureCeiling", "affectionExpressionCeiling"):
+            _text(body[name], document, name)
     if body["speechLevel"] not in SPEECH_LEVELS:
         _fail(document, "speechLevel")
     _texts(body["entryPosture"], document, "entryPosture", nonempty=True)
@@ -652,6 +678,57 @@ def validate_relationship_profile(
             _fail(document, "loopModifiers.loopRef")
         seen.add(loop_ref)
         _texts(modifier["adjustments"], document, "loopModifiers.adjustments", nonempty=True)
+
+
+def _validate_mood_range(value: object, *, affinity_gated: bool) -> None:
+    document = "RELATIONSHIP_PROFILE"
+    mood = _object(value, document, "moodRange")
+    if "start" not in mood or set(mood) - set(MOOD_STEPS):
+        _fail(document, "moodRange")
+    for name in mood:
+        _text(mood[name], document, f"moodRange.{name}")
+    if len(mood) not in (1, len(MOOD_STEPS)):
+        _fail(document, "moodRange")
+    if affinity_gated and len(mood) != len(MOOD_STEPS):
+        _fail(document, "moodRange")
+
+
+def is_affinity_gated(definition: Mapping[str, Any]) -> bool:
+    """공략도 게이트가 있는 챕터인가.
+
+    chat-svc는 `runtime.gate.affinity`가 있을 때만 게이트로 본다.
+    """
+
+    runtime = definition.get("runtime")
+    gate = runtime.get("gate") if isinstance(runtime, Mapping) else None
+    return isinstance(gate, Mapping) and gate.get("affinity") is not None
+
+
+def validate_profile_frame_pairing(profile: Mapping[str, Any], frame: Mapping[str, Any]) -> None:
+    """관계 설정과 frame이 같은 세대인지 본다.
+
+    chat-svc는 이 짝을 발행 때가 아니라 대사를 만들 때 확인한다. 어긋나면 그 챕터의 모든
+    턴이 실패하므로 저작 단계에서 막는다. v3 관계 설정은 매 턴 지금 마음 블록
+    (`writer.moodTurnBlock`)을 가진 frame과만 짝이 되고, v2는 그 블록이 없는 frame과만
+    짝이 된다. frame의 관계 설정 템플릿도 그 세대가 채울 수 있는 자리표시자만 써야 한다.
+    """
+
+    document = "GENERATION_PROFILE"
+    v3 = profile.get("schemaVersion") == RELATIONSHIP_PROFILE_V3
+    writer = _object(frame.get("writer"), document, "promptFrame.writer")
+    if ("moodTurnBlock" in writer) != v3:
+        _fail(document, "promptFrame.writer.moodTurnBlock")
+    context = _object(frame.get("context"), document, "promptFrame.context")
+    character_context = context.get("characterContext")
+    if character_context is None:
+        return
+    template = _object(character_context, document, "promptFrame.context.characterContext").get(
+        "relationshipProfile"
+    )
+    names = set(_PLACEHOLDER.findall(_text(template, document, "relationshipProfile")))
+    unavailable = _PROFILE_V2_ONLY_PLACEHOLDERS if v3 else _PROFILE_V3_ONLY_PLACEHOLDERS
+    if names & unavailable:
+        _fail(document, "promptFrame.context.characterContext.relationshipProfile")
 
 
 def validate_chapter_asset(body: Mapping[str, Any], *, chapter_id: str) -> str:
@@ -942,7 +1019,12 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
         _fields(
             writer,
             writer_fields,
-            {"currentHistoryStatusBlocks", "currentResponsePriority", "speechEdit"},
+            {
+                "currentHistoryStatusBlocks",
+                "currentResponsePriority",
+                "speechEdit",
+                "moodTurnBlock",
+            },
             document,
             "promptFrame.writer",
         )
@@ -956,12 +1038,21 @@ def validate_prompt_frame(body: Mapping[str, Any]) -> str:
         "authorFrame": ({"character_name"}, {"character_name"}),
         "spokenRegisterNorm": (set(), set()),
         "partnerNameBlock": ({"user_display_name"}, {"user_display_name"}),
-        "loopApplicationRules": (set(), set()),
         "dialogueOutputContract": ({"schema_version"}, {"schema_version"}),
         "normalTurnBlock": ({"character_name"}, {"character_name"}),
     }
+    # 대화가 반응 고리를 쓰지 않는 frame(chat-svc v35~)은 이 규칙을 null로 둔다.
+    if writer["loopApplicationRules"] is not None:
+        templates["loopApplicationRules"] = (set(), set())
     if v2_or_later:
         templates["openingTurnBlock"] = ({"character_name"}, {"character_name"})
+    if "moodTurnBlock" in writer:
+        # 사용자 마지막 말 바로 앞에 매 턴 붙는 지금 마음 블록(chat-svc v36~). v39부터
+        # 지금 마음만 싣고, v36~v38은 장면 틀(scene_frame)을 함께 실었다.
+        templates["moodTurnBlock"] = (
+            {"current_mood"},
+            {"character_name", "scene_frame", "current_mood"},
+        )
     for name, (required, allowed) in templates.items():
         _template(writer[name], required, allowed, document, f"promptFrame.writer.{name}")
     if "currentHistoryStatusBlocks" in writer:
@@ -1250,6 +1341,8 @@ def _validate_character_context(value: object) -> None:
                 "initiative_policy",
                 "expression_delta",
                 "speech_level_block",
+                # 관계 설정 v3의 "이 자리에 있는 이유". 매 턴 블록 대신 앞쪽 고정 프롬프트에 둔다.
+                "presence_reason",
             },
         ),
         "chapterStartRelationship": ({"relationship_stage"}, {"relationship_stage"}),
@@ -1297,12 +1390,8 @@ def _validate_character_context(value: object) -> None:
             document,
             "promptFrame.context.characterContext.speechLevelBlocks",
         )
-        _exact(
-            levels,
-            set(SPEECH_LEVELS),
-            document,
-            "promptFrame.context.characterContext.speechLevelBlocks",
-        )
+        if frozenset(levels) not in SPEECH_LEVEL_BLOCK_KEY_SETS:
+            _fail(document, "promptFrame.context.characterContext.speechLevelBlocks")
         for name, template in levels.items():
             _template(
                 template,
@@ -1342,6 +1431,7 @@ __all__ = [
     "validate_chapter_definition",
     "validate_generation_profile",
     "validate_persona_v5",
+    "validate_profile_frame_pairing",
     "validate_quest_v4",
     "validate_relationship_profile",
     "validate_split_bundle",

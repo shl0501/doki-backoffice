@@ -9,6 +9,7 @@ from uuid import UUID
 
 from app.services.canonical_content import (
     CanonicalContentError,
+    is_affinity_gated,
     validate_chapter_asset,
     validate_chapter_definition,
     validate_model_config,
@@ -419,6 +420,7 @@ def _validate_historical_quests(
                 chapter_id=chapter.chapter_id,
                 stage=_text(stage, "runtime.entryStage"),
                 loop_ids=loop_ids,
+                affinity_gated=is_affinity_gated(chapter_body),
             )
             if has_predecessor and previous_target != stage:
                 raise ValueError(

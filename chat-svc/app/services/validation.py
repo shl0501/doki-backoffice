@@ -23,10 +23,12 @@ from app.domain.authoring import (
 )
 from app.services.canonical_content import (
     CanonicalContentError,
+    is_affinity_gated,
     validate_chapter_asset,
     validate_chapter_definition,
     validate_generation_profile,
     validate_persona_v5,
+    validate_profile_frame_pairing,
     validate_quest_v4,
     validate_relationship_profile,
     validate_split_bundle,
@@ -407,6 +409,7 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
                 chapter_id=chapter_id,
                 stage=slot.entry_stage,
                 loop_ids=persona_loop_ids,
+                affinity_gated=is_affinity_gated(definition),
             )
         except CanonicalContentError as error:
             raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
@@ -492,6 +495,10 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
             raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
         if generation_frame_revision != frame_revision:
             raise _InvalidPack("GENERATION_PROFILE", "promptFrame", "REFERENCE_MISMATCH")
+        try:
+            validate_profile_frame_pairing(profile, generation_document.body["promptFrame"])
+        except CanonicalContentError as error:
+            raise _InvalidPack(error.document, error.field, "FRAME_GENERATION_MISMATCH") from None
         if (
             definition.get("opening") is None
             and bundle_document.body["dialogue"].get("openingBlock") is None
