@@ -15,6 +15,8 @@ const RUNNER_STALE_MS = 30000;
 const STAGES = ["calibration", "design-base", "emotion-loop", "finalize"];
 /** 아직 큐에 남아 있는 잡의 상태. */
 const ACTIVE = new Set(["queued", "running"]);
+/** 러너가 들고 있지 않아 취소가 서버에서 바로 끝나는 상태(running 은 러너가 다음 체크포인트에서 접는다). */
+const FOLDS_HERE = new Set(["queued", "awaiting_user", "needs_attention"]);
 
 export const STATUS_LABEL = {
   queued: "대기 중", running: "실행 중", awaiting_user: "사람 대기",
@@ -283,7 +285,7 @@ function JobDetail({
   const emotions = Object.entries(state.emotions ?? {});
   const candidates = Array.isArray(state.design?.candidates) ? state.design.candidates : [];
   const budgetKeys = [...new Set([...Object.keys(caps), ...Object.keys(budget)])];
-  const cancellable = ACTIVE.has(job.status) && !job.cancel_requested;
+  const cancellable = (ACTIVE.has(job.status) || FOLDS_HERE.has(job.status)) && !job.cancel_requested;
   const resumable = Boolean(runId) && !runBusy && !busy;
   // awaiting_user 두 종류 중 클립 검토 쪽인지 — 나머지는 후보 선택이다.
   const clipReview = job.status === "awaiting_user" && state.review?.stage === "clips";
@@ -448,14 +450,16 @@ function JobDetail({
       <pre className="log-tail">{snapshot.log_tail || "로그가 없습니다."}</pre>
 
       {cancellable && (
-        // 되돌릴 수 없는 조작은 맨 아래 위험 영역에 둔다. 확인 줄은 queued와 그 밖에서 문장이 다르다.
+        // 되돌릴 수 없는 조작은 맨 아래 위험 영역에 둔다. 확인 줄은 상태별로 문장이 다르다.
         <div className="danger-zone">
           {confirmCancel === job.id ? (
             <>
               <span className="error-note">
                 {job.status === "queued"
                   ? "대기 중인 잡을 여기서 끝냅니다."
-                  : "취소를 요청합니다 — 러너가 다음 체크포인트에서 접습니다. 즉시 멈추지 않습니다."}
+                  : FOLDS_HERE.has(job.status)
+                    ? "이 런을 버립니다 — 검토 중이던 클립·후보는 남지만 재개 버튼은 사라집니다. 같은 Voice 에 새 잡을 넣어 다시 만드세요."
+                    : "취소를 요청합니다 — 러너가 다음 체크포인트에서 접습니다. 즉시 멈추지 않습니다."}
               </span>
               <button type="button" className="primary-button small" disabled={busy}
                 onClick={() => onCancel(job.id)}>취소한다</button>

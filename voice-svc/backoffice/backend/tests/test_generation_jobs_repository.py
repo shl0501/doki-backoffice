@@ -188,7 +188,10 @@ async def test_cancel_reports_the_resulting_status() -> None:
     repo, db, _ = make(db)
     assert await repo.cancel_job(JOB_ID) == {"cancelled": True, "status": "cancelled"}
     sql = db.calls[0][0]
-    assert "status = case when status = 'queued' then 'cancelled' else status end" in sql
-    assert "finished_at = case when status = 'queued' then now() else finished_at end" in sql
+    # 러너가 들고 있지 않은 세 상태는 여기서 끝난다 — running 은 목록에 없어야 한다.
+    folds = "('queued', 'awaiting_user', 'needs_attention')"
+    assert f"status = case when status in {folds} then 'cancelled' else status end" in sql
+    assert f"finished_at = case when status in {folds} then coalesce(finished_at, now())" in sql
+    assert "'running'" not in sql
     missing, _, _ = make()
     assert await missing.cancel_job("nope") == {"cancelled": False, "status": None}

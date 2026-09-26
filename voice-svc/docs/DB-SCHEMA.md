@@ -174,6 +174,10 @@ create or replace view runs_blind as
 `on conflict (id) do nothing`으로 받는다. 네트워크가 끊겨 화면이 같은 PUT을 다시 보내도 잡이
 두 번 서지 않는다 — 서버가 id를 발급하면 재시도 한 번이 잡 두 건이 된다.
 
+**취소 전이.** `POST /generation-jobs/:id/cancel` 은 `queued`·`awaiting_user`·`needs_attention`(러너가 들고 있지
+않은 상태)을 바로 `cancelled` 로 닫고(`finished_at` 은 있으면 유지), `running` 은 `cancel_requested` 만 세워
+러너가 다음 상태 저장 응답으로 받아 접는다. 끝난 잡(`done`·`failed`·`cancelled`)은 상태가 바뀌지 않는다.
+
 **중복 재개 차단.** 같은 런을 재개(`flags.resume`)하는 잡이 이미 `queued`·`running`이면
 `enqueueGenerationJob`이 `409`를 던진다. 두 러너가 같은 `state.json`을 밀면 파이프라인이
 예산(Fish 호출 수)을 두 번 쓰기 때문이다.

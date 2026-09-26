@@ -214,6 +214,10 @@ worker 는 **잡을 돌리는 동안에도 10초마다** `generation_runners.las
 잡을 집자마자 내는 첫 보고에서도 이 값을 보므로, 큐에서 기다리는 동안 취소된 잡은
 자식을 띄우지 않고 `cancelled` 로 닫힌다.
 
+`awaiting_user`·`needs_attention` 은 이 경로 밖이다 — 자식이 끝나 worker 가 `finished: true` 로 최종 보고를 낸 뒤라
+그 잡 id 로는 상태 저장이 다시 오지 않는다. 그래서 API 가 `queued` 와 같이 여기서 바로 `cancelled` 로 닫는다
+(worker 로직 무변경). 그 런을 잇는 재개 잡은 별개의 새 잡이다.
+
 취소를 받으면 자식을 `kill`한다. win32에서 `kill`은 사실상 강제 종료지만
 `state.json`이 임시 파일 + `rename`으로 갈아 끼워지므로 반쪽짜리 파일이 남지 않는다.
 **그래서 여기서 접어도 `--resume`이 산다.**

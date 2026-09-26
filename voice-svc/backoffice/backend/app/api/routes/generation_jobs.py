@@ -70,8 +70,8 @@ async def enqueue_generation_job(request: Request, job_id: str) -> Response:
 
 @router.post(f"{API_PREFIX}/generation-jobs/{{job_id}}/cancel")
 async def cancel_generation_job(request: Request, job_id: str) -> Response:
-    """Cancellation is a request: a queued job ends here, a running one folds at its next
-    checkpoint."""
+    """A queued, awaiting_user or needs_attention job ends here (no runner holds it); a
+    running one folds at its next checkpoint."""
 
     repo = generation_jobs_repository(request)
     result = await repo.cancel_job(job_id_or_404(job_id))

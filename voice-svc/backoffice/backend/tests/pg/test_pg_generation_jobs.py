@@ -204,21 +204,43 @@ async def test_cancel_semantics(database: Database) -> None:
     repo, _ = jobs(database)
     queued = await enqueue(repo)
     running = await enqueue(repo)
+    awaiting = await enqueue(repo)
+    attention = await enqueue(repo)
     await database.query(
         "update generation_jobs set status='running' where id=:id", {"id": running}
+    )
+    # 사람 대기 잡은 러너가 finished_at 을 이미 찍고 손을 뗀 상태다.
+    await database.query(
+        "update generation_jobs set status='awaiting_user', "
+        "finished_at='2026-09-26T12:15:58Z' where id=:id",
+        {"id": awaiting},
+    )
+    await database.query(
+        "update generation_jobs set status='needs_attention' where id=:id", {"id": attention}
     )
 
     assert await repo.cancel_job(queued) == {"cancelled": True, "status": "cancelled"}
     assert await repo.cancel_job(running) == {"cancelled": True, "status": "running"}
+    assert await repo.cancel_job(awaiting) == {"cancelled": True, "status": "cancelled"}
+    assert await repo.cancel_job(attention) == {"cancelled": True, "status": "cancelled"}
     assert await repo.cancel_job("missing") == {"cancelled": False, "status": None}
     queued_row = await repo.get_job(queued)
     running_row = await repo.get_job(running)
+    awaiting_row = await repo.get_job(awaiting)
+    attention_row = await repo.get_job(attention)
     assert queued_row is not None and queued_row["finished_at"] is not None
     assert (
         running_row is not None
         and running_row["cancel_requested"] is True
         and running_row["finished_at"] is None
     )
+    # 러너가 찍은 finished_at 은 그대로(취소 시각으로 덮지 않는다); 없던 잡은 지금 찍는다.
+    assert awaiting_row is not None and awaiting_row["finished_at"].isoformat().startswith(
+        "2026-09-26T12:15:58"
+    )
+    assert attention_row is not None and attention_row["finished_at"] is not None
+    # 같은 잡을 다시 취소해도 결과는 같다.
+    assert await repo.cancel_job(awaiting) == {"cancelled": True, "status": "cancelled"}
 
 
 async def test_job_assets_need_the_job_and_write_no_row(database: Database, owner: Any) -> None:

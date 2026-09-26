@@ -65,10 +65,16 @@ update generation_jobs set status = coalesce(CAST(:status AS text), status),
  where id = :id returning cancel_requested
 """
 
-_CANCEL = """
+# 러너가 들고 있지 않은 상태는 취소가 여기서 끝난다. queued 는 아직 아무도 집지 않았고,
+# awaiting_user·needs_attention 은 자식이 이미 끝나 finished_at 까지 찍힌 뒤라 cancel_requested
+# 를 읽을 러너가 영영 없다(러너는 상태 저장 응답으로만 취소를 받는다). running 만 요청으로 남는다.
+FOLDS_HERE = ("queued", "awaiting_user", "needs_attention")
+_FOLDS_HERE_SQL = ", ".join(f"'{status}'" for status in FOLDS_HERE)
+_CANCEL = f"""
 update generation_jobs set cancel_requested = true, updated_at = now(),
-  status = case when status = 'queued' then 'cancelled' else status end,
-  finished_at = case when status = 'queued' then now() else finished_at end
+  status = case when status in ({_FOLDS_HERE_SQL}) then 'cancelled' else status end,
+  finished_at = case when status in ({_FOLDS_HERE_SQL}) then coalesce(finished_at, now())
+                    else finished_at end
  where id = :id returning status
 """
 
@@ -252,8 +258,10 @@ class GenerationJobsRepository:
         return {"object_key": object_key, "bytes": uploaded["bytes"]}
 
     async def cancel_job(self, job_id: str) -> dict[str, Any]:
-        """Set ``cancel_requested``. A ``queued`` job becomes ``cancelled`` with ``finished_at``
-        at once; other statuses only keep the request for the worker."""
+        """Set ``cancel_requested``. A job in ``FOLDS_HERE`` (queued, awaiting_user,
+        needs_attention — no runner holds it) becomes ``cancelled`` at once, keeping the
+        ``finished_at`` the runner already stamped; ``running`` only keeps the request for
+        the worker, and finished statuses stay as they are."""
 
         rows = await self._db.query(_CANCEL, {"id": job_id})
         return {"cancelled": len(rows) > 0, "status": rows[0]["status"] if rows else None}
