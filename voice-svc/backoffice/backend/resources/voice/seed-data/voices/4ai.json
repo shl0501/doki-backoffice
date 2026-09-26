@@ -1,0 +1,244 @@
+{
+  "version": 1,
+  "voice_id": "0a34fd72-1c8d-490f-99fc-fb863f167273",
+  "name": "4-ai",
+  "language": "ko",
+  "baseline": {
+    "id": "82b0f04e-de81-408f-9c7d-ee552252fafa",
+    "version": 1,
+    "provider": "fish",
+    "provider_reference_id": "0965c95a725b4590a5d1cde75078d66a",
+    "title": "디자인 r3 #1"
+  },
+  "publication": {
+    "id": "919d410a-3938-4657-8741-680e61d28fbc",
+    "version": 1,
+    "voice_version_id": "548189c9-ffcb-4064-89a9-48ab61bd498c"
+  },
+  "emotions": [
+    {
+      "id": "9a2ca0d2-37fc-45be-9b1d-9650ec730511",
+      "emotion": "neutral",
+      "display_name": "중립",
+      "voice_description": "캐릭터의 기준 음색. 일상 대화와 감정 변화가 크지 않은 문장에 사용한다. 화자 임베딩 검증을 통과한 동일 성우 프로필이다.",
+      "labels": [
+        "neutral",
+        "calm"
+      ],
+      "best_for": [
+        "일상 대화",
+        "설명",
+        "차분한 독백"
+      ],
+      "avoid_for": [
+        "격한 분노",
+        "오열",
+        "비명"
+      ],
+      "default_cues": [
+        "calm"
+      ],
+      "model": {
+        "id": "f878d236-e2cd-4ecc-aaae-eb3a90bb59a7",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "10a5cb6eee234ee2ba8ec4eede9083bf",
+        "title": "560007bf-15de-4905-a59d-515bd0859a3f-neutral-0"
+      }
+    },
+    {
+      "id": "4404db01-b4dd-477d-adc0-96b488a4b6bb",
+      "emotion": "sad",
+      "display_name": "슬픔",
+      "voice_description": "슬픔, 외로움, 후회, 낮은 에너지 연기에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "sad",
+        "lonely"
+      ],
+      "best_for": [
+        "슬픔",
+        "외로움",
+        "후회",
+        "조용한 고백"
+      ],
+      "avoid_for": [
+        "활기찬 환호",
+        "강한 분노",
+        "장난"
+      ],
+      "default_cues": [
+        "sad"
+      ],
+      "model": {
+        "id": "bba8bf8b-3dd3-4a88-bf1d-9d0db28f8e32",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "c55ed15530ea44b0b7ae74b537f60c0c",
+        "title": "560007bf-15de-4905-a59d-515bd0859a3f-sad-1"
+      }
+    },
+    {
+      "id": "3e586f82-76dc-4ee8-9b3c-440c26642898",
+      "emotion": "happy",
+      "display_name": "기쁨",
+      "voice_description": "밝고 높은 에너지, 설렘, 장난기 있는 연기에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "happy",
+        "excited",
+        "playful",
+        "delighted"
+      ],
+      "best_for": [
+        "기쁨",
+        "설렘",
+        "장난",
+        "흥분"
+      ],
+      "avoid_for": [
+        "침울한 독백",
+        "위협",
+        "절망"
+      ],
+      "default_cues": [
+        "happy"
+      ],
+      "model": {
+        "id": "f156f887-33bc-480e-9795-c05098d432ac",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "2f77b445ffde459f94ab26143ab81d51",
+        "title": "560007bf-15de-4905-a59d-515bd0859a3f-happy-2"
+      }
+    },
+    {
+      "id": "19a21dab-6091-4f64-8747-23efb852f8e3",
+      "emotion": "angry",
+      "display_name": "화남",
+      "voice_description": "분노, 답답함, 대립, 단호한 추궁 연기에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "angry",
+        "frustrated",
+        "sarcastic",
+        "determined"
+      ],
+      "best_for": [
+        "분노",
+        "짜증",
+        "대립",
+        "추궁"
+      ],
+      "avoid_for": [
+        "평온한 설명",
+        "다정한 위로"
+      ],
+      "default_cues": [
+        "angry"
+      ],
+      "model": {
+        "id": "cf2b219f-4ec4-467d-9b62-0d529d094755",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "30764129efc84b09a1f01d5e07ba4f44",
+        "title": "560007bf-15de-4905-a59d-515bd0859a3f-angry-3"
+      }
+    },
+    {
+      "id": "9539d008-e5b6-4c54-a2b5-90b2f7cf8f87",
+      "emotion": "anxious",
+      "display_name": "걱정·불안",
+      "voice_description": "긴장, 걱정, 불안, 두려움, 당황한 연기에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "nervous",
+        "scared",
+        "confused",
+        "embarrassed"
+      ],
+      "best_for": [
+        "걱정",
+        "불안",
+        "긴장",
+        "두려움",
+        "당황"
+      ],
+      "avoid_for": [
+        "자신만만한 선언",
+        "느긋한 잡담"
+      ],
+      "default_cues": [
+        "nervous"
+      ],
+      "model": {
+        "id": "33d6d3ee-3ac2-49bb-aa27-d17e92f51784",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "0c24f10ce584418e81673456ff1d30cd",
+        "title": "560007bf-15de-4905-a59d-515bd0859a3f-anxious-4"
+      }
+    },
+    {
+      "id": "03eadfff-940b-49c3-b18d-5abcffb4e7a8",
+      "emotion": "affectionate",
+      "display_name": "애정",
+      "voice_description": "밝은 온기가 실린 애정 표현 성우 — 웃음기 있는 호감, 고백, 감사, 안도에 강한 동일 성우 프로필이다.",
+      "labels": [
+        "affectionate",
+        "grateful",
+        "relieved"
+      ],
+      "best_for": [
+        "애정 표현",
+        "밝은 호감",
+        "친밀한 고백",
+        "따뜻한 감사",
+        "안도"
+      ],
+      "avoid_for": [
+        "격한 분노",
+        "사무적인 설명",
+        "비명"
+      ],
+      "default_cues": [
+        "empathetic",
+        "soft tone"
+      ],
+      "model": {
+        "id": "6b3270a0-efd1-4171-ae1a-4c444a161af8",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "b484b030e7794f3ca293a686870c2c47",
+        "title": "560007bf-15de-4905-a59d-515bd0859a3f-affectionate-5"
+      }
+    },
+    {
+      "id": "bb413abc-031f-4be7-afa8-fac6651aa8be",
+      "emotion": "wistful",
+      "display_name": "아쉬움",
+      "voice_description": "밝은 아쉬움 성우 — 무겁게 가라앉는 미련이 아니라, 밝은 기운이 남아 있는 아쉬움, 서운함, 한 끗 차이의 미련 연기에 강한 동일 성우 프로필이다. 깊은 슬픔·오열은 슬픔 프로필이 담당한다.",
+      "labels": [
+        "disappointed",
+        "regretful"
+      ],
+      "best_for": [
+        "밝은 아쉬움",
+        "가벼운 서운함",
+        "미련",
+        "머뭇거리는 고백"
+      ],
+      "avoid_for": [
+        "오열",
+        "환호",
+        "강한 분노"
+      ],
+      "default_cues": [
+        "disappointed"
+      ],
+      "model": {
+        "id": "a13a56e0-676c-4075-aa7c-1845bc76935e",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "f9634c25024748de9196cceba0de3884",
+        "title": "560007bf-15de-4905-a59d-515bd0859a3f-wistful-6"
+      }
+    }
+  ]
+}

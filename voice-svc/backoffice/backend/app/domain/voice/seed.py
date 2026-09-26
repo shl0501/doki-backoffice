@@ -1,9 +1,10 @@
 """Shape checks for the backoffice voice ledger seed (``resources/voice/seed-data/voices/*.json``).
 
 Port of ``backoffice/backend/lib/voice-seed.mjs``. The seed uses the same UUIDs as the product
-repository's seed v3, so both ledgers point at the same voices. No database, no network.
+repository's seed v4, so both ledgers point at the same voices. No database, no network.
 """
 
+import logging
 import re
 from typing import Any
 

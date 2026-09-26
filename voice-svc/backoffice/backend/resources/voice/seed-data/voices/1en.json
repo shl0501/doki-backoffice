@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "voice_id": "2543a035-0d46-4643-ade5-630f83f0950f",
+  "name": "1-en",
+  "language": "en",
+  "baseline": {
+    "id": "2fbc4f49-bb16-4b6a-8c0c-9033ba6f1c0e",
+    "version": 1,
+    "provider": "fish",
+    "provider_reference_id": "958d60cccdfa4eedaf68ff25292a8a1d",
+    "title": "디자인 r1 #1"
+  },
+  "publication": {
+    "id": "bcbcea94-9116-4f73-83d6-9a9c07fe4ef9",
+    "version": 1,
+    "voice_version_id": "eac404c7-66e5-4387-b5ba-665a39ec46d4"
+  },
+  "emotions": [
+    {
+      "id": "e77edb88-c741-4926-a483-ae140f411b79",
+      "emotion": "neutral",
+      "display_name": "Neutral",
+      "voice_description": "The character's baseline timbre. Used for everyday conversation and lines without much emotional movement. The same-speaker profile that passed the speaker embedding check.",
+      "labels": [
+        "neutral",
+        "calm",
+        "relaxed"
+      ],
+      "best_for": [
+        "everyday conversation",
+        "explanations",
+        "calm monologue"
+      ],
+      "avoid_for": [
+        "intense anger",
+        "wailing",
+        "screaming"
+      ],
+      "default_cues": [
+        "calm"
+      ],
+      "model": {
+        "id": "0558ae6a-c0bc-4d3e-81f6-8700324a87c7",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "17f7754ab4fb43b9a2cdc945e9b974ec",
+        "title": "1f32cad8-9073-4871-a84e-3b4965778721-neutral-0"
+      }
+    },
+    {
+      "id": "535903e3-2942-413c-9687-b77a626b73db",
+      "emotion": "sad",
+      "display_name": "Sad",
+      "voice_description": "The same speaker, strongest at sadness, loneliness, regret and low-energy delivery.",
+      "labels": [
+        "sad",
+        "lonely",
+        "unhappy",
+        "depressed"
+      ],
+      "best_for": [
+        "sadness",
+        "loneliness",
+        "regret",
+        "quiet confession"
+      ],
+      "avoid_for": [
+        "cheerful cheering",
+        "strong anger",
+        "playful teasing"
+      ],
+      "default_cues": [
+        "sad"
+      ],
+      "model": {
+        "id": "8f6d1a0d-885d-4489-ae14-02e509e43d89",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "180c498cb3064bbfbb0d6dae9227d397",
+        "title": "1f32cad8-9073-4871-a84e-3b4965778721-sad-1"
+      }
+    },
+    {
+      "id": "f4f5e353-3a8c-4566-8483-fe7b27fd0079",
+      "emotion": "happy",
+      "display_name": "Happy",
+      "voice_description": "The same speaker, strongest at bright high-energy delivery, excitement and playfulness.",
+      "labels": [
+        "happy",
+        "excited",
+        "delighted",
+        "satisfied"
+      ],
+      "best_for": [
+        "joy",
+        "excitement",
+        "playfulness",
+        "thrill"
+      ],
+      "avoid_for": [
+        "gloomy monologue",
+        "threats",
+        "despair"
+      ],
+      "default_cues": [
+        "happy"
+      ],
+      "model": {
+        "id": "6f6c14ee-edd0-4fce-8185-48164f5408a3",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "c0e2384fedce446da13e65a563bf9632",
+        "title": "1f32cad8-9073-4871-a84e-3b4965778721-happy-2"
+      }
+    },
+    {
+      "id": "0d88c9d9-f2cc-4dca-9882-564b94729ff2",
+      "emotion": "angry",
+      "display_name": "Angry",
+      "voice_description": "The same speaker, strongest at anger, exasperation, confrontation and firm interrogation.",
+      "labels": [
+        "angry",
+        "frustrated",
+        "upset",
+        "sarcastic",
+        "determined"
+      ],
+      "best_for": [
+        "anger",
+        "irritation",
+        "confrontation",
+        "interrogation"
+      ],
+      "avoid_for": [
+        "calm explanation",
+        "tender comfort"
+      ],
+      "default_cues": [
+        "angry"
+      ],
+      "model": {
+        "id": "31b70691-1472-48ef-b780-8b4e13ebb5e8",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "218a490ade724ba29adf80db64864165",
+        "title": "1f32cad8-9073-4871-a84e-3b4965778721-angry-3"
+      }
+    },
+    {
+      "id": "3b8430ee-ba74-4ad1-a6ac-f94ea2417bed",
+      "emotion": "anxious",
+      "display_name": "Anxious",
+      "voice_description": "The same speaker, strongest at tension, worry, unease, fear and flustered delivery.",
+      "labels": [
+        "nervous",
+        "anxious",
+        "worried",
+        "scared",
+        "confused",
+        "embarrassed"
+      ],
+      "best_for": [
+        "worry",
+        "unease",
+        "tension",
+        "fear",
+        "fluster"
+      ],
+      "avoid_for": [
+        "confident declarations",
+        "relaxed small talk"
+      ],
+      "default_cues": [
+        "nervous"
+      ],
+      "model": {
+        "id": "3c70f646-740e-48e5-b745-cca111b3754a",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "36f3911a2e5b4507ae982a04d13bf898",
+        "title": "1f32cad8-9073-4871-a84e-3b4965778721-anxious-4"
+      }
+    },
+    {
+      "id": "6225c00a-f40c-4fa2-b6e6-42b0d75d6214",
+      "emotion": "affectionate",
+      "display_name": "Affectionate",
+      "voice_description": "Affection with bright warmth — the same speaker, strongest at smiling fondness, confessions, gratitude and relief.",
+      "labels": [
+        "empathetic",
+        "grateful",
+        "moved",
+        "compassionate",
+        "sympathetic"
+      ],
+      "best_for": [
+        "expressions of affection",
+        "bright fondness",
+        "intimate confession",
+        "warm gratitude",
+        "relief"
+      ],
+      "avoid_for": [
+        "intense anger",
+        "businesslike explanation",
+        "screaming"
+      ],
+      "default_cues": [
+        "empathetic",
+        "soft tone"
+      ],
+      "model": {
+        "id": "3f34594e-20e6-4471-a139-d37937860c2c",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "418d86e6a3b741228353be6612368ab5",
+        "title": "1f32cad8-9073-4871-a84e-3b4965778721-affectionate-5"
+      }
+    },
+    {
+      "id": "474b5a05-6bf2-4178-a6d9-354bede5e8a5",
+      "emotion": "wistful",
+      "display_name": "Wistful",
+      "voice_description": "Bright wistfulness — not heavy lingering regret but wistfulness with light still in it: mild disappointment, a near miss, a hesitant confession. Deep sorrow and wailing belong to the sad profile.",
+      "labels": [
+        "disappointed",
+        "regretful",
+        "nostalgic",
+        "resigned"
+      ],
+      "best_for": [
+        "bright wistfulness",
+        "mild disappointment",
+        "lingering regret",
+        "hesitant confession"
+      ],
+      "avoid_for": [
+        "wailing",
+        "cheering",
+        "strong anger"
+      ],
+      "default_cues": [
+        "disappointed"
+      ],
+      "model": {
+        "id": "cbda62bc-854f-4238-b120-c3b2b5d5bc02",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "1bbdda70b0ad4b7fbfc1db1e95970624",
+        "title": "1f32cad8-9073-4871-a84e-3b4965778721-wistful-6"
+      }
+    }
+  ]
+}

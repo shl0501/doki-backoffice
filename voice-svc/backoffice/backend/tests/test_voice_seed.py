@@ -18,7 +18,7 @@ GOLDEN = (
     / "voice-seed.json"
 )
 
-# Same values as the product repository's seed v3 (both ledgers point at the same voices).
+# Same values as the product repository's seed v4 (both ledgers point at the same voices).
 FILES = {
     "1ai.json": {
         "voice_id": "61a12029-bc92-4753-97b5-1eb3c71b962c",
@@ -27,6 +27,17 @@ FILES = {
     "3ai.json": {
         "voice_id": "8c714355-5555-471e-a565-b09c7c2edb50",
         "voice_version_id": "7711ea50-e047-42e2-b2ca-3673f447a490",
+    },
+    "4ai.json": {
+        "voice_id": "0a34fd72-1c8d-490f-99fc-fb863f167273",
+        "voice_version_id": "548189c9-ffcb-4064-89a9-48ab61bd498c",
+        "baseline_is_neutral": False,
+    },
+    "1en.json": {
+        "voice_id": "2543a035-0d46-4643-ade5-630f83f0950f",
+        "voice_version_id": "eac404c7-66e5-4387-b5ba-665a39ec46d4",
+        "baseline_is_neutral": False,
+        "language": "en",
     },
 }
 
@@ -51,9 +62,18 @@ def test_committed_seeds_share_uuids_with_product_seed_v4() -> None:
         assert seed["baseline"]["version"] == 1
         assert len(seed["emotions"]) == 7
         neutral = next(entry for entry in seed["emotions"] if entry["emotion"] == "neutral")
-        assert (
-            neutral["model"]["provider_reference_id"] == seed["baseline"]["provider_reference_id"]
-        )
+        # 1-ai·3-ai 는 클론된 neutral 이 곧 baseline 이고, 4-ai 는 목소리 디자인 base(0965c95a…)
+        # 위에 neutral 축이 따로 승격됐다 — baseline 과 neutral 모델의 Fish 참조가 다른 첫 seed.
+        if expected.get("baseline_is_neutral", True):
+            assert (
+                neutral["model"]["provider_reference_id"]
+                == seed["baseline"]["provider_reference_id"]
+            )
+        else:
+            assert (
+                neutral["model"]["provider_reference_id"]
+                != seed["baseline"]["provider_reference_id"]
+            )
         ids = [
             seed["voice_id"],
             seed["baseline"]["id"],

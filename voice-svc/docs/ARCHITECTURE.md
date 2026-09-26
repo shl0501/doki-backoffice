@@ -77,7 +77,7 @@ worker ── 잡 claim·state·청취 자산·후보 등록 ──▶ 백오피
 | published Voice 원장 | 제품 API | publish 로 받은 불변 버전과 그 번호, 서비스 상태(active/inactive) |
 | run·생성 잡 | 백오피스 API | run 메타데이터·평가·산출물, 잡 우편함·청취 자산 |
 
-seed 성우(1-ai·3-ai)는 양쪽 seed 가 같은 UUID 로 각자 만든다(`uv run voice-backoffice seed-voices` ↔ 제품 저장소의 seed) —
+seed 성우(1-ai·3-ai·4-ai·1-en)는 양쪽 seed 가 같은 UUID 로 각자 만든다(`uv run voice-backoffice seed-voices` ↔ 제품 저장소의 seed) —
 한쪽만 돌리면 화면에 없거나 제품에 없는 반쪽 성우가 된다. 제품 seed 는 publish 를 거치지 않고 발행본을 직접
 넣는다 — 발행본은 publish 로만 생긴다는 규칙의 설계 예외다.
 

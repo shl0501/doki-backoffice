@@ -41,12 +41,18 @@ LEGACY_SCHEMA_SHA256 = {
     "run-speaker-scores.sql": "7868389ebde1b9be163c7fbe8b93ae29bd3e395939cdf3f68919e6e29992af3c",
     "runs-blind.view.sql": "f78d6f57e9222d1ff56c5191d6c70bf33c5bf6cff862d4195ee7ad69adb28527",
     "runs.sql": "d0fc320f18b372cf062508d888617d6f76247deebfdd88d8769c2f93d9f3dd00",
-    # 2026-09-22: + voice_designs (목소리 디자인 세션) — the one deliberate edit since the copy.
-    "voice-ledger.sql": "13716b372117b55da2203f2bde2523e899cdc999394fe79466bf3e796bbdf3ee",
+    # 2026-09-22: + voice_designs (목소리 디자인 세션); 2026-09-25: + voices.language
+    # (한 Voice 는 언어 하나, create 블록 + 파일 끝 이행 절) — the deliberate edits since the copy.
+    "voice-ledger.sql": "cd11c9c3da31c6873c5a454e1593a32f0a11982855d3bdc2fe492b86b868fa09",
 }
 LEGACY_SEED_SHA256 = {
-    "1ai.json": "b8c0ec25e4019fd29f586138759b02bcea543f2965df5b34973f50c45176e07b",
-    "3ai.json": "6e570625f414e42ee1c93e9e05eaf6808cbd2ca9297cf735358f55e74e46bb27",
+    # 2026-09-25: + "language": "ko" — 발행 몸통이 언어를 싣는다.
+    "1ai.json": "6394a22b1ecf24bb738b66a8a432530593548a56b7dae57e419937869f659c99",
+    "3ai.json": "65f8f3cb4618ed678e4e8b1073773bc8dba5ceea88d8ab88c39c3bea507d75be",
+    # 2026-09-26: 4-ai — 목소리 디자인으로 만든 첫 Voice(로컬 런 20260926-062148, 발행 v1).
+    "4ai.json": "2001eb8c3d3fd34308f14aba02cc08a81ee102b348ebabe76dbe94e546642952",
+    # 2026-09-27: 1-en — 첫 영어 Voice(디자인 base + 영어 기본 감정 정의, 발행 v1).
+    "1en.json": "1f2c0f2b33c05bdf8b79fc93094b20b9bc476671defa196ae17af5b93d054ea3",
 }
 
 # Order produced by the legacy apply-database.mjs (priority list, then localeCompare).
@@ -159,7 +165,7 @@ def test_seed_dry_run_validates_without_a_database(
     assert "검증 완료 (dry-run — 아무것도 쓰지 않는다)" in out
     assert "61a12029-bc92-4753-97b5-1eb3c71b962c" in out
     assert "8c714355-5555-471e-a565-b09c7c2edb50" in out
-    assert "합계 Voice 2 · 감정 14" in out
+    assert "합계 Voice 4 · 감정 28" in out
     assert "  Voice 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (1ai.json)" in out
 
 
