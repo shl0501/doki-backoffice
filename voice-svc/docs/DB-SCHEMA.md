@@ -239,13 +239,16 @@ publish 몸통의 id 로 upsert 한다. 정본이 둘이 되지 않는 이유는
 복합 FK 로 `voice_emotion_models` 를 가리키므로 다른 baseline 의 모델을 초안에 넣을 수 없다.
 초안의 baseline 을 바꾸면 감정 선택은 비워진다(FK 가 먼저 막는다).
 
-**후보 등록은 감정 정의를 만든다.** 러너의 bulk 등록에 없는 감정이 오면 이름만으로 `voice_emotions` 행을
-만든다. 분류 근거(설명·라벨·적합·부적합·cue)는 화면에서 채우고, 비어 있으면 제품 API 가 publish 를
-400 으로 거절한다 — 발행 뒤 분류가 터지는 것보다 낫다.
+**후보 등록은 감정 정의를 만든다.** 러너의 bulk 등록에 없는 감정이 오면 `voice_emotions` 행을 만드는데, 일곱 감정은
+**Voice 언어의 기본 정의**(`app/domain/voice/emotion_defaults.py`, ko·en·ja, 그 밖은 en)로 채운다 — 라벨·cue 는
+Fish 공식 감정 태그, 설명·적합·부적합은 그 언어 문장. 이름만 남은 옛 placeholder 행(근거 네 배열이 전부 빈 행)도
+같은 기본값으로 채우고, 사람이 손댄 행은 건드리지 않는다(2026-09-26 — 그 전엔 이름만 넣어 새 Voice 마다 발행이
+400 으로 거절됐다). 일곱 감정 밖의 이름은 전처럼 이름만으로 만든다. 분류 근거는 화면에서 고치고, 비어 있으면
+제품 API 가 publish 를 400 으로 거절한다 — 발행 뒤 분류가 터지는 것보다 낫다.
 
-**seed 가 제품 API 의 seed 와 같은 UUID 로 두 성우를 만든다.** `backoffice/backend/database/seed-data/voices/*.json` 을
+**seed 가 제품 API 의 seed 와 같은 UUID 로 네 성우를 만든다.** `backoffice/backend/database/seed-data/voices/*.json` 을
 `uv run voice-backoffice seed-voices` 가 적재한다 — 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). 제품 저장소의 seed 가
-발행본 원장에 만드는 1-ai·3-ai 와 voice_id·감정 id·모델 id·voice_version_id 가 같아서, 이 원장에서 후보를 붙여 v2 를
+발행본 원장에 만드는 1-ai·3-ai·4-ai·1-en 과 voice_id·감정 id·모델 id·voice_version_id 가 같아서, 이 원장에서 후보를 붙여 v2 를
 발행할 수 있다. voice_id·감정 모델 id 는 publish 뒤에도 늘 같지만 감정 id 는 seed 로 만든 v1 에서만 같다 — publish 몸통에는
 감정 id 가 없고 제품 API 가 감정 사본 id 를 새로 발급한다. voice_version_id 는 publish 때 제품 API 가 발급해 응답으로 돌려주고
 `voice_publications.voice_version_id` 에 남는다. 제품 seed 는 publish 를 거치지 않고 발행본을 직접 넣는다 — 제품 쪽 행이

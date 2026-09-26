@@ -585,3 +585,51 @@ async def test_losing_the_lock_session_fails_the_work_and_frees_the_voice(
 
     begun = await ledger.with_publication_lock(voice_id, publish)
     assert begun["publication"]["status"] == "pending"
+
+
+async def test_registration_fills_emotion_definitions_per_language(database: Database) -> None:
+    ledger = ledger_for(database)
+    made = await ledger.create_voice(
+        {
+            "name": f"defaults {uuid.uuid4()}"[:64],
+            "language": "ja",
+            "baseline": {"provider": "fish", "provider_reference_id": f"b-{uuid.uuid4()}"},
+        }
+    )
+    voice_id, baseline_id = made["voice"]["id"], made["baseline"]["id"]
+    # A definition a person already wrote is never touched; a placeholder from an older
+    # registration (name only, no evidence) is filled like a missing one.
+    await ledger.upsert_emotion(
+        voice_id, "sad", {"display_name": "직접 쓴 슬픔", "labels": ["sad"]}
+    )
+    await database.query(
+        "insert into voice_emotions (voice_id,emotion,display_name,voice_description) "
+        "values (:voice_id,'angry','angry','angry')",
+        {"voice_id": voice_id},
+    )
+
+    await ledger.register_candidates(
+        voice_id,
+        {
+            "baseline_id": baseline_id,
+            "generation_job_id": f"job-{uuid.uuid4()}",
+            "candidates": [
+                candidate(emotion="happy", candidate_index=0),
+                candidate(emotion="sad", candidate_index=1),
+                candidate(emotion="angry", candidate_index=2),
+                candidate(emotion="grumpy", candidate_index=3),
+            ],
+        },
+    )
+
+    rows = {
+        row["emotion"]: row
+        for row in await database.query(
+            "select * from voice_emotions where voice_id=:voice_id", {"voice_id": voice_id}
+        )
+    }
+    assert rows["happy"]["display_name"] == "喜び" and rows["happy"]["default_cues"] == ["happy"]
+    assert rows["happy"]["labels"][0] == "happy" and rows["happy"]["best_for"][0] == "喜び"
+    assert rows["sad"]["display_name"] == "직접 쓴 슬픔" and rows["sad"]["best_for"] == []
+    assert rows["angry"]["display_name"] == "怒り" and rows["angry"]["labels"][0] == "angry"
+    assert rows["grumpy"]["display_name"] == "grumpy" and rows["grumpy"]["labels"] == []

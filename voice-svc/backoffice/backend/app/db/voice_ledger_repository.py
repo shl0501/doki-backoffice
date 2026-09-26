@@ -36,6 +36,8 @@ from app.domain.js_values import (
     obj_get,
     strict_deep_equal,
 )
+from app.domain.voice.emotion_defaults import default_emotion_definition
+from app.domain.voice.languages import voice_language
 
 UNIQUE_VIOLATION = "23505"
 LOCK_BUSY = "another publication operation is in progress for this voice"
@@ -61,6 +63,42 @@ async def _lock_voice(tx: Query, voice_id: str) -> Row:
     if not rows:
         raise ApiError(404, "voice not found")
     return rows[0]
+
+
+# A row only the runner ever wrote: name-only, no classifier evidence. Such a row is filled with
+# the language defaults; anything a person edited (any evidence at all) is left alone.
+_PLACEHOLDER = (
+    "voice_emotions.labels = '{}' and voice_emotions.best_for = '{}' "
+    "and voice_emotions.avoid_for = '{}' and voice_emotions.default_cues = '{}'"
+)
+
+
+async def _ensure_emotion_definition(tx: Query, voice_id: str, emotion: str, language: Any) -> None:
+    """Create the definition row for ``emotion`` if missing — from the per-language defaults
+    when the emotion is one of the lab's seven, from the name alone otherwise — and fill a
+    name-only placeholder the same way. A definition with any evidence is never overwritten."""
+
+    default = default_emotion_definition(language, emotion)
+    if default is None:
+        await tx(
+            "insert into voice_emotions (voice_id,emotion,display_name,voice_description) "
+            "values (:voice_id,:emotion,:emotion,:emotion) on conflict (voice_id,emotion) "
+            "do nothing",
+            {"voice_id": voice_id, "emotion": emotion},
+        )
+        return
+    await tx(
+        "insert into voice_emotions "
+        "(voice_id,emotion,display_name,voice_description,labels,best_for,avoid_for,default_cues) "
+        "values (:voice_id,:emotion,:display_name,:voice_description,:labels,:best_for,"
+        ":avoid_for,:default_cues) "
+        "on conflict (voice_id,emotion) do update set "
+        "display_name=excluded.display_name,voice_description=excluded.voice_description,"
+        "labels=excluded.labels,best_for=excluded.best_for,avoid_for=excluded.avoid_for,"
+        "default_cues=excluded.default_cues,updated_at=now() "
+        f"where {_PLACEHOLDER}",
+        {"voice_id": voice_id, "emotion": emotion, **default},
+    )
 
 
 def _error_text(value: Any) -> str:
@@ -341,8 +379,10 @@ class VoiceLedgerRepository:
         candidate_index).
 
         A replay with the same key must match the stored content exactly (else 409); a changed
-        candidate needs a new index. Missing emotion definitions are created from the name alone.
-        The whole batch is one transaction.
+        candidate needs a new index. A missing emotion definition is created from the per-language
+        defaults (``emotion_defaults``, the Voice's language); a name-only placeholder left by an
+        older registration is filled the same way, while a definition someone already edited is
+        never touched. The whole batch is one transaction.
         """
 
         body = body or {}
@@ -386,11 +426,8 @@ class VoiceLedgerRepository:
                 raise ApiError(400, "baseline_id does not belong to voice_id")
             saved: list[Row] = []
             for candidate in normalized:
-                await tx(
-                    "insert into voice_emotions (voice_id,emotion,display_name,voice_description) "
-                    "values (:voice_id,:emotion,:emotion,:emotion) on conflict (voice_id,emotion) "
-                    "do nothing",
-                    {"voice_id": voice_id, "emotion": candidate["emotion"]},
+                await _ensure_emotion_definition(
+                    tx, voice_id, candidate["emotion"], voice.get("language")
                 )
                 emotions = await tx(
                     "select id from voice_emotions where voice_id=:voice_id and emotion=:emotion",

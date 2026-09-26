@@ -208,6 +208,24 @@ async def test_candidate_index_must_be_a_non_negative_integer(index: object) -> 
     assert db.calls == []
 
 
+async def test_registration_fills_a_missing_definition_from_the_language_defaults() -> None:
+    db = candidate_db().on(LOCK_VOICE, [{"id": VOICE, "language": "en"}])
+    await register(db, candidate())
+    ((_sql, params),) = db.matching(r"^insert into voice_emotions")
+    # The English defaults (labels are Fish tags; texts in the Voice's language) — and only a
+    # name-only placeholder is overwritten on conflict.
+    assert (params["display_name"], params["labels"][:2]) == ("Happy", ["happy", "excited"])
+    assert params["default_cues"] == ["happy"] and "joy" in params["best_for"]
+    assert "where voice_emotions.labels = '{}'" in _sql
+
+
+async def test_registration_of_an_unknown_emotion_keeps_the_name_only_placeholder() -> None:
+    db = candidate_db()
+    await register(db, candidate(emotion="grumpy"))
+    ((_sql, params),) = db.matching(r"^insert into voice_emotions")
+    assert "labels" not in params and "do nothing" in _sql
+
+
 async def test_candidates_are_required() -> None:
     await expect_error(400, register(candidate_db()), "candidates is required")
 
@@ -262,9 +280,9 @@ async def test_new_candidate_is_inserted_with_the_next_version() -> None:
     assert "coalesce(max(version),0)+1" in sql
     assert params["provider"] == "1" and params["title"] == "7"
     assert json.loads(params["gate"]) == {"passed": True, "metrics": {"similarity": 0.97}}
-    assert db.matching(
-        r"^insert into voice_emotions .* on conflict \(voice_id,emotion\) do nothing"
-    )
+    # happy is one of the lab's seven: the definition row comes from the language defaults and only
+    # a name-only placeholder is overwritten (see test_registration_fills_a_missing_definition…).
+    assert db.matching(r"^insert into voice_emotions .* on conflict \(voice_id,emotion\) do update")
 
 
 # ── review and pruning ────────────────────────────────────────────────────────
