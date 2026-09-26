@@ -7,7 +7,7 @@ import Studio from "./views/Studio.jsx";
 import VoicesHub from "./views/voices/VoicesHub.jsx";
 import Evaluation from "./views/eval/Evaluation.jsx";
 
-// view: {tab:"studio"} | {tab:"voices", voiceId?, section?, jobId?, create?} | {tab:"eval", runId?, sub?}
+// view: {tab:"studio"} | {tab:"voices", voiceId?, section?, jobId?, create?, scripts?, language?} | {tab:"eval", runId?, sub?}
 const TABS = [
   { key: "studio", label: "제작실" },
   { key: "voices", label: "Voice" },

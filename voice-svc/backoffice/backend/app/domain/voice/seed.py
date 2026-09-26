@@ -15,6 +15,9 @@ from app.domain.js_values import (
     js_truthy,
     obj_get,
 )
+from app.domain.voice.languages import DEFAULT_VOICE_LANGUAGE, LANGUAGE_TAG
+
+_log = logging.getLogger(__name__)
 
 _UUID = re.compile(
     r"[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
@@ -66,6 +69,19 @@ def validate_voice_seed(config: Any) -> Any:
         raise VoiceSeedError("backoffice voice seed version은 1이어야 합니다.")
     _uuid(obj_get(config, "voice_id"), "voice_id")
     _text(obj_get(config, "name"), "name")
+    # language 는 2026-09-25 에 들어왔고 형식 버전은 올리지 않았다 — 없으면 ko 로 채우되 경고를
+    # 남기고,
+    # 다음 seed 개정에서 필수로 올린다. 있으면 문법만 본다(허용 목록은 발행이 정한다).
+    language = obj_get(config, "language")
+    if language is None:
+        config["language"] = DEFAULT_VOICE_LANGUAGE
+        _log.warning(
+            "%s: seed 에 language 가 없어 %s 로 읽습니다 — 다음 개정에서 필수입니다.",
+            obj_get(config, "name"),
+            DEFAULT_VOICE_LANGUAGE,
+        )
+    elif not isinstance(language, str) or LANGUAGE_TAG.fullmatch(language) is None:
+        raise VoiceSeedError("language는 ko·en·ja 같은 언어 태그여야 합니다.")
 
     baseline = obj_get(config, "baseline")
     if not is_js_object(baseline):
@@ -161,19 +177,26 @@ def seed_publish_payload(config: dict[str, Any]) -> dict[str, Any]:
             "provider_reference_id": model.get("provider_reference_id"),
         }
         emotions.append(item)
-    return {
-        "name": config.get("name"),
-        "baseline": {
-            "id": baseline.get("id"),
-            "version": baseline.get("version"),
-            "provider": _provider(baseline.get("provider")),
-            "provider_reference_id": baseline.get("provider_reference_id"),
-        },
-        "emotions": emotions,
-        "source": {
-            "publication_id": publication.get("id"),
-            "draft_id": None,
-            "draft_revision": None,
-        },
-        "published_by": "seed",
-    }
+    payload: dict[str, Any] = {"name": config.get("name")}
+    # validate_voice_seed 가 채운 뒤에는 늘 있다. 없는 것은 Node 시절 parity golden 입력뿐이라
+    # 그때만 키를 뺀다.
+    if config.get("language") is not None:
+        payload["language"] = config["language"]
+    payload.update(
+        {
+            "baseline": {
+                "id": baseline.get("id"),
+                "version": baseline.get("version"),
+                "provider": _provider(baseline.get("provider")),
+                "provider_reference_id": baseline.get("provider_reference_id"),
+            },
+            "emotions": emotions,
+            "source": {
+                "publication_id": publication.get("id"),
+                "draft_id": None,
+                "draft_revision": None,
+            },
+            "published_by": "seed",
+        }
+    )
+    return payload

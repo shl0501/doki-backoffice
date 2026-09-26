@@ -19,7 +19,7 @@ import pytest
 from app.generation.run_state import WorkRoot
 from app.worker import runner as runner_module
 from app.worker.runner import RESUME_NOTE, Runner, runner_id
-from tests.generation_fakes import pipeline_config, write_resources
+from tests.generation_fakes import FakeScripts, pipeline_config, write_resources
 
 RUNNER = "test-runner"
 JOB_ID = "4f0c2b7a-9d31-4a55-8f10-2c6b0a1e77d3"
@@ -136,6 +136,7 @@ def a_voice() -> dict[str, Any]:
     return {
         "id": VOICE_ID,
         "name": "테스트 성우",
+        "language": "ko",
         "baselines": [{"id": BASELINE_ID, "provider_reference_id": "base-ref-1"}],
     }
 
@@ -304,6 +305,7 @@ async def test_the_child_argv_carries_the_set_the_base_override_and_the_voice_id
             f"--run-id={RUN_ID}",
             "--base-reference-id=base-ref-1",
             "--voice-actor-name=테스트 성우",
+            "--language=ko",
             f"--voice-id={VOICE_ID}",
         ]
     ]
@@ -313,9 +315,7 @@ async def test_a_resume_job_passes_only_the_run_id_and_the_decisions_file(
     house: Harness,
 ) -> None:
     review = {"decisions": {"sad": {"approved": ["sad-s0-a0"], "rejected": []}}}
-    house.jobs.queue.append(
-        a_job(flags={"resume": RUN_ID, "select_candidate": 1}, review=review)
-    )
+    house.jobs.queue.append(a_job(flags={"resume": RUN_ID, "select_candidate": 1}, review=review))
     house.on_spawn = house.state_writer(a_state())
 
     await house.runner().tick()
@@ -425,6 +425,45 @@ async def test_preflight_refusals_fail_the_job_without_spawning(
     body = house.jobs.final()
     assert body["finished"] is True
     assert expected in body["note"]
+
+
+@pytest.mark.parametrize(
+    ("pools", "expected"),
+    [
+        ({"emotions": {}, "validation": ["x"]}, "감정 대본이 없습니다 (언어 ko): neutral, sad"),
+        (
+            {**FakeScripts().pools_by_language["ko"], "validation": []},
+            "검증 대본이 없습니다 (언어 ko)",
+        ),
+    ],
+    ids=["no-emotion-lines", "no-validation-lines"],
+)
+async def test_missing_scripts_fail_the_job_before_spawning(
+    house: Harness, pools: dict[str, Any], expected: str
+) -> None:
+    house.jobs.queue.append(a_job())
+    scripts = FakeScripts(pools_by_language={"ko": pools})
+
+    await house.runner(scripts=scripts).tick()
+
+    assert house.argv == []
+    assert house.jobs.statuses() == ["failed"]
+    assert expected in house.jobs.final()["note"]
+    assert scripts.calls == ["ko"]
+
+
+async def test_a_voice_without_a_language_runs_as_korean_and_checks_that_pool(
+    house: Harness,
+) -> None:
+    del house.ledger.voice["language"]
+    house.jobs.queue.append(a_job())
+    house.on_spawn = house.state_writer(a_state())
+    scripts = FakeScripts()
+
+    await house.runner(scripts=scripts).tick()
+
+    assert scripts.calls == ["ko"]
+    assert "--language=ko" in house.argv[0]
 
 
 async def test_an_unknown_voice_fails_the_job(house: Harness) -> None:

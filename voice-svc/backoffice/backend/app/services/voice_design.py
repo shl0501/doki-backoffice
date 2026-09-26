@@ -92,7 +92,10 @@ class VoiceDesignService:
         clone: Any = create_clone_model,
         endpoint: str = DEFAULT_VOICE_DESIGN_ENDPOINT,
         new_id: Any = lambda: str(uuidlib.uuid4()),
+        scripts: Any = None,
     ) -> None:
+        # Emotion script repository — kind=design rows are the per-language reference presets.
+        self._scripts = scripts
         self._designs = designs
         self._ledger = ledger
         self._objects = objects
@@ -101,6 +104,15 @@ class VoiceDesignService:
         self._clone = clone
         self._endpoint = endpoint
         self._new_id = new_id
+
+    async def _preset_reference_text(self, language: str) -> str | None:
+        """The first enabled ``kind=design`` preset of the language, else the old file default."""
+
+        if self._scripts is not None:
+            presets = await self._scripts.design_scripts(language)
+            if presets:
+                return presets[0]
+        return _default_reference_text(language)
 
     def _require_key(self) -> None:
         if not self._api_key:
@@ -142,7 +154,7 @@ class VoiceDesignService:
         reference_text = (
             js_trim(reference)
             if isinstance(reference, str) and js_trim(reference)
-            else _default_reference_text(language)
+            else await self._preset_reference_text(language)
         )
         seed = obj_get(body, "seed")
         if isinstance(seed, bool) or not isinstance(seed, int):
@@ -288,6 +300,11 @@ class VoiceDesignService:
             made = await self._ledger.create_voice(
                 {
                     "name": new_name,
+                    # Voice 의 언어는 클론 요청(voice.language)이 정한다. 디자인 세션의 language
+                    # (Fish 프롬프트 언어)와 다를 수 있다 — JA 로 디자인해 KO 대본 클립으로 클론하는
+                    # 흐름. 안 보내면 디자인 언어로 둔다: ko 로 떨어뜨리면 en 디자인이 ko 대본으로
+                    # 도는 사고가 난다(2026-09-26, 1-en).
+                    "language": obj_get(voice_body, "language") or row["language"],
                     "baseline": baseline_body,
                     "provenance": provenance,
                     "created_by": obj_get(body, "created_by"),

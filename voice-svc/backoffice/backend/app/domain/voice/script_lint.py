@@ -147,6 +147,10 @@ def _bracket_balanced(text: Any) -> bool:
     return depth == 0
 
 
+# Public name for the admin rules (app/db/emotion_script_rules.py); parity keeps the old name.
+bracket_balanced = _bracket_balanced
+
+
 def _num(value: Any) -> str:
     return number_to_string(value) if isinstance(value, int | float) else js_str(value)
 

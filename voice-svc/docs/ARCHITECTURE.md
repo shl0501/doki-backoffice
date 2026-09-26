@@ -229,9 +229,10 @@ api-svc 어드민 조회는 이 둘과 다른 자격증명이다 — chat-svc �
 |---|---|
 | `backoffice/backend/resources/voice/config/pipeline-config.<세트>.json` | 파이프라인 설정 세트 |
 | `backoffice/backend/resources/voice/artifacts/emotion-voices.<세트>.json` | finalize 가 쓰는 세트 산출물 |
-| `backoffice/backend/resources/voice/assets/` | 보정·감정·held-out·인수 대본 |
+| `backoffice/backend/resources/voice/assets/` | 보정·coverage·인수·스트레스 대본(파일, ko/ja). 감정 줄·검증 줄은 DB(`emotion_script_lines`) |
 | `backoffice/backend/resources/voice/data/emotion-reference/` | 감정 기준 통계 |
 | `backoffice/backend/resources/voice/seed-data/voices/` | 고정 UUID 성우 seed |
+| `backoffice/backend/resources/voice/seed-data/emotion-scripts/` | 언어별 감정 대본 seed(`seed-emotion-scripts`) |
 | `archive/voice-lab-research-20260916/voice-lab/data/{axis-validation,classification}/` | 축 검증 세트·분류 실험 데이터(보관) |
 
 **화자 보정 아티팩트**(`speaker-calibration.<lang>.json`)는 아직 커밋된 것이 없다. 만들던 도구

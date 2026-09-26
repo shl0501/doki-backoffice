@@ -81,6 +81,42 @@ async def test_create_voice_inserts_voice_and_first_baseline() -> None:
     assert baseline["registered_by"] == "op" and baseline["provider_reference_id"] == "ref-1"
 
 
+async def test_create_voice_language_defaults_to_ko_and_is_stored() -> None:
+    # 한 Voice 는 언어 하나 — 생성 때 정한다. 화면 ③ 전의 생성 폼은 language 를 안 보내므로
+    # 기본 ko 다.
+    db = (
+        FakeExecutor()
+        .on(
+            r"^insert into voices",
+            lambda _s, p: [{"id": p["id"], "name": p["name"], "language": p["language"]}],
+        )
+        .on(r"^insert into voice_baselines", [{"version": 1}])
+    )
+    result = await ledger(db).create_voice(
+        {"name": "1-ai", "baseline": {"provider_reference_id": "r"}}
+    )
+    assert result["voice"]["language"] == "ko"
+    assert db.calls[0][1]["language"] == "ko"
+
+    explicit = await ledger(db).create_voice(
+        {"name": "1-ai-en", "language": "en", "baseline": {"provider_reference_id": "r"}}
+    )
+    assert explicit["voice"]["language"] == "en"
+
+
+async def test_create_voice_rejects_a_malformed_language_tag_before_any_write() -> None:
+    db = FakeExecutor()
+    for bad in ("Korean", "KO", "ko_KR", "", 1):
+        await expect_error(
+            400,
+            ledger(db).create_voice(
+                {"name": "V", "language": bad, "baseline": {"provider_reference_id": "r"}}
+            ),
+            "language must be a language tag like ko, en, ja",
+        )
+    assert db.calls == []
+
+
 async def test_create_voice_duplicate_name_is_409() -> None:
     db = FakeExecutor().on(r"^insert into voices", UniqueViolation())
     await expect_error(

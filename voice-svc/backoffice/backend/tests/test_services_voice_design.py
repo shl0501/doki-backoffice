@@ -202,15 +202,43 @@ async def test_a_fish_refusal_is_502_and_opens_no_round() -> None:
     assert record["parts"]["designs"].rows[DESIGN_ID]["rounds"] == 0
 
 
+async def test_start_uses_the_language_preset_when_no_reference_text_is_given() -> None:
+    class Scripts:
+        async def design_scripts(self, language: str) -> list[str]:
+            return [f"{language} 프리셋 첫 줄", "둘째"] if language == "ja" else []
+
+    svc, record = service(scripts=Scripts())
+    svc = VoiceDesignService(
+        record["parts"]["designs"],
+        record["parts"]["ledger"],
+        record["parts"]["objects"],
+        "fish-key",
+        design=record["parts"]["design"],
+        clone=record["parts"]["clone"],
+        new_id=lambda: DESIGN_ID,
+        scripts=Scripts(),
+    )
+    await svc.start({"instruction": "x", "language": "ja"})
+    assert record["design"][0]["reference_text"] == "ja 프리셋 첫 줄"
+    # A sentence typed on the screen wins over the preset.
+    await svc.start({"instruction": "x", "language": "ja", "reference_text": " 직접 쓴 문장 "})
+    assert record["design"][1]["reference_text"] == "직접 쓴 문장"
+
+
 async def test_clone_into_a_new_voice_records_provenance() -> None:
     svc, record = service()
     await svc.start({"instruction": "밝은 20대 여성", "seed": 3})
-    result = await svc.clone(DESIGN_ID, {"round": 1, "index": 1, "voice": {"name": "새 성우"}})
+    result = await svc.clone(
+        DESIGN_ID, {"round": 1, "index": 1, "voice": {"name": "새 성우", "language": "en"}}
+    )
 
     clip = record["clone"][0]["clips"][0]
     assert (clip["data"], clip["content_type"], clip["text"]) == (MP3, "audio/mpeg", "line 1")
     kind, body = record["parts"]["ledger"].calls[0]
     assert kind == "create_voice" and body["name"] == "새 성우"
+    # Voice 의 언어는 클론 요청이 정한다 — 디자인 세션의 language(ko, Fish 프롬프트 언어)를
+    # 그대로 쓰지 않는다.
+    assert body["language"] == "en"
     assert body["baseline"]["provider_reference_id"] == "fish-ref-1"
     assert body["baseline"]["title"] == "디자인 r1 #2"  # a short name, not the instruction
     assert body["baseline"]["provenance"] == {
@@ -224,6 +252,16 @@ async def test_clone_into_a_new_voice_records_provenance() -> None:
     }
     assert result["design"]["status"] == "cloned"
     assert result["design"]["baseline_id"] == "new-baseline"
+
+
+async def test_clone_into_a_new_voice_defaults_to_the_design_language() -> None:
+    svc, record = service()
+    await svc.start({"instruction": "x", "language": "en"})
+    await svc.clone(DESIGN_ID, {"round": 1, "index": 0, "voice": {"name": "1-en"}})
+    kind, body = record["parts"]["ledger"].calls[0]
+    # voice.language 를 안 보내면 ko 가 아니라 디자인 세션의 언어다 — en 디자인이 ko 대본으로
+    # 돌던 사고(2026-09-26)의 회귀 테스트.
+    assert (kind, body["language"]) == ("create_voice", "en")
 
 
 async def test_clone_into_the_sessions_voice_adds_a_baseline() -> None:

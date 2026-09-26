@@ -7,6 +7,7 @@ service refuses to start instead of serving an empty catalog.
 from dataclasses import dataclass
 
 from app.config import Settings
+from app.db.emotion_scripts_repository import EmotionScriptsRepository
 from app.db.generation_jobs_repository import GenerationJobsRepository
 from app.db.runs_repository import RunsRepository
 from app.db.session import Database
@@ -49,6 +50,7 @@ class Storage:
     generation_jobs: GenerationJobsRepository
     voice_ledger: VoiceLedgerRepository
     voice_designs: VoiceDesignsRepository
+    emotion_scripts: EmotionScriptsRepository
     # Reported by GET /health as `storage`.
     engine: str = STORAGE_ENGINE
 
@@ -77,4 +79,5 @@ def build_storage(settings: Settings) -> Storage:
         generation_jobs=GenerationJobsRepository(database, objects),
         voice_ledger=VoiceLedgerRepository(database, database),
         voice_designs=VoiceDesignsRepository(database),
+        emotion_scripts=EmotionScriptsRepository(database),
     )

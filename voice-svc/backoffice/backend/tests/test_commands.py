@@ -28,6 +28,9 @@ from app.resources import SCHEMA_DIR, VOICE_SEED_DIR
 # deleted by Task 7 after this table was taken from them. Task 2 copied the files byte for byte;
 # this pins them so a later edit to the copies is a deliberate, visible change.
 LEGACY_SCHEMA_SHA256 = {
+    # 2026-09-25: emotion_script_lines — 감정 대본을 파일에서 DB 로(언어별). 새 파일이라 legacy
+    # 원본은 없다.
+    "emotion-scripts.sql": "c1ff756c408143972d5aaa976e26236bac29fa174d6d43b51111599ddf60cfb8",
     "generation-jobs.sql": "d6395e331922df59654bbcb96ad8f902ccdb691a79f16270ce66c6ada4ee8345",
     "run-blind-mappings.sql": "2de69cee74a35d35a64b9c20c9097f3641a77a94eb6b32fafb2d096024f6f916",
     "run-calls.sql": "30f68d75224d7e6f5c6e933b2eb2b4432ed304f166a14418174e7cf78370bb17",
@@ -53,6 +56,7 @@ LEGACY_ORDER = [
     "run-blind-mappings.sql",
     "run-calls.sql",
     "run-outputs.sql",
+    "emotion-scripts.sql",
     "generation-jobs.sql",
     "run-evaluations.sql",
     "run-prosody-segments.sql",

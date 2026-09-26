@@ -136,9 +136,7 @@ def test_both_collaborators_are_required(ledger: Any, voice_svc: Any) -> None:
 
 async def test_publish_writes_pending_sends_then_records_the_version() -> None:
     log = CallLog()
-    service = publisher(
-        log, publish={"voice_id": VOICE_ID, "version": 3, "voice_version_id": "vv"}
-    )
+    service = publisher(log, publish={"voice_id": VOICE_ID, "version": 3, "voice_version_id": "vv"})
     result = await service.publish(VOICE_ID, {"expected_revision": 2, "published_by": "me"})
 
     assert log.names == [
@@ -178,9 +176,7 @@ async def test_publish_without_a_body_passes_nulls_and_reads_replayed_loosely() 
 
 async def test_a_4xx_closes_the_publication_as_failed() -> None:
     log = CallLog()
-    service = publisher(
-        log, publish=upstream_error(400, "emotions must be a non-empty array")
-    )
+    service = publisher(log, publish=upstream_error(400, "emotions must be a non-empty array"))
     with pytest.raises(PublishError) as raised:
         await service.publish(VOICE_ID)
 
@@ -193,6 +189,27 @@ async def test_a_4xx_closes_the_publication_as_failed() -> None:
     assert (error.status, error.upstream_status, error.outcome) == (502, 400, "failed")
     assert error.publication_id == PUBLICATION_ID
     assert error.message.startswith("제품 API 가 발행을 거절했습니다 (400):")
+
+
+async def test_a_language_mismatch_409_closes_the_publication_as_failed() -> None:
+    # 제품이 Voice 의 언어를 첫 발행으로 고정했다 — 다른 언어로 발행하면 409 language_mismatch 이고,
+    # 다른 4xx 처럼 재시도 없이 failed 로 닫힌다(다른 언어면 새 Voice 를 만들어야 한다).
+    log = CallLog()
+    service = publisher(log, publish=upstream_error(409, "language_mismatch"))
+    with pytest.raises(PublishError) as raised:
+        await service.publish(VOICE_ID)
+
+    assert log.names[-1] == "ledger.fail_publication"
+    assert log.args("ledger.fail_publication")[1]["response"] == {
+        "upstream_status": 409,
+        "body": "language_mismatch",
+    }
+    assert (raised.value.status, raised.value.upstream_status, raised.value.outcome) == (
+        502,
+        409,
+        "failed",
+    )
+    assert "language_mismatch" in raised.value.message
 
 
 @pytest.mark.parametrize("status", [500, 503, 600, 399, None])
@@ -290,15 +307,14 @@ async def test_a_lost_response_is_reconciled_without_sending_again() -> None:
     [
         upstream_error(404, "voice not found"),  # never published: normal
         upstream_error(500),  # remote failure resurfaces on the resend
-        remote_history({"id": "x", "version": 1, "source": {"publication_id": "other"}},
-                       status="inactive"),
+        remote_history(
+            {"id": "x", "version": 1, "source": {"publication_id": "other"}}, status="inactive"
+        ),
     ],
 )
 async def test_a_publication_the_remote_does_not_know_is_sent_again(history: Any) -> None:
     log = CallLog()
-    service = publisher(
-        log, published=history, publish={"version": 4, "voice_version_id": "vv4"}
-    )
+    service = publisher(log, published=history, publish={"version": 4, "voice_version_id": "vv4"})
     result = await service.retry(VOICE_ID, PUBLICATION_ID)
 
     assert log.names[-2:] == ["voice_svc.publish", "ledger.complete_publication"]
@@ -310,9 +326,7 @@ async def test_a_publication_the_remote_does_not_know_is_sent_again(history: Any
 
 async def test_a_resend_that_is_refused_ends_as_failed() -> None:
     log = CallLog()
-    service = publisher(
-        log, published=upstream_error(404), publish=upstream_error(409, "conflict")
-    )
+    service = publisher(log, published=upstream_error(404), publish=upstream_error(409, "conflict"))
     with pytest.raises(PublishError) as raised:
         await service.retry(VOICE_ID, PUBLICATION_ID)
 
@@ -421,9 +435,7 @@ async def test_a_local_preflight_failure_stops_before_the_guard() -> None:
     log = CallLog()
     service = publisher(
         log,
-        ledger=ledger_stub(
-            log, prepare_retirement=ApiError(409, "voice has never been published")
-        ),
+        ledger=ledger_stub(log, prepare_retirement=ApiError(409, "voice has never been published")),
         retire={},
     )
     with pytest.raises(ApiError, match="never been published"):
@@ -437,9 +449,7 @@ async def test_a_local_preflight_failure_stops_before_the_guard() -> None:
 async def test_characters_still_using_the_voice_block_the_retire() -> None:
     log = CallLog()
     characters = [VoiceCharacter(id=7, name="루나", handle="luna"), VoiceCharacter(id=9)]
-    service = publisher(
-        log, api_svc=Stub(log, "api_svc", voice_characters=characters), retire={}
-    )
+    service = publisher(log, api_svc=Stub(log, "api_svc", voice_characters=characters), retire={})
     with pytest.raises(VoiceInUseError) as raised:
         await service.retire(VOICE_ID)
 

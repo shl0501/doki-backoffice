@@ -129,7 +129,7 @@ def _speech(*chunks: bytes, content_type: str = "audio/mpeg", headers: Any = Non
 
 def test_create_voice_is_201_with_voice_and_baseline() -> None:
     client, log = voices_client()
-    body = {"name": "1-ai", "baseline": {"provider_reference_id": "ref"}}
+    body = {"name": "1-ai", "language": "en", "baseline": {"provider_reference_id": "ref"}}
     response = client.post(VOICES, json=body, headers=AUTH_HEADER)
 
     assert response.status_code == 201
@@ -157,8 +157,14 @@ def test_one_voice_is_returned_unwrapped_and_missing_is_404() -> None:
     client, _ = voices_client()
     body = client.get(f"{VOICES}/{VOICE_ID}", headers=AUTH_HEADER).json()
     assert body["id"] == VOICE_ID
-    assert set(body) >= {"baselines", "emotions", "emotion_models", "draft", "published",
-                         "publications"}
+    assert set(body) >= {
+        "baselines",
+        "emotions",
+        "emotion_models",
+        "draft",
+        "published",
+        "publications",
+    }
 
     gone, _ = voices_client(get_voice=None)
     response = gone.get(f"{VOICES}/{VOICE_ID}", headers=AUTH_HEADER)
@@ -446,9 +452,7 @@ def test_audition_without_a_fish_key_is_503() -> None:
     from app.clients.fish import MISSING_KEY_AUDITION
 
     client, _ = voices_client(speech=ApiError(503, MISSING_KEY_AUDITION))
-    response = client.post(
-        f"{VOICES}/{VOICE_ID}/audition", json={"text": "x"}, headers=AUTH_HEADER
-    )
+    response = client.post(f"{VOICES}/{VOICE_ID}/audition", json={"text": "x"}, headers=AUTH_HEADER)
     assert response.status_code == 503
     assert response.json() == {"error": MISSING_KEY_AUDITION}
     # A JSON error, so the frontend's fetchBlob can read body.error.
@@ -503,9 +507,7 @@ def test_without_a_publisher_publication_paths_are_501(method: str, path: str) -
 
 def test_without_an_audition_service_the_path_is_501() -> None:
     client, _ = voices_client(audition=None)
-    response = client.post(
-        f"{VOICES}/{VOICE_ID}/audition", json={"text": "x"}, headers=AUTH_HEADER
-    )
+    response = client.post(f"{VOICES}/{VOICE_ID}/audition", json={"text": "x"}, headers=AUTH_HEADER)
     assert response.status_code == 501
     assert response.json() == {"error": AUDITION_UNAVAILABLE}
 

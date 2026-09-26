@@ -41,6 +41,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, TextIO
 
+from app.domain.voice.emotion_map import EMOTION_IDS
 from app.domain.voice.runner_decisions import (
     build_pipeline_args,
     build_snapshot,
@@ -49,12 +50,14 @@ from app.domain.voice.runner_decisions import (
     pending_clip_review_uploads,
     validate_base_override_flags,
     validate_config_set,
+    validate_language_flag,
     with_candidate_assets,
     with_clip_review_assets,
 )
 from app.domain.voice.runtime_utils import format_run_id, serialize_error
-from app.generation.pipeline import load_config
+from app.generation.pipeline import DEFAULT_SCRIPT_LANGUAGE, load_config
 from app.generation.run_state import WorkRoot
+from app.generation.stages.emotion_loop import GATE_CLIP_LIMIT
 from app.resources import BACKEND_ROOT, VOICE_RESOURCES, available_config_sets
 from app.worker.sync import RunFiles, restore_state
 
@@ -78,6 +81,15 @@ CANCELLED_NOTE = "취소 요청으로 중단했습니다 — resume 가능"
 LEGACY_JOB = "voice_id와 baseline_version_id가 없는 legacy job은 실행할 수 없습니다."
 UNKNOWN_VOICE = "잡의 voice_id가 원장에 없습니다."
 UNKNOWN_BASELINE = "선택한 baseline_version_id가 Voice에 속하지 않습니다."
+MISSING_SCRIPTS = (
+    "감정 대본이 없습니다 (언어 {language}): {missing} — Voice 탭 › 감정 대본에서 줄을 추가하세요."
+)
+MISSING_VALIDATION = (
+    "검증 대본이 없습니다 (언어 {language}) — Voice 탭 › 감정 대본에서 검증 줄을 추가하세요."
+)
+FEW_VALIDATION = (
+    "⚠ 검증 대본이 {count}줄뿐입니다 (언어 {language}) — 최종 게이트는 앞 {gate}줄을 읽습니다."
+)
 _LINE_BREAK = re.compile(r"\r?\n")
 MISSING_FISH_KEY = (
     ".env에 FISH_AUDIO_API_KEY가 필요합니다 — 파이프라인을 실제로 돌리는 것은 이 프로세스입니다."
@@ -105,6 +117,7 @@ class Runner:
         jobs: Any,
         ledger: Any,
         work: WorkRoot,
+        scripts: Any = None,
         files: RunFiles | None = None,
         secrets: Sequence[Any] = (),
         runner: str | None = None,
@@ -125,6 +138,8 @@ class Runner:
         self.jobs = jobs
         self.ledger = ledger
         self.work = work
+        # Emotion script pools (emotion_script_lines). None = no preflight pool check (tests).
+        self.scripts = scripts
         # None = no S3 mirror (tests; a bare operator-PC setup still works, disk-only).
         self.files = files
         self.secrets = [secret for secret in secrets if secret]
@@ -213,20 +228,45 @@ class Runner:
         )
         if baseline is None:
             raise ValueError(UNKNOWN_BASELINE)
+        language = voice.get("language") or DEFAULT_SCRIPT_LANGUAGE
         flags = {
             **(job.get("flags") or {}),
             "base_reference_id": baseline["provider_reference_id"],
             "voice_actor_name": voice["name"],
+            # The run's script language = the Voice's language (one Voice, one language).
+            "language": language,
         }
         validate_base_override_flags(flags)
+        validate_language_flag(flags)
+        await self._require_script_pools(language)
         effective = {**job, "flags": flags}
         # The caps ride on the snapshot and become the progress scale on screen.
         budget_caps = load_config(job["config_set"], resources_root=self.resources_root)["budget"]
         return {"job": effective, "budget_caps": budget_caps}
 
-    async def upload_listenables(
-        self, job_id: str, state: Any, uploaded: dict[str, Any]
-    ) -> Any:
+    async def _require_script_pools(self, language: str) -> None:
+        """Every axis and the validation set must have lines for this language, or the job fails
+        here with a note instead of inside the child at the first axis. Resumes are checked too:
+        an axis that has not snapshotted its pool yet would otherwise die in Stage 3."""
+
+        if self.scripts is None:
+            return
+        pools = await self.scripts.pools(language)
+        emotions = pools.get("emotions") or {}
+        missing = [emotion for emotion in EMOTION_IDS if not emotions.get(emotion)]
+        if missing:
+            raise ValueError(MISSING_SCRIPTS.format(language=language, missing=", ".join(missing)))
+        validation = pools.get("validation") or []
+        if not validation:
+            raise ValueError(MISSING_VALIDATION.format(language=language))
+        if len(validation) < GATE_CLIP_LIMIT:
+            self.warn(
+                FEW_VALIDATION.format(
+                    count=len(validation), language=language, gate=GATE_CLIP_LIMIT
+                )
+            )
+
+    async def upload_listenables(self, job_id: str, state: Any, uploaded: dict[str, Any]) -> Any:
         """Upload new candidate/review audio and graft ``object_key`` onto a snapshot copy.
 
         A failed upload is one console line; the job keeps going. The state file is never touched.
@@ -540,9 +580,7 @@ class Runner:
                 "candidates": candidates,
             },
         )
-        self.say(
-            f"잡 {job['id']} 후보 {len(registered)}개 등록 → 원장 (검수·발행은 화면에서)"
-        )
+        self.say(f"잡 {job['id']} 후보 {len(registered)}개 등록 → 원장 (검수·발행은 화면에서)")
 
     # -- boot and loop ----------------------------------------------------------------------
 
@@ -607,9 +645,7 @@ class Runner:
     async def serve(self) -> None:
         # The first listing doubles as the storage check: unreachable storage never starts polling.
         await self.recover_leftovers()
-        self.say(
-            f"러너 {self.runner_id} 시작 — 세트 {', '.join(self.config_sets()) or '없음'}"
-        )
+        self.say(f"러너 {self.runner_id} 시작 — 세트 {', '.join(self.config_sets()) or '없음'}")
         while not self.stopping:
             worked = False
             try:

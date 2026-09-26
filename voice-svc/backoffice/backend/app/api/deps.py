@@ -19,6 +19,7 @@ PUBLISHER_UNAVAILABLE = "발행이 배선되지 않았습니다."
 AUDITION_UNAVAILABLE = "후보 청취가 배선되지 않았습니다."
 VOICE_SVC_UNAVAILABLE = "제품 API 클라이언트가 배선되지 않았습니다."
 VOICE_DESIGN_UNAVAILABLE = "목소리 디자인이 배선되지 않았습니다."
+EMOTION_SCRIPTS_UNAVAILABLE = "감정 대본 저장소가 배선되지 않았습니다."
 
 
 def _required(value: Any, message: str) -> Any:
@@ -41,6 +42,12 @@ def generation_jobs_repository(request: Request) -> Any:
 
 def object_store(request: Request) -> Any:
     return _required(getattr(storage(request), "objects", None), STORAGE_UNAVAILABLE)
+
+
+def emotion_scripts(request: Request) -> Any:
+    return _required(
+        getattr(storage(request), "emotion_scripts", None), EMOTION_SCRIPTS_UNAVAILABLE
+    )
 
 
 def voice_ledger(request: Request) -> Any:

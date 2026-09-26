@@ -43,6 +43,7 @@ TABLES = [
     "run_prosody_segments",
     "generation_jobs",
     "generation_runners",
+    "emotion_script_lines",
     # Voice ledger in FK order.
     "voices",
     "voice_baselines",

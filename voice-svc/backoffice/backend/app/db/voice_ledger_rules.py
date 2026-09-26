@@ -53,21 +53,28 @@ def build_payload(
 ) -> dict[str, Any]:
     """Publish body for the product API; it is also the published snapshot."""
 
-    payload: dict[str, Any] = {
-        "name": voice.get("name"),
-        "baseline": {
-            "id": baseline.get("id"),
-            "version": baseline.get("version"),
-            "provider": baseline.get("provider"),
-            "provider_reference_id": baseline.get("provider_reference_id"),
-        },
-        "emotions": [],
-        "source": {
-            "publication_id": publication_id,
-            "draft_id": draft.get("id"),
-            "draft_revision": draft.get("revision"),
-        },
-    }
+    payload: dict[str, Any] = {"name": voice.get("name")}
+    # 한 Voice 는 언어 하나 — 제품이 첫 발행으로 언어를 고정하고, 다르면 409 language_mismatch 다.
+    # voices.language 는 not null 이라 실제 행에는 늘 있다. 없는 것은 Node 시절 parity golden
+    # 입력뿐이라 그때만 키를 뺀다.
+    if voice.get("language") is not None:
+        payload["language"] = voice["language"]
+    payload.update(
+        {
+            "baseline": {
+                "id": baseline.get("id"),
+                "version": baseline.get("version"),
+                "provider": baseline.get("provider"),
+                "provider_reference_id": baseline.get("provider_reference_id"),
+            },
+            "emotions": [],
+            "source": {
+                "publication_id": publication_id,
+                "draft_id": draft.get("id"),
+                "draft_revision": draft.get("revision"),
+            },
+        }
+    )
     for row in emotions:
         entry: dict[str, Any] = {
             "emotion": row.get("emotion"),

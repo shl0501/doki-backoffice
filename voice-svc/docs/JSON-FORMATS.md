@@ -255,10 +255,7 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
                                       //   그 클론을 base로 승격하고 centroid·재앵커링을 다시 확정한 뒤
                                       //   나머지 축을 수집한다. 승격 완료 전에는 다른 축을 수집하지 않는다
   },
-  "emotion_loop": {                   // Stage 3
-    "script_file": "assets/emotion-script-ko.json",
-    "validation_file": "assets/validation-script-ko.txt",   // held-out 최종 게이트 대본
-    "signature_file": "assets/emotion-signature-texts.3ai.json",
+  "emotion_loop": {                   // Stage 3 — 감정 줄·검증 줄은 파일이 아니라 DB(emotion_script_lines, 언어별)
     "title_template": "3-ai-{title_ko}-{version}",  // 클론 제목 ({id}/{label_ko}/{title_ko}/{version})
     "visibility": "public",           // public | unlist | private (public은 커버 이미지 자동 생성)
     "target_clips": 16,               // 감정당 목표 통과 클립 수

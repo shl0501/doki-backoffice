@@ -18,7 +18,9 @@ from app.db.session import Database, to_asyncpg_dsn
 from tests.pg.safety import OPT_IN, PgTestTarget, parse_pg_test_url
 
 _PG_DIR = Path(__file__).resolve().parent
-TRUNCATE = "truncate table runs, generation_jobs, generation_runners, voices cascade"
+TRUNCATE = (
+    "truncate table runs, generation_jobs, generation_runners, voices, emotion_script_lines cascade"
+)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

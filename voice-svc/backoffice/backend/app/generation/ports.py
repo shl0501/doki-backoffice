@@ -247,6 +247,14 @@ class RegistryPort(Protocol):
     async def protected_reference_ids(self) -> set[Any]: ...
 
 
+class ScriptPort(Protocol):
+    """The per-language emotion script pools Stage 3 snapshots (``emotion_script_lines``)."""
+
+    async def pools(self, language: str) -> dict[str, Any]:
+        """``{"emotions": {emotion: [text…]}, "validation": [text…]}`` — enabled lines in order."""
+        ...
+
+
 @dataclass
 class PipelineDeps:
     """Everything a stage reaches outside its own process."""
@@ -256,4 +264,5 @@ class PipelineDeps:
     speaker: SpeakerPort
     prosody: ProsodyPort
     registry: RegistryPort
+    scripts: ScriptPort
     extra: dict[str, Any] = field(default_factory=dict)

@@ -1,6 +1,7 @@
 # Voice 다국어 — 제작 원장은 Voice 마다 언어 하나
 
-**상태: 결정 · 2026-09-23 · 백오피스 쪽 코드는 미구현(§3).** 2026-09-22 의 설계안("Voice 하나 안에 언어별 baseline·
+**상태: 결정 · 2026-09-23 · 원장·API ② 완료(2026-09-25: `voices.language` + 이행 절, `POST /voices`·클론 `voice.language`,
+발행 몸통 `language`, seed) — 남은 것은 화면 ③(§4).** 2026-09-22 의 설계안("Voice 하나 안에 언어별 baseline·
 `voice_languages`·언어별 draft/publication")은 사용자 결정으로 **폐기**했고 이 문서가 그 자리를 잇는다. 제품 쪽은 제품
 저장소의 `voice-svc/docs/VOICE-LANGUAGES.md` 가, 플랫폼 매핑은 api-svc `llmwiki/decisions/ADR-0025-character-voice-language.md` 가
 같은 결정을 각자의 경계에서 적는다. 이 문서는 **제작 원장**(Voice·baseline·후보·draft·발행 이력)이 언어를 어떻게 갖는가만 다룬다.
@@ -20,6 +21,8 @@
 "어떤 언어로 디자인을 시켰나"이고, `voices.language` 는 "이 Voice 가 어느 언어 대본을 자연스럽게 읽는 모델인가"다.
 `design_base.py` 가 JA 디자인 → KO 대본 클립으로 클론하는 흐름에서 전자는 `ja`, 후자는 `ko` 다. 디자인 언어는 지금처럼
 `provenance` 에 남긴다. Fish 클론 생성에는 언어 파라미터가 없다 — 언어는 우리가 준 대본 클립이 정한다.
+클론 몸통이 `voice.language` 를 안 보내면 디자인 언어를 Voice 언어로 쓴다(ko 로 떨어뜨리지 않는다 — 2026-09-26 en 디자인이
+ko Voice 로 만들어져 ko 대본으로 돈 사고). 화면(③)은 새 Voice 등록·Fish 모델 등록 폼에 언어 선택을 두고 늘 보낸다.
 
 폐기된 것: `voice_baselines.language`·`derived_from_baseline_id`, `voice_drafts.language`·`voice_publications.language`
 비정규화와 복합 FK, `voice_languages` 발행 미러 표, `voices.default_language`, seed v2 의 언어별 baseline 트리.

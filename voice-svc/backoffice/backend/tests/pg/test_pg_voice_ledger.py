@@ -475,6 +475,34 @@ async def test_duplicate_voice_name_is_409(database: Database) -> None:
     await expect_status(409, ledger.create_voice(body))
 
 
+async def test_voice_language_is_stored_defaults_to_ko_and_is_checked_by_the_schema(
+    database: Database,
+) -> None:
+    # 한 Voice 는 언어 하나 — 생성 때 정한다. 스키마 CHECK 가 문법을 지키고, 목록·상세·발행 몸통이
+    # 같은 값을 든다.
+    ledger = ledger_for(database)
+    default = (await make_voice(ledger, "Lang Default"))["voice"]
+    english = await ledger.create_voice(
+        {
+            "name": f"Lang English {uuid.uuid4()}"[:64],
+            "language": "en",
+            "baseline": {"provider_reference_id": f"baseline-{uuid.uuid4()}"},
+        }
+    )
+    assert default["language"] == "ko"
+    assert english["voice"]["language"] == "en"
+    listed = {row["id"]: row["language"] for row in await ledger.list_voices()}
+    assert listed[default["id"]] == "ko" and listed[english["voice"]["id"]] == "en"
+    detail = await ledger.get_voice(english["voice"]["id"])
+    assert detail is not None and detail["language"] == "en"
+
+    # 저장소 검사를 우회해도 스키마의 voices_language_check 가 막는다.
+    with pytest.raises(Exception, match="voices_language_check"):
+        await database.query(
+            "update voices set language='Korean' where id=:id", {"id": default["id"]}
+        )
+
+
 async def test_publication_lock_contention_is_409_and_holds_no_transaction(
     database: Database, owner: Any
 ) -> None:

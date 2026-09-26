@@ -477,6 +477,16 @@ function JobDetail({
  * `{ approved, rejected, resample? }`를 만들어 재개 잡의 `review.decisions`에 싣는다.
  * 설계: docs/BACKOFFICE-UI.md §7
  */
+/** 게이트 판정 + 중립 기준본 대비 지표 차이(f0 Hz · 음량 dB · 발성 속도 Hz). 관찰용 — 지금은 어느 축도 차단하지 않는다. */
+function gateLabel(clip) {
+  const verdict = clip.emotion ?? "—";
+  const cues = Array.isArray(clip.emotion_cues) ? clip.emotion_cues : [];
+  if (!cues.length) return verdict;
+  const short = { f0_median_hz: "f0", intensity_mean_db: "dB", voiced_rate_hz: "rate" };
+  const parts = cues.map((c) => `${short[c.metric] ?? c.metric} ${c.delta > 0 ? "+" : ""}${Number(c.delta).toFixed(2)}${c.agreed ? "✓" : ""}`);
+  return `${verdict} (${parts.join(" · ")})`;
+}
+
 function ClipReviewPanel({ state, runId, resumable, onResume }) {
   const [rejected, setRejected] = useState({}); // { [축]: { [클립id]: true } }
   const [resample, setResample] = useState({}); // { [축]: "n" }
@@ -540,6 +550,7 @@ function ClipReviewPanel({ state, runId, resumable, onResume }) {
                   <dl className="metrics">
                     <div><dt>cosine</dt><dd>{typeof clip.cosine === "number" ? clip.cosine.toFixed(4) : "—"}</dd></div>
                     <div><dt>길이</dt><dd>{typeof clip.duration_s === "number" ? `${clip.duration_s.toFixed(1)}s` : "—"}</dd></div>
+                    <div><dt>감정 게이트</dt><dd>{gateLabel(clip)}</dd></div>
                     <div><dt>대사</dt><dd>{clip.plain_text ?? clip.text ?? "—"}</dd></div>
                   </dl>
                   <button type="button"

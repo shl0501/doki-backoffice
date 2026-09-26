@@ -52,9 +52,6 @@
   },
   "output_file": "generation/artifacts/emotion-voices.smoke.json",
   "emotion_loop": {
-    "script_file": "assets/emotion-script-ko.json",
-    "validation_file": "assets/validation-script-ko.txt",
-    "signature_file": "assets/emotion-signature-texts.1ai.json",
     "target_clips": 2,
     "target_seconds": 20,
     "min_clip_seconds": 4,

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from app import resources
+from app.domain.voice.emotion_map import EMOTION_IDS
 from app.domain.voice.pipeline_config import validate_pipeline_config
 from app.generation.pipeline import load_config
 from app.generation.run_state import WorkRoot, resolve_config_set, state_config_path

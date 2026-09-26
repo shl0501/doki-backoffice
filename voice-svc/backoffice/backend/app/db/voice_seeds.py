@@ -78,21 +78,24 @@ async def seed_voice(tx: Query, bundle: SeedBundle) -> dict[str, Any]:
     created = await _ensure(
         tx,
         label=label("voice"),
-        select="select id,name,publication_status,published_version,published_voice_version_id "
-        "from voices where id=:id or name=:name for update",
+        select="select id,name,language,publication_status,published_version,"
+        "published_voice_version_id from voices where id=:id or name=:name for update",
         params={"id": voice_id, "name": config["name"]},
         expected={
             "id": voice_id,
             "name": config["name"],
+            # 다른 언어면 다른 Voice 다 — seed 와 다르면 덮어쓰지 않고 충돌이다.
+            "language": config["language"],
             "published_version": publication["version"],
             "published_voice_version_id": publication["voice_version_id"],
         },
-        insert="insert into voices (id,name,publication_status,published_version,"
+        insert="insert into voices (id,name,language,publication_status,published_version,"
         "published_voice_version_id,published_at,provenance,created_by) "
-        "values (:id,:name,'active',:version,:voice_version_id,now(),:provenance,'seed')",
+        "values (:id,:name,:language,'active',:version,:voice_version_id,now(),:provenance,'seed')",
         insert_params={
             "id": voice_id,
             "name": config["name"],
+            "language": config["language"],
             "version": publication["version"],
             "voice_version_id": publication["voice_version_id"],
             "provenance": json_param({"source": "seed-bundle", "file": file}),
@@ -230,7 +233,7 @@ async def seed_voice(tx: Query, bundle: SeedBundle) -> dict[str, Any]:
             "voice_version_id": publication["voice_version_id"],
             "payload": json_param(seed_publish_payload(config)),
             "response": json_param(
-                {"source": "seed", "note": "voice-svc seed v3 가 같은 UUID 로 만든 발행본"}
+                {"source": "seed", "note": "voice-svc seed 가 같은 UUID 로 만든 발행본"}
             ),
         },
     )

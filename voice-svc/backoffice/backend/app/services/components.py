@@ -35,6 +35,10 @@ def build_services(storage: Storage, clients: Clients) -> Services:
         ),
         audition=VoiceAudition(ledger, clients.voice_svc, api_key=clients.fish_api_key),
         voice_design=VoiceDesignService(
-            storage.voice_designs, ledger, storage.objects, api_key=clients.fish_api_key
+            storage.voice_designs,
+            ledger,
+            storage.objects,
+            api_key=clients.fish_api_key,
+            scripts=getattr(storage, "emotion_scripts", None),
         ),
     )

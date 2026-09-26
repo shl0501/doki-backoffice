@@ -140,6 +140,7 @@ def route_app(
     generation_jobs: Any = None,
     voice_ledger: Any = None,
     objects: Any = None,
+    emotion_scripts: Any = None,
     publisher: Any = None,
     audition: Any = None,
     voice_design: Any = None,
@@ -154,6 +155,7 @@ def route_app(
         ("generation_jobs", generation_jobs),
         ("voice_ledger", voice_ledger),
         ("objects", objects),
+        ("emotion_scripts", emotion_scripts),
     ):
         if value is not None:
             setattr(storage, name, value)

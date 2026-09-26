@@ -45,6 +45,7 @@ class Harness:
     speaker: FakeSpeaker = field(default_factory=FakeSpeaker)
     prosody: FakeProsody = field(default_factory=FakeProsody)
     registry: FakeRegistry = field(default_factory=FakeRegistry)
+    scripts: FakeScripts = field(default_factory=FakeScripts)
     out: io.StringIO = field(default_factory=io.StringIO)
 
     @property
@@ -55,6 +56,7 @@ class Harness:
             speaker=self.speaker,
             prosody=self.prosody,
             registry=self.registry,
+            scripts=self.scripts,
         )
 
     async def run(self, *args: str) -> Any:
@@ -564,9 +566,7 @@ async def test_rebuild_axis_refuses_unknown_axes_and_modes(tmp_path: Path) -> No
 
 
 async def test_finalize_collects_acceptance_evidence_and_the_stress_test(tmp_path: Path) -> None:
-    house = harness(
-        tmp_path, emotion_loop={"acceptance_evidence": True, "auto_stress_reps": 1}
-    )
+    house = harness(tmp_path, emotion_loop={"acceptance_evidence": True, "auto_stress_reps": 1})
 
     state = await house.run("--auto-select")
 

@@ -109,3 +109,29 @@ class MissingRegistry:
 
     async def protected_reference_ids(self) -> set[Any]:
         raise RegistryUnavailable(self._MESSAGE)
+
+
+class ScriptsUnavailable(RuntimeError):
+    """Stage 3 needs the emotion script pools and this process has no database."""
+
+
+class DbScriptSource:
+    """:class:`~app.generation.ports.ScriptPort` over ``EmotionScriptsRepository``."""
+
+    def __init__(self, repo: Any) -> None:
+        self._repo = repo
+
+    async def pools(self, language: str) -> dict[str, Any]:
+        return await self._repo.pools(language)
+
+
+class MissingScripts:
+    """Stand-in when no database is configured."""
+
+    _MESSAGE = (
+        "감정 대본을 읽을 수 없습니다 — DATABASE_URL 을 설정하세요 "
+        "(대본은 파일이 아니라 emotion_script_lines 표에 있다)."
+    )
+
+    async def pools(self, language: str) -> dict[str, Any]:
+        raise ScriptsUnavailable(self._MESSAGE)

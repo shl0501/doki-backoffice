@@ -33,6 +33,7 @@ docker compose up -d postgres minio minio-init
 uv sync
 uv run voice-backoffice db-apply
 uv run voice-backoffice seed-voices
+uv run voice-backoffice seed-emotion-scripts   # 감정 대본(ko) — Stage 3 가 읽는 표
 uv run voice-backoffice serve          # 8788
 
 # 화면 (저장소 루트에서)
@@ -46,6 +47,7 @@ pnpm.cmd dev                            # 5173
 ```powershell
 docker compose run --rm backoffice-api voice-backoffice db-apply
 docker compose run --rm backoffice-api voice-backoffice seed-voices
+docker compose run --rm backoffice-api voice-backoffice seed-emotion-scripts
 ```
 
 화면은 백오피스 API 하나만 부른다. Runs·Scores·GenerationJobs·Voices는 백오피스 API만 있으면 뜬다. Studio(제작실)와 제품 API를 거친 런(`audio_asset_id`)의 Blind 오디오는 백오피스 API 의 **Studio 중계**(`/api/v1/studio/*`)를 거치므로, 백오피스 API 가 `VOICE_SVC_BASE`의 제품 API 에 닿아야 한다(제품 API 는 내부 전용 — 브라우저가 직접 부르지 않는다). 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.
@@ -87,6 +89,7 @@ uv sync --extra ml        # torch(CPU)·torchaudio·speechbrain·soundfile·pars
 | `pnpm serve` | `serve` | 백오피스 API (8788) |
 | `pnpm db:apply` | `db-apply` | `app/db/schema/*.sql` 적용 (멱등) |
 | `pnpm db:seed-voices` | `seed-voices` | 고정 UUID 성우 seed 적재 |
+| — | `seed-emotion-scripts` | 언어별 감정 대본 seed 적재(`emotion_script_lines`) |
 | `pnpm storage:migrate` | `migrate-storage` | DB·버킷 이전 (기본 dry-run) |
 | `pnpm voice-lab` | `pipeline --config=<세트> --voice-id=<uuid>` | 생성 파이프라인 1회 |
 | `pnpm voice-lab:runner` | `worker` | 잡 폴링 → 파이프라인 자식 프로세스 |

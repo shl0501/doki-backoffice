@@ -41,7 +41,7 @@ def golden_cases(function: str) -> list[dict[str, Any]]:
     return json.loads(GOLDEN.read_text(encoding="utf-8"))["functions"][function]["cases"]
 
 
-def test_committed_seeds_share_uuids_with_product_seed_v3() -> None:
+def test_committed_seeds_share_uuids_with_product_seed_v4() -> None:
     seen: set[str] = set()
     for name, expected in FILES.items():
         seed = validate_voice_seed(load(name))
@@ -70,6 +70,8 @@ def test_seed_publish_payload_shape() -> None:
     seed = load("1ai.json")
     payload = seed_publish_payload(seed)
     assert payload["name"] == "1-ai"
+    # 한 Voice 는 언어 하나 — 발행 몸통이 언어를 싣는다(제품 publish 계약의 필수 필드).
+    assert list(payload)[:2] == ["name", "language"] and payload["language"] == "ko"
     assert list(payload["baseline"]) == ["id", "version", "provider", "provider_reference_id"]
     assert len(payload["emotions"]) == 7
     assert list(payload["emotions"][0]["model"]) == [
@@ -103,6 +105,32 @@ def test_validation_rejects_bad_uuid_empty_evidence_duplicates_and_version() -> 
     v2["version"] = 2
     with pytest.raises(VoiceSeedError, match="version은 1"):
         validate_voice_seed(v2)
+
+
+def test_language_defaults_to_ko_with_a_warning_and_rejects_malformed_tags(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # language 는 2026-09-25 에 들어왔고 형식 버전은 올리지 않았다 — 없으면 ko 로 읽되 경고,
+    # 있으면 문법만 본다.
+    legacy = load("1ai.json")
+    del legacy["language"]
+    with caplog.at_level("WARNING", logger="app.domain.voice.seed"):
+        assert validate_voice_seed(legacy) is legacy
+    assert legacy["language"] == "ko"
+    assert any("language" in record.getMessage() for record in caplog.records)
+    assert seed_publish_payload(legacy)["language"] == "ko"
+
+    english = load("1ai.json")
+    english["language"] = "en"
+    caplog.clear()
+    validate_voice_seed(english)
+    assert not caplog.records, "값이 있으면 경고하지 않는다"
+    assert seed_publish_payload(english)["language"] == "en"
+
+    bad = load("1ai.json")
+    bad["language"] = "Korean"
+    with pytest.raises(VoiceSeedError, match="language"):
+        validate_voice_seed(bad)
 
 
 @pytest.mark.skipif(not GOLDEN.is_file(), reason="Task 0 parity golden voice-seed.json is absent")

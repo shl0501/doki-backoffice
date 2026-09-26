@@ -41,6 +41,7 @@ Voice **제작**(UUID 발급·baseline·감정 정의·후보·검수·draft·�
 ```json
 {
   "name": "narrator-a",
+  "language": "ko",
   "baseline": { "id": "<백오피스 voice_baselines.id>", "version": 2, "provider": "fish", "provider_reference_id": "…" },
   "emotions": [
     { "emotion": "sad", "display_name": "슬픔", "voice_description": "…", "labels": ["sad"], "best_for": ["후회"],
@@ -57,7 +58,7 @@ Voice **제작**(UUID 발급·baseline·감정 정의·후보·검수·draft·�
 | `201` | 새 버전 — `{ voice_id, voice_version_id, version, publication_status: "active", replayed: false }` |
 | `200` | 같은 `(voice_id, source.publication_id)` 가 이미 발행됨 — 같은 모양, `replayed: true`. `publication_status` 는 그 Voice 의 현재 상태(`active`\|`inactive`)다 |
 | `400` | 검증 실패 — `emotions` 비어 있음, 분류 근거 필드 비어 있음, `model.id` 가 없거나 UUID 가 아님, 참조 형식(`baseline.provider_reference_id` 는 1~128자 문자열, 감정 `model.provider_reference_id` 만 `[A-Za-z0-9_-]{1,128}`), prosody 범위 |
-| `409` | 다른 Voice 가 같은 `name` 을 씀 |
+| `409` | 다른 Voice 가 같은 `name` 을 씀 · 또는 `language_mismatch` — 그 Voice 의 언어는 첫 발행이 정했다(`{ error: "language_mismatch", message, voice_id, language: "<기존 언어>" }`). 백오피스는 4xx 로 보고 발행을 `failed` 로 닫는다 — 다른 언어면 새 Voice 를 만든다 |
 
 백오피스 API 는 4xx 를 `failed`(새 publication 으로 재발행), 5xx·연결 실패를 `pending`(같은 payload·`source.publication_id` 로 재시도)으로 다룬다.
 제품 API 는 어떤 outbox 이벤트도 내지 않는다 — 발행을 시작한 백오피스 API 가 응답으로 결과를 안다.

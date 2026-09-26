@@ -53,9 +53,6 @@
     "reanchor_margin": 0.02
   },
   "emotion_loop": {
-    "script_file": "assets/emotion-script-ko.json",
-    "validation_file": "assets/validation-script-ko.txt",
-    "signature_file": "assets/emotion-signature-texts.3ai.json",
     "title_template": "3-ai-{title_ko}-{version}",
     "visibility": "public",
     "target_clips": 16,

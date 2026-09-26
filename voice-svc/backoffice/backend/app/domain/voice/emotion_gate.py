@@ -18,10 +18,17 @@ THRESHOLDS_ARE_PROVISIONAL = True
 
 REQUIRED_AGREEMENT = 2
 
+# 2026-09-26: every axis is observe — the operator listens and decides, and the approved/rejected
+# clips (with their per-metric deltas, recorded in state.emotions.<axis>.passed_clips[]
+# .emotion_cues)
+# become the sample from which the gate thresholds are re-derived. Until then the gate records
+# verdicts but blocks nothing. The 2026-08-12 modes (angry/happy/anxious enforce) are in git and
+# in the parity golden; the human-actor validation behind them still stands, but our base voices
+# did not move under cues at all (all seven axes measured alike), so blocking was hiding that.
 AXIS_GATE_MODE = {
-    "angry": "enforce",
-    "happy": "enforce",
-    "anxious": "enforce",
+    "angry": "observe",
+    "happy": "observe",
+    "anxious": "observe",
     "sad": "observe",
     "affectionate": "observe",
     "wistful": "observe",

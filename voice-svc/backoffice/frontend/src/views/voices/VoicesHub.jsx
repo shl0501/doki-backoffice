@@ -1,6 +1,6 @@
 // Voice — 제작의 중심. 목록 → (새 Voice | Voice 상세[개요·감정 정의·생성 잡·후보 검수·발행]).
 // 백오피스 API 의 Voice 제작 원장만 부른다. 제품 API 에는 publish 로 넘긴 발행본만 있다.
-// 상태는 앱의 view 객체 하나(`{tab:"voices", voiceId?, section?, jobId?, create?, note?}`)가 든다.
+// 상태는 앱의 view 객체 하나(`{tab:"voices", voiceId?, section?, jobId?, create?, scripts?, language?, note?}`)가 든다.
 // `note` 는 상세에서 목록으로 돌아올 때 들고 오는 한 줄(삭제 결과) — 상세는 이미 사라진 Voice 라 띄울 곳이 없다.
 // 규칙은 서버가 갖는다 — 막히는 요청은 서버가 돌려준 문장을 그대로 띄운다. 설계: docs/BACKOFFICE-UI.md §5
 import { useCallback, useEffect, useState } from "react";
@@ -8,7 +8,8 @@ import { runCatalog } from "../../api/runCatalog.js";
 import PageHeader, { SectionTabs } from "../../components/PageHeader.jsx";
 import VoiceDesign from "./VoiceDesign.jsx";
 import VoiceDetail from "./VoiceDetail.jsx";
-import { publicationLabel } from "./labels.js";
+import EmotionScripts from "./EmotionScripts.jsx";
+import { publicationLabel, VOICE_LANGUAGES, languageLabel } from "./labels.js";
 
 export default function VoicesHub({ view, go }) {
   if (view.voiceId) {
@@ -16,6 +17,7 @@ export default function VoicesHub({ view, go }) {
       jobId={view.jobId ?? null} go={go} />;
   }
   if (view.create) return <VoiceCreate go={go} />;
+  if (view.scripts) return <EmotionScripts key={view.language ?? "ko"} language={view.language ?? "ko"} go={go} />;
   return <VoiceList go={go} note={view.note ?? null} />;
 }
 
@@ -46,17 +48,21 @@ function VoiceList({ go, note }) {
     <main className="catalog">
       <PageHeader
         title={`Voice${voices ? ` (${voices.length})` : ""}`}
-        actions={<button type="button" className="primary-button small" onClick={() => go({ tab: "voices", create: true })}>새 Voice</button>}
+        actions={<>
+          <button type="button" className="ghost-button" onClick={() => go({ tab: "voices", scripts: true, language: "ko" })}>감정 대본</button>
+          <button type="button" className="primary-button small" onClick={() => go({ tab: "voices", create: true })}>새 Voice</button>
+        </>}
       />
       {error && <p className="error-note">{error}</p>}
       {note && <p className="assist">{note}</p>}
       {!voices ? <p className="assist">불러오는 중…</p> : (
         <>
           <table className="table">
-            <thead><tr><th>이름</th><th>발행 상태</th><th>현재 버전</th><th>초안</th><th>Baseline</th><th>후보</th><th>사람 차례</th></tr></thead>
+            <thead><tr><th>이름</th><th>언어</th><th>발행 상태</th><th>현재 버전</th><th>초안</th><th>Baseline</th><th>후보</th><th>사람 차례</th></tr></thead>
             <tbody>{voices.map((voice) => (
               <tr key={voice.id} className="row-link" onClick={() => open(voice.id)}>
                 <td>{voice.name}</td>
+                <td>{languageLabel(voice.language)}</td>
                 <td>{publicationLabel[voice.publication_status] ?? voice.publication_status}{voice.pending_publication_id ? " · 발행 전송 대기" : ""}</td>
                 <td>{voice.published_version ? `v${voice.published_version}` : "—"}</td>
                 <td>{voice.draft_revision ? `rev ${voice.draft_revision}` : "—"}</td>
@@ -89,6 +95,7 @@ const CREATE_WAYS = [
 function VoiceCreate({ go }) {
   const [way, setWay] = useState("design");
   const [name, setName] = useState("");
+  const [language, setLanguage] = useState("ko");
   const [referenceId, setReferenceId] = useState("");
   const [title, setTitle] = useState("");
   const [error, setError] = useState(null);
@@ -97,7 +104,7 @@ function VoiceCreate({ go }) {
     event.preventDefault();
     try {
       const made = await runCatalog.createVoice({
-        name: name.trim(), providerReferenceId: referenceId.trim(), title: title.trim() || null,
+        name: name.trim(), language, providerReferenceId: referenceId.trim(), title: title.trim() || null,
       });
       go({ tab: "voices", voiceId: made.voice.id, section: "overview" });
     } catch (err) { setError(err.message); }
@@ -124,6 +131,10 @@ function VoiceCreate({ go }) {
         <form className="form-grid" onSubmit={create}>
           <label className="field"><span className="field-label">이름 (외부 공개)</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 1-ai" /></label>
+          <label className="field"><span className="field-label">언어 (이 Voice 가 읽는 대본 언어, 생성 뒤 못 바꿈)</span>
+            <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+              {VOICE_LANGUAGES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select></label>
           <label className="field"><span className="field-label">Fish reference ID</span>
             <input value={referenceId} onChange={(e) => setReferenceId(e.target.value)} placeholder="32자 모델 ID" /></label>
           <label className="field"><span className="field-label">baseline 이름 (선택)</span>

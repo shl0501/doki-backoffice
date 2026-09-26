@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { runCatalog } from "../../api/runCatalog.js";
 import { fmtDate } from "../../lib/format.js";
+import { VOICE_LANGUAGES } from "./labels.js";
 
 const ROUNDS_CAP = 3;
 const LANGUAGES = [["ko", "한국어"], ["ja", "일본어"], ["en", "영어"], ["zh", "중국어"]];
@@ -14,10 +15,13 @@ export default function VoiceDesign({ voice = null, onDone }) {
   const [design, setDesign] = useState(null);
   const [form, setForm] = useState({ instruction: "", language: "ko", reference_text: "", n: 4 });
   const [name, setName] = useState("");
+  // 새 Voice 가 읽는 대본 언어 — 세션을 열면 디자인 언어로 채우고, 등록 때 늘 보낸다(안 보내면 ko 로 만들어지던 사고).
+  const [voiceLanguage, setVoiceLanguage] = useState("ko");
   const [baselineName, setBaselineName] = useState("");
   const [busy, setBusy] = useState(null); // 진행 중인 일의 문장
   const [error, setError] = useState(null);
   const [confirm, setConfirm] = useState(null); // { round, index }
+  const [presets, setPresets] = useState([]); // 언어별 디자인 참조 대본 프리셋(감정 대본 화면에서 관리)
 
   const loadSessions = useCallback(async () => {
     try {
@@ -27,6 +31,27 @@ export default function VoiceDesign({ voice = null, onDone }) {
     } catch (err) { setError(err.message); }
   }, [voice]);
   useEffect(() => { loadSessions(); }, [loadSessions]);
+  useEffect(() => {
+    if (!design || voice) return;
+    setVoiceLanguage(VOICE_LANGUAGES.some(([key]) => key === design.language) ? design.language : "ko");
+  }, [design?.id, design?.language, voice]);
+
+  // 언어를 고르면 그 언어의 프리셋을 불러 첫 줄을 채운다. 사람이 고친 문장은 덮지 않는다.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { lines } = await runCatalog.listEmotionScripts(form.language);
+        const found = lines.filter((line) => line.kind === "design" && line.enabled).map((line) => line.text);
+        if (!alive) return;
+        setPresets(found);
+        setForm((prev) => (prev.reference_text.trim() && !presets.includes(prev.reference_text)
+          ? prev : { ...prev, reference_text: found[0] ?? "" }));
+      } catch { if (alive) setPresets([]); }
+    })();
+    return () => { alive = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.language]);
 
   async function run(label, work) {
     setBusy(label); setError(null);
@@ -52,7 +77,7 @@ export default function VoiceDesign({ voice = null, onDone }) {
 
   async function clone(round, index) {
     const result = await run("고른 후보를 클론해 등록하는 중입니다.", () => runCatalog.cloneVoiceDesign(design.id, {
-      round, index, ...(voice ? {} : { voice: { name: name.trim() } }),
+      round, index, ...(voice ? {} : { voice: { name: name.trim(), language: voiceLanguage } }),
       ...(baselineName.trim() ? { title: baselineName.trim() } : {}),
     }));
     setConfirm(null);
@@ -76,10 +101,18 @@ export default function VoiceDesign({ voice = null, onDone }) {
   const nameField = (
     <>
       {!voice && (
-        <label className="field">
-          <span className="field-label">새 Voice 이름 (외부 공개, 필수)</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 5-ai" maxLength={64} autoFocus />
-        </label>
+        <>
+          <label className="field">
+            <span className="field-label">새 Voice 이름 (외부 공개, 필수)</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 5-ai" maxLength={64} autoFocus />
+          </label>
+          <label className="field">
+            <span className="field-label">Voice 언어 (이 Voice 가 읽는 대본 언어, 생성 뒤 못 바꿈)</span>
+            <select value={voiceLanguage} onChange={(e) => setVoiceLanguage(e.target.value)}>
+              {VOICE_LANGUAGES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+        </>
       )}
       <label className="field">
         <span className="field-label">baseline 이름 (선택)</span>
@@ -114,10 +147,17 @@ export default function VoiceDesign({ voice = null, onDone }) {
                   {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
-              <label className="field"><span className="field-label">후보가 읽을 문장 (선택)</span>
+              <label className="field"><span className="field-label">후보가 읽을 문장 (프리셋에서 고르거나 고쳐 쓰기)</span>
+                {presets.length > 0 && (
+                  <select value={presets.includes(form.reference_text) ? form.reference_text : ""}
+                    onChange={(e) => setForm({ ...form, reference_text: e.target.value })}>
+                    <option value="">직접 입력</option>
+                    {presets.map((text, index) => <option key={index} value={text}>{text.length > 60 ? `${text.slice(0, 60)}…` : text}</option>)}
+                  </select>
+                )}
                 <input value={form.reference_text} maxLength={150}
                   onChange={(e) => setForm({ ...form, reference_text: e.target.value })}
-                  placeholder="비우면 한국어는 기본 대본 첫 줄" />
+                  placeholder={presets.length ? "프리셋을 고르거나 여기서 고쳐 쓰세요" : "비우면 서버 기본값(한국어만) — 프리셋은 Voice › 감정 대본에서 관리"} />
               </label>
             </div>
             <div className="control-row">

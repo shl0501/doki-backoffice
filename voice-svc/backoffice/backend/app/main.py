@@ -12,6 +12,7 @@ from app.api.cors import Cors
 from app.api.errors import JsonResponse, install_error_handlers
 from app.api.gate import ApiGateMiddleware
 from app.api.paths import API_PREFIX
+from app.api.routes.emotion_scripts import router as emotion_scripts_router
 from app.api.routes.generation_jobs import router as generation_jobs_router
 from app.api.routes.health import router as health_router
 from app.api.routes.objects import router as objects_router
@@ -114,5 +115,6 @@ def create_app(
     app.include_router(generation_jobs_router)
     app.include_router(voices_router)
     app.include_router(voice_designs_router)
+    app.include_router(emotion_scripts_router)
     app.include_router(studio_router)
     return app

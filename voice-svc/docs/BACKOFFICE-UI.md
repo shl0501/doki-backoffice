@@ -184,12 +184,23 @@ localStorage 에만 남는다(§4). 옛 실시간(`realtime`) 행은 A·B 짝도
 
 ## 5. Voice — 제작 순서가 곧 하위 영역이다, 규칙은 서버가 갖는다
 
-`backoffice/frontend/src/views/voices/` (`VoicesHub`·`VoiceDetail`·`VoiceSections`·`VoiceJobs`·`VoiceDesign`) 는
+`backoffice/frontend/src/views/voices/` (`VoicesHub`·`VoiceDetail`·`VoiceSections`·`VoiceJobs`·`VoiceDesign`·`EmotionScripts`) 는
 백오피스 API의 Voice 제작 원장만 부른다
 (`runCatalog.js` 의 "Voice 제작 원장" 절). 제품 API는 Studio 가 발행된 성우를 진열할 때만(Studio 중계로) 본다.
 막히는 요청(미승인 후보 발행·baseline 혼용·revision 충돌)은 **서버가 돌려준 문장을 그대로 띄운다.**
 화면이 규칙을 복사하면 한쪽만 고쳐졌을 때 "버튼은 있는데 눌리지 않는" 상태가 된다.
 `publicationLabel`·`publicationStatusLabel` 에 있는 것은 값의 **화면 표기**뿐이고, 모르는 값은 값 그대로 보여준다.
+
+**감정 대본**(목록 머리의 "감정 대본" 버튼, `EmotionScripts`)은 Voice 가 아니라 **언어**의 화면이다 — 생성 잡이 Voice 의
+언어로 읽는 감정 줄(7축)과 검증 줄을 한 표(`emotion_script_lines`)에서 관리한다. 언어 셀렉트(ko·en·ja + 줄이 있는 언어)와
+"새 언어 열기"가 있고, 구역마다 줄 추가·편집(글·순서)·켜짐·삭제(확인)가 있다. 서명 문장과 대사 풀의 구분은 없다:
+cue 태그는 텍스트 맨 앞에 미리 붙이고 줄은 그대로 TTS 에 간다(태그 없는 줄은 cue 없이). 하한은 전부 5초. 규칙(길이·태그·중복·검증 줄과 겹침)은
+서버가 400 으로 거절하고 화면은 그 문장을 띄운다. 저장된 줄 옆의 경고(45자 미만·근접 중복)는 응답의 `warnings` 다.
+축이나 검증 줄이 비면 경고를 띄운다 — 그 언어의 생성 잡은 worker preflight 에서 거절된다. 도는 런은 스냅샷을 읽어 여기
+편집에 영향받지 않는다.
+같은 화면의 "디자인 참조 대본 프리셋"(`kind=design`, 평문 150자 이하)은 목소리 디자인 폼이 쓴다 — 언어를 고르면 그 언어의
+켜진 프리셋 목록이 셀렉트로 뜨고 첫 줄이 "후보가 읽을 문장"에 채워지며, 그 자리에서 고쳐 쓸 수 있다(사람이 고친 문장은
+언어를 바꿔도 덮지 않는다). 프리셋이 없는 언어는 문장을 직접 적어야 한다.
 
 Voice 상세의 하위 영역 순서가 곧 제작 순서다. 영역을 넘나드는 값(평가 문장·baseline 선택·초안에 담을 후보)은
 `VoiceDetail` 이 들고, 각 영역은 그 범위 컨트롤을 영역 맨 위에 둔다.

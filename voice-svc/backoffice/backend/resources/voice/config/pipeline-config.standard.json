@@ -53,9 +53,6 @@
     "promotion": "neutral_clone"
   },
   "emotion_loop": {
-    "script_file": "assets/emotion-script-ko.json",
-    "validation_file": "assets/validation-script-ko.txt",
-    "signature_file": "assets/emotion-signature-texts.common.json",
     "title_template": "{voice}-{title_ko}-{version}",
     "visibility": "private",
     "target_clips": 16,

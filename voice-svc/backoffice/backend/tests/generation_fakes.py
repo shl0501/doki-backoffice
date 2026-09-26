@@ -71,9 +71,6 @@ def pipeline_config(**overrides: Any) -> dict[str, Any]:
             "reanchor_margin": 0.02,
         },
         "emotion_loop": {
-            "script_file": "assets/emotion-script.json",
-            "validation_file": "assets/validation.txt",
-            "signature_file": "assets/signatures.json",
             "target_clips": 2,
             "target_seconds": 20,
             "min_clip_seconds": 4,
@@ -221,7 +218,13 @@ class FakeFish:
         return {"status": "passed", "output": output_path, "bytes": 13}
 
     async def request_voice_design(
-        self, *, endpoint: Any, instruction: Any, reference_text: Any, language: Any, n: Any,
+        self,
+        *,
+        endpoint: Any,
+        instruction: Any,
+        reference_text: Any,
+        language: Any,
+        n: Any,
         seed: Any,
     ) -> list[dict[str, Any]]:
         self.calls.append(("voice-design", {"instruction": instruction, "n": n, "seed": seed}))
@@ -237,7 +240,11 @@ class FakeFish:
         ]
 
     async def create_clone_model(
-        self, *, title: Any, clips: Any, visibility: str = "private",
+        self,
+        *,
+        title: Any,
+        clips: Any,
+        visibility: str = "private",
         cover_image_path: Any = None,
     ) -> dict[str, Any]:
         self.calls.append(
@@ -264,8 +271,14 @@ class FakeFish:
             raise self.delete_error
 
     async def tts_inline_reference(
-        self, *, endpoint: Any, model: Any, request: Any, reference_path: str,
-        reference_text: Any, output_path: str,
+        self,
+        *,
+        endpoint: Any,
+        model: Any,
+        request: Any,
+        reference_path: str,
+        reference_text: Any,
+        output_path: str,
     ) -> dict[str, Any]:
         self.calls.append(("inline", {"reference": reference_path, "output": output_path}))
         if self.inline_error is not None:
@@ -460,6 +473,36 @@ class FakeRegistry:
         return set(self.protected)
 
 
+def script_pools(language: str = "ko") -> dict[str, Any]:
+    """The pools the old file fixtures produced: one tagged lead line + 4 plain lines per axis."""
+
+    return {
+        "emotions": {
+            emotion: [
+                f"[calm]{emotion} 대표 발화.",
+                *[f"{emotion} {language} 감정 문장 {index}입니다." for index in range(4)],
+            ]
+            for emotion in EMOTION_IDS
+        },
+        "validation": list(VALIDATION_LINES),
+    }
+
+
+@dataclass
+class FakeScripts:
+    """:class:`~app.generation.ports.ScriptPort` over an in-memory dict of pools per language."""
+
+    pools_by_language: dict[str, dict[str, Any]] = field(
+        default_factory=lambda: {"ko": script_pools("ko")}
+    )
+    calls: list[str] = field(default_factory=list)
+
+    async def pools(self, language: str) -> dict[str, Any]:
+        self.calls.append(language)
+        pools = self.pools_by_language.get(language) or {"emotions": {}, "validation": []}
+        return json.loads(json.dumps(pools))
+
+
 def build_deps(**overrides: Any) -> Any:
     """A :class:`~app.generation.ports.PipelineDeps` made of the fakes above."""
 
@@ -471,5 +514,6 @@ def build_deps(**overrides: Any) -> Any:
         speaker=overrides.pop("speaker", None) or FakeSpeaker(),
         prosody=overrides.pop("prosody", None) or FakeProsody(),
         registry=overrides.pop("registry", None) or FakeRegistry(),
+        scripts=overrides.pop("scripts", None) or FakeScripts(),
         **overrides,
     )

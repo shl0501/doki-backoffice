@@ -105,16 +105,19 @@ class VoiceLedgerRepository:
         reference_id = required_text(
             obj_get(baseline, "provider_reference_id"), "baseline.provider_reference_id", 128
         )
+        # 한 Voice 는 언어 하나 — 생성 때 정하고 바꾸지 않는다. 없으면 ko(화면 ③ 전 생성 폼 호환).
+        language = voice_language(body.get("language"))
         voice_id = str(uuidlib.uuid4())
         created_by = text_param(body.get("created_by"))
 
         async def work(tx: Query) -> dict[str, Row]:
             voices = await tx(
-                "insert into voices (id,name,publication_status,provenance,created_by) "
-                "values (:id,:name,'created',:provenance,:created_by) returning *",
+                "insert into voices (id,name,language,publication_status,provenance,created_by) "
+                "values (:id,:name,:language,'created',:provenance,:created_by) returning *",
                 {
                     "id": voice_id,
                     "name": voice_name,
+                    "language": language,
                     "provenance": json_param(body.get("provenance")),
                     "created_by": created_by,
                 },
@@ -146,7 +149,7 @@ class VoiceLedgerRepository:
 
     async def list_voices(self) -> list[Row]:
         return await self._db.query(
-            """select v.id, v.name, v.publication_status, v.published_version,
+            """select v.id, v.name, v.language, v.publication_status, v.published_version,
                       v.published_voice_version_id, v.published_at, v.created_at, v.updated_at,
                       (select count(*)::int from voice_baselines b where b.voice_id=v.id)
                         baseline_count,
@@ -375,7 +378,7 @@ class VoiceLedgerRepository:
             )
 
         async def work(tx: Query) -> list[Row]:
-            await _lock_voice(tx, voice_id)
+            voice = await _lock_voice(tx, voice_id)
             if not await tx(
                 "select id from voice_baselines where id=:baseline_id and voice_id=:voice_id",
                 {"baseline_id": baseline_id, "voice_id": voice_id},

@@ -49,11 +49,12 @@ def existing_rows(config: dict[str, Any]) -> FakeExecutor:
     return (
         FakeExecutor()
         .on(
-            r"^select id,name,publication_status",
+            r"^select id,name,language,publication_status",
             [
                 {
                     "id": config["voice_id"],
                     "name": config["name"],
+                    "language": config["language"],
                     "publication_status": "active",
                     "published_version": publication["version"],
                     "published_voice_version_id": publication["voice_version_id"],
@@ -134,6 +135,8 @@ async def test_matching_rows_are_verified_not_rewritten() -> None:
         ),
         (lambda c: c["emotions"][0]["labels"].reverse(), "1ai.json:neutral:emotion.labels"),
         (lambda c: c["publication"].update(version=2), "1ai.json:voice.published_version"),
+        # 다른 언어면 다른 Voice 다 — 같은 UUID 에 다른 언어를 seed 하면 충돌이다.
+        (lambda c: c.update(language="en"), "1ai.json:voice.language"),
     ],
 )
 async def test_differing_rows_raise_a_conflict_and_roll_back(mutate: Any, label: str) -> None:

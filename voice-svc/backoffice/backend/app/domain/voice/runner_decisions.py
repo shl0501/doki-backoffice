@@ -11,6 +11,8 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from app.domain.voice.languages import LANGUAGE_TAG
+
 from ._js import (
     UNDEFINED,
     coalesce,
@@ -61,6 +63,19 @@ def validate_base_override_flags(flags: Any = None) -> dict[str, Any]:
     return {"referenceId": coalesce(reference_id, None), "actorName": coalesce(actor, None)}
 
 
+def validate_language_flag(flags: Any = None) -> str | None:
+    """``language``: a language tag like ``voices.language`` (ko·en·ja), or absent."""
+
+    value = prop(flags, "language")
+    if is_nullish(value):
+        return None
+    if not isinstance(value, str) or LANGUAGE_TAG.fullmatch(value) is None:
+        raise VoiceDomainError(
+            f"language 형식이 잘못되었습니다: {json_stringify(value)} (ko·en·ja 같은 언어 태그)"
+        )
+    return value
+
+
 def build_pipeline_args(job: Any, config_path: str, *, decisions_path: Any = None) -> list[str]:
     """New run: ``--config=<path> --run-id=<run_id>``; resume: ``--resume=<run id>``.
 
@@ -84,6 +99,9 @@ def build_pipeline_args(job: Any, config_path: str, *, decisions_path: Any = Non
             args.append(f"--base-reference-id={js_str(flags['base_reference_id'])}")
         if truthy(prop(flags, "voice_actor_name")):
             args.append(f"--voice-actor-name={js_str(flags['voice_actor_name'])}")
+        # The script language rides on new runs only; a resumed run keeps the one in its state.
+        if truthy(prop(flags, "language")):
+            args.append(f"--language={js_str(flags['language'])}")
     select = prop(flags, "select_candidate")
     if not is_nullish(select):
         args.append(f"--select-candidate={js_str(select)}")

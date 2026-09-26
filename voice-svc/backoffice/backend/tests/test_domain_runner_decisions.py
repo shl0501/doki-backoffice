@@ -5,7 +5,11 @@ from typing import Any
 import pytest
 
 from app.domain.voice.errors import VoiceDomainError
-from app.domain.voice.runner_decisions import build_pipeline_args, map_result_to_status
+from app.domain.voice.runner_decisions import (
+    build_pipeline_args,
+    map_result_to_status,
+    validate_language_flag,
+)
 
 
 @pytest.mark.parametrize(
@@ -30,6 +34,24 @@ def test_new_run_with_run_id_keeps_js_argv() -> None:
         "--auto-select",
         "--clip-decisions=/d.json",
     ]
+
+
+def test_language_rides_on_new_runs_only() -> None:
+    job = {"run_id": "r", "flags": {"language": "en"}}
+    assert build_pipeline_args(job, "/c.json") == [
+        "--config=/c.json",
+        "--run-id=r",
+        "--language=en",
+    ]
+    resumed = {"flags": {"resume": "r1", "language": "en"}}
+    assert build_pipeline_args(resumed, "/c.json") == ["--resume=r1"]
+
+
+def test_language_flag_is_a_language_tag_or_absent() -> None:
+    assert validate_language_flag({}) is None
+    assert validate_language_flag({"language": "ja"}) == "ja"
+    with pytest.raises(VoiceDomainError, match="language"):
+        validate_language_flag({"language": "Korean"})
 
 
 def test_exit_code_must_be_numeric_zero() -> None:

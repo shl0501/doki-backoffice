@@ -24,12 +24,9 @@ EVALUATION_COMMANDS: dict[str, str] = {
         "--classifier-model= --service-tier= --output-dir= --dry-run)"
     ),
     "battery": (
-        "run the evaluation battery "
-        "(--voice-id= --briefs=0,1,2 --label= --profile= --profile-run=)"
+        "run the evaluation battery (--voice-id= --briefs=0,1,2 --label= --profile= --profile-run=)"
     ),
-    "score-speaker": (
-        "score speaker similarity for a run (--run-id= --profile= | --profile-run=)"
-    ),
+    "score-speaker": ("score speaker similarity for a run (--run-id= --profile= | --profile-run=)"),
     "score-prosody": "score prosody segments for runs (--runs=<id>[,<id>] --out=)",
     "accept-model": (
         "collect acceptance evidence for emotion models "
@@ -39,9 +36,7 @@ EVALUATION_COMMANDS: dict[str, str] = {
         "sentence-final intonation stress test "
         "(--config=<set> --voice-id= --emotion= --version= --reps=)"
     ),
-    "prune-registry": (
-        "prune the emotion model registry (--config=<set> --voice-id= --apply)"
-    ),
+    "prune-registry": ("prune the emotion model registry (--config=<set> --voice-id= --apply)"),
 }
 
 
@@ -70,6 +65,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="comma-separated JSON file names in resources/voice/seed-data/voices",
     )
 
+    scripts = commands.add_parser(
+        "seed-emotion-scripts",
+        help="load the per-language emotion script seed into emotion_script_lines",
+    )
+    scripts.add_argument("--dry-run", action="store_true", help="validate and print, write nothing")
+    scripts.add_argument(
+        "--files",
+        default=None,
+        help="comma-separated JSON file names in resources/voice/seed-data/emotion-scripts",
+    )
+
     migrate = commands.add_parser(
         "migrate-storage",
         help="copy backoffice rows and objects between databases/buckets (default: dry-run)",
@@ -85,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
             "(--config=<set> --dry-run --resume=<run-id> --stage= --select-candidate= "
             "--auto-select --run-id= --base-reference-id= --voice-actor-name= "
             "--seed-calibration-from= --rebuild-axis= --rebuild-mode= --clip-decisions= "
-            "--voice-id=)"
+            "--voice-id= --language=)"
         ),
     )
     commands.add_parser(
@@ -109,7 +115,9 @@ PIPELINE_USAGE = """사용: voice-backoffice pipeline [--flag=value ...]
   --seed-calibration-from=<run-id>
   --rebuild-axis=<축,축> [--rebuild-mode=recollect|reclone]
   --clip-decisions=<경로>      클립 검토 결정 JSON
-  --voice-id=<uuid>            원장의 Voice (러너가 넘긴다)"""
+  --voice-id=<uuid>            원장의 Voice (러너가 넘긴다)
+  --language=<태그>            새 런의 대본 언어(voices.language; 러너가 넘긴다, 없으면 ko)
+                               --resume 과 함께 쓸 수 없다"""
 
 
 def _pipeline(raw_args: Sequence[str]) -> int:
@@ -165,6 +173,7 @@ def _worker(_args: argparse.Namespace) -> int:
         runner = Runner(
             jobs=storage.generation_jobs,
             ledger=storage.voice_ledger,
+            scripts=storage.emotion_scripts,
             work=work,
             # The run's record: DB snapshot + these S3 files. The disk is a cache.
             files=RunFiles(storage.objects, work, warn=lambda line: print(line, file=sys.stderr)),
@@ -253,6 +262,35 @@ def _seed_voices(args: argparse.Namespace) -> int:
     return 0
 
 
+def _seed_emotion_scripts(args: argparse.Namespace) -> int:
+    from app.commands import seed_emotion_scripts
+
+    seed_dir = seed_emotion_scripts.default_seed_dir()
+    try:
+        files = seed_emotion_scripts.select_seed_files(seed_dir, args.files)
+        bundles = seed_emotion_scripts.load_bundles(seed_dir, files)
+    except (ValueError, OSError) as error:
+        print(str(error), file=sys.stderr)
+        return EXIT_FAILED
+    seed_emotion_scripts.print_plan(bundles, dry_run=args.dry_run, out=sys.stdout)
+    if args.dry_run:
+        return 0
+
+    settings = get_settings()
+    database_url = settings.database_url_value
+    if database_url is None:
+        print(seed_emotion_scripts.MISSING_DATABASE_URL, file=sys.stderr)
+        return EXIT_FAILED
+    try:
+        results = asyncio.run(seed_emotion_scripts.load_seed(database_url, bundles))
+    except Exception as error:  # noqa: BLE001 - report without a traceback that may carry the DSN
+        message = redact_secrets(f"{type(error).__name__}: {error}", settings.secret_values())
+        print(f"seed-emotion-scripts 실패: {message}", file=sys.stderr)
+        return EXIT_FAILED
+    seed_emotion_scripts.print_results(results, out=sys.stdout)
+    return 0
+
+
 def _migrate_storage(args: argparse.Namespace) -> int:
     from app.commands.migrate_storage import (
         MigrationError,
@@ -284,6 +322,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "serve": _serve,
     "db-apply": _db_apply,
     "seed-voices": _seed_voices,
+    "seed-emotion-scripts": _seed_emotion_scripts,
     "migrate-storage": _migrate_storage,
     "worker": _worker,
 }

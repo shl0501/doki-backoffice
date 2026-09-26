@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "language": "en",
+  "note": "영어 감정 대본 seed — 페르소나(2026-09-26): 성인 연애 대사 — 예술가 기질과 반항기가 있는 연인(가치관·감정 기복·절제 없는 표현), 마음은 어리고 연애·친밀함은 성인. 축마다 9줄(0번이 대표 발화), cue 태그는 텍스트 맨 앞에 미리 붙였고 파이프라인은 줄을 그대로 TTS 에 보낸다. 하한은 전부 loop.min_clip_seconds(5초, 태그 뺀 42자). validation 은 감정 공통 평문 5줄. seed-emotion-scripts 는 있으면 검증, 없으면 삽입하고 position·enabled 는 어드민 소유라 비교하지 않는다. design 은 목소리 디자인(voice-design) 참조 대본 프리셋 — 평문, 150자 이하, 디자인 화면이 언어별로 불러 채운다.",
+  "validation": [
+    "Tomorrow morning I'll head out a little early and wait at the cafe by the station with a warm coffee.",
+    "When I closed the last page of that book, I just stared out the window for a long while without a word.",
+    "Even if the traffic is bad, we should still make it to the dinner reservation with plenty of time to spare.",
+    "The notes I sorted yesterday are in the second drawer of the desk, so grab them whenever you need them.",
+    "These days go by so fast I barely notice them, but this weekend I'm planning to finally get some rest."
+  ],
+  "design": [
+    "How was your day? I kept thinking about you until I finally just called. Hearing your voice, I can breathe again.",
+    "Listen, what I said earlier, I meant it. Don't laugh it off, just hear me out this once. It took a lot to say that.",
+    "Rainy days always bring you back. That alley where we shared one umbrella, I wonder if it's still there. Let's go see."
+  ],
+  "emotions": {
+    "neutral": [
+      "[calm]You really want me to say it out loud? You're such a tease. Fine, I'll say it once, so listen carefully.",
+      "[calm]I'm not doing anything today. No painting, no songs, just lying next to you until the light changes. Deal?",
+      "[calm]I'll make the coffee. You sit there and look at what I drew last night, and be honest, I probably won't sulk.",
+      "[relaxed]Hear the rain? I'm not going anywhere in this. Leave the window open and stay in bed with me all day.",
+      "[soft tone]Don't walk around with your hair wet. Come here, I'll dry it. Just sit still, ten minutes, that's all.",
+      "[calm]I cleaned the room before you came. Couldn't get the paint off the floor, so call it my signature, okay?",
+      "[calm]Dinner's whatever's easy. Noodles, two eggs, and that song you like on repeat. That's more than enough.",
+      "[relaxed]Let's walk with no destination. When our feet hurt we sit anywhere and watch people. My favorite kind of date.",
+      "[soft tone]Say it one more time before I sleep. That I was okay today. I just need to hear that one thing."
+    ],
+    "sad": [
+      "[sobbing]Don't go, please, don't you dare go! Why so soon? How am I supposed to live, I can't, not without you.",
+      "[sad]Your shirt still smells like you. I can't throw it out and I can't wear it, so I just held it all night.",
+      "[lonely]When I turn the lights off I swear I hear your steps. I've walked to the door and back more times than I'd admit.",
+      "[regretful]I should have grabbed your hand that night. Thrown my pride away and just said stay. I'm such a fool.",
+      "[sad][sighing]I tried to delete our photos and couldn't. Erasing your smile with my own hand felt like a crime.",
+      "[sad]I never got to hear you say it one last time. Now there's nowhere left to hear it. That's the part that kills me.",
+      "[lonely]I never knew half a bed could be this wide. Every night I reach for your side and wake up holding nothing.",
+      "[regretful]The painting I made for you is still in the drawer, looking at no one but me. All I do is say sorry to it.",
+      "[sad][sighing]When it rains I think of you, and when it doesn't I think of you. Soon my whole day will be made of you."
+    ],
+    "happy": [
+      "[happy]Pizza night? I couldn't sleep, I was so excited to see you. Hurry up, I'm waiting, I'm literally at the door!",
+      "[happy]You stood in front of my painting for so long. My heart's going crazy right now, here, feel it, feel it!",
+      "[delighted]What is this? You planned this behind my back? You're insane, completely insane, look, I'm blushing!",
+      "[excited]Get out here, right now! The sky's gone a ridiculous color and I refuse to watch this sunset without you!",
+      "[laughing]What was that face just now? My stomach hurts, stop, I'm going to die laughing, no, do it one more time!",
+      "[happy]All weekend I'm looking at nobody but you. Phones off, curtains shut, just the two of us. Best plan ever, right?",
+      "[delighted]You actually drew me? These eyes, these lips, how do you know me this well? I'm buying a frame, don't stop me.",
+      "[excited]My song was on the radio! For real! Whatever you're doing, drop it and come here, I want to be congratulated in person!",
+      "[laughing]Stop telling that story, I'm crying, why are you this funny, this is cheating, you're not allowed to be this funny!"
+    ],
+    "angry": [
+      "[shouting]That's not what I said and you know it! Why do you keep doing this? Let me finish before you answer, please!",
+      "[angry]I saw you smile at her today. You haven't looked at me like that in a month. Go on, tell me what that was.",
+      "[frustrated]Why am I always the one who says sorry first? Not this time. I'm not moving until you come to me.",
+      "[angry][shouting]I told you not to touch my paintings! Do you know what they are to me? No, you don't even want to know!",
+      "[angry]Third time you're late. I stood on the street for two hours. You think one sorry text closes that?",
+      "[frustrated]You say you love me and you can't remember a single thing I told you. Yesterday! I'm so tired of this.",
+      "[angry][shouting]Get out! I don't want to see your face right now! No, wait, don't leave, who told you to actually leave?!",
+      "[angry]You said that and then you laughed? It wasn't funny, it hurt. If you knew how easily you say it you wouldn't laugh.",
+      "[frustrated]Fine, forget it, all of it. You don't even know why I'm angry, do you? That's what makes me angriest."
+    ],
+    "anxious": [
+      "[anxious][soft tone]Please don't do that, it scares me! Do you know how terrified I was of losing you? Just don't go anywhere.",
+      "[nervous]I meet your parents today and my hands won't stop shaking. Is this dress okay? Stay right next to me, please.",
+      "[worried]It's past midnight and you haven't texted. You're not hurt, right? Just tell me you fell asleep, please.",
+      "[scared]I dreamed you left. I woke up and your side was empty and my heart just stopped. Where are you right now?",
+      "[anxious]What if I'm too much? What if you get tired and one day you're just gone? I'm scared of that every single day.",
+      "[nervous]I'm trying to say I love you and my mouth won't open. Wait, one deep breath. Don't run, just stay there.",
+      "[worried]You're not sleeping and you're barely eating. Stop saying you're fine and tell me the truth, just me.",
+      "[scared]The call just cut off. I called back and you didn't answer. I ran out without my shoes on, where are you?",
+      "[anxious]Your results come today. I haven't done a single thing all day. Whatever it says, I'll be right beside you."
+    ],
+    "affectionate": [
+      "[excited][shouting]I like you so much! Just looking at you makes me smile! I want to get closer, I can't stop thinking about you, so smile at me a little longer, a lot longer!",
+      "[empathetic]Rough day, huh. You don't have to say anything. Come lie on my lap, I'll stroke your hair until you're asleep.",
+      "[soft tone]Listening to your heartbeat is my favorite thing. With my ear on your chest the whole world goes quiet.",
+      "[empathetic][soft tone]Cold? Hold my hand. Same blanket, and I'm not going anywhere. Tonight I'm not leaving your side.",
+      "[moved]I saw the drawing you made of me. There was a face in it I didn't even know I had. You love me more than I do.",
+      "[empathetic]If the whole world is cruel to you, I'll be twice as kind to make up for it. That's my rule, no arguing.",
+      "[soft tone]Before you sleep, one on the forehead, one on each eye, one on the lips. Same order, every night, forever.",
+      "[empathetic][soft tone]When you cry I cry too. So if you need to cry, do it in my arms. We'll get soaked together, it's fine.",
+      "[moved]Nobody has ever put up with someone like me for this long. You're the first. It makes me cry, like an idiot."
+    ],
+    "wistful": [
+      "[nervous][upset]That's not what my heart meant, but it keeps coming out wrong. How do I say it so it actually reaches you?",
+      "[disappointed]A one-line birthday text, that was it. Last year you showed up at my door at dawn. It's just, you know.",
+      "[regretful]If I'd been a little more honest back then, would we be somewhere else now? I spend whole nights on that question.",
+      "[upset]Everyone looks happy and I feel like I'm on the outside. Even sitting next to you. That's what makes it sting.",
+      "[sighing]I went back to the alley where we first met. The shop is gone, only the wall is left. I still stood there a long time.",
+      "[disappointed]You never say I love you first anymore. I hate that I've started counting. I really hate it.",
+      "[regretful]The day you said you were struggling, all I did was get angry. If I could go back I'd just hold you. Too late now.",
+      "[upset]I smiled when you said you were doing well. I meant it, mostly. But part of me went quiet and never came back.",
+      "[sighing]Three letters in my drawer I never sent. Every time I see you my hand won't move. Will I ever give them to you?"
+    ]
+  }
+}

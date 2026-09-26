@@ -21,3 +21,12 @@ export function provenanceLabel(provenance) {
   if (source === "fish_reference") return "Fish 모델 ID";
   return source ? String(source) : "—";
 }
+
+/** Voice 의 언어(voices.language) — 화면 셀렉트가 드는 허용 목록. 원장은 문법만 검사한다. */
+export const VOICE_LANGUAGES = [["ko", "한국어"], ["en", "영어"], ["ja", "일본어"]];
+
+export function languageLabel(tag) {
+  const found = VOICE_LANGUAGES.find(([known]) => known === tag);
+  return found ? `${found[1]} (${tag})` : tag;
+}
+

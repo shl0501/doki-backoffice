@@ -33,7 +33,9 @@ async def new_design(repo: VoiceDesignsRepository, **extra: Any) -> dict[str, An
 async def voice(owner: Any) -> str:
     voice_id = str(uuid.uuid4())
     await owner.execute(
-        "insert into voices (id, name) values ($1, $2)", voice_id, f"v-{voice_id[:8]}"
+        "insert into voices (id, name, language) values ($1, $2, 'ko')",
+        voice_id,
+        f"v-{voice_id[:8]}",
     )
     return voice_id
 

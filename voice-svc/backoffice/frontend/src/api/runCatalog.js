@@ -52,9 +52,10 @@ export const runCatalog = {
   // publish 로 넘긴 발행본만 있다. 설계: docs/BACKOFFICE-UI.md §5
 
   listVoices: () => getJson("/api/v1/voices"),
-  /** 이미 있는 Fish 모델로 새 Voice(baseline v1). 출처는 provenance.source 로 남긴다. */
-  createVoice: ({ name, providerReferenceId, title = null }) => postJson("/api/v1/voices", {
+  /** 이미 있는 Fish 모델로 새 Voice(baseline v1). language 는 이 Voice 가 읽는 대본 언어(생성 뒤 못 바꿈). 출처는 provenance.source 로 남긴다. */
+  createVoice: ({ name, language, providerReferenceId, title = null }) => postJson("/api/v1/voices", {
     name,
+    language,
     baseline: { provider: "fish", provider_reference_id: providerReferenceId, title, provenance: { source: "fish_reference" } },
   }),
   getVoice: (id) => getJson(`/api/v1/voices/${id}`),
@@ -107,6 +108,20 @@ export const runCatalog = {
   /** { round, index, voice?: { name }, title? } — name 이 있으면 새 Voice, 없으면 세션의 Voice 에 새 baseline. */
   cloneVoiceDesign: (id, body) => postJson(`/api/v1/voice-designs/${id}/clone`, body),
   discardVoiceDesign: (id) => postJson(`/api/v1/voice-designs/${id}/discard`),
+
+  // ── 감정 대본 ───────────────────────────────────────────
+  // 생성 파이프라인 Stage 3 가 읽는 언어별 대본 줄(감정 줄 + 검증 줄). 파일이 아니라 DB(emotion_script_lines).
+  // 줄은 적힌 그대로 TTS 에 간다(cue 태그는 텍스트 맨 앞에 미리). 규칙(길이·태그·중복)은 서버가 400 으로 거절한다.
+  // 설계: docs/BACKOFFICE-UI.md §5
+
+  /** 언어별 줄 수, 감정 7축, cue 허용 목록, 길이 규칙. */
+  getEmotionScriptCatalog: () => getJson("/api/v1/emotion-scripts/catalog"),
+  listEmotionScripts: (language) => getJson(`/api/v1/emotion-scripts?language=${encodeURIComponent(language)}`),
+  /** { language, kind: "emotion"|"validation", emotion?, text, position?, enabled? } → { line, warnings }. */
+  createEmotionScript: (body) => postJson("/api/v1/emotion-scripts", body),
+  /** { text?, position?, enabled? } → { line, warnings }. */
+  updateEmotionScript: (id, patch) => sendJson("PATCH", `/api/v1/emotion-scripts/${id}`, patch),
+  deleteEmotionScript: (id) => sendJson("DELETE", `/api/v1/emotion-scripts/${id}`),
 
   // ── Studio 중계 ─────────────────────────────────────────
   // 제품 API 제품 면을 이 백엔드가 대신 부른다. 응답·소켓 프레임은 제품 API 것 그대로다.

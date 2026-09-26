@@ -66,7 +66,7 @@ def test_pipeline_passes_the_js_style_flags_through_argparse(
 def test_pipeline_help_lists_every_flag(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["pipeline", "--help"]) == 0
     printed = capsys.readouterr().out
-    for flag in ("--config=", "--resume=", "--clip-decisions=", "--voice-id="):
+    for flag in ("--config=", "--resume=", "--clip-decisions=", "--voice-id=", "--language="):
         assert flag in printed
 
 
@@ -78,6 +78,16 @@ def test_pipeline_reports_a_bad_flag_as_a_message_not_a_traceback(
     assert captured.out == ""
     assert "설정 세트가 없습니다: nope" in captured.err
     assert "Traceback" not in captured.err
+
+
+def test_seed_emotion_scripts_dry_run_validates_the_committed_seed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert cli.main(["seed-emotion-scripts", "--dry-run"]) == 0
+    printed = capsys.readouterr().out
+    assert "감정 대본 Seed 검증 완료" in printed
+    assert "언어 ko (ko.json) — 감정 줄 63(태그 63) · 검증 줄 5 · 디자인 줄 3" in printed
+    assert "언어 en (en.json)" in printed and "언어 ja (ja.json)" in printed
 
 
 def test_removed_asset_deletion_command_is_unknown() -> None:

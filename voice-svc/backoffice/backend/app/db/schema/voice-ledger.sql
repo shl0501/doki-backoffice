@@ -13,6 +13,7 @@ create table if not exists voices (
   published_version           int,                           -- 제품 API 가 돌려준 최신 version
   published_voice_version_id  uuid,
   published_at                timestamptz,
+  language                    text not null check (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$'), -- 이 Voice 가 읽는 대본 언어. 한 Voice 는 언어 하나 — 생성 때 정하고 바꾸지 않는다(docs/VOICE-LANGUAGES.md)
   provenance                  jsonb,
   created_by                  text,
   created_at                  timestamptz not null default now(),
@@ -169,3 +170,15 @@ create table if not exists voice_designs (
 );
 create index if not exists voice_designs_voice_idx on voice_designs (voice_id, created_at desc);
 create index if not exists voice_designs_status_idx on voice_designs (status, created_at desc);
+
+-- 이행 절 — 2026-09-25 voices.language. 이 파일은 매번 통째로 실행되므로(db_apply) 여기 문장도 멱등이어야 한다.
+-- 새 DB 는 위 create 가 이미 그 모양이라 아래는 no-op 이고, 기존 DB 는 컬럼을 얻는다.
+-- 백필: 지금까지의 Voice 는 전부 한국어 대본으로 만들었다. 디자인 언어(voice_designs.language)와는 별개 필드다.
+alter table voices add column if not exists language text not null default 'ko';
+alter table voices alter column language drop default;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'voices_language_check') then
+    alter table voices add constraint voices_language_check
+      check (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$');
+  end if;
+end $$;

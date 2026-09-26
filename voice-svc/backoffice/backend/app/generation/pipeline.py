@@ -76,6 +76,18 @@ def parse_argv(argv: Sequence[str]) -> dict[str, Any]:
     return parse_flags(argv)
 
 
+def _language_flag(flags: Mapping[str, Any]) -> str | None:
+    """``--language=<tag>`` — the run's script language; syntax-checked like ``voices.language``."""
+
+    value = prop(flags, "language")
+    if not truthy(value):
+        return None
+    text = js_str(value)
+    if LANGUAGE_TAG.fullmatch(text) is None:
+        raise PipelineError(f"--language 형식이 잘못되었습니다: {text} (ko·en·ja 같은 언어 태그)")
+    return text
+
+
 def load_config(set_name: str, *, resources_root: Path = VOICE_RESOURCES) -> dict[str, Any]:
     path = config_path_for(set_name, root=resources_root)
     return validate_pipeline_config(json.loads(path.read_text(encoding="utf-8")))
@@ -98,7 +110,9 @@ def dry_run_lines(config: Mapping[str, Any], base_override: Any = None) -> list[
     loop_min = loop["target_clips"] * axes
     loop_max = loop["per_emotion_tts_cap"] * axes
     gate_tts = GATE_LINES_PER_AXIS * axes
-    # The emotion gate costs one neutral reference per sentence: 9 script lines + 1 signature.
+    # The emotion gate costs one neutral reference per sentence: up to 10 distinct sentences per
+    # axis (the ko seed pool is 9; a bigger DB pool makes this estimate low — the real cap is
+    # budget.tts_calls).
     emotion_gate_tts = (
         EMOTION_GATE_LINES * axes if truthy(prop(prop(loop, "emotion_gate"), "enabled")) else 0
     )
@@ -152,9 +166,7 @@ def dry_run_lines(config: Mapping[str, Any], base_override: Any = None) -> list[
         )
     )
     lines += design_lines
-    gate_note = (
-        f" + 감정 게이트 중립본 ~{js_str(emotion_gate_tts)}회" if emotion_gate_tts else ""
-    )
+    gate_note = f" + 감정 게이트 중립본 ~{js_str(emotion_gate_tts)}회" if emotion_gate_tts else ""
     lines.append(
         f"Stage 3 emotion-loop: TTS {js_str(loop_min)}~{js_str(loop_max)}회 + "
         f"게이트 TTS {js_str(gate_tts)}회{gate_note} + "
@@ -299,6 +311,11 @@ async def run_pipeline(  # noqa: PLR0912, PLR0915 - the JS main() in one place
         )
     if truthy(prop(flags, "voice_actor_name")) and not truthy(prop(flags, "base_reference_id")):
         raise PipelineError("--voice-actor-name은 --base-reference-id와 함께 씁니다.")
+    language = _language_flag(flags)
+    if language and resume:
+        raise PipelineError(
+            "--language는 재개와 함께 쓸 수 없습니다 — 대본 언어는 그 런의 state가 보존합니다."
+        )
 
     rebuild_axes = _rebuild_axes(flags)
     rebuild_mode = js_str(coalesce(prop(flags, "rebuild_mode"), "recollect"))
@@ -340,9 +357,7 @@ async def run_pipeline(  # noqa: PLR0912, PLR0915 - the JS main() in one place
             state["note"] = None
         # Clip review decisions dropped by the worker (or a human) release the pause.
         if truthy(prop(flags, "clip_decisions")):
-            payload = json.loads(
-                Path(js_str(flags["clip_decisions"])).read_text(encoding="utf-8")
-            )
+            payload = json.loads(Path(js_str(flags["clip_decisions"])).read_text(encoding="utf-8"))
             decisions = payload.get("decisions") if isinstance(payload, dict) else None
             applied = apply_clip_decisions(
                 state,
@@ -455,6 +470,7 @@ async def pipeline_deps(settings: Any, *, voice_id: Any = None):
 
     import httpx  # noqa: PLC0415 - only the real run needs it
 
+    from app.db.emotion_scripts_repository import EmotionScriptsRepository  # noqa: PLC0415
     from app.db.session import Database  # noqa: PLC0415
     from app.db.voice_ledger_repository import VoiceLedgerRepository  # noqa: PLC0415
     from app.generation.ports import (  # noqa: PLC0415
@@ -463,8 +479,10 @@ async def pipeline_deps(settings: Any, *, voice_id: Any = None):
         SpeakerGateway,
     )
     from app.generation.registry_store import (  # noqa: PLC0415
+        DbScriptSource,
         LedgerRegistryStore,
         MissingRegistry,
+        MissingScripts,
     )
     from app.media.ffmpeg import build_ffmpeg_client  # noqa: PLC0415
 
@@ -475,8 +493,10 @@ async def pipeline_deps(settings: Any, *, voice_id: Any = None):
         registry: Any = LedgerRegistryStore(
             VoiceLedgerRepository(database, database), voice_id=voice_id
         )
+        scripts: Any = DbScriptSource(EmotionScriptsRepository(database))
     else:
         registry = MissingRegistry()
+        scripts = MissingScripts()
     async with httpx.AsyncClient() as client:
         try:
             yield PipelineDeps(
@@ -485,6 +505,7 @@ async def pipeline_deps(settings: Any, *, voice_id: Any = None):
                 speaker=SpeakerGateway(cache_dir=settings.ml_cache_dir),
                 prosody=ProsodyGateway(),
                 registry=registry,
+                scripts=scripts,
             )
         finally:
             if database is not None:

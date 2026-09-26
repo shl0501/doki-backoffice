@@ -4,6 +4,7 @@ Source: voice-lab/generation/stages/30-emotion-loop.mjs. Design: pipeline-design
 Neutral -> base promotion and the per-clip human review also run here.
 """
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -49,6 +50,7 @@ from app.domain.voice.registry import (
 )
 from app.domain.voice.stage_helpers import clone_title, total_seconds
 from app.generation.context import RunContext
+from app.generation.pipeline_defaults import DEFAULT_SCRIPT_LANGUAGE
 from app.generation.stages.design_base import (
     StageError,
     build_centroid_and_reanchor,
@@ -57,18 +59,26 @@ from app.generation.stages.design_base import (
 from app.generation.workspace import clean_work_directory, ensure_directory, work_directory
 
 GATE_CLIP_LIMIT = 4
-MIN_SIGNATURE_SECONDS = 3
 CLONE_MIN_CLIPS = 2
 EMBEDDED_TAG = re.compile(r"\[[^\]]+\]")
 
-PRUNE_REASON = (
-    f"활성 상한 {MAX_ACTIVE_PER_EMOTION} 초과 — compositeScore 최저로 자동 비활성"
-)
+PRUNE_REASON = f"활성 상한 {MAX_ACTIVE_PER_EMOTION} 초과 — compositeScore 최저로 자동 비활성"
 
 CLIP_REVIEW_RESUME = (
-    "CLI 재개: uv run voice-backoffice pipeline --resume={run_id} "
-    "--clip-decisions=<decisions.json>"
+    "CLI 재개: uv run voice-backoffice pipeline --resume={run_id} --clip-decisions=<decisions.json>"
 )
+
+
+def neutral_reference_key(text: Any) -> str:
+    """Cache key of a sentence's neutral reference: a short readable prefix + a content hash.
+
+    Not ``safe_file_id`` alone — that maps every non-ASCII character to ``_``, so all Korean
+    sentences of 48+ characters shared ONE cached reference and the gate compared clips against
+    the neutral take of a different sentence (every enforce axis read ``flat``).
+    """
+
+    digest = hashlib.sha1(js_str(text).encode("utf-8")).hexdigest()[:16]  # noqa: S324
+    return f"{u16_slice(safe_file_id(text), 0, 16)}-{digest}"
 
 
 class EmotionGate:
@@ -93,7 +103,7 @@ class EmotionGate:
         if text in self._cache:
             return self._cache[text]
         ctx = self._ctx
-        key = u16_slice(safe_file_id(text), 0, 48)
+        key = neutral_reference_key(text)
         mp3 = self._gate_dir / "neutral" / f"{key}.mp3"
         ensure_directory(self._gate_dir / "neutral")
         if not mp3.exists():
@@ -151,34 +161,34 @@ def _write_json(path: str | Path, payload: Any) -> None:
     target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def _signature_lines(signatures: Any, emotion_id: str) -> list[str]:
-    signature = prop(signatures, emotion_id)
-    if not truthy(signature):
-        return []
-    return [" ".join(signature) if isinstance(signature, list) else js_str(signature)]
-
-
 async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - one JS stage
     config, state = ctx.config, ctx.state
     loop = config["emotion_loop"]
     human_review = bool(coalesce(prop(loop, "human_review"), False))
     min_embed = config["embedding"]["min_clip_seconds_embed"]
 
-    script_asset = json.loads(ctx.resource(loop["script_file"]).read_text(encoding="utf-8"))
-    validation_lines = [
-        line.strip()
-        for line in ctx.resource(loop["validation_file"]).read_text(encoding="utf-8").split("\n")
-    ]
-    validation_lines = [line for line in validation_lines if line]
-    signatures = (
-        json.loads(ctx.resource(loop["signature_file"]).read_text(encoding="utf-8"))["texts"]
-        if truthy(prop(loop, "signature_file"))
-        else {}
-    )
+    # Scripts come from emotion_script_lines (per language), snapshotted into the state the first
+    # time this stage runs so a pause/resume keeps reading the same sentences (the pool cursor is
+    # positional). Old states carry no language: they were all Korean.
+    language = js_str(coalesce(state.get("language"), DEFAULT_SCRIPT_LANGUAGE))
+    pools: dict[str, Any] | None = None
 
-    emotion_gate = (
-        EmotionGate(ctx) if truthy(prop(prop(loop, "emotion_gate"), "enabled")) else None
-    )
+    async def load_pools() -> dict[str, Any]:
+        nonlocal pools
+        if pools is None:
+            pools = await ctx.deps.scripts.pools(language)
+        return pools
+
+    if not truthy(state.get("scripts")):
+        loaded = await load_pools()
+        validation = list(loaded.get("validation") or [])
+        if not validation:
+            raise StageError(f"검증 대본이 없습니다 (language={language}).")
+        state["scripts"] = {"language": language, "validation": validation, "taken_at": ctx.clock()}
+        ctx.save()
+    validation_lines = list(state["scripts"]["validation"])
+
+    emotion_gate = EmotionGate(ctx) if truthy(prop(prop(loop, "emotion_gate"), "enabled")) else None
     if emotion_gate is not None:
         ctx.log(
             f"감정 게이트 켜짐 — 문장마다 중립 기준본을 만든다 (cap {loop['per_emotion_tts_cap']})"
@@ -238,11 +248,6 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
         ):
             continue
 
-        base_pool = prop(script_asset["lines"], emotion_id)
-        if not truthy(base_pool) or not len(base_pool):
-            raise StageError(f"감정 대본에 {emotion_id} 줄이 없습니다.")
-        signature_lines = _signature_lines(signatures, emotion_id)
-        pool = [*signature_lines, *base_pool]
         record = state["emotions"].get(emotion_id)
         if record is None:
             record = state["emotions"][emotion_id] = {
@@ -252,6 +257,15 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                 "reference_id": None,
                 "final_gate": None,
             }
+        # Snapshot this axis's pool once (a rebuilt axis is a fresh record, so it re-snapshots).
+        if not truthy(record.get("script_pool")):
+            loaded = await load_pools()
+            lines = list((loaded.get("emotions") or {}).get(emotion_id) or [])
+            if not lines:
+                raise StageError(f"감정 대본에 {emotion_id} 줄이 없습니다 (language={language}).")
+            record["script_pool"] = {"language": language, "lines": lines, "taken_at": ctx.clock()}
+            ctx.save()
+        pool = list(record["script_pool"]["lines"])
         generation = coalesce(prop(record, "generation"), 1)
         stage_dir = Path(emotion_stage_dir(ctx.run_dir, emotion_id, generation))
         if generation > 1:
@@ -282,17 +296,14 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                     line_cursor += 1
                 pool_index = line_cursor % len(pool)
                 line = pool[pool_index]
-                min_clip_seconds = (
-                    min(MIN_SIGNATURE_SECONDS, loop["min_clip_seconds"])
-                    if pool_index < len(signature_lines)
-                    else loop["min_clip_seconds"]
-                )
-                cues = cues_for_attempt(emotion_id, attempt)
-                # A line that already starts with a tag ([sobbing]…) keeps its own tags; the
-                # judged and transcribed text is the tag-free original.
-                has_embedded_tags = js_str(line).startswith("[")
-                plain_line = EMBEDDED_TAG.sub("", line).strip() if has_embedded_tags else line
-                tts_text = line if has_embedded_tags else annotate(line, cues)
+                # The line goes to TTS exactly as written — its cue tags (if any) were attached by
+                # the author, never here. The judged and transcribed text is the tag-free remainder.
+                # One minimum for every line: loop.min_clip_seconds.
+                min_clip_seconds = loop["min_clip_seconds"]
+                cues = [tag.strip() for tag in EMBEDDED_TAG.findall(js_str(line))]
+                cues = [cue[1:-1].strip() for cue in cues]
+                plain_line = EMBEDDED_TAG.sub("", js_str(line)).strip()
+                tts_text = js_str(line)
                 clip_id = emotion_clip_id(emotion_id, generation, slot, attempt)
                 output_path = stage_dir / "clips" / f"{clip_id}.mp3"
                 ensure_directory(stage_dir / "clips")
@@ -380,6 +391,9 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                         "prosody_delta_st": coalesce(prop(prosody, "final_delta_st"), None),
                         "emotion": coalesce(prop(emotion_verdict, "verdict"), None),
                         "emotion_delta": delta,
+                        # Per-metric deltas vs the neutral reference — the calibration sample
+                        # (approved vs rejected clips) for re-deriving the gate thresholds.
+                        "emotion_cues": coalesce(prop(emotion_verdict, "cues"), None),
                         "passed": ok,
                     }
                 )
@@ -401,6 +415,9 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                             "plain_text": plain_line,
                             "cosine": cosine,
                             "duration_s": duration,
+                            "emotion": coalesce(prop(emotion_verdict, "verdict"), None),
+                            "emotion_cues": coalesce(prop(emotion_verdict, "cues"), None),
+                            "prosody": coalesce(prop(prosody, "verdict"), None),
                         }
                     )
                     passed = True

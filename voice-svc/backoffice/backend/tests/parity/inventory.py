@@ -41,6 +41,10 @@ EXTERNAL_CONSTANTS: dict[tuple[str, str], str] = {
         "EMOTION_LEXICON of the research module evaluation/analysis/axis-validation.mjs; "
         "only embedded in lintAcceptanceScript inputs"
     ),
+    ("voice-lab-lib/emotion-gate.json", "AXIS_GATE_MODE"): (
+        "2026-09-26 operator decision: every axis observe while the gate thresholds are re-derived "
+        "from listened clips; the golden keeps the 2026-08-12 enforce modes"
+    ),
 }
 
 # (rel, function) or (rel, function, case name) -> reason.

@@ -8,7 +8,8 @@ SQL을 실행하는 코드는 저장 계층 셋이다 — 런·채점·생성 �
 `app/db/generation_jobs_repository.py`, Voice 제작 원장은 `app/db/voice_ledger_repository.py`.
 그 밖에는 운영자가 손으로 돌리는 CLI 셋이다 — 스키마 적용기(`app/commands/db_apply.py`),
 성우 seed 적재(`app/commands/seed_voices.py`가 `app/db/voice_seeds.py`를 부른다),
-이전 도구(`app/commands/migrate_storage.py`).
+감정 대본 seed 적재(`app/commands/seed_emotion_scripts.py`가 `app/db/emotion_script_seeds.py`를 부른다),
+이전 도구(`app/commands/migrate_storage.py`). 감정 대본 표는 `app/db/emotion_scripts_repository.py` 가 쓴다.
 
 **이 저장 계층은 API 프로세스만 쓰는 것이 아니다.** 운영자 PC 의 worker·파이프라인·평가 명령도
 같은 저장소 객체를 in-process 로 부른다 — 예전의 러너 전용 HTTP 경로가 그것으로 대체됐다.
@@ -41,6 +42,7 @@ SQL을 실행하는 코드는 저장 계층 셋이다 — 런·채점·생성 �
 | `voice_drafts` · `voice_draft_emotions` | 열린 초안(성우당 하나)과 그 감정 선택 | `id` · `(draft_id, voice_emotion_id)` |
 | `voice_publications` | publish 이력 — 보낸 payload 와 제품 API 가 준 version | `id` · `(voice_id, version)` |
 | `voice_designs` | 목소리 디자인 세션 — 지시문·후보(S3)·선택·클론 결과 | `id` |
+| `emotion_script_lines` | 생성 파이프라인 Stage 3 의 감정 줄·검증 줄 — 언어별 전역 풀 | `id` · `(language, kind, emotion, text)` |
 | `runs_blind` (뷰) | 평가자용 — 정답 컬럼이 없는 `run_calls` | — |
 
 `run_*` 테이블은 전부 `runs(id)`로 `on delete cascade` FK를 건다. 런을 지우면 딸린 것이 함께 사라진다.
@@ -259,10 +261,41 @@ publish 의 결과라는 위 규칙의 설계 예외다. 두 seed 는 서로를 
 `voice_id` 는 기존 Voice 의 새 baseline 용일 때만 처음부터 차고, 새 Voice 용 세션은 클론 때 채워진다.
 상한(세션당 3라운드·라운드당 후보 4·클론 1회)은 서비스(`app/services/voice_design.py`)가 강제한다.
 
-**언어 축은 설계안이다(미구현).** baseline 이 언어(`ko`·`en`·`ja`)를 갖고 draft·발행이 `(voice_id, language)` 별로
-나뉘는 구조는 [VOICE-LANGUAGES](VOICE-LANGUAGES.md) 에 있다. 구현되면 그 내용이 이 절로 들어온다.
+**한 Voice 는 언어 하나다 — `voices.language`(2026-09-25).** 이 Voice 가 읽는 대본 언어 태그(문법
+`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$`, 기본 `ko`)로 `POST /voices` 가 생성 때 정하고 바꾸지 않는다. 같은 캐릭터의 다른 언어는
+**다른 Voice** 다. baseline·draft·발행 이력·감정 정의에는 언어 컬럼이 없다 — 전부 `voice_id` 를 경유해 언어가 정해진다.
+발행 몸통(`voice_publications.payload`)이 `language` 를 싣고 제품 API 가 첫 발행으로 고정한다(다르면 `409 language_mismatch`,
+백오피스는 `failed` 로 닫는다). 캐릭터↔언어↔Voice 매핑은 플랫폼 api-svc(`character_voice_language`)가 갖고 이 원장은 갖지 않는다.
+`voice_designs.language`(Fish 디자인 프롬프트 언어)와는 별개 필드다. 파일 끝 이행 절(`add column if not exists` + `do $$`)이
+기존 DB 를 `ko` 로 백필한다. 결정 배경은 [VOICE-LANGUAGES](VOICE-LANGUAGES.md).
 
-## 7. 지금 아무 코드도 쓰지 않는 컬럼
+## 7. 감정 대본 — 언어별 한 표, 줄의 모양이 곧 규칙
+
+스키마 파일은 `backoffice/backend/app/db/schema/emotion-scripts.sql`. 생성 파이프라인 Stage 3 이 읽던 두 파일
+(감정별 대사 풀 `emotion-script-ko.json`, 감정별 서명 문장 `emotion-signature-texts.*.json`)과 감정 공통 검증 대본
+(`validation-script-ko.txt`)을 **표 하나**로 옮겼다(2026-09-25). Voice 별이 아니라 **언어별 전역 풀**이고, 번역 묶음이
+아니라 언어마다 독립 행이다 — ko·en·ja 의 줄 수와 내용이 서로 다를 수 있다.
+
+**행은 `(language, kind, emotion, text, position, enabled)` 다.** `kind=emotion` 은 축(`emotion_map.EMOTIONS` 의 7개)
+마다의 재료 줄, `kind=validation` 은 감정 공통 검증 줄, `kind=design` 은 목소리 디자인(Fish voice-design)의 참조 대본
+프리셋(평문 150자 이하; 디자인 화면이 언어를 고르면 켜진 첫 줄을 채우고 그 자리에서 고쳐 쓴다). 뒤의 둘은 `emotion` null(CHECK 로 강제). 서명 문장과 대사 풀을 가르는
+열은 없다 — cue 태그는 텍스트 맨 앞에 미리 붙여 두고 파이프라인은 줄을 그대로 TTS 에 보낸다(cue 를 덧붙이지
+않는다). 태그 없는 줄은 cue 없이 간다. 하한은 전부 `loop.min_clip_seconds`(5초 = 태그 뺀 42자).
+`position` 은 언어×kind×감정 안의 순서(0 = 옛 서명 문장 자리)이고 유일하지 않다. `enabled=false` 는 풀에서 빠진다.
+`unique nulls not distinct (language, kind, emotion, text)` 는 완전 동일 문자열만 막고, 정규화 중복·검증 줄과의 겹침·
+길이·태그 규칙은 서비스(`app/db/emotion_script_rules.py`)가 400 으로 막는다.
+
+**파이프라인은 스냅샷을 읽는다.** worker 가 Voice 의 `language` 를 `--language` 로 넘기고 preflight 에서 그 언어의
+풀(축마다 ≥1줄, 검증 ≥1줄)을 확인해 없으면 잡을 거절한다. 자식 프로세스는 Stage 3 첫 진입 때 `state.scripts`(검증 줄)와
+축마다 `emotions.<축>.script_pool` 로 스냅샷하고 재개는 스냅샷을 쓴다 — 여기를 고쳐도 도는 런은 바뀌지 않는다.
+
+**seed 는 ko·en·ja.** `resources/voice/seed-data/emotion-scripts/<언어>.json` 을 `uv run voice-backoffice seed-emotion-scripts`
+가 verify-or-insert 한다(id 는 내용의 uuid5, position 은 배열 순서, position·enabled 는 어드민 소유라 비교하지 않는다).
+세 언어 모두 축마다 9줄(0번이 대표 발화, 각 축 사다리 cue 를 순환 배분해 태그)·검증 5줄이다. 감정 줄의 페르소나(2026-09-26)는
+**성인 연애 대사** — 예술가 기질과 반항기가 있는 연인(가치관·감정 기복·절제 없는 표현), 마음은 어리고 연애·친밀함은 성인.
+옛 파일 대본(성인 일상문·연인 서명 문장)은 이 페르소나로 전부 다시 썼다. 검증 줄은 감정 공통 평문이라 옛 것을 유지한다.
+
+## 8. 지금 아무 코드도 쓰지 않는 컬럼
 
 스키마에는 있으나 이 저장소의 어떤 코드도 값을 넣지 않는 칸이 있다. 읽는 코드도 없다.
 스키마를 읽는 사람이 "이건 늘 null인데 버그인가"를 묻지 않도록 목록으로 둔다.

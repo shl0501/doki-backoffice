@@ -2,6 +2,7 @@
   "version": 1,
   "voice_id": "61a12029-bc92-4753-97b5-1eb3c71b962c",
   "name": "1-ai",
+  "language": "ko",
   "baseline": {
     "id": "2928ef7b-4c8a-4746-a6a7-e69401731f1f",
     "version": 1,

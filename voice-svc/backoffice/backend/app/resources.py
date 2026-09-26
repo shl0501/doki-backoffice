@@ -31,6 +31,7 @@ SCHEMA_DIR = Path(__file__).resolve().parent / "db" / "schema"
 RESOURCES_ROOT = BACKEND_ROOT / "resources"
 VOICE_RESOURCES = RESOURCES_ROOT / "voice"
 VOICE_SEED_DIR = VOICE_RESOURCES / "seed-data" / "voices"
+EMOTION_SCRIPT_SEED_DIR = VOICE_RESOURCES / "seed-data" / "emotion-scripts"
 
 VOICE_CONFIG_DIR = VOICE_RESOURCES / "config"
 VOICE_ARTIFACT_DIR = VOICE_RESOURCES / "artifacts"
@@ -103,12 +104,14 @@ def generation_profiles(*, root: Path | None = None) -> list[dict[str, object]]:
     profiles = []
     for name in available_config_sets(root=root):
         entry = registry.get(name, {})
-        profiles.append({
-            "name": name,
-            "label": str(entry.get("label") or name),
-            "description": str(entry.get("description") or ""),
-            "new_jobs": bool(entry.get("new_jobs", False)),
-        })
+        profiles.append(
+            {
+                "name": name,
+                "label": str(entry.get("label") or name),
+                "description": str(entry.get("description") or ""),
+                "new_jobs": bool(entry.get("new_jobs", False)),
+            }
+        )
     # New-job profiles first, in the registry's order; the rest after, by name.
     order = {name: index for index, name in enumerate(registry)}
     profiles.sort(
