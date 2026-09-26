@@ -436,7 +436,7 @@ function JobDetail({
               {emotions.map(([axis, info]) => (
                 <tr key={axis}>
                   <td>{axis}</td>
-                  <td>{info?.attempts ?? "—"}</td>
+                  <td>{Array.isArray(info?.attempts) ? info.attempts.length : info?.attempts ?? "—"}</td>
                   <td>{info?.tts_used ?? "—"}</td>
                   <td>{Array.isArray(info?.passed_clips) ? info.passed_clips.length : "—"}</td>
                 </tr>
