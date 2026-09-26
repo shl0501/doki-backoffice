@@ -85,3 +85,12 @@ end $$;
 3. 이 문서 §4.
 
 ②③이 끝나면 이 내용은 [DB-SCHEMA](DB-SCHEMA.md) §6 과 [ARCHITECTURE](ARCHITECTURE.md) 로 흡수하고 이 파일은 지운다.
+
+## 보정(Stage 1) 언어
+
+임계값 보정은 인기 성우 카탈로그에서 same/diff 분포를 재는데, 어느 언어의 카탈로그인가는 Voice 언어별로
+`config.calibration.language_by_voice_language` 가 명시한다 — 배포 세트 전부 `ko→ja · ja→ja · en→en`(2026-09-26).
+한국어 Voice 는 일본어 인기 성우(카탈로그가 가장 크고 임계는 화자 무관), 일본어는 일본어, 영어는 영어 인기 성우로 잰다.
+보정 대본도 그 언어 파일(`assets/calibration-script-ja.json`·`-en.json`)이다. 매핑에 없는 Voice 언어는 기본값 없이
+실패하므로 새 언어를 열면 매핑과 대본을 함께 추가한다.
+

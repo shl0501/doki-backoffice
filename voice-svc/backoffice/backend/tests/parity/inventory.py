@@ -124,6 +124,25 @@ SUPERSEDED: dict[tuple[str, str, str], tuple[str, str]] = {
         "tests/test_services_voice_audition.py::test_both_collaborators_are_required",
     ),
     (
+        "voice-lab-lib/pipeline-config.json",
+        "validatePipelineConfig",
+        "1ai with calibration.language = deleted",
+    ): (
+        "#7 calibration.language (one search language) became calibration."
+        "language_by_voice_language (Voice language -> popular-voice search language, ko->ja "
+        "ja->ja en->en, 2026-09-26); a missing map is named as such",
+        "tests/test_domain_pipeline_config.py::test_calibration_language_map_is_required",
+    ),
+    (
+        "voice-lab-lib/pipeline-config.json",
+        "validatePipelineConfig",
+        '1ai with calibration.language = ""',
+    ): (
+        "#7 (same change) an empty search language fails the language-tag check of the map",
+        "tests/test_domain_pipeline_config.py"
+        "::test_calibration_language_map_values_are_language_tags",
+    ),
+    (
         "voice-lab-lib/batch-run-store.json",
         "createBatchRunStore",
         "static fields and no-op writers",

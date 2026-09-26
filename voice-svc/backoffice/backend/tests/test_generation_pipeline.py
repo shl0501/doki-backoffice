@@ -24,10 +24,12 @@ from tests.generation_fakes import (
     FakeFish,
     FakeProsody,
     FakeRegistry,
+    FakeScripts,
     FakeSpeaker,
     build_deps,
     calibration_artifact,
     pipeline_config,
+    script_pools,
     write_resources,
 )
 
@@ -134,6 +136,31 @@ async def test_calibration_without_an_artifact_synthesizes_and_calibrates(tmp_pa
     assert state["calibration"]["t_op"] == 0.55
     assert state["calibration"]["eer"] == 0.04
     assert state["stage"] == "design-base"
+    # A Korean Voice (the default) calibrates on Japanese popular voices with the ja script.
+    assert house.fish.named("search")[0]["language"] == "ja"
+    assert state["calibration"]["language"] == "ja"
+    assert "ja 보정 문장" in house.fish.named("tts")[0]["request"]["text"]
+
+
+async def test_calibration_language_follows_the_voice_language_mapping(tmp_path: Path) -> None:
+    house = harness(tmp_path)
+
+    state = await house.run("--language=en", "--stage=calibration")
+
+    # An English Voice calibrates on English popular voices reading the English script.
+    assert house.fish.named("search")[0]["language"] == "en"
+    assert state["calibration"]["language"] == "en"
+    assert all("en 보정 문장" in call["request"]["text"] for call in house.fish.named("tts"))
+
+
+async def test_a_voice_language_outside_the_mapping_fails_before_any_search(
+    tmp_path: Path,
+) -> None:
+    house = harness(tmp_path)
+
+    with pytest.raises(Exception, match="보정 언어 매핑에 Voice 언어 fr"):
+        await house.run("--language=fr", "--stage=calibration")
+    assert house.fish.calls == []
 
 
 async def test_calibration_resume_skips_clips_already_on_disk(tmp_path: Path) -> None:
@@ -164,6 +191,19 @@ async def test_seed_calibration_from_copies_another_runs_result(tmp_path: Path) 
     assert state["calibration"]["t_op"] == 0.55
     assert state["stage"] == "design-base"
     assert "보정 재사용" in house.printed
+
+
+async def test_seed_calibration_from_refuses_another_calibration_language(tmp_path: Path) -> None:
+    house = harness(tmp_path)
+    await house.run("--stage=calibration")  # ko Voice → ja popular voices
+
+    with pytest.raises(PipelineError, match="ja 인기 성우 기준인데"):
+        await house.run(
+            "--run-id=seeded",
+            "--language=en",
+            f"--seed-calibration-from={RUN_ID}",
+            "--stage=calibration",
+        )
 
 
 # -- stage 2: design-base ---------------------------------------------------------------------
@@ -582,3 +622,101 @@ async def test_finalize_collects_acceptance_evidence_and_the_stress_test(tmp_pat
     assert stress.is_file()
     # The evidence pass is charged to the run budget.
     assert state["budget"]["tts_calls"] > 0
+
+
+# -- emotion scripts from the DB (snapshotted per run/axis) ------------------------------------
+
+
+async def test_stage_three_snapshots_the_pools_into_the_state(tmp_path: Path) -> None:
+    house = harness(tmp_path)
+
+    state = await house.run("--auto-select")
+
+    assert state["language"] == "ko"
+    assert house.scripts.calls == ["ko"], "one fetch per run, not one per axis"
+    assert state["scripts"] == {
+        "language": "ko",
+        "validation": script_pools("ko")["validation"],
+        "taken_at": NOW,
+    }
+    for emotion_id in EMOTION_IDS:
+        snapshot = state["emotions"][emotion_id]["script_pool"]
+        assert snapshot["language"] == "ko" and snapshot["taken_at"] == NOW
+        assert snapshot["lines"] == script_pools("ko")["emotions"][emotion_id]
+    # Every line is sent verbatim: the tagged lead line keeps its tag, a plain line gets none.
+    texts = [call["request"]["text"] for call in house.fish.named("tts")]
+    assert "[calm]sad 대표 발화." in texts
+    assert "sad ko 감정 문장 0입니다." in texts
+    # (the final gate still annotates the held-out validation lines itself — that is not the pool)
+    assert not any(text.startswith("[") and text.endswith("감정 문장 0입니다.") for text in texts)
+
+
+async def test_a_resumed_run_reads_its_snapshot_not_the_live_pool(tmp_path: Path) -> None:
+    house = harness(tmp_path, emotion_loop={"human_review": True})
+    paused = await house.run("--auto-select")
+    assert paused["status"] == "awaiting_user"
+    before = paused["emotions"]["sad"]["script_pool"]["lines"]
+
+    # The admin rewrites the pool while the run waits for clip review.
+    house.scripts.pools_by_language["ko"]["emotions"]["sad"] = ["[sad]완전히 다른 줄이다."]
+    house.scripts.pools_by_language["ko"]["validation"] = ["다른 검증 문장."]
+    decisions = tmp_path / "decisions.json"
+    decisions.write_text(json.dumps({"decisions": {}}), encoding="utf-8")
+    _decisions_file(decisions, paused)
+
+    resumed = await house.run(f"--resume={RUN_ID}", f"--clip-decisions={decisions}")
+
+    assert resumed["stage"] == "done"
+    assert resumed["emotions"]["sad"]["script_pool"]["lines"] == before
+    assert resumed["scripts"]["validation"] == script_pools("ko")["validation"]
+    assert house.scripts.calls == ["ko"], "the resume never re-fetched the pools"
+
+
+async def test_an_axis_without_lines_fails_the_run_naming_axis_and_language(tmp_path: Path) -> None:
+    house = harness(tmp_path)
+    del house.scripts.pools_by_language["ko"]["emotions"]["sad"]
+
+    with pytest.raises(StageError, match=r"sad .*language=ko"):
+        await house.run("--auto-select")
+
+
+async def test_missing_validation_lines_fail_before_any_axis(tmp_path: Path) -> None:
+    house = harness(tmp_path)
+    house.scripts.pools_by_language["ko"]["validation"] = []
+
+    with pytest.raises(StageError, match="검증 대본이 없습니다"):
+        await house.run("--auto-select")
+
+
+async def test_language_flag_picks_the_pool_and_is_kept_in_the_state(tmp_path: Path) -> None:
+    house = harness(tmp_path)
+    house.scripts.pools_by_language["en"] = script_pools("en")
+
+    state = await house.run("--language=en", "--auto-select")
+
+    assert state["language"] == "en" and house.scripts.calls == ["en"]
+    assert state["emotions"]["sad"]["script_pool"]["lines"][1] == "sad en 감정 문장 0입니다."
+
+
+async def test_language_is_rejected_with_resume_and_a_bad_tag_is_refused(tmp_path: Path) -> None:
+    house = harness(tmp_path)
+    await house.run("--stage=calibration")
+
+    with pytest.raises(PipelineError, match="--language는 재개와 함께 쓸 수 없습니다"):
+        await house.run(f"--resume={RUN_ID}", "--language=en")
+    with pytest.raises(PipelineError, match="--language 형식"):
+        await house.run("--language=Korean", "--run-id=other")
+
+
+async def test_an_old_state_without_a_language_resumes_as_korean(tmp_path: Path) -> None:
+    house = harness(tmp_path)
+    await house.run("--stage=calibration")
+    path = house.work.state_path(RUN_ID)
+    old = json.loads(path.read_text(encoding="utf-8"))
+    del old["language"]
+    path.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+
+    state = await house.run(f"--resume={RUN_ID}", "--auto-select")
+
+    assert state["stage"] == "done"
+    assert state["scripts"]["language"] == "ko" and house.scripts.calls == ["ko"]

@@ -38,6 +38,36 @@ __all__ = [
 _SET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
+# Same grammar as voices.language (app/domain/voice/languages.py, kept out of the domain layer
+# because that module raises API errors).
+_LANGUAGE_TAG = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
+
+
+def calibration_language(config: Mapping[str, Any], voice_language: str) -> str:
+    """Stage 1's popular-voice search (and calibration script) language for a Voice language.
+
+    Explicit per language (2026-09-26): Korean Voices calibrate on Japanese popular voices
+    (the largest catalogue, threshold is speaker-independent), Japanese on Japanese, English
+    on English. A Voice language the mapping does not name is an error, not a fallback."""
+
+    mapping = config["calibration"]["language_by_voice_language"]
+    resolved = prop(mapping, voice_language)
+    if not truthy(resolved):
+        raise VoiceDomainError(
+            f"보정 언어 매핑에 Voice 언어 {voice_language} 가 없습니다 — "
+            "config.calibration.language_by_voice_language 에 추가하세요 "
+            f"(있는 것: {', '.join(str(key) for key in mapping)})."
+        )
+    return str(resolved)
+
+
+def resolved_calibration(config: Mapping[str, Any], voice_language: str) -> dict[str, Any]:
+    """``config.calibration`` with ``language`` filled in for this Voice language — the shape the
+    artifact check (``validate_calibration_artifact``) and Stage 1 read."""
+
+    return {**config["calibration"], "language": calibration_language(config, voice_language)}
+
+
 def _assert_number(
     value: Any,
     name: str,
@@ -119,8 +149,29 @@ def validate_pipeline_config(config: Any) -> Any:
     _assert_number(prop(cal, "seed"), "calibration.seed", minimum=0, integer=True)
     _assert_number(prop(cal, "margin"), "calibration.margin", minimum=0, maximum=0.3)
     _assert_number(prop(cal, "sigma_mult"), "calibration.sigma_mult", minimum=0, maximum=6)
-    if not truthy(prop(cal, "language")):
-        raise VoiceDomainError("config.calibration.language가 필요합니다.")
+    if prop(cal, "language") is not UNDEFINED:
+        raise VoiceDomainError(
+            "config.calibration.language 는 없어졌습니다(2026-09-26) — "
+            "calibration.language_by_voice_language 에 Voice 언어별 인기 성우 검색 언어를 적으세요."
+        )
+    mapping = prop(cal, "language_by_voice_language")
+    if not isinstance(mapping, Mapping) or not mapping:
+        raise VoiceDomainError(
+            "config.calibration.language_by_voice_language 가 필요합니다 — Voice 언어 → 인기 성우 "
+            '검색 언어(예: {"ko": "ja", "ja": "ja", "en": "en"}).'
+        )
+    for voice_language, cal_language in mapping.items():
+        if (
+            not isinstance(voice_language, str)
+            or _LANGUAGE_TAG.fullmatch(voice_language) is None
+            or not isinstance(cal_language, str)
+            or _LANGUAGE_TAG.fullmatch(cal_language) is None
+        ):
+            raise VoiceDomainError(
+                "config.calibration.language_by_voice_language 의 "
+                f"{voice_language!r}: {cal_language!r} — "
+                "양쪽 다 ko·en·ja 같은 언어 태그여야 합니다."
+            )
     sort_by = prop(cal, "sort_by")
     if not isinstance(sort_by, str) or not js_trim(sort_by):
         raise VoiceDomainError(

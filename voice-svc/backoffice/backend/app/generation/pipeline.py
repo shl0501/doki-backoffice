@@ -40,10 +40,16 @@ from app.domain.voice._js import (
 )
 from app.domain.voice.clip_review import apply_clip_decisions
 from app.domain.voice.emotion_map import EMOTION_IDS
-from app.domain.voice.pipeline_config import apply_base_override, validate_pipeline_config
+from app.domain.voice.languages import LANGUAGE_TAG
+from app.domain.voice.pipeline_config import (
+    apply_base_override,
+    calibration_language,
+    validate_pipeline_config,
+)
 from app.domain.voice.rebuild import archive_emotion_record, prepare_reclone
 from app.domain.voice.runtime_utils import format_run_id, parse_flags
 from app.generation.context import RunContext
+from app.generation.pipeline_defaults import DEFAULT_SCRIPT_LANGUAGE
 from app.generation.ports import PipelineDeps
 from app.generation.run_state import (
     STAGES,
@@ -397,6 +403,8 @@ async def run_pipeline(  # noqa: PLR0912, PLR0915 - the JS main() in one place
     else:
         run_id = js_str(flags["run_id"]) if truthy(prop(flags, "run_id")) else make_run_id()
         state = create_state(run_id, state_config_path(set_name), clock=clock)
+        # The run's script language (voices.language via the worker). Old states have none: ko.
+        state["language"] = language or DEFAULT_SCRIPT_LANGUAGE
         if override_from_flags:
             state["base_override"] = override_from_flags
         # Reuse another run's calibration and skip straight to design-base.
@@ -404,8 +412,16 @@ async def run_pipeline(  # noqa: PLR0912, PLR0915 - the JS main() in one place
         if truthy(seed_from):
             source = work.load_state(js_str(seed_from))
             if prop(prop(source, "calibration"), "t_op") is UNDEFINED:
+                raise PipelineError(f"런 {js_str(seed_from)}에 재사용할 보정 결과가 없습니다.")
+            # The threshold is speaker-independent but the catalogue is not: a run calibrated
+            # on Japanese popular voices seeds only runs that would calibrate on Japanese.
+            wanted = calibration_language(config, state["language"])
+            source_language = prop(source["calibration"], "language")
+            source_language = js_str(source_language) if truthy(source_language) else "ja"
+            if source_language != wanted:
                 raise PipelineError(
-                    f"런 {js_str(seed_from)}에 재사용할 보정 결과가 없습니다."
+                    f"런 {js_str(seed_from)}의 보정은 {source_language} 인기 성우 기준인데 이 런"
+                    f"(Voice 언어 {state['language']})은 {wanted} 기준이 필요합니다."
                 )
             state["calibration"] = copy.deepcopy(source["calibration"])
             state["stage"] = "design-base"

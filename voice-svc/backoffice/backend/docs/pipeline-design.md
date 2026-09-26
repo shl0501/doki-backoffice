@@ -101,7 +101,13 @@ base가 다르면 세트도 달라야 한다.
 
 ### Stage 1 — calibration
 
-일본어 인기 성우의 same/diff 화자 유사도 분포에서 운용 임계값 `T_op`를 뽑는다.
+인기 성우의 same/diff 화자 유사도 분포에서 운용 임계값 `T_op`를 뽑는다. **어느 언어의 인기 성우인가는 Voice 언어별로
+config 가 명시한다** — `calibration.language_by_voice_language`(2026-09-26, 배포 세트 전부 `ko→ja · ja→ja · en→en`).
+한국어 Voice 는 카탈로그가 가장 큰 일본어 인기 성우로 재고(임계는 화자 무관), 일본어는 일본어, 영어는 영어 인기 성우로
+잰다. 검색한 성우가 읽는 보정 대본도 그 언어 것(`assets/calibration-script-<lang>.json`, ja·en)이다. 매핑에 없는
+Voice 언어는 기본값 없이 실패한다. 고른 언어는 `state.calibration.language` 에 남고, 재개는 저장된 성우 목록과 함께
+그 언어를 그대로 쓴다. `--seed-calibration-from` 은 원본 런의 보정 언어가 이 런의 것과 다르면 거절한다(옛 런에
+언어가 없으면 ja 로 본다).
 자세한 임계 도출과 **보정 아티팩트**의 설계는 [`emotion/calibration.md`](../../../archive/voice-lab-research-20260916/voice-lab/docs/emotion/calibration.md)(보관)에 있다.
 
 파이프라인 쪽에서 알아야 할 것은 둘이다.
@@ -440,8 +446,10 @@ centroid 산출물은 그대로 파일에 남는다 — 그 파일은 state 와 
 
 ## 8. 대본 규칙
 
-`app/domain/voice/script_lint.py`가 감정 대본·서명·held-out·인수 대본의 불변식을 검사한다.
-대본 자산 자체는 `resources/voice/assets/` 에 있다.
+`app/domain/voice/script_lint.py`가 대본 불변식의 계산(길이·태그·정규화 비교)을 들고, 어드민이 줄을 저장할 때
+`app/db/emotion_script_rules.py` 가 그 계산으로 같은 규칙을 강제한다(위반은 400). 감정 대본·검증 대본은
+`emotion_script_lines` 표(언어별)에 있고 `resources/voice/seed-data/emotion-scripts/<언어>.json` 이 seed 다.
+보정·coverage·인수·스트레스 대본은 아직 `resources/voice/assets/` 의 파일이고 한국어(보정은 일본어)뿐이다.
 운율 스트레스 대본은 짧고 판정 가능한 어미를 요구하는 **별도 자산 계약**을 쓴다.
 
 ### 임계의 출처

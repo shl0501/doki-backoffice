@@ -23,13 +23,14 @@ BASE_SCRIPT_LINES = [f"기본 대본 {index}번 문장입니다." for index in r
 VALIDATION_LINES = [f"검증 문장 {index}번입니다." for index in range(4)]
 
 
-def _calibration_script() -> dict[str, Any]:
+def _calibration_script(language: str = "ja") -> dict[str, Any]:
     return {
+        "language": language,
         "lines": [
-            {"emotion": emotion, "text": f"{emotion} 보정 문장 {index}.", "cues": []}
+            {"emotion": emotion, "text": f"{emotion} {language} 보정 문장 {index}.", "cues": []}
             for emotion in EMOTION_IDS
             for index in range(2)
-        ]
+        ],
     }
 
 
@@ -47,7 +48,7 @@ def pipeline_config(**overrides: Any) -> dict[str, Any]:
             "tts_defaults": {"temperature": 0.7, "top_p": 0.7, "format": "mp3"},
         },
         "calibration": {
-            "language": "ja",
+            "language_by_voice_language": {"ko": "ja", "ja": "ja", "en": "en"},
             "sort_by": "task_count",
             "voice_count": 2,
             "lines_per_emotion": 1,
@@ -108,31 +109,10 @@ def write_resources(root: Path, *, sets: dict[str, dict[str, Any]] | None = None
     assets.joinpath("base-script.txt").write_text(
         "\n".join(BASE_SCRIPT_LINES) + "\n", encoding="utf-8"
     )
-    assets.joinpath("validation.txt").write_text(
-        "\n".join(VALIDATION_LINES) + "\n", encoding="utf-8"
-    )
-    assets.joinpath("emotion-script.json").write_text(
-        json.dumps(
-            {
-                "lines": {
-                    emotion: [f"{emotion} 감정 문장 {index}입니다." for index in range(4)]
-                    for emotion in EMOTION_IDS
-                }
-            },
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    assets.joinpath("signatures.json").write_text(
-        json.dumps(
-            {"texts": {emotion: f"{emotion} 대표 발화." for emotion in EMOTION_IDS}},
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
-    )
-    assets.joinpath("calibration-script-ja.json").write_text(
-        json.dumps(_calibration_script(), ensure_ascii=False), encoding="utf-8"
-    )
+    for language in ("ja", "en"):
+        assets.joinpath(f"calibration-script-{language}.json").write_text(
+            json.dumps(_calibration_script(language), ensure_ascii=False), encoding="utf-8"
+        )
     assets.joinpath("acceptance-script-ko.json").write_text(
         json.dumps({"lines": ["인수 문장 하나.", "인수 문장 둘."]}, ensure_ascii=False),
         encoding="utf-8",

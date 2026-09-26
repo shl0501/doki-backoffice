@@ -220,8 +220,11 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
     "model": "s2.1-pro-free",
     "tts_defaults": { /* 모든 생성에 공통 적용되는 TTS 파라미터 (라우터 config와 동일하게 유지) */ }
   },
-  "calibration": {                    // Stage 1: JA 인기 성우 기반 임계값 보정
-    "language": "ja", "sort_by": "task_count",
+  "calibration": {                    // Stage 1: 인기 성우 기반 임계값 보정
+    "language_by_voice_language": { "ko": "ja", "ja": "ja", "en": "en" },
+                                      // Voice 언어 → 인기 성우 검색 언어(= 보정 대본 언어). 명시된 언어만 돈다.
+                                      //   옛 키 `language`(단일 언어)는 거절한다(2026-09-26)
+    "sort_by": "task_count",
     "voice_count": 8,                 // 수집할 성우 수 (author 단위 중복 제거)
     "lines_per_emotion": 2,           // 성우×감정당 생성 줄 수
     "diff_pair_count": 400,           // 타 화자 쌍 샘플 수 (시드 고정)
@@ -342,6 +345,7 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
   },                                  //   applyClipDecisions가 결정을 적용하면 이 키를 통째로 지운다
   "budget": { "tts_calls": 1204, "voice_design_requests": 0, "model_creates": 21 },  // 누적 사용량
   "calibration": {                    // Stage 1 결과 (--seed-calibration-from으로 복사 가능)
+    "language": "ja",                 // 인기 성우를 검색한 언어(config 매핑이 Voice 언어로 고른 것); 재개·seed 대조에 쓴다
     "voices": [ { "reference_id": "…", "title": "初音ミク", "task_count": 191293 } ],
     "eer": 0.0632, "auc": 0.9829,
     "threshold_eer": 0.4633,          // EER 지점 코사인 임계값
@@ -539,22 +543,25 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
 
 ## 자산
 
-### 서명 텍스트: `assets/emotion-signature-texts.{1ai,3ai}.json`
-감정 루프의 **첫 슬롯 대사** = 사용자 지정 초기 스크립트. 태그로 시작하면(`[`) 사다리 cue를 붙이지 않고 그대로 생성.
+### 감정 대본 seed: `seed-data/emotion-scripts/<언어>.json`
+감정 줄과 검증 줄은 **DB 표 `emotion_script_lines`**(언어별)에 있고 어드민(Voice › 감정 대본)이 관리한다.
+이 파일은 그 표의 seed 다 — `uv run voice-backoffice seed-emotion-scripts` 가 있으면 검증, 없으면 삽입한다
+(position·enabled 는 어드민 소유라 비교하지 않는다). 옛 "서명 텍스트"·"감정 대본" 파일 둘을 한 모양으로 합쳤다.
 
 ```jsonc
 {
-  "version": 2,
+  "version": 1,
+  "language": "ko",                   // voices.language 와 같은 문법. 언어마다 파일 하나
   "note": "…",
-  "texts": {
-    "sad": "[sobbing]오빠, 안돼!! 왜 벌써 간거야. …",   // 태그 내장 → 그대로 생성
-    "neutral": "그런 걸 굳이 내 입으로 말하게 하려고? …", // 태그 없음 → 사다리 cue 자동 부착
-    "affectionate": ["문장1", "문장2"]   // 배열이면 공백으로 합쳐 한 발화로 생성
+  "validation": ["…", "…"],          // 감정 공통 검증 줄(평문만). 최종 게이트가 앞 4줄을 읽는다
+  "emotions": {                     // 축마다 배열. 배열 순서 = position (0 = 옛 서명 문장 자리)
+    "sad": [
+      "[sobbing]오빠, 안돼!! 왜 벌써 간거야. …",   // cue 는 텍스트 맨 앞에 미리. 줄은 그대로 TTS 로 간다
+      "[lonely]빈 방에 들어서니까 그 사람 …"        // 태그 없는 줄도 허용(cue 없이 간다). 하한은 전부 5초(42자)
+    ]
   }
 }
 ```
-
-### 감정 대본: `assets/emotion-script-ko.json` — 감정별 재료 대사 8줄 (2문장, 5초+ 발화)
 ### 스트레스 대본: `assets/prosody-stress-script-ko.json` — 감정별 12줄(평서 10+감탄 2), 전부 판정 가능 어미
 ### 보정 대본: `assets/calibration-script-ja.json` — `lines: [{emotion, cues, text}]`, 감정별 4줄 (JA)
 

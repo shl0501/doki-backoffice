@@ -27,7 +27,7 @@
     }
   },
   "calibration": {
-    "language": "ja",
+    "language_by_voice_language": { "ko": "ja", "ja": "ja", "en": "en" },
     "sort_by": "task_count",
     "voice_count": 8,
     "lines_per_emotion": 2,

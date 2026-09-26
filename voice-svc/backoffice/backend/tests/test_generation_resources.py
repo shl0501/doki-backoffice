@@ -15,14 +15,10 @@ SHIPPED_SETS = ["1ai", "3ai", "anyvoice", "smoke", "standard"]
 SHIPPED_ASSETS = [
     "acceptance-emotional-script-ko.json",
     "acceptance-script-ko.json",
+    "calibration-script-en.json",
     "calibration-script-ja.json",
     "emotion-coverage-script.txt",
-    "emotion-script-ko.json",
-    "emotion-signature-texts.1ai.json",
-    "emotion-signature-texts.3ai.json",
-    "emotion-signature-texts.common.json",
     "prosody-stress-script-ko.json",
-    "validation-script-ko.txt",
 ]
 
 
@@ -41,17 +37,33 @@ def test_every_shipped_config_set_loads_and_validates(set_name: str) -> None:
 @pytest.mark.parametrize("set_name", SHIPPED_SETS)
 def test_every_file_a_shipped_set_names_exists(set_name: str) -> None:
     config = load_config(set_name)
+    # Emotion and validation scripts live in emotion_script_lines (DB), not in the config.
+    assert not {"script_file", "validation_file", "signature_file"} & set(config["emotion_loop"])
     referenced = [
         config["base"]["script_file"],
-        config["emotion_loop"]["script_file"],
-        config["emotion_loop"]["validation_file"],
-        *([config["emotion_loop"]["signature_file"]] if "signature_file" in config else []),
         *([config["calibration"]["artifact"]] if "artifact" in config["calibration"] else []),
     ]
     for relative in referenced:
         assert resources.resource_path(relative).is_file(), relative
     # output_file is written, so only its directory has to exist.
     assert resources.resource_path(config["output_file"]).parent.is_dir()
+
+
+@pytest.mark.parametrize("set_name", SHIPPED_SETS)
+def test_every_calibration_language_a_shipped_set_maps_to_has_a_script(set_name: str) -> None:
+    config = load_config(set_name)
+    mapping = config["calibration"]["language_by_voice_language"]
+    # The three Voice languages the screen offers, explicitly: ko and ja on Japanese popular
+    # voices, en on English ones (2026-09-26).
+    assert mapping == {"ko": "ja", "ja": "ja", "en": "en"}
+    for language in set(mapping.values()):
+        script_path = resources.resource_path(f"assets/calibration-script-{language}.json")
+        assert script_path.is_file(), script_path
+        script = json.loads(script_path.read_text(encoding="utf-8"))
+        assert script["language"] == language
+        for emotion in EMOTION_IDS:
+            pool = [line for line in script["lines"] if line["emotion"] == emotion]
+            assert len(pool) >= config["calibration"]["lines_per_emotion"], (language, emotion)
 
 
 def test_the_assets_and_artifacts_the_pipeline_reads_are_shipped() -> None:
