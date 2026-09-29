@@ -254,7 +254,7 @@ Fish 공식 감정 태그, 설명·적합·부적합은 그 언어 문장. 이�
 
 **seed 가 제품 API 의 seed 와 같은 UUID 로 네 성우를 만든다.** `backoffice/backend/database/seed-data/voices/*.json` 을
 `uv run voice-backoffice seed-voices` 가 적재한다 — 성우·baseline·감정 정의·승인된 감정 모델·발행 기록(version 1). 제품 저장소의 seed 가
-발행본 원장에 만드는 1-ai·3-ai·4-ai·1-en 과 voice_id·감정 id·모델 id·voice_version_id 가 같아서, 이 원장에서 후보를 붙여 v2 를
+발행본 원장에 만드는 1-ai·3-ai·4-ai·1-en·1-ja 과 voice_id·감정 id·모델 id·voice_version_id 가 같아서, 이 원장에서 후보를 붙여 v2 를
 발행할 수 있다. voice_id·감정 모델 id 는 publish 뒤에도 늘 같지만 감정 id 는 seed 로 만든 v1 에서만 같다 — publish 몸통에는
 감정 id 가 없고 제품 API 가 감정 사본 id 를 새로 발급한다. voice_version_id 는 publish 때 제품 API 가 발급해 응답으로 돌려주고
 `voice_publications.voice_version_id` 에 남는다. 제품 seed 는 publish 를 거치지 않고 발행본을 직접 넣는다 — 제품 쪽 행이

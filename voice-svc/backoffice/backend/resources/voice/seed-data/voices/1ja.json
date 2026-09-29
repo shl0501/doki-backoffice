@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "voice_id": "c821282b-f8b6-4bd5-a5fe-25690397494e",
+  "name": "1-ja",
+  "language": "ja",
+  "baseline": {
+    "id": "b26d3912-b642-4a6c-93ec-7a6ff7fa76e8",
+    "version": 1,
+    "provider": "fish",
+    "provider_reference_id": "a629311301f84a9b811068e95a9face0",
+    "title": "디자인 r1 #1"
+  },
+  "publication": {
+    "id": "9d1003e2-3ed6-4fef-b03a-8ab415eb0257",
+    "version": 1,
+    "voice_version_id": "dc0bd815-814e-4ef7-bc25-3f53e43baddb"
+  },
+  "emotions": [
+    {
+      "id": "aebd3683-2bb4-4219-a6dc-3f7ec5b4f47c",
+      "emotion": "neutral",
+      "display_name": "ニュートラル",
+      "voice_description": "キャラクターの基準となる声色。日常会話や感情の起伏が小さいセリフに使う。話者埋め込み検証を通過した同一話者プロファイル。",
+      "labels": [
+        "neutral",
+        "calm",
+        "relaxed"
+      ],
+      "best_for": [
+        "日常会話",
+        "説明",
+        "落ち着いた独白"
+      ],
+      "avoid_for": [
+        "激しい怒り",
+        "号泣",
+        "悲鳴"
+      ],
+      "default_cues": [
+        "calm"
+      ],
+      "model": {
+        "id": "804bfbac-be3a-4c73-a5c9-44b49c265549",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "60f8648896084d56aff4e3467dc24748",
+        "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-neutral-0"
+      }
+    },
+    {
+      "id": "10878e4d-aa9a-4f8f-8bdc-346a1017f039",
+      "emotion": "sad",
+      "display_name": "悲しみ",
+      "voice_description": "悲しみ、寂しさ、後悔、低いエネルギーの演技に強い同一話者プロファイル。",
+      "labels": [
+        "sad",
+        "lonely",
+        "unhappy",
+        "depressed"
+      ],
+      "best_for": [
+        "悲しみ",
+        "寂しさ",
+        "後悔",
+        "静かな告白"
+      ],
+      "avoid_for": [
+        "元気な歓声",
+        "強い怒り",
+        "ふざけ"
+      ],
+      "default_cues": [
+        "sad"
+      ],
+      "model": {
+        "id": "24146011-1902-4bbf-b9b8-3ef19b44b103",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "ff61de7042f943b9a61ddd83b2adf7aa",
+        "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-sad-1"
+      }
+    },
+    {
+      "id": "bedadfe6-be35-4496-8f33-23323bfeb9f7",
+      "emotion": "happy",
+      "display_name": "喜び",
+      "voice_description": "明るく高いエネルギー、ときめき、遊び心のある演技に強い同一話者プロファイル。",
+      "labels": [
+        "happy",
+        "excited",
+        "delighted",
+        "satisfied"
+      ],
+      "best_for": [
+        "喜び",
+        "ときめき",
+        "遊び心",
+        "興奮"
+      ],
+      "avoid_for": [
+        "沈んだ独白",
+        "脅し",
+        "絶望"
+      ],
+      "default_cues": [
+        "happy"
+      ],
+      "model": {
+        "id": "36c5ee08-32b2-4c36-9df2-29590f637d7e",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "0927df4283b7413ebd18c7ddccaea37f",
+        "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-happy-2"
+      }
+    },
+    {
+      "id": "1f6fb2b6-a287-4103-b22c-4b9f2445dc9b",
+      "emotion": "angry",
+      "display_name": "怒り",
+      "voice_description": "怒り、もどかしさ、対立、きっぱりとした問い詰めの演技に強い同一話者プロファイル。",
+      "labels": [
+        "angry",
+        "frustrated",
+        "upset",
+        "sarcastic",
+        "determined"
+      ],
+      "best_for": [
+        "怒り",
+        "苛立ち",
+        "対立",
+        "問い詰め"
+      ],
+      "avoid_for": [
+        "穏やかな説明",
+        "優しい慰め"
+      ],
+      "default_cues": [
+        "angry"
+      ],
+      "model": {
+        "id": "357e398c-3416-4195-8ac8-27453d7665ff",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "f59af89cee1b4c39ae8ce10523cdb2b1",
+        "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-angry-3"
+      }
+    },
+    {
+      "id": "1b284575-ac91-437d-b363-eb4bc52e82c3",
+      "emotion": "anxious",
+      "display_name": "心配・不安",
+      "voice_description": "緊張、心配、不安、恐れ、うろたえた演技に強い同一話者プロファイル。",
+      "labels": [
+        "nervous",
+        "anxious",
+        "worried",
+        "scared",
+        "confused",
+        "embarrassed"
+      ],
+      "best_for": [
+        "心配",
+        "不安",
+        "緊張",
+        "恐れ",
+        "うろたえ"
+      ],
+      "avoid_for": [
+        "自信満々の宣言",
+        "のんびりした雑談"
+      ],
+      "default_cues": [
+        "nervous"
+      ],
+      "model": {
+        "id": "889f8ff3-c23b-4f11-8ff4-8d59d43574f9",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "6466e21534374dbda299a7caeb0b0c69",
+        "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-anxious-4"
+      }
+    },
+    {
+      "id": "acf9f3b8-76e8-4299-8d64-c38ac2d695aa",
+      "emotion": "affectionate",
+      "display_name": "愛情",
+      "voice_description": "明るい温もりを帯びた愛情表現 — 笑みを含んだ好意、告白、感謝、安堵に強い同一話者プロファイル。",
+      "labels": [
+        "empathetic",
+        "grateful",
+        "moved",
+        "compassionate",
+        "sympathetic"
+      ],
+      "best_for": [
+        "愛情表現",
+        "明るい好意",
+        "親密な告白",
+        "温かい感謝",
+        "安堵"
+      ],
+      "avoid_for": [
+        "激しい怒り",
+        "事務的な説明",
+        "悲鳴"
+      ],
+      "default_cues": [
+        "empathetic",
+        "soft tone"
+      ],
+      "model": {
+        "id": "3f3a51a9-26e2-470a-b6de-e78159e62fa1",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "17924d486e18448e940793621b445e21",
+        "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-affectionate-5"
+      }
+    },
+    {
+      "id": "a9977114-6431-4b62-9cba-e8646c48c822",
+      "emotion": "wistful",
+      "display_name": "切なさ",
+      "voice_description": "明るい切なさ — 重く沈む未練ではなく、明るさの残る名残惜しさ、寂しさ、あと一歩の未練を演じるのに強い同一話者プロファイル。深い悲しみ・号泣は悲しみプロファイルが担当する。",
+      "labels": [
+        "disappointed",
+        "regretful",
+        "nostalgic",
+        "resigned"
+      ],
+      "best_for": [
+        "明るい名残惜しさ",
+        "軽い寂しさ",
+        "未練",
+        "ためらいがちな告白"
+      ],
+      "avoid_for": [
+        "号泣",
+        "歓声",
+        "強い怒り"
+      ],
+      "default_cues": [
+        "disappointed"
+      ],
+      "model": {
+        "id": "a8d76a18-cb5b-4eaa-96fe-a37287d1f8f9",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "8190be5b5d5c44d8a5ca8463fa95b2f9",
+        "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-wistful-6"
+      }
+    }
+  ]
+}

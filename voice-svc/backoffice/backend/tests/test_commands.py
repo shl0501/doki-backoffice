@@ -53,6 +53,8 @@ LEGACY_SEED_SHA256 = {
     "4ai.json": "2001eb8c3d3fd34308f14aba02cc08a81ee102b348ebabe76dbe94e546642952",
     # 2026-09-27: 1-en — 첫 영어 Voice(디자인 base + 영어 기본 감정 정의, 발행 v1).
     "1en.json": "1f2c0f2b33c05bdf8b79fc93094b20b9bc476671defa196ae17af5b93d054ea3",
+    # 2026-09-29: 1-ja — 첫 일본어 Voice(디자인 base + 일본어 기본 감정 정의, 발행 v1).
+    "1ja.json": "c3e22622a775a9686c78de2ade5796f5911e3be8b96efb7da808714c16e86150",
 }
 
 # Order produced by the legacy apply-database.mjs (priority list, then localeCompare).
@@ -165,7 +167,7 @@ def test_seed_dry_run_validates_without_a_database(
     assert "검증 완료 (dry-run — 아무것도 쓰지 않는다)" in out
     assert "61a12029-bc92-4753-97b5-1eb3c71b962c" in out
     assert "8c714355-5555-471e-a565-b09c7c2edb50" in out
-    assert "합계 Voice 4 · 감정 28" in out
+    assert "합계 Voice 5 · 감정 35" in out
     assert "  Voice 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (1ai.json)" in out
 
 

@@ -39,6 +39,12 @@ FILES = {
         "baseline_is_neutral": False,
         "language": "en",
     },
+    "1ja.json": {
+        "voice_id": "c821282b-f8b6-4bd5-a5fe-25690397494e",
+        "voice_version_id": "dc0bd815-814e-4ef7-bc25-3f53e43baddb",
+        "baseline_is_neutral": False,
+        "language": "ja",
+    },
 }
 
 
