@@ -260,12 +260,14 @@ function JobDetail({
   // 목록 행에는 snapshot.log_tail 이 없다 — 상세는 GET /:id 로 따로 읽고, 목록이 갱신될 때 다시 읽는다.
   const [job, setJob] = useState(null);
   const [loadError, setLoadError] = useState(null);
+  // 상태도 본다 — 재개 잡이 서며 이 잡이 done 으로 닫힐 때는 updated_at 이 움직이지 않는다.
   const stamp = summary?.updated_at;
+  const status = summary?.status;
   useEffect(() => {
     runCatalog.getGenerationJob(jobId)
       .then(({ job: next }) => { setJob(next); setLoadError(null); })
       .catch((err) => setLoadError(err.message));
-  }, [jobId, stamp]);
+  }, [jobId, stamp, status]);
 
   if (!job) {
     return (

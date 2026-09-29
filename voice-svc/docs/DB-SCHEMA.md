@@ -182,6 +182,12 @@ create or replace view runs_blind as
 `enqueueGenerationJob`이 `409`를 던진다. 두 러너가 같은 `state.json`을 밀면 파이프라인이
 예산(Fish 호출 수)을 두 번 쓰기 때문이다.
 
+**답한 잡 닫기.** 재개 잡이 서면 같은 트랜잭션에서 그 런(`run_id = flags.resume`)의 `awaiting_user` 잡을
+`done` 으로 닫고 `note` 에 이어받은 잡 id 를 적는다(`finished_at` 은 러너가 찍은 값 유지, `updated_at` 은 런의
+최신 state 를 고르는 순서라 건드리지 않는다). 닫지 않으면 화면의
+"사람 대기" 수와 Voice 삭제 가드가 이미 답한 잡을 계속 센다. 잡의 `done` 은 "이 잡의 할 일이 끝났다"이고, 런이
+끝났는지는 `snapshot.state.status` 가 말한다. `needs_attention` 은 접힌 축의 기록이라 재개해도 그대로 둔다.
+
 **`for update skip locked`.** `claimGenerationJob`은 하트비트 갱신과 dequeue를 한 번의 폴링으로
 겸한다. 꺼내기 쿼리가
 

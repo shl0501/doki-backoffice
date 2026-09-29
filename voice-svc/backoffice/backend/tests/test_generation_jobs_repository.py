@@ -53,12 +53,44 @@ async def test_enqueue_is_idempotent_on_id() -> None:
         "job_id": JOB_ID,
         "enqueued": True,
     }
-    insert_sql, insert = db.calls[-1]
+    ((insert_sql, insert),) = db.matching(r"^insert into generation_jobs")
     assert "on conflict (id) do nothing returning id" in insert_sql
     assert json.loads(insert["flags"]) == flags and json.loads(insert["review"]) == review
 
     second, _, _ = make()
     assert await second.enqueue_job(JOB_ID, body()) == {"job_id": JOB_ID, "enqueued": False}
+
+
+async def test_a_resume_closes_the_answered_jobs_of_the_run_in_the_same_transaction() -> None:
+    db = FakeExecutor().on(r"^insert into generation_jobs", [{"id": JOB_ID}])
+    repo, db, _ = make(db)
+    await repo.enqueue_job(JOB_ID, body(flags={"resume": "20260819-101010"}))
+    assert db.transactions == 1
+    assert db.calls[-2][0].startswith("insert into generation_jobs")
+    close_sql, close = db.calls[-1]
+    assert "set status = 'done'" in close_sql
+    assert "where run_id = :run_id and status = 'awaiting_user' and id <> :id" in close_sql
+    assert "finished_at = coalesce(finished_at, now())" in close_sql
+    # The run's newest state is picked by updated_at; a closed job must not jump the queue.
+    assert "updated_at" not in close_sql
+    assert close == {
+        "run_id": "20260819-101010",
+        "id": JOB_ID,
+        "note": f"사람이 답해 재개 잡 {JOB_ID}이 이어받았습니다.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("flags", "inserted"),
+    [(None, [{"id": JOB_ID}]), ({"auto_select": True}, [{"id": JOB_ID}]), ({"resume": "r1"}, [])],
+)
+async def test_a_new_run_or_a_repeated_enqueue_closes_nothing(
+    flags: object, inserted: list[dict[str, str]]
+) -> None:
+    db = FakeExecutor().on(r"^insert into generation_jobs", inserted)
+    repo, db, _ = make(db)
+    await repo.enqueue_job(JOB_ID, body(flags=flags))
+    assert db.matching(r"^update generation_jobs") == []
 
 
 @pytest.mark.parametrize("flags", [None, {"resume": None}, {"resume": ""}, ["resume"]])

@@ -247,7 +247,7 @@ api-svc 어드민 조회는 이 둘과 다른 자격증명이다 — chat-svc �
 
 Generation 파이프라인은 화면에서 트리거하고 운영자 머신에서 실행한다. 백오피스 API는 잡 우편함이다 — 잡 행을 저장·중계만 한다. 생성에 드는 Fish·OpenAI 호출과 그 키는 worker(`uv run voice-backoffice worker`)와 그 자식 파이프라인에 있다.
 
-- 잡 1건 = 파이프라인 프로세스 1회 실행. `awaiting_user` 응답(후보 선택·클립 검토·재개)은 기존 잡 수정이 아니라 `resume` 플래그를 담은 새 잡 등록이다.
+- 잡 1건 = 파이프라인 프로세스 1회 실행. `awaiting_user` 응답(후보 선택·클립 검토·재개)은 기존 잡 수정이 아니라 `resume` 플래그를 담은 새 잡 등록이다. 답을 받은 `awaiting_user` 잡은 그때 `done` 으로 닫힌다(`docs/DB-SCHEMA.md` §5).
 - DB의 잡 상태는 화면용 미러이고, 운영자 PC 디스크의 `<VOICE_WORK_ROOT>/state/<run-id>/state.json`이 진실이다. `queued`는 실행 중을 의미하지 않는다 — worker 가 오프라인일 수 있고 화면은 heartbeat로 이를 표시한다.
 - 설정은 경로가 아니라 세트 이름으로만 오간다. worker 가 `resources/voice/config/pipeline-config.<세트>.json` allowlist에 매핑한다.
 

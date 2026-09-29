@@ -82,6 +82,32 @@ async def test_duplicate_resume_is_409_until_the_first_job_leaves_the_queue(
     await enqueue(repo, flags={"resume": "20260819-101010"})
 
 
+async def test_a_resume_closes_the_awaiting_jobs_of_that_run_only(database: Database) -> None:
+    repo, _ = jobs(database)
+    answered = await enqueue(repo)
+    other_run = await enqueue(repo)
+    folded = await enqueue(repo)
+    for job_id, run_id, status in (
+        (answered, "run-1", "awaiting_user"),
+        (other_run, "run-2", "awaiting_user"),
+        (folded, "run-1", "needs_attention"),
+    ):
+        await repo.save_job_state(
+            job_id, {"status": status, "run_id": run_id, "note": "멈춤", "finished": True}
+        )
+    stamped = (await repo.get_job(answered))["finished_at"]  # type: ignore[index]
+
+    resume = await enqueue(repo, flags={"resume": "run-1", "select_candidate": 0})
+
+    closed = await repo.get_job(answered)
+    assert closed is not None
+    assert (closed["status"], closed["finished_at"]) == ("done", stamped)
+    assert closed["note"] == f"사람이 답해 재개 잡 {resume}이 이어받았습니다."
+    assert (await repo.get_job(other_run))["status"] == "awaiting_user"  # type: ignore[index]
+    assert (await repo.get_job(folded))["status"] == "needs_attention"  # type: ignore[index]
+    assert (await repo.get_job(resume))["status"] == "queued"  # type: ignore[index]
+
+
 async def test_claim_takes_the_oldest_queued_job_and_records_the_heartbeat(
     database: Database, owner: Any
 ) -> None:

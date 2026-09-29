@@ -9,7 +9,7 @@ from typing import Any
 
 from app.api.errors import ApiError
 from app.db.params import int_param, json_param, text_param
-from app.db.session import Executor, Row
+from app.db.session import Executor, Query, Row
 from app.domain.js_values import js_string, js_truthy, obj_get
 from app.storage.keys import (
     content_type_or_default,
@@ -22,6 +22,24 @@ JOB_NOT_FOUND = "generation job not found"
 UNSAFE_ASSET_NAME = "자산 이름에 경로 문자를 쓸 수 없습니다."
 RUNNER_ID_REQUIRED = "runner_id가 필요합니다."
 CONFIG_SETS_INVALID = "config_sets는 문자열 배열이어야 합니다."
+
+ANSWERED_NOTE = "사람이 답해 재개 잡 {}이 이어받았습니다."
+
+_INSERT = """
+insert into generation_jobs (id, config_set, voice_id, baseline_version_id, flags, review)
+values (:id,:config_set,:voice_id,:baseline_version_id,:flags,:review)
+on conflict (id) do nothing returning id
+"""
+
+# 재개 잡이 서면 그 런의 사람 대기 잡은 할 일이 끝났다 — 답은 새 잡이 들고 간다. 닫지 않으면
+# 화면의 "사람 대기" 수와 Voice 삭제 가드가 이미 답한 잡을 계속 센다. needs_attention 은 접힌
+# 축의 기록이라 그대로 둔다. updated_at 은 건드리지 않는다 — 런의 최신 state 를 그 순서로 고르므로
+# (_LATEST_RUN_STATE) 옛 잡을 지금으로 올리면 재개가 옛 스냅샷을 복원할 수 있다.
+_CLOSE_ANSWERED = """
+update generation_jobs set status = 'done', note = :note,
+  finished_at = coalesce(finished_at, now())
+ where run_id = :run_id and status = 'awaiting_user' and id <> :id
+"""
 
 _HEARTBEAT = """
 insert into generation_runners (id, last_seen_at, config_sets) values (:runner_id, now(),
@@ -102,7 +120,8 @@ class GenerationJobsRepository:
 
     async def enqueue_job(self, job_id: str, body: Mapping[str, Any] | None) -> dict[str, Any]:
         """Insert a job. ``on conflict (id) do nothing``, so a second enqueue of the same id is
-        ``enqueued: False``. A queued/running job already resuming the same run is 409."""
+        ``enqueued: False``. A queued/running job already resuming the same run is 409. A resume
+        closes the run's ``awaiting_user`` jobs as ``done`` in the same transaction."""
 
         body = body or {}
         flags = body.get("flags")
@@ -119,21 +138,29 @@ class GenerationJobsRepository:
                     409,
                     f"런 {resume_text}을 재개하는 잡이 이미 대기·실행 중입니다 ({rows[0]['id']}).",
                 )
-        rows = await self._db.query(
-            "insert into generation_jobs (id, config_set, voice_id, baseline_version_id, flags, "
-            "review) "
-            "values (:id,:config_set,:voice_id,:baseline_version_id,:flags,:review) "
-            "on conflict (id) do nothing returning id",
-            {
-                "id": job_id,
-                "config_set": text_param(body.get("config_set")),
-                "voice_id": _uuid_param(body.get("voice_id")),
-                "baseline_version_id": _uuid_param(body.get("baseline_version_id")),
-                "flags": json_param(flags),
-                "review": json_param(body.get("review")),
-            },
-        )
-        return {"job_id": job_id, "enqueued": len(rows) > 0}
+        insert = {
+            "id": job_id,
+            "config_set": text_param(body.get("config_set")),
+            "voice_id": _uuid_param(body.get("voice_id")),
+            "baseline_version_id": _uuid_param(body.get("baseline_version_id")),
+            "flags": json_param(flags),
+            "review": json_param(body.get("review")),
+        }
+
+        async def work(tx: Query) -> bool:
+            rows = await tx(_INSERT, insert)
+            if rows and js_truthy(resume):
+                await tx(
+                    _CLOSE_ANSWERED,
+                    {
+                        "run_id": js_string(resume),
+                        "id": job_id,
+                        "note": ANSWERED_NOTE.format(job_id),
+                    },
+                )
+            return len(rows) > 0
+
+        return {"job_id": job_id, "enqueued": await self._db.transaction(work)}
 
     async def list_jobs(self, *, limit: int = 50) -> dict[str, list[Row]]:
         """Jobs (snapshot without ``log_tail``, no ``review``) and runner heartbeats."""
