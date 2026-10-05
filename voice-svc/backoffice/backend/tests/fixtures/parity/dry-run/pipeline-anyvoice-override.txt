@@ -3,7 +3,7 @@ base 오버라이드     : abcd1234ef567890 → set anyvoice-babcd1234 (성우 �
 Stage 1 calibration : TTS 112회 (8성우 × 7감정 × 2줄) + GET /model 검색
 Stage 2 design-base : 기존 base abcd1234ef567890
                       + TTS 6회 (centroid) + 클론 0회
-Stage 3 emotion-loop: TTS 112~448회 + 게이트 TTS 28회 + 감정 게이트 중립본 ~20회 + 감정 게이트 기준(중립 풀·통제셋) ~300회 + 클론 7~14회
+Stage 3 emotion-loop: TTS 112~448회 + 게이트 TTS 28회 + 감정 게이트 중립본 ~20회 + 감정 게이트 기준(중립 풀) ~150회 + 클론 7~14회
                       + 승격 재앵커링 TTS 6회 (neutral 클론을 base로 승격 후 centroid 재생성)
 Stage 4 finalize    : 인수 증거 TTS ≤216 + 스트레스 TTS ≤840 (감정 합불은 사람 청취)
 

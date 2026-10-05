@@ -162,17 +162,13 @@ class LiteratureGate:
         self._language = language
         self._wants = list(wants or [])
 
-    async def ensure_reference(self, load_pools: Any) -> bool:
+    async def ensure_reference(self) -> bool:
         """True when this run has usable pass marks for the current base."""
 
         ctx = self._ctx
         if not reference_is_current(ctx.state, extractor=self._extractor, wants=self._wants):
             await build_emotion_reference(
-                ctx,
-                extractor=self._extractor,
-                language=self._language,
-                pools=await load_pools(),
-                wants=self._wants,
+                ctx, extractor=self._extractor, language=self._language, wants=self._wants
             )
         return not truthy(ctx.state["emotion_gate"].get("disabled"))
 
@@ -374,7 +370,7 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
         reference_ready = (
             literature_gate is not None
             and emotion_id != "neutral"
-            and await literature_gate.ensure_reference(load_pools)
+            and await literature_gate.ensure_reference()
         )
         if (
             reference_ready

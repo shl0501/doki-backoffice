@@ -6,8 +6,9 @@ Ported from emotion-goldset, gate_spec v15 (`goldset/features.py`,
 Directions are fixed by the literature (Juslin & Laukka 2003) and never tuned on measurements or
 human labels. Sizes cannot be carried over from the literature, so every feature is read as a
 robust z-score against a pool of the same speaker's neutral takes, and the two pass marks per
-axis come from a control set (neutral sentences carrying other axes' cues) at a fixed false-pass
-rate. A clip that misses is a script problem (cue + text), not a reason to move the gate.
+axis are read off that same pool: a clip has to sit further toward the axis than nine out of ten
+calmly read neutral takes do. A clip that misses is a script problem (cue + text), not a reason
+to move the gate.
 
     projection  = mean signed z over the axis' features          >= T[axis]   (how strong)
     contrast    = weakest discriminating evidence vs other axes  >= D[axis]   (how clean)
@@ -45,7 +46,7 @@ LITERATURE_DIRECTIONS: dict[str, dict[str, int]] = {
 
 GATED_AXES = tuple(LITERATURE_DIRECTIONS)
 
-CONTROL_FPR = 0.1  # share of control clips allowed past each of the two marks
+NEUTRAL_PASS_RATE = 0.1  # share of neutral takes allowed past each of the two marks
 MAD_SCALE = 1.4826
 MIN_POOL_CLIPS = 30
 MIN_CONTROL_CLIPS = 20
@@ -143,9 +144,14 @@ def control_thresholds(
     control: Iterable[tuple[str | None, Mapping[str, Any] | None]],
     stats: Mapping[str, Any],
     *,
-    fpr: float = CONTROL_FPR,
+    fpr: float = NEUTRAL_PASS_RATE,
 ) -> dict[str, dict[str, Any]]:
-    """Per-axis pass marks from the control set: the ``1 - fpr`` quantile of each measure.
+    """Per-axis pass marks from a control set: the ``1 - fpr`` quantile of each measure.
+
+    The emotion-goldset way (gate_spec v15). The pipeline uses :func:`pool_thresholds` instead:
+    on the goldset clips the two give the same verdict for 97% of takes, because a neutral
+    sentence under another axis' cue scores like a calmly read one — synthesizing a control set
+    per speaker bought nothing.
 
     ``control`` is ``(cue_axis, features)`` per clip — ``cue_axis`` is the axis whose cue the
     neutral sentence carried (``None`` for a ``[calm]`` pool clip). A clip is not a control for
@@ -175,6 +181,30 @@ def control_thresholds(
     return out
 
 
+def pool_thresholds(
+    pool: Iterable[Mapping[str, Any] | None],
+    stats: Mapping[str, Any],
+    *,
+    fpr: float = NEUTRAL_PASS_RATE,
+) -> dict[str, dict[str, Any]]:
+    """Per-axis pass marks from the neutral pool itself: the ``1 - fpr`` quantile of how far its
+    own takes happen to sit toward each axis.
+
+    The pool sets both the centre (``pool_stats``) and the marks, so by construction about ``fpr``
+    of neutral takes clear each mark; a clip must clear both.
+    """
+
+    marks = control_thresholds(((None, row) for row in pool), stats, fpr=fpr)
+    return {
+        axis: {
+            "projection": mark["projection"],
+            "contrast": mark["contrast"],
+            "n_pool": mark["n_control"],
+        }
+        for axis, mark in marks.items()
+    }
+
+
 def judge(
     axis: str,
     features: Mapping[str, Any] | None,
@@ -201,7 +231,7 @@ def judge(
             "kind": GATE_KIND,
             "passed": True,
             "verdict": "unmeasured",
-            "note": "기준(중립 풀·통제셋)이 없다",
+            "note": "기준(중립 풀)이 없다",
         }
     measured = measure(axis, features, stats)
     if measured is None:

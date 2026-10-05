@@ -459,7 +459,7 @@ def write_neutral_pool(resources: Path, language: str = "ko") -> Path:
 
 @dataclass
 class FakeEmotionFeatures:
-    """Literature-gate features by clip id: pool and control clips sit at neutral, an emotion
+    """Literature-gate features by clip id: pool clips sit at neutral, an emotion
     take is pushed ``shift`` along its axis' signature unless the test lists it in ``flat``."""
 
     shift: float = 1.0

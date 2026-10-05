@@ -125,7 +125,7 @@ def dry_run_lines(config: Mapping[str, Any], base_override: Any = None) -> list[
     gate_settings = emotion_gate_settings(config)
     literature = gate_settings["enabled"] and gate_settings["kind"] == "literature"
     # kind=literature: the gated axes read the neutral pool instead; only the rest still buy
-    # per-sentence references, and the pool + control set is bought once per base.
+    # per-sentence references, and the pool is bought once per base.
     arousal_axes = axes - len(GATED_AXES) if literature else axes
     emotion_gate_tts = EMOTION_GATE_LINES * arousal_axes if gate_settings["enabled"] else 0
     reference_tts = reference_tts_estimate() if literature else 0
@@ -181,7 +181,7 @@ def dry_run_lines(config: Mapping[str, Any], base_override: Any = None) -> list[
     lines += design_lines
     gate_note = f" + 감정 게이트 중립본 ~{js_str(emotion_gate_tts)}회" if emotion_gate_tts else ""
     if reference_tts:
-        gate_note += f" + 감정 게이트 기준(중립 풀·통제셋) ~{js_str(reference_tts)}회"
+        gate_note += f" + 감정 게이트 기준(중립 풀) ~{js_str(reference_tts)}회"
     lines.append(
         f"Stage 3 emotion-loop: TTS {js_str(loop_min)}~{js_str(loop_max)}회 + "
         f"게이트 TTS {js_str(gate_tts)}회{gate_note} + "

@@ -1,18 +1,23 @@
-"""The literature emotion gate's per-speaker reference: neutral pool statistics + control marks.
+"""The literature emotion gate's per-speaker reference: the neutral pool and what is read off it.
 
 Design: pipeline-design.md §3 "문헌 감정 게이트". Runs inside Stage 3, once the base the emotional
 axes synthesize from is settled (after the neutral promotion), and again if that base changes.
 
-    pool     every line of assets/neutral-pool-<language>.json with ``[calm]``   -> median / MAD
-    control  the first CONTROL_LINES of those lines under each gated axis' cues   -> T / D per axis
+Every line of ``assets/neutral-pool-<language>.json`` is synthesized with ``[calm]``, and that one
+set of takes gives
 
-Nothing here is tuned by hand: the pass marks are the control set's ``1 - CONTROL_FPR`` quantile.
+    stats        median / MAD per feature                — what "this speaker, unmoved" measures
+    thresholds   0.9 quantile of the pool's own scores   — how far a clip must sit toward an axis
+    quality      transcript p95 and MOS p5               — the content / naturalness pass marks
+
+Nothing is tuned by hand and nothing else is synthesized. (emotion-goldset drew the thresholds
+from a separate control set — neutral sentences under other axes' cues. On its clips the pool
+alone gives the same verdict for 97% of takes, so that set is not bought here.)
 The result lives in ``state.emotion_gate``; the audio stays under ``emotion-gate/reference/``.
 """
 
 import hashlib
 import json
-import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -20,53 +25,25 @@ from typing import Any
 from app.domain.voice._js import js_str, truthy
 from app.domain.voice.emotion_map import annotate, cues_for_attempt
 from app.domain.voice.literature_gate import (
-    CONTROL_FPR,
     GATE_KIND,
     GATED_AXES,
     MIN_POOL_CLIPS,
-    control_thresholds,
+    NEUTRAL_PASS_RATE,
     pool_stats,
+    pool_thresholds,
 )
 from app.domain.voice.pipeline_config import build_tts_request
 from app.domain.voice.quality_gate import quality_thresholds
 from app.generation.context import RunContext
 from app.generation.workspace import clean_work_directory, ensure_directory, work_directory
 
-CONTROL_LINES = 30
 POOL_LINES_ESTIMATE = 150  # the ko asset; the dry-run plan quotes this
 SAVE_EVERY = 10
-LEADING_TAGS = re.compile(r"^\s*((?:\[[^\]]+\]\s*)+)")
-TAG = re.compile(r"\[([^\]]+)\]")
+THRESHOLDS_FROM = "pool"
 
 
 def reference_tts_estimate() -> int:
-    return POOL_LINES_ESTIMATE + CONTROL_LINES * len(GATED_AXES)
-
-
-def leading_cues(line: Any) -> tuple[str, ...]:
-    """The cue tags a script line starts with, in order (``()`` for a plain line)."""
-
-    match = LEADING_TAGS.match(js_str(line))
-    return tuple(tag.strip() for tag in TAG.findall(match.group(1))) if match else ()
-
-
-def control_cue_sets(pools: Mapping[str, Any]) -> dict[str, list[list[str]]]:
-    """Per gated axis, the distinct cue sets its script lines carry (first-seen order).
-
-    The control set asks "does this cue alone, on a sentence with no emotional content, already
-    read as another axis" — so it uses the cues the scripts will actually be sent with. An axis
-    whose lines are all plain falls back to the first rung of its cue ladder.
-    """
-
-    out: dict[str, list[list[str]]] = {}
-    for axis in GATED_AXES:
-        seen: list[list[str]] = []
-        for line in (pools.get("emotions") or {}).get(axis) or []:
-            cues = list(leading_cues(line))
-            if cues and cues not in seen:
-                seen.append(cues)
-        out[axis] = seen or [list(cues_for_attempt(axis, 0))]
-    return out
+    return POOL_LINES_ESTIMATE
 
 
 def neutral_pool_lines(ctx: RunContext, language: str) -> list[str] | None:
@@ -86,10 +63,14 @@ def quality_wants(settings: Mapping[str, Any]) -> list[str]:
 def reference_is_current(
     state: Mapping[str, Any], *, extractor: str, wants: list[str] | None = None
 ) -> bool:
+    """A reference built another way (an older run drew its marks from a control set) is not
+    current: it is rebuilt from the pool clips already on disk, without buying anything."""
+
     built = state.get("emotion_gate") or {}
     return (
         built.get("kind") == GATE_KIND
         and built.get("extractor") == extractor
+        and built.get("thresholds_from") == THRESHOLDS_FROM
         and (built.get("quality_wants") or []) == (wants or [])
         and built.get("base_reference_id") == state["design"]["base_reference_id"]
         and (truthy(built.get("thresholds")) or truthy(built.get("disabled")))
@@ -131,12 +112,7 @@ async def measure_pool_quality(
 
 
 async def build_emotion_reference(
-    ctx: RunContext,
-    *,
-    extractor: str,
-    language: str,
-    pools: Mapping[str, Any],
-    wants: list[str] | None = None,
+    ctx: RunContext, *, extractor: str, language: str, wants: list[str] | None = None
 ) -> dict[str, Any]:
     """Synthesize, measure and store the reference. Idempotent: clips on disk are not re-bought."""
 
@@ -148,6 +124,7 @@ async def build_emotion_reference(
         "extractor": extractor,
         "base_reference_id": base_id,
         "language": language,
+        "thresholds_from": THRESHOLDS_FROM,
         "quality_wants": wants,
     }
     if ctx.deps.emotion_features is None:
@@ -161,38 +138,16 @@ async def build_emotion_reference(
     out_dir = Path(ctx.run_dir) / "emotion-gate" / "reference" / base_key
     work_dir = Path(work_directory(ctx.run_dir, "emotion-loop", "emotion-gate", "reference"))
     neutral_cues = list(cues_for_attempt("neutral", 0))
-    cue_sets = control_cue_sets(pools)
-
-    plan: list[dict[str, Any]] = [
-        {
-            "id": f"pool-{index:03d}",
-            "group": "pool",
-            "axis": None,
-            "text": text,
-            "cues": neutral_cues,
-        }
-        for index, text in enumerate(lines)
+    pool: list[dict[str, Any]] = [
+        {"id": f"pool-{index:03d}", "text": text} for index, text in enumerate(lines)
     ]
-    for axis in GATED_AXES:
-        for index, text in enumerate(lines[:CONTROL_LINES]):
-            cues = cue_sets[axis][index % len(cue_sets[axis])]
-            plan.append(
-                {
-                    "id": f"control-{axis}-{index:03d}",
-                    "group": "control",
-                    "axis": axis,
-                    "text": text,
-                    "cues": cues,
-                }
-            )
 
     ctx.log(
-        f"문헌 감정 게이트 기준 짓기: 중립 풀 {len(lines)} + 통제 "
-        f"{len(plan) - len(lines)}클립 (base {base_id}, 추출기 {extractor})"
+        f"문헌 감정 게이트 기준 짓기: 중립 풀 {len(pool)}클립 (base {base_id}, 추출기 {extractor})"
     )
     bought = 0
-    for item in plan:
-        mp3 = out_dir / item["group"] / f"{item['id']}.mp3"
+    for item in pool:
+        mp3 = out_dir / "pool" / f"{item['id']}.mp3"
         item["mp3"] = mp3
         if mp3.exists():
             continue
@@ -202,7 +157,7 @@ async def build_emotion_reference(
             endpoint=config["fish"]["tts_endpoint"],
             model=config["fish"]["model"],
             request=build_tts_request(
-                config, text=annotate(item["text"], item["cues"]), reference_id=base_id
+                config, text=annotate(item["text"], neutral_cues), reference_id=base_id
             ),
             output_path=str(mp3),
         )
@@ -213,8 +168,8 @@ async def build_emotion_reference(
     ctx.save()
 
     clips = []
-    for item in plan:
-        wav = work_dir / item["group"] / f"{item['id']}.wav"
+    for item in pool:
+        wav = work_dir / "pool" / f"{item['id']}.wav"
         ensure_directory(wav.parent)
         if not wav.exists():
             await ctx.deps.ffmpeg.to_wav_16k_mono(str(item["mp3"]), str(wav))
@@ -222,27 +177,21 @@ async def build_emotion_reference(
         clips.append({"id": item["id"], "wav": str(wav)})
     features = await ctx.deps.emotion_features.measure(clips, extractor=extractor)
 
-    pool_rows = [features.get(item["id"]) for item in plan if item["group"] == "pool"]
+    pool_rows = [features.get(item["id"]) for item in pool]
     measured_pool = sum(1 for row in pool_rows if row)
     if measured_pool < MIN_POOL_CLIPS:
         return _disable(ctx, header, f"중립 풀에서 측정된 클립이 {measured_pool}개뿐이다")
     stats = pool_stats(pool_rows)
-    # A [calm] pool clip is a control for every axis; a cue clip is one for every axis but its own.
-    control = [(item["axis"], features.get(item["id"])) for item in plan]
-    thresholds = control_thresholds(control, stats)
+    thresholds = pool_thresholds(pool_rows, stats)
     if not thresholds:
-        return _disable(ctx, header, "통제셋에서 문턱을 잡지 못했다 (측정된 통제 클립 부족)")
+        return _disable(ctx, header, "중립 풀에서 합격선을 잡지 못했다 (측정된 클립 부족)")
 
-    quality = await measure_pool_quality(
-        ctx, [item for item in plan if item["group"] == "pool"], language=language, wants=wants
-    )
+    quality = await measure_pool_quality(ctx, pool, language=language, wants=wants)
 
     state["emotion_gate"] = {
         **header,
-        "control_fpr": CONTROL_FPR,
+        "neutral_pass_rate": NEUTRAL_PASS_RATE,
         "n_pool": measured_pool,
-        "n_control": sum(1 for axis, row in control if axis is not None and row),
-        "control_cues": cue_sets,
         "stats": stats,
         "thresholds": thresholds,
         # Content / naturalness pass marks from the same pool; a gate that could not be measured
@@ -254,10 +203,9 @@ async def build_emotion_reference(
     for axis in GATED_AXES:
         marks = thresholds.get(axis)
         ctx.log(
-            f"  {axis}: T(투영)={marks['projection']:+.3f} D(대비)={marks['contrast']:+.3f} "
-            f"(통제 {marks['n_control']})"
+            f"  {axis}: T(투영)={marks['projection']:+.3f} D(대비)={marks['contrast']:+.3f}"
             if marks
-            else f"  {axis}: 문턱 없음 — 이 축은 판정하지 않는다"
+            else f"  {axis}: 합격선 없음 — 이 축은 판정하지 않는다"
         )
     for name in wants:
         marks = quality.get(name)

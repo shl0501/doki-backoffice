@@ -13,6 +13,7 @@ from app.domain.voice.literature_gate import (
     measure,
     percentile,
     pool_stats,
+    pool_thresholds,
     projection,
     z_scores,
 )
@@ -124,6 +125,22 @@ def test_control_marks_are_the_quantile_and_skip_the_cue_s_own_axis() -> None:
     # ...but they are controls for every other axis.
     assert marks["sad"]["n_control"] == 150
     assert set(marks) == set(GATED_AXES)
+
+
+def test_pool_marks_are_the_quantile_of_the_pool_s_own_scores() -> None:
+    # 100 neutral takes that happen to sit 0.00..0.99 toward happy: one in ten clears the mark.
+    rows = [clip(f0_mean=i / 100, f0_range=i / 100, alpha_ratio=i / 100) for i in range(100)]
+    marks = pool_thresholds(rows, STATS)
+    assert marks["happy"] == {
+        "projection": pytest.approx(0.891, abs=1e-3),
+        "contrast": marks["happy"]["contrast"],
+        "n_pool": 100,
+    }
+    cleared = [judge("happy", row, STATS, marks)["projection"] >= marks["happy"]["projection"]
+               for row in rows]  # fmt: skip
+    assert sum(cleared) == 10
+    assert set(marks) == set(GATED_AXES)
+    assert pool_thresholds([clip()] * 5 + [None] * 50, STATS) == {}
 
 
 def test_an_axis_with_too_few_controls_gets_no_marks() -> None:

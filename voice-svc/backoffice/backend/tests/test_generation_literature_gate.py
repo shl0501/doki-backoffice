@@ -9,24 +9,18 @@ from app.domain.voice.errors import VoiceDomainError
 from app.domain.voice.literature_gate import GATED_AXES
 from app.domain.voice.pipeline_config import emotion_gate_settings, validate_pipeline_config
 from app.generation.pipeline import dry_run_lines
-from app.generation.stages.emotion_reference import (
-    CONTROL_LINES,
-    control_cue_sets,
-    leading_cues,
-)
 from tests.generation_fakes import (
     NEUTRAL_POOL_LINES,
     FakeEmotionFeatures,
     FakeQuality,
     build_deps,
     pipeline_config,
-    script_pools,
     write_neutral_pool,
 )
 from tests.test_generation_pipeline import RUN_ID, Harness, harness
 
 LITERATURE = {"enabled": True, "kind": "literature", "extractor": "praat", "mode": "enforce"}
-REFERENCE_TTS = len(NEUTRAL_POOL_LINES) + CONTROL_LINES * len(GATED_AXES)
+REFERENCE_TTS = len(NEUTRAL_POOL_LINES)
 
 
 class GateHarness(Harness):
@@ -76,11 +70,16 @@ async def test_the_reference_is_built_once_and_every_gated_axis_is_judged(tmp_pa
     built = state["emotion_gate"]
     assert (built["kind"], built["extractor"], built["language"]) == ("literature", "praat", "ko")
     assert built["base_reference_id"] == state["design"]["base_reference_id"]
-    assert (built["n_pool"], built["n_control"]) == (40, CONTROL_LINES * len(GATED_AXES))
+    assert (built["n_pool"], built["thresholds_from"], built["neutral_pass_rate"]) == (
+        40,
+        "pool",
+        0.1,
+    )
     assert set(built["thresholds"]) == set(GATED_AXES)
+    assert built["thresholds"]["sad"]["n_pool"] == 40
     assert set(built["stats"]) == {"f0_mean", "f0_range", "alpha_ratio", "hammarberg", "hnr",
                                    "jitter"}  # fmt: skip
-    # Bought exactly once, with [calm] on the pool and the axis' own script cues on the controls.
+    # Bought exactly once: the pool under [calm], and nothing else.
     calls = reference_calls(house)
     assert len(calls) == REFERENCE_TTS
     texts = [
@@ -88,8 +87,7 @@ async def test_the_reference_is_built_once_and_every_gated_axis_is_judged(tmp_pa
         for call in house.fish.named("tts")
         if is_reference(call["output"])
     ]
-    assert texts[0] == f"[calm] {NEUTRAL_POOL_LINES[0]}"
-    assert texts[len(NEUTRAL_POOL_LINES)].startswith("[calm] ")  # the fake pools tag with [calm]
+    assert texts == [f"[calm] {line}" for line in NEUTRAL_POOL_LINES]
     for axis in GATED_AXES:
         attempts = state["emotions"][axis]["attempts"]
         assert [a["emotion"] for a in attempts] == ["ok", "ok"]
@@ -204,17 +202,25 @@ async def test_a_resumed_run_reuses_the_reference_clips_on_disk(tmp_path: Path) 
     assert house.work.load_state(RUN_ID)["emotion_gate"]["n_pool"] == 40
 
 
-def test_control_cues_come_from_the_axis_script_lines() -> None:
-    assert leading_cues("[guilty][whispering] 문을 닫고…") == ("guilty", "whispering")
-    assert leading_cues("  [in a hurry tone] 빨리") == ("in a hurry tone",)
-    assert leading_cues("태그 없는 줄 [sad] 가운데") == ()
-    pools = script_pools()
-    pools["emotions"]["sad"] = ["[guilty][whispering] 가", "[guilty] [whispering] 나", "[lonely]다"]
-    pools["emotions"]["angry"] = ["태그 없는 줄"]
-    cues = control_cue_sets(pools)
-    assert cues["sad"] == [["guilty", "whispering"], ["lonely"]]
-    assert cues["angry"] == [["angry"]]  # all plain: first rung of the cue ladder
-    assert cues["happy"] == [["calm"]]
+async def test_a_reference_built_from_a_control_set_is_redone_from_the_pool_on_disk(
+    tmp_path: Path,
+) -> None:
+    house = gate_harness(tmp_path, emotion_loop={"human_review": True})
+    await house.run("--auto-select")
+    bought = len(reference_calls(house))
+
+    state = house.work.load_state(RUN_ID)
+    old = state["emotion_gate"]
+    old.pop("thresholds_from")  # what a run from before this change stored
+    old["thresholds"] = {axis: {"projection": 9.0, "contrast": 9.0} for axis in GATED_AXES}
+    state["status"] = "running"
+    house.work.save_state(state, now="2026-01-01T00:00:01.000Z")
+    await house.run(f"--resume={RUN_ID}")
+
+    rebuilt = house.work.load_state(RUN_ID)["emotion_gate"]
+    assert rebuilt["thresholds_from"] == "pool"
+    assert rebuilt["thresholds"]["sad"]["projection"] < 9.0
+    assert len(reference_calls(house)) == bought  # nothing re-bought
 
 
 def test_the_config_block_takes_the_new_keys_and_still_refuses_unknown_ones() -> None:
@@ -242,7 +248,7 @@ def test_the_config_block_takes_the_new_keys_and_still_refuses_unknown_ones() ->
 def test_the_dry_run_plan_quotes_the_reference() -> None:
     plan = "\n".join(dry_run_lines(pipeline_config(emotion_loop={"emotion_gate": LITERATURE})))
     assert "감정 게이트 중립본 ~20회" in plan  # only neutral·wistful still buy per-sentence refs
-    assert "감정 게이트 기준(중립 풀·통제셋) ~300회" in plan
+    assert "감정 게이트 기준(중립 풀) ~150회" in plan
     old = pipeline_config(emotion_loop={"emotion_gate": {"enabled": True}})
     arousal = "\n".join(dry_run_lines(old))
     assert "감정 게이트 중립본 ~70회" in arousal and "기준(중립 풀" not in arousal
@@ -265,10 +271,9 @@ async def test_quality_marks_come_from_the_same_pool(tmp_path: Path) -> None:
     assert built["quality_wants"] == ["transcript", "mos"]
     assert built["quality"]["transcript"] == {"miss_max": 0.0, "ins_max": 0.0, "n_pool": 40}
     assert built["quality"]["mos"]["n_pool"] == 40
-    # The pool was transcribed and scored once; control clips never are.
+    # The pool was transcribed and scored once.
     pool_calls = [(kind, ids) for kind, ids in house.quality.calls if ids[0].startswith("pool-")]
     assert [(kind, len(ids)) for kind, ids in pool_calls] == [("transcribe", 40), ("mos", 40)]
-    assert not any(i.startswith("control-") for _, ids in house.quality.calls for i in ids)
     # Every axis after the reference is checked — wistful too, neutral never.
     for axis in (*GATED_AXES, "wistful"):
         first = state["emotions"][axis]["attempts"][0]

@@ -274,8 +274,8 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
     "emotion_gate": {                 // (선택) 감정 판정. 누락이면 꺼짐. 아래 네 키 외에는 검증기가 거부한다
       "enabled": true,
       "kind": "literature",           //   literature | arousal(누락 시). literature: 다섯 축(angry·happy·anxious·sad·
-                                      //   affectionate)을 문헌 방향 + 성우별 중립 풀·통제셋 문턱으로 판정한다
-                                      //   (pipeline-design.md §3). 기준 짓기에 런당 TTS 약 300회.
+                                      //   affectionate)을 문헌 방향 + 성우별 중립 풀에서 잡은 합격선으로 판정한다
+                                      //   (pipeline-design.md §3). 기준 짓기에 런당 TTS 약 150회.
                                       //   arousal: 문장마다 중립 기준본을 만들어 f0·음량·속도 차이를 본다(전 축 observe).
                                       //   literature 에서도 wistful 은 arousal(observe)로 남고 neutral 은 판정하지 않는다
       "extractor": "praat",           //   praat(누락 시) | opensmile(`uv pip install opensmile` 필요, 출고 이미지에 없음)
@@ -353,10 +353,9 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
   "emotion_gate": {                   // 문헌 감정 게이트의 성우별 기준 (Stage 3 가 승격 뒤에 짓는다)
     "kind": "literature", "extractor": "praat", "language": "ko",
     "base_reference_id": "…",         //   이 기준을 지은 base. 현재 base 와 다르면 다시 짓는다
-    "n_pool": 150, "n_control": 150, "control_fpr": 0.1,
-    "control_cues": { "sad": [["guilty", "whispering"]] },   //   통제셋에 쓴 축별 cue 조합(그 축 대본 줄에서)
+    "n_pool": 150, "thresholds_from": "pool", "neutral_pass_rate": 0.1,   //   합격선 = 풀 자신의 0.9 분위
     "stats": { "f0_mean": { "median": 37.4, "mad": 0.51, "n": 150 } },          //   중립 풀 특성별 통계
-    "thresholds": { "sad": { "projection": 0.82, "contrast": 0.19, "n_control": 270 } },  //   통제셋 0.9 분위
+    "thresholds": { "sad": { "projection": 0.73, "contrast": 0.20, "n_pool": 150 } },  //   풀 0.9 분위
     "quality_wants": ["transcript", "mos"],                  //   설정이 켠 품질 게이트
     "quality": {                      //   같은 풀에서 잡은 전사·자연스러움 문턱(측정이 부족한 게이트는 빠진다)
       "transcript": { "miss_max": 0.07, "ins_max": 0.0, "n_pool": 150 },
