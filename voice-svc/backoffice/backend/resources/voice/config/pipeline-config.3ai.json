@@ -63,7 +63,10 @@
     "clone_max_seconds": 120,
     "reclone_retries": 1,
     "emotion_gate": {
-      "enabled": true
+      "enabled": true,
+      "kind": "literature",
+      "extractor": "praat",
+      "mode": "enforce"
     },
     "acceptance_evidence": true,
     "auto_stress_reps": 10

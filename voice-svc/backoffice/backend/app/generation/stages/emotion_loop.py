@@ -32,7 +32,9 @@ from app.domain.voice.emotion_map import (
     sampling_for_attempt,
 )
 from app.domain.voice.ffmpeg_args import safe_file_id
-from app.domain.voice.pipeline_config import build_tts_request
+from app.domain.voice.literature_gate import GATED_AXES, gate_record
+from app.domain.voice.literature_gate import judge as judge_literature
+from app.domain.voice.pipeline_config import build_tts_request, emotion_gate_settings
 from app.domain.voice.promotion import (
     apply_promotion,
     complete_promotion,
@@ -55,6 +57,10 @@ from app.generation.stages.design_base import (
     StageError,
     build_centroid_and_reanchor,
     load_script_lines,
+)
+from app.generation.stages.emotion_reference import (
+    build_emotion_reference,
+    reference_is_current,
 )
 from app.generation.workspace import clean_work_directory, ensure_directory, work_directory
 
@@ -134,6 +140,39 @@ class EmotionGate:
         return judge_emotion(axis, rows.get(clip_id), neutral)
 
 
+class LiteratureGate:
+    """Target clip vs. the base speaker's neutral pool (``state.emotion_gate``).
+
+    No per-sentence reference: the clip is read as z-scores against the pool and judged on the
+    axis' literature signature. The reference is built the first time a gated axis needs it and
+    rebuilt when the base changed underneath it.
+    """
+
+    def __init__(self, ctx: RunContext, *, extractor: str, language: str) -> None:
+        self._ctx = ctx
+        self._extractor = extractor
+        self._language = language
+
+    async def ensure_reference(self, load_pools: Any) -> bool:
+        """True when this run has usable pass marks for the current base."""
+
+        ctx = self._ctx
+        if not reference_is_current(ctx.state, extractor=self._extractor):
+            await build_emotion_reference(
+                ctx, extractor=self._extractor, language=self._language, pools=await load_pools()
+            )
+        return not truthy(ctx.state["emotion_gate"].get("disabled"))
+
+    async def judge(self, *, axis: str, clip_id: str, text: Any, wav: str) -> dict[str, Any]:
+        reference = self._ctx.state["emotion_gate"]
+        features = await self._ctx.deps.emotion_features.measure(
+            [{"id": clip_id, "wav": wav}], extractor=self._extractor
+        )
+        return judge_literature(
+            axis, features.get(clip_id), reference.get("stats"), reference.get("thresholds")
+        )
+
+
 async def score_clips(
     ctx: RunContext,
     clips: list[dict[str, Any]],
@@ -188,8 +227,21 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
         ctx.save()
     validation_lines = list(state["scripts"]["validation"])
 
-    emotion_gate = EmotionGate(ctx) if truthy(prop(prop(loop, "emotion_gate"), "enabled")) else None
-    if emotion_gate is not None:
+    gate_settings = emotion_gate_settings(config)
+    emotion_gate = EmotionGate(ctx) if gate_settings["enabled"] else None
+    # kind=literature: the five axes with a literature signature are judged against the base's
+    # neutral pool and blocked per gate_settings.mode; the rest stay on the arousal gate (observe).
+    literature_gate = (
+        LiteratureGate(ctx, extractor=gate_settings["extractor"], language=language)
+        if gate_settings["enabled"] and gate_settings["kind"] == "literature"
+        else None
+    )
+    if literature_gate is not None:
+        ctx.log(
+            f"문헌 감정 게이트 켜짐 — 추출기 {gate_settings['extractor']}, "
+            f"모드 {gate_settings['mode']} ({', '.join(GATED_AXES)})"
+        )
+    elif emotion_gate is not None:
         ctx.log(
             f"감정 게이트 켜짐 — 문장마다 중립 기준본을 만든다 (cap {loop['per_emotion_tts_cap']})"
         )
@@ -271,8 +323,19 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
         if generation > 1:
             ctx.log(f"{emotion_id} {generation}세대 재생성 — 산출물은 g{generation}/에 쌓인다")
         gate_mode = AXIS_GATE_MODE.get(emotion_id, "observe")
-        if emotion_gate is not None and gate_mode != "off":
-            ctx.log(f"{emotion_id} 감정 게이트 모드: {gate_mode}")
+        axis_gate: Any = emotion_gate
+        # The reference is (re)built here, after any promotion: its base is this axis' base.
+        if (
+            literature_gate is not None
+            and emotion_id in GATED_AXES
+            and await literature_gate.ensure_reference(load_pools)
+            and truthy(prop(state["emotion_gate"]["thresholds"], emotion_id))
+        ):
+            axis_gate = literature_gate
+            gate_mode = gate_settings["mode"]
+        if axis_gate is not None and gate_mode != "off":
+            kind = "문헌" if axis_gate is literature_gate else "각성"
+            ctx.log(f"{emotion_id} 감정 게이트({kind}) 모드: {gate_mode}")
         if record.get("reclone_left") is None:
             record["reclone_left"] = loop["reclone_retries"]
         if record.get("excluded") is None:
@@ -357,15 +420,16 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                             "text": plain_line,
                         }
                     )
-                # Emotion gate: acoustic distance from the neutral take of the same sentence.
+                # Emotion gate: the axis' literature signature against the neutral pool, or (arousal
+                # gate) acoustic distance from the neutral take of the same sentence.
                 emotion_verdict: dict[str, Any] = {"passed": True, "verdict": "skipped"}
                 if (
                     speaker_ok
                     and prosody["passed"]
-                    and emotion_gate is not None
+                    and axis_gate is not None
                     and gate_mode != "off"
                 ):
-                    emotion_verdict = await emotion_gate.judge(
+                    emotion_verdict = await axis_gate.judge(
                         axis=emotion_id,
                         clip_id=clip_id,
                         text=plain_line,
@@ -378,7 +442,9 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                     gate_mode=gate_mode,
                     emotion_ok=emotion_verdict["passed"],
                 )
-                delta = coalesce(prop(emotion_verdict, "delta"), None)
+                # The arousal gate has no single number; the literature gate's is its projection.
+                delta = coalesce(prop(emotion_verdict, "projection"), None)
+                gate_detail = gate_record(emotion_verdict)
                 record["attempts"].append(
                     {
                         "clip": clip_id,
@@ -394,6 +460,8 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                         # Per-metric deltas vs the neutral reference — the calibration sample
                         # (approved vs rejected clips) for re-deriving the gate thresholds.
                         "emotion_cues": coalesce(prop(emotion_verdict, "cues"), None),
+                        # Literature gate only: projection/contrast against their pass marks.
+                        "emotion_gate": gate_detail,
                         "passed": ok,
                     }
                 )
@@ -417,6 +485,7 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                             "duration_s": duration,
                             "emotion": coalesce(prop(emotion_verdict, "verdict"), None),
                             "emotion_cues": coalesce(prop(emotion_verdict, "cues"), None),
+                            "emotion_gate": gate_detail,
                             "prosody": coalesce(prop(prosody, "verdict"), None),
                         }
                     )
@@ -431,7 +500,7 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                 break
             # An enforce axis whose flat share crosses the bar stops collecting.
             if (
-                emotion_gate is not None
+                axis_gate is not None
                 and gate_mode == "enforce"
                 and should_abandon_axis(
                     [{"verdict": entry["emotion"]} for entry in record["attempts"]]
@@ -440,7 +509,9 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                 abandon_axis(
                     record,
                     emotion,
-                    "감정 게이트 flat 비율 초과 — cue가 감정을 끌어내지 못한다",
+                    "감정 게이트 flat 비율 초과 — 대본(cue·텍스트)이 감정을 끌어내지 못한다"
+                    if axis_gate is literature_gate
+                    else "감정 게이트 flat 비율 초과 — cue가 감정을 끌어내지 못한다",
                 )
                 abandoned = True
                 break

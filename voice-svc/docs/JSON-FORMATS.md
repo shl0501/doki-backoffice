@@ -271,11 +271,15 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
     "reclone_retries": 1,             // 게이트 실패 시 재클론 횟수
     "human_review": false,            // (선택) 켜면 감정 루프가 클론 전 awaiting_user로 멈추고
                                       //   사람이 클립을 승인/제외/추가샘플링한다. 누락은 false
-    "emotion_gate": {                 // (선택) 상대 감정 판정. 누락이면 꺼짐. `enabled` 외 키는 검증기가 거부한다
-      "enabled": true                 //   문장마다 같은 base 화자·같은 문장·중립 cue의 기준본을 만들어
-                                      //   그 차이를 본다. 축별 모드는 코드의 AXIS_GATE_MODE가 정한다 —
-                                      //   enforce 3축(angry·happy·anxious)만 차단, observe 3축은 기록만,
-                                      //   neutral은 기준선이라 판정하지 않는다
+    "emotion_gate": {                 // (선택) 감정 판정. 누락이면 꺼짐. 아래 네 키 외에는 검증기가 거부한다
+      "enabled": true,
+      "kind": "literature",           //   literature | arousal(누락 시). literature: 다섯 축(angry·happy·anxious·sad·
+                                      //   affectionate)을 문헌 방향 + 성우별 중립 풀·통제셋 문턱으로 판정한다
+                                      //   (pipeline-design.md §3). 기준 짓기에 런당 TTS 약 300회.
+                                      //   arousal: 문장마다 중립 기준본을 만들어 f0·음량·속도 차이를 본다(전 축 observe).
+                                      //   literature 에서도 wistful 은 arousal(observe)로 남고 neutral 은 판정하지 않는다
+      "extractor": "praat",           //   praat(누락 시) | opensmile(`uv pip install opensmile` 필요, 출고 이미지에 없음)
+      "mode": "enforce"               //   enforce(누락 시): 미달 클립 탈락·재시도 | observe: 기록만. literature 축에만 적용
     },
     "acceptance_evidence": true,      // (선택) Stage 4 인수 증거 수집. 누락·true면 켬, false만 끈다.
                                       //   축당 Fish 36회 (중립 대본 12 + 감정 대본 6, 전담·중립 양쪽),
@@ -344,6 +348,17 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
     "requested_at": "2026-08-07T17:40:02.117Z"
   },                                  //   applyClipDecisions가 결정을 적용하면 이 키를 통째로 지운다
   "budget": { "tts_calls": 1204, "voice_design_requests": 0, "model_creates": 21 },  // 누적 사용량
+  "emotion_gate": {                   // 문헌 감정 게이트의 성우별 기준 (Stage 3 가 승격 뒤에 짓는다)
+    "kind": "literature", "extractor": "praat", "language": "ko",
+    "base_reference_id": "…",         //   이 기준을 지은 base. 현재 base 와 다르면 다시 짓는다
+    "n_pool": 150, "n_control": 150, "control_fpr": 0.1,
+    "control_cues": { "sad": [["guilty", "whispering"]] },   //   통제셋에 쓴 축별 cue 조합(그 축 대본 줄에서)
+    "stats": { "f0_mean": { "median": 37.4, "mad": 0.51, "n": 150 } },          //   중립 풀 특성별 통계
+    "thresholds": { "sad": { "projection": 0.82, "contrast": 0.19, "n_control": 270 } },  //   통제셋 0.9 분위
+    "reference_dir": "runs/<run>/emotion-gate/reference/<base 해시>",
+    "built_at": "…"
+    // 지을 수 없었으면 stats·thresholds 대신 "disabled": "<사유>" — 그 런은 각성 게이트(observe)로 돈다
+  },
   "calibration": {                    // Stage 1 결과 (--seed-calibration-from으로 복사 가능)
     "language": "ja",                 // 인기 성우를 검색한 언어(config 매핑이 Voice 언어로 고른 것); 재개·seed 대조에 쓴다
     "voices": [ { "reference_id": "…", "title": "初音ミク", "task_count": 191293 } ],
@@ -406,7 +421,16 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
       ],
       "attempts": [                   // 모든 시도 기록 (통과/탈락 사유 추적)
         { "clip": "sad-s0-a0", "slot": 0, "attempt": 0, "cues": ["sad"],
-          "cosine": 0.854, "duration_s": 6.9, "prosody": "ok", "passed": true }
+          "cosine": 0.854, "duration_s": 6.9, "prosody": "ok",
+          "emotion": "flat",          // 감정 게이트 판정: ok | flat | unmeasured | no-rule | skipped(앞 게이트 탈락)
+          "emotion_delta": 0.41,      // 문헌 게이트의 투영값(각성 게이트는 null)
+          "emotion_cues": [ { "metric": "f0_mean", "delta": -0.8, "agreed": false } ],  // 특성별 부호 z
+          "emotion_gate": {           // 문헌 게이트만. 각성 게이트·미측정은 null
+            "kind": "literature", "reason": "weak",          // weak(투영 미달) | confused(이웃 대비 미달) | null(통과)
+            "projection": 0.41, "t_projection": 0.82,        // 세기와 그 문턱(중립 풀 대비 z)
+            "contrast": 0.05, "t_contrast": 0.19, "nearest": "affectionate"  // 가장 가까운 다른 축과의 구분
+          },
+          "passed": false }           // enforce 면 flat 은 탈락
       ],
       "tts_used": 18,
       "reclone_left": 1,              // 남은 재클론 예산 — state에 살아야 --resume이 리셋 못 한다

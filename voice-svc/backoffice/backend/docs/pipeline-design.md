@@ -239,6 +239,35 @@ held-out 최종 게이트까지 통과한다. 그 중립 클론은 **게이팅�
 `AROUSAL_CUES` 의 `min_delta`·동의 규칙을 다시 세운다(§8 미결 "자가 생성 표본"의 실행). 8월 12일의 enforce 모드는
 git 과 parity golden 에 남아 있고, 그 근거(사람 배우 검증)는 유효하다 — 문제는 base 가 cue 에 반응하지 않은 것이었다.
 
+### 2026-10-05 — 문헌 감정 게이트 (`emotion_gate.kind: "literature"`)
+
+위 각성 게이트는 방향이 "↑/↓" 하나라 슬픔과 다정을 가르지 못하고, 세 지표 중 음량은 움직일 수 없으며, 문턱이 남의 코퍼스에서
+왔다. emotion-goldset 에서 검증한 게이트(gate_spec v15)를 옮겨 다섯 축(angry·happy·anxious·sad·affectionate)에 쓴다.
+코드: `app/domain/voice/literature_gate.py`(판정) · `app/generation/stages/emotion_reference.py`(성우별 기준) ·
+`app/ml/emotion_features.py`·`app/ml/egemaps.py`(특성 추출).
+
+- **방향은 문헌 고정**(Juslin & Laukka 2003). 특성 여섯(F0 평균·F0 범위·alpha ratio·Hammarberg·HNR·jitter)의 부호 표가
+  `LITERATURE_DIRECTIONS` 다. 실측이나 사람 라벨로 고치지 않는다.
+- **크기는 그 성우의 중립 풀로 잰다.** 문장별 중립 기준본 대신, 기준 성우로 중립 문장(`assets/neutral-pool-<언어>.json`)을
+  `[calm]` 으로 합성한 풀의 median·MAD 로 z 를 낸다. 판정은 둘 다 넘어야 통과:
+  투영(축 특성의 부호 z 평균) ≥ T, 이웃 대비(다른 축과 방향이 갈리는 특성에서의 증거 중 가장 약한 것) ≥ D.
+- **T·D 는 통제셋의 0.9 분위**(오탐률 0.1). 통제셋 = 같은 중립 문장 앞 30줄에 축별 cue(그 축 대본 줄이 실제로 쓰는 태그 조합)를
+  붙인 클립 + 풀 클립. "내용 없는 문장에 cue 만 붙여도 넘는 값"보다 위여야 감정으로 본다.
+- **미달은 대본(cue + 텍스트) 문제다.** 게이트를 낮추지 않고 줄을 바꾼다.
+- **모드는 설정**(`emotion_gate.mode`): `enforce` 면 미달 클립이 그 시도에서 탈락해 재시도 사다리로 간다(축 포기 규칙은 각성
+  게이트와 같다 — 12회 판정·flat 0.9). `observe` 는 기록만. 판정 어휘는 그대로 `ok|flat|unmeasured|no-rule` 이고(재클론·검토
+  화면이 `flat` 에 기댄다) 미달 사유는 `attempts[].emotion_gate.reason` — `weak`(투영 미달) / `confused`(세지만 다른 축과 섞임).
+- **기준은 승격 뒤에 짓는다.** 다섯 축은 승격된 base 로 합성되므로 풀도 그 base 로 만든다. `state.emotion_gate` 에
+  `base_reference_id`·`extractor`·`stats`·`thresholds` 를 두고, base 나 추출기가 달라지면 다시 짓는다. 오디오는
+  `emotion-gate/reference/<base 해시>/{pool,control}/` 에 남아 재개가 다시 사지 않는다. 비용은 런당 TTS 약 300회.
+- **문헌 서명이 없는 축**(wistful)과 neutral 은 각성 게이트 그대로다(observe / off). 그 언어의 중립 문장 자산이 없으면
+  게이트를 끄고 사유를 `state.emotion_gate.disabled` 와 로그에 남긴다 — 그 런의 다섯 축은 각성 게이트(observe)로 돌아간다.
+- **추출기는 둘**(`emotion_gate.extractor`). `praat`(기본, `ml` extra 만으로 동작)는 eGeMAPS 정의에 맞춘 Praat 측정이고
+  `opensmile` 은 emotion-goldset 이 대본을 고를 때 쓴 eGeMAPS 그대로다(선언된 의존성이 아니다 — 쓸 곳에 `uv pip install opensmile`, 출고 이미지에 없음, 라이선스 확인 필요).
+  둘은 같은 것을 재지만 같은 수가 아니다: goldset 클립 6,535개에서 F0·alpha·Hammarberg 는 순위 상관 0.93~0.99, HNR 0.71,
+  jitter 0.57 이었고 take 판정 일치율은 축별 0.67~0.81 이었다. 문턱은 추출기별로 성우마다 다시 잡히지만, **한 추출기로 고른
+  대본이 다른 추출기에서도 같은 통과율을 낸다는 보장은 없다.**
+
 ### 감정 게이트 기준본이 baseId를 게터로 받는 이유
 
 감정 게이트는 "같은 base 화자·같은 문장·중립 cue"로 만든 **중립 기준본**과의 차이를 본다.
@@ -532,7 +561,10 @@ centroid 산출물은 그대로 파일에 남는다 — 그 파일은 state 와 
   같은 보이스·같은 문장을 중립으로 두 번 만든 짝의 **잡음 분포**(`min_delta` 정본 후보)와, cue본 대 중립본의
   **효과 분포**(방향 검증·스케일 파악, observe 축 승격의 근거). 표본 생성 방식(인기 보이스 + cue / 감정특화
   클론 / 둘의 혼합)과 observe → enforce 승격 기준치(예: 부호 일치율 ≥ 0.8 · `p_sign` < 0.05)가 정해지지
-  않았다. 승격의 최종 판단은 사람 청취다.
+  않았다. 승격의 최종 판단은 사람 청취다. **2026-10-05: 다섯 축은 문헌 게이트(§3)가 이 자리를 맡았다** — 성우별 중립 풀과
+  통제셋으로 기준을 잡는다. 이 항목은 각성 게이트에 남은 wistful 에만 해당한다.
+- **문헌 게이트의 추출기 차이.** HNR·jitter 가 Praat 과 openSMILE 사이에서 어긋난다(§3). 불안·슬픔 축이 이 둘에 기대므로,
+  기본 추출기를 무엇으로 둘지와 ko 골든 대본을 그 추출기로 다시 고를지가 미결이다. en·ja 는 중립 문장 자산이 없다.
 - **라벨 이름의 정의처.** `emotion-map`의 `label_ko`와 프로필 `display_name`이 같은 감정 축을 다른 이름으로
   부른다(중립·평소, 걱정·불안·조심). 정리 방향은 정해져 있다 — 기준 이름은 화면 표기(중립·걱정·불안·애정),
   정의처는 `app/domain/voice/emotion_map.py`, 화면 이름은 프로필 `display_name`에서 가져온다. `display_name`

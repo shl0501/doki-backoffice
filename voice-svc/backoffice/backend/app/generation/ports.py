@@ -237,6 +237,33 @@ class ProsodyGateway:
         return await prosody.prosody_gate_async(clip)
 
 
+EMOTION_FEATURE_EXTRACTORS = ("praat", "opensmile")
+
+
+class EmotionFeaturePort(Protocol):
+    """The six literature-gate features of each clip, by the named extractor."""
+
+    async def measure(
+        self, clips: Iterable[Mapping[str, Any]], *, extractor: str
+    ) -> dict[Any, dict[str, float] | None]: ...
+
+
+@dataclass
+class EmotionFeatureGateway:
+    """:class:`EmotionFeaturePort` over :mod:`app.ml.emotion_features` / :mod:`app.ml.egemaps`."""
+
+    async def measure(
+        self, clips: Iterable[Mapping[str, Any]], *, extractor: str
+    ) -> dict[Any, dict[str, float] | None]:
+        if extractor == "opensmile":
+            from app.ml import egemaps  # noqa: PLC0415 - needs opensmile, installed by hand
+
+            return await egemaps.measure_async(clips)
+        from app.ml import emotion_features  # noqa: PLC0415 - optional extra `ml`
+
+        return await emotion_features.measure_async(clips)
+
+
 class RegistryPort(Protocol):
     """The emotion-model registry document, backed by the voice ledger."""
 
@@ -265,4 +292,5 @@ class PipelineDeps:
     prosody: ProsodyPort
     registry: RegistryPort
     scripts: ScriptPort
+    emotion_features: EmotionFeaturePort | None = None
     extra: dict[str, Any] = field(default_factory=dict)

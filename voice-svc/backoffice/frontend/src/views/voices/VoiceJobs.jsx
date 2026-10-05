@@ -433,12 +433,15 @@ function JobDetail({
         <>
           <h3>감정 축</h3>
           <table className="table">
-            <thead><tr><th>축</th><th>시도</th><th>TTS 호출</th><th>통과 클립</th></tr></thead>
+            <thead><tr><th>축</th><th>시도</th><th>감정 게이트 탈락</th><th>TTS 호출</th><th>통과 클립</th></tr></thead>
             <tbody>
               {emotions.map(([axis, info]) => (
                 <tr key={axis}>
                   <td>{axis}</td>
                   <td>{Array.isArray(info?.attempts) ? info.attempts.length : info?.attempts ?? "—"}</td>
+                  <td>{Array.isArray(info?.attempts)
+                    ? info.attempts.filter((a) => a.emotion === "flat" && !a.passed).length
+                    : "—"}</td>
                   <td>{info?.tts_used ?? "—"}</td>
                   <td>{Array.isArray(info?.passed_clips) ? info.passed_clips.length : "—"}</td>
                 </tr>
@@ -483,9 +486,21 @@ function JobDetail({
  * `{ approved, rejected, resample? }`를 만들어 재개 잡의 `review.decisions`에 싣는다.
  * 설계: docs/BACKOFFICE-UI.md §7
  */
-/** 게이트 판정 + 중립 기준본 대비 지표 차이(f0 Hz · 음량 dB · 발성 속도 Hz). 관찰용 — 지금은 어느 축도 차단하지 않는다. */
+/**
+ * 감정 게이트 판정.
+ * 문헌 게이트(`emotion_gate`가 있는 클립): 투영(감정 서명의 세기)과 이웃 대비(다른 축과 얼마나 갈리는지)를
+ * 각자의 문턱과 함께 보인다 — 단위는 그 성우 중립 풀 대비 z. 설정이 enforce 면 미달 클립은 여기까지 오지 않는다.
+ * 각성 게이트(그 밖): 중립 기준본 대비 지표 차이(f0 Hz · 음량 dB · 발성 속도 Hz), 관찰용.
+ */
 function gateLabel(clip) {
   const verdict = clip.emotion ?? "—";
+  const gate = clip.emotion_gate;
+  if (gate && typeof gate.projection === "number") {
+    const fixed = (value) => (typeof value === "number" ? value.toFixed(2) : "—");
+    const reason = { weak: "약함", confused: `${gate.nearest ?? "다른 축"}와 섞임` }[gate.reason];
+    return `${verdict} (투영 ${fixed(gate.projection)}/${fixed(gate.t_projection)} · `
+      + `대비 ${fixed(gate.contrast)}/${fixed(gate.t_contrast)}${reason ? ` · ${reason}` : ""})`;
+  }
   const cues = Array.isArray(clip.emotion_cues) ? clip.emotion_cues : [];
   if (!cues.length) return verdict;
   const short = { f0_median_hz: "f0", intensity_mean_db: "dB", voiced_rate_hz: "rate" };

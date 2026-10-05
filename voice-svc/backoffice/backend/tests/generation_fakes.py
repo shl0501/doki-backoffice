@@ -433,6 +433,65 @@ class FakeProsody:
         return {"passed": True, "expect": "statement", "verdict": "ok", "final_delta_st": 0.5}
 
 
+NEUTRAL_POOL_LINES = [f"중립 풀 문장 {index}번은 일정 안내입니다." for index in range(40)]
+
+# What a neutral take of the fake speaker measures; the pool wobbles around it so MAD is not 0.
+NEUTRAL_FEATURES = {
+    "f0_mean": 37.0,
+    "f0_range": 6.0,
+    "alpha_ratio": -21.0,
+    "hammarberg": 37.0,
+    "hnr": 22.0,
+    "jitter": 1.5,
+}
+
+
+def write_neutral_pool(resources: Path, language: str = "ko") -> Path:
+    """The literature gate's neutral sentences (``write_resources`` leaves them out on purpose)."""
+
+    path = resources / "assets" / f"neutral-pool-{language}.json"
+    path.write_text(
+        json.dumps({"language": language, "lines": NEUTRAL_POOL_LINES}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return path
+
+
+@dataclass
+class FakeEmotionFeatures:
+    """Literature-gate features by clip id: pool and control clips sit at neutral, an emotion
+    take is pushed ``shift`` along its axis' signature unless the test lists it in ``flat``."""
+
+    shift: float = 1.0
+    flat: set[str] = field(default_factory=set)
+    flat_prefixes: set[str] = field(default_factory=set)
+    unmeasured: set[str] = field(default_factory=set)
+    measured: list[tuple[str, list[Any]]] = field(default_factory=list)
+
+    def _row(self, clip_id: str) -> dict[str, float] | None:
+        from app.domain.voice.literature_gate import LITERATURE_DIRECTIONS
+
+        if clip_id in self.unmeasured:
+            return None
+        wobble = ((sum(ord(char) for char in clip_id) % 7) - 3) * 0.1
+        row = {key: value + wobble for key, value in NEUTRAL_FEATURES.items()}
+        axis = clip_id.split("-s", 1)[0].split("-g", 1)[0]
+        is_flat = clip_id in self.flat or any(clip_id.startswith(p) for p in self.flat_prefixes)
+        if axis in LITERATURE_DIRECTIONS and not is_flat:
+            # Along the axis' own signature, and away from what only the other axes name.
+            for feature in NEUTRAL_FEATURES:
+                sign = LITERATURE_DIRECTIONS[axis].get(feature)
+                if sign is None:
+                    pull = sum(d.get(feature, 0) for d in LITERATURE_DIRECTIONS.values())
+                    sign = -1 if pull > 0 else 1 if pull < 0 else 0
+                row[feature] = NEUTRAL_FEATURES[feature] + sign * self.shift
+        return row
+
+    async def measure(self, clips: Any, *, extractor: str) -> dict[Any, dict[str, float] | None]:
+        rows = list(clips)
+        self.measured.append((extractor, [clip["id"] for clip in rows]))
+        return {clip["id"]: self._row(str(clip["id"])) for clip in rows}
+
 @dataclass
 class FakeRegistry:
     """In-memory registry document standing in for the ledger-backed store."""

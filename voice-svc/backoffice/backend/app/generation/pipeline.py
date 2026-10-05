@@ -41,9 +41,11 @@ from app.domain.voice._js import (
 from app.domain.voice.clip_review import apply_clip_decisions
 from app.domain.voice.emotion_map import EMOTION_IDS
 from app.domain.voice.languages import LANGUAGE_TAG
+from app.domain.voice.literature_gate import GATED_AXES
 from app.domain.voice.pipeline_config import (
     apply_base_override,
     calibration_language,
+    emotion_gate_settings,
     validate_pipeline_config,
 )
 from app.domain.voice.rebuild import archive_emotion_record, prepare_reclone
@@ -59,6 +61,7 @@ from app.generation.run_state import (
     state_config_path,
 )
 from app.generation.stages import STAGE_RUNNERS
+from app.generation.stages.emotion_reference import reference_tts_estimate
 from app.resources import DEFAULT_CONFIG_SET, VOICE_RESOURCES, config_path_for
 
 GATE_LINES_PER_AXIS = 4
@@ -119,9 +122,13 @@ def dry_run_lines(config: Mapping[str, Any], base_override: Any = None) -> list[
     # The emotion gate costs one neutral reference per sentence: up to 10 distinct sentences per
     # axis (the ko seed pool is 9; a bigger DB pool makes this estimate low — the real cap is
     # budget.tts_calls).
-    emotion_gate_tts = (
-        EMOTION_GATE_LINES * axes if truthy(prop(prop(loop, "emotion_gate"), "enabled")) else 0
-    )
+    gate_settings = emotion_gate_settings(config)
+    literature = gate_settings["enabled"] and gate_settings["kind"] == "literature"
+    # kind=literature: the gated axes read the neutral pool instead; only the rest still buy
+    # per-sentence references, and the pool + control set is bought once per base.
+    arousal_axes = axes - len(GATED_AXES) if literature else axes
+    emotion_gate_tts = EMOTION_GATE_LINES * arousal_axes if gate_settings["enabled"] else 0
+    reference_tts = reference_tts_estimate() if literature else 0
     # Acceptance evidence: 36 calls per axis (12 neutral-script + 6 emotional, both voices),
     # neutral excluded. Intonation stress: <= 12 lines per axis x reps.
     acceptance_tts = (
@@ -173,6 +180,8 @@ def dry_run_lines(config: Mapping[str, Any], base_override: Any = None) -> list[
     )
     lines += design_lines
     gate_note = f" + 감정 게이트 중립본 ~{js_str(emotion_gate_tts)}회" if emotion_gate_tts else ""
+    if reference_tts:
+        gate_note += f" + 감정 게이트 기준(중립 풀·통제셋) ~{js_str(reference_tts)}회"
     lines.append(
         f"Stage 3 emotion-loop: TTS {js_str(loop_min)}~{js_str(loop_max)}회 + "
         f"게이트 TTS {js_str(gate_tts)}회{gate_note} + "
@@ -490,6 +499,7 @@ async def pipeline_deps(settings: Any, *, voice_id: Any = None):
     from app.db.session import Database  # noqa: PLC0415
     from app.db.voice_ledger_repository import VoiceLedgerRepository  # noqa: PLC0415
     from app.generation.ports import (  # noqa: PLC0415
+        EmotionFeatureGateway,
         FishGateway,
         ProsodyGateway,
         SpeakerGateway,
@@ -522,6 +532,7 @@ async def pipeline_deps(settings: Any, *, voice_id: Any = None):
                 prosody=ProsodyGateway(),
                 registry=registry,
                 scripts=scripts,
+                emotion_features=EmotionFeatureGateway(),
             )
         finally:
             if database is not None:

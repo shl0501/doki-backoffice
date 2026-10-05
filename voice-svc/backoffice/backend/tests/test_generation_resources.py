@@ -18,6 +18,7 @@ SHIPPED_ASSETS = [
     "calibration-script-en.json",
     "calibration-script-ja.json",
     "emotion-coverage-script.txt",
+    "neutral-pool-ko.json",
     "prosody-stress-script-ko.json",
 ]
 
