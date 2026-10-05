@@ -279,7 +279,9 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
                                       //   arousal: 문장마다 중립 기준본을 만들어 f0·음량·속도 차이를 본다(전 축 observe).
                                       //   literature 에서도 wistful 은 arousal(observe)로 남고 neutral 은 판정하지 않는다
       "extractor": "praat",           //   praat(누락 시) | opensmile(`uv pip install opensmile` 필요, 출고 이미지에 없음)
-      "mode": "enforce"               //   enforce(누락 시): 미달 클립 탈락·재시도 | observe: 기록만. literature 축에만 적용
+      "mode": "enforce",              //   enforce(누락 시): 미달 클립 탈락·재시도 | observe: 기록만. literature 축에만 적용
+      "transcript": { "enabled": true },  // (선택) 전사 게이트 — ASR 전사를 대본과 대어 누락·삽입 비율을 본다. 누락이면 꺼짐
+      "mos": { "enabled": true }      //   (선택) 자연스러움 게이트 — UTMOS 점수. 둘 다 kind=literature 의 중립 풀에서 문턱을 잡는다
     },
     "acceptance_evidence": true,      // (선택) Stage 4 인수 증거 수집. 누락·true면 켬, false만 끈다.
                                       //   축당 Fish 36회 (중립 대본 12 + 감정 대본 6, 전담·중립 양쪽),
@@ -355,6 +357,11 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
     "control_cues": { "sad": [["guilty", "whispering"]] },   //   통제셋에 쓴 축별 cue 조합(그 축 대본 줄에서)
     "stats": { "f0_mean": { "median": 37.4, "mad": 0.51, "n": 150 } },          //   중립 풀 특성별 통계
     "thresholds": { "sad": { "projection": 0.82, "contrast": 0.19, "n_control": 270 } },  //   통제셋 0.9 분위
+    "quality_wants": ["transcript", "mos"],                  //   설정이 켠 품질 게이트
+    "quality": {                      //   같은 풀에서 잡은 전사·자연스러움 문턱(측정이 부족한 게이트는 빠진다)
+      "transcript": { "miss_max": 0.07, "ins_max": 0.0, "n_pool": 150 },
+      "mos": { "min": 3.28, "pool_median": 3.76, "n_pool": 150 }
+    },
     "reference_dir": "runs/<run>/emotion-gate/reference/<base 해시>",
     "built_at": "…"
     // 지을 수 없었으면 stats·thresholds 대신 "disabled": "<사유>" — 그 런은 각성 게이트(observe)로 돈다
@@ -430,7 +437,10 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
             "projection": 0.41, "t_projection": 0.82,        // 세기와 그 문턱(중립 풀 대비 z)
             "contrast": 0.05, "t_contrast": 0.19, "nearest": "affectionate"  // 가장 가까운 다른 축과의 구분
           },
-          "passed": false }           // enforce 면 flat 은 탈락
+          "transcript": { "passed": true, "verdict": "ok", "miss": 0.0, "ins": 0.0,   // 전사 게이트(없으면 null)
+                          "miss_max": 0.07, "ins_max": 0.0, "transcript": "…" },      //   verdict: ok | garbled | unmeasured
+          "mos": { "passed": true, "verdict": "ok", "mos": 3.71, "min": 3.28 },         // 자연스러움(없으면 null): ok | unnatural
+          "passed": false }           // enforce 면 flat·garbled·unnatural 은 탈락
       ],
       "tts_used": 18,
       "reclone_left": 1,              // 남은 재클론 예산 — state에 살아야 --resume이 리셋 못 한다

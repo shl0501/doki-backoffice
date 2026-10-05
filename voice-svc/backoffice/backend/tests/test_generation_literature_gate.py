@@ -17,6 +17,7 @@ from app.generation.stages.emotion_reference import (
 from tests.generation_fakes import (
     NEUTRAL_POOL_LINES,
     FakeEmotionFeatures,
+    FakeQuality,
     build_deps,
     pipeline_config,
     script_pools,
@@ -30,6 +31,7 @@ REFERENCE_TTS = len(NEUTRAL_POOL_LINES) + CONTROL_LINES * len(GATED_AXES)
 
 class GateHarness(Harness):
     features: FakeEmotionFeatures
+    quality: FakeQuality
 
     @property
     def deps(self) -> Any:
@@ -41,6 +43,7 @@ class GateHarness(Harness):
             registry=self.registry,
             scripts=self.scripts,
             emotion_features=self.features,
+            quality=self.quality,
         )
 
 
@@ -51,6 +54,7 @@ def gate_harness(tmp_path: Path, *, pool: bool = True, **overrides: Any) -> Gate
         write_neutral_pool(base.resources)
     house = GateHarness(resources=base.resources, work=base.work)
     house.features = FakeEmotionFeatures()
+    house.quality = FakeQuality()
     return house
 
 
@@ -217,12 +221,15 @@ def test_the_config_block_takes_the_new_keys_and_still_refuses_unknown_ones() ->
     def config(gate: Any) -> dict[str, Any]:
         return pipeline_config(emotion_loop={"emotion_gate": gate})
 
-    assert emotion_gate_settings(validate_pipeline_config(config(dict(LITERATURE)))) == LITERATURE
+    off = {"transcript": False, "mos": False}
+    settings = emotion_gate_settings(validate_pipeline_config(config(dict(LITERATURE))))
+    assert settings == {**LITERATURE, **off}
     assert emotion_gate_settings(config({"enabled": True})) == {
         "enabled": True,
         "kind": "arousal",
         "extractor": "praat",
         "mode": "enforce",
+        **off,
     }
     assert emotion_gate_settings(pipeline_config())["enabled"] is False
     for key in ("kind", "extractor", "mode"):
@@ -239,3 +246,104 @@ def test_the_dry_run_plan_quotes_the_reference() -> None:
     old = pipeline_config(emotion_loop={"emotion_gate": {"enabled": True}})
     arousal = "\n".join(dry_run_lines(old))
     assert "감정 게이트 중립본 ~70회" in arousal and "기준(중립 풀" not in arousal
+
+# -- content and naturalness gates -------------------------------------------------------------
+
+WITH_QUALITY = {**LITERATURE, "transcript": {"enabled": True}, "mos": {"enabled": True}}
+
+
+def quality_harness(tmp_path: Path, **gate: Any) -> GateHarness:
+    return gate_harness(tmp_path, emotion_loop={"emotion_gate": {**WITH_QUALITY, **gate}})
+
+
+async def test_quality_marks_come_from_the_same_pool(tmp_path: Path) -> None:
+    house = quality_harness(tmp_path)
+
+    state = await house.run("--auto-select")
+
+    built = state["emotion_gate"]
+    assert built["quality_wants"] == ["transcript", "mos"]
+    assert built["quality"]["transcript"] == {"miss_max": 0.0, "ins_max": 0.0, "n_pool": 40}
+    assert built["quality"]["mos"]["n_pool"] == 40
+    # The pool was transcribed and scored once; control clips never are.
+    pool_calls = [(kind, ids) for kind, ids in house.quality.calls if ids[0].startswith("pool-")]
+    assert [(kind, len(ids)) for kind, ids in pool_calls] == [("transcribe", 40), ("mos", 40)]
+    assert not any(i.startswith("control-") for _, ids in house.quality.calls for i in ids)
+    # Every axis after the reference is checked — wistful too, neutral never.
+    for axis in (*GATED_AXES, "wistful"):
+        first = state["emotions"][axis]["attempts"][0]
+        assert (first["transcript"]["verdict"], first["mos"]["verdict"]) == ("ok", "ok")
+        assert state["emotions"][axis]["passed_clips"][0]["mos"]["passed"] is True
+    assert state["emotions"]["neutral"]["attempts"][0]["transcript"] is None
+    assert reference_calls(house) and len(reference_calls(house)) == REFERENCE_TTS
+
+
+async def test_a_garbled_take_is_blocked_before_it_is_scored(tmp_path: Path) -> None:
+    house = quality_harness(tmp_path)
+    house.quality.heard["sad-s0-a0"] = "전혀 다른 소리가 났다"
+
+    state = await house.run("--auto-select")
+
+    first = state["emotions"]["sad"]["attempts"][0]
+    assert (first["emotion"], first["passed"]) == ("ok", False)
+    assert (first["transcript"]["verdict"], first["transcript"]["reason"]) == ("garbled", "miss")
+    assert first["mos"] is None  # enforce: no MOS for a clip the transcript already failed
+    assert "sad-s0-a0" not in [c["id"] for c in state["emotions"]["sad"]["passed_clips"]]
+    assert "transcript=garbled" in house.printed
+
+
+async def test_an_unnatural_take_is_blocked(tmp_path: Path) -> None:
+    house = quality_harness(tmp_path)
+    house.quality.scores["happy-s0-a0"] = 1.2
+
+    state = await house.run("--auto-select")
+
+    first = state["emotions"]["happy"]["attempts"][0]
+    assert (first["transcript"]["verdict"], first["mos"]["verdict"]) == ("ok", "unnatural")
+    assert first["passed"] is False
+    assert state["emotions"]["happy"]["tts_used"] == 3
+
+
+async def test_a_take_the_emotion_gate_failed_is_not_transcribed(tmp_path: Path) -> None:
+    house = quality_harness(tmp_path)
+    house.features.flat = {"angry-s0-a0"}
+
+    state = await house.run("--auto-select")
+
+    first = state["emotions"]["angry"]["attempts"][0]
+    assert (first["emotion"], first["transcript"], first["mos"]) == ("flat", None, None)
+    assert not any("angry-s0-a0" in ids for _, ids in house.quality.calls)
+
+
+async def test_observe_records_quality_without_blocking(tmp_path: Path) -> None:
+    house = quality_harness(tmp_path, mode="observe")
+    house.quality.heard["sad-s0-a0"] = "전혀 다른 소리가 났다"
+    house.quality.scores["sad-s0-a0"] = 1.2
+
+    state = await house.run("--auto-select")
+
+    first = state["emotions"]["sad"]["attempts"][0]
+    assert first["passed"] is True
+    assert (first["transcript"]["verdict"], first["mos"]["verdict"]) == ("garbled", "unnatural")
+
+
+async def test_quality_gates_are_off_unless_asked_for(tmp_path: Path) -> None:
+    house = gate_harness(tmp_path)
+
+    state = await house.run("--auto-select")
+
+    assert house.quality.calls == []
+    assert state["emotion_gate"]["quality"] == {}
+    assert state["emotions"]["sad"]["attempts"][0]["transcript"] is None
+
+
+def test_the_quality_switches_are_validated() -> None:
+    def config(gate: Any) -> dict[str, Any]:
+        return pipeline_config(emotion_loop={"emotion_gate": gate})
+
+    settings = emotion_gate_settings(validate_pipeline_config(config(dict(WITH_QUALITY))))
+    assert (settings["transcript"], settings["mos"]) == (True, True)
+    assert emotion_gate_settings(config(dict(LITERATURE)))["transcript"] is False
+    for bad in (True, {"enabled": "yes"}, {"enabled": True, "model": "tiny"}, {}):
+        with pytest.raises(VoiceDomainError, match="emotion_gate.transcript는"):
+            validate_pipeline_config(config({**LITERATURE, "transcript": bad}))

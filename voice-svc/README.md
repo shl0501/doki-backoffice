@@ -56,7 +56,7 @@ docker compose run --rm backoffice-api voice-backoffice seed-emotion-scripts
 
 `docker compose up -d --build` 가 `backoffice-worker` 컨테이너(ml extra + ffmpeg)도 띄운다. 따로 켤 것이 없다.
 worker 의 디스크(`voice-work` 볼륨)는 캐시이고 런 기록은 DB(잡 snapshot)와 S3 `generation-work/*` 에 있어서,
-볼륨을 지우거나 컨테이너를 새로 만들어도 멈춘 런을 재개할 수 있다. 첫 빌드는 torch(CPU) 때문에 몇 분 걸리고 이미지는 약 4GB 다.
+볼륨을 지우거나 컨테이너를 새로 만들어도 멈춘 런을 재개할 수 있다. 첫 빌드는 torch(CPU) 때문에 몇 분 걸리고 이미지는 약 5GB 다(전사 게이트의 faster-whisper 포함). 전사·자연스러움 모델(약 3.4GB)은 이미지가 아니라 작업 볼륨의 `hf-cache/` 에 첫 사용 때 받는다.
 
 > **worker 는 뜨자마자 대기열의 잡을 집는다.** `queued` 로 남아 있던 잡이 있으면 곧바로 실제 생성(Fish 과금)이
 > 시작된다 — 켜기 전에 Voice › 생성 잡에서 대기 중인 잡을 확인하고, 필요 없으면 취소한다.

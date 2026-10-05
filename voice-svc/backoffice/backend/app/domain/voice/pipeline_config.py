@@ -54,6 +54,10 @@ EMOTION_GATE_CHOICES: dict[str, tuple[str, ...]] = {
     "mode": ("enforce", "observe"),
 }
 
+# The two quality gates that ride on the literature gate's neutral pool (quality_gate.py):
+# ``transcript`` (ASR against the script) and ``mos`` (predicted naturalness).
+EMOTION_GATE_SWITCHES = ("transcript", "mos")
+
 
 def emotion_gate_settings(config: Mapping[str, Any]) -> dict[str, Any]:
     """The emotion gate as the loop reads it, defaults filled in."""
@@ -64,6 +68,8 @@ def emotion_gate_settings(config: Mapping[str, Any]) -> dict[str, Any]:
         "kind": coalesce(prop(gate, "kind"), "arousal"),
         "extractor": coalesce(prop(gate, "extractor"), "praat"),
         "mode": coalesce(prop(gate, "mode"), "enforce"),
+        "transcript": truthy(prop(prop(gate, "transcript"), "enabled")),
+        "mos": truthy(prop(prop(gate, "mos"), "enabled")),
     }
 
 
@@ -282,7 +288,8 @@ def validate_pipeline_config(config: Any) -> Any:
             raise VoiceDomainError(
                 "config.emotion_loop.emotion_gate는 { enabled: boolean } 객체여야 합니다."
             )
-        unknown = [key for key in gate if key not in EMOTION_GATE_CHOICES and key != "enabled"]
+        known = ("enabled", *EMOTION_GATE_CHOICES, *EMOTION_GATE_SWITCHES)
+        unknown = [key for key in gate if key not in known]
         if unknown:
             raise VoiceDomainError(
                 f"config.emotion_loop.emotion_gate에 모르는 키가 있습니다: {', '.join(unknown)}"
@@ -293,6 +300,19 @@ def validate_pipeline_config(config: Any) -> Any:
                 raise VoiceDomainError(
                     f"config.emotion_loop.emotion_gate.{key}는 "
                     f"{'|'.join(choices)} 중 하나여야 합니다."
+                )
+        for key in EMOTION_GATE_SWITCHES:
+            switch = prop(gate, key)
+            if switch is UNDEFINED:
+                continue
+            if (
+                not isinstance(switch, Mapping)
+                or not isinstance(prop(switch, "enabled"), bool)
+                or [name for name in switch if name != "enabled"]
+            ):
+                raise VoiceDomainError(
+                    f"config.emotion_loop.emotion_gate.{key}는 "
+                    "{ enabled: boolean } 객체여야 합니다."
                 )
 
     budget = prop(config, "budget")

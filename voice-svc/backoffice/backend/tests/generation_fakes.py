@@ -493,6 +493,36 @@ class FakeEmotionFeatures:
         return {clip["id"]: self._row(str(clip["id"])) for clip in rows}
 
 @dataclass
+class FakeQuality:
+    """Every clip "says" its script (the ``text`` the stage passes along with the wav) and
+    scores a steady MOS, unless the test overrides that clip in ``heard`` / ``scores``."""
+
+    heard: dict[str, str | None] = field(default_factory=dict)
+    scores: dict[str, float | None] = field(default_factory=dict)
+    default_score: float = 3.6
+    calls: list[tuple[str, list[Any]]] = field(default_factory=list)
+
+    async def transcribe(self, clips: Any, *, language: str) -> dict[Any, str | None]:
+        rows = list(clips)
+        self.calls.append(("transcribe", [clip["id"] for clip in rows]))
+        out: dict[Any, str | None] = {}
+        for clip in rows:
+            clip_id = str(clip["id"])
+            out[clip["id"]] = self.heard[clip_id] if clip_id in self.heard else clip.get("text")
+        return out
+
+    async def mos(self, clips: Any) -> dict[Any, float | None]:
+        rows = list(clips)
+        self.calls.append(("mos", [clip["id"] for clip in rows]))
+        out: dict[Any, float | None] = {}
+        for clip in rows:
+            clip_id = str(clip["id"])
+            wobble = ((sum(ord(char) for char in clip_id) % 5) - 2) * 0.05
+            out[clip["id"]] = self.scores.get(clip_id, self.default_score + wobble)
+        return out
+
+
+@dataclass
 class FakeRegistry:
     """In-memory registry document standing in for the ledger-backed store."""
 

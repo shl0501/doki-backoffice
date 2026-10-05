@@ -42,6 +42,7 @@ from app.domain.voice.promotion import (
     promotion_mode,
 )
 from app.domain.voice.prosody_rules import expectation_for_text, judge_contour
+from app.domain.voice.quality_gate import judge_mos, judge_transcript
 from app.domain.voice.rebuild import emotion_clip_id, emotion_stage_dir
 from app.domain.voice.registry import (
     MAX_ACTIVE_PER_EMOTION,
@@ -60,6 +61,7 @@ from app.generation.stages.design_base import (
 )
 from app.generation.stages.emotion_reference import (
     build_emotion_reference,
+    quality_wants,
     reference_is_current,
 )
 from app.generation.workspace import clean_work_directory, ensure_directory, work_directory
@@ -140,6 +142,10 @@ class EmotionGate:
         return judge_emotion(axis, rows.get(clip_id), neutral)
 
 
+def _quality_note(verdicts: dict[str, Any]) -> str:
+    return "".join(f" {name}={verdict['verdict']}" for name, verdict in verdicts.items())
+
+
 class LiteratureGate:
     """Target clip vs. the base speaker's neutral pool (``state.emotion_gate``).
 
@@ -148,18 +154,25 @@ class LiteratureGate:
     rebuilt when the base changed underneath it.
     """
 
-    def __init__(self, ctx: RunContext, *, extractor: str, language: str) -> None:
+    def __init__(
+        self, ctx: RunContext, *, extractor: str, language: str, wants: list[str] | None = None
+    ) -> None:
         self._ctx = ctx
         self._extractor = extractor
         self._language = language
+        self._wants = list(wants or [])
 
     async def ensure_reference(self, load_pools: Any) -> bool:
         """True when this run has usable pass marks for the current base."""
 
         ctx = self._ctx
-        if not reference_is_current(ctx.state, extractor=self._extractor):
+        if not reference_is_current(ctx.state, extractor=self._extractor, wants=self._wants):
             await build_emotion_reference(
-                ctx, extractor=self._extractor, language=self._language, pools=await load_pools()
+                ctx,
+                extractor=self._extractor,
+                language=self._language,
+                pools=await load_pools(),
+                wants=self._wants,
             )
         return not truthy(ctx.state["emotion_gate"].get("disabled"))
 
@@ -171,6 +184,32 @@ class LiteratureGate:
         return judge_literature(
             axis, features.get(clip_id), reference.get("stats"), reference.get("thresholds")
         )
+
+    async def judge_quality(
+        self, *, clip_id: str, text: Any, wav: str, stop_on_fail: bool
+    ) -> dict[str, Any]:
+        """``{transcript?, mos?}`` verdicts against the pool's marks, transcript first.
+
+        With ``stop_on_fail`` (enforce) a clip the transcript already failed is not scored for MOS.
+        """
+
+        marks = self._ctx.state["emotion_gate"].get("quality") or {}
+        clip = [{"id": clip_id, "wav": wav, "text": text}]
+        quality = self._ctx.deps.quality
+        out: dict[str, Any] = {}
+        if quality is None:
+            return out
+        if "transcript" in self._wants and marks.get("transcript"):
+            heard = await quality.transcribe(clip, language=self._language)
+            out["transcript"] = judge_transcript(
+                text, heard.get(clip_id), marks["transcript"], language=self._language
+            )
+            if stop_on_fail and not out["transcript"]["passed"]:
+                return out
+        if "mos" in self._wants and marks.get("mos"):
+            scores = await quality.mos(clip)
+            out["mos"] = judge_mos(scores.get(clip_id), marks["mos"])
+        return out
 
 
 async def score_clips(
@@ -232,7 +271,12 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
     # kind=literature: the five axes with a literature signature are judged against the base's
     # neutral pool and blocked per gate_settings.mode; the rest stay on the arousal gate (observe).
     literature_gate = (
-        LiteratureGate(ctx, extractor=gate_settings["extractor"], language=language)
+        LiteratureGate(
+            ctx,
+            extractor=gate_settings["extractor"],
+            language=language,
+            wants=quality_wants(gate_settings),
+        )
         if gate_settings["enabled"] and gate_settings["kind"] == "literature"
         else None
     )
@@ -325,14 +369,22 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
         gate_mode = AXIS_GATE_MODE.get(emotion_id, "observe")
         axis_gate: Any = emotion_gate
         # The reference is (re)built here, after any promotion: its base is this axis' base.
-        if (
+        # Neutral is collected before the reference exists (it may become the base), so it is
+        # judged by neither the literature gate nor the quality gates.
+        reference_ready = (
             literature_gate is not None
-            and emotion_id in GATED_AXES
+            and emotion_id != "neutral"
             and await literature_gate.ensure_reference(load_pools)
+        )
+        if (
+            reference_ready
+            and emotion_id in GATED_AXES
             and truthy(prop(state["emotion_gate"]["thresholds"], emotion_id))
         ):
             axis_gate = literature_gate
             gate_mode = gate_settings["mode"]
+        quality_on = reference_ready and truthy(state["emotion_gate"].get("quality"))
+        quality_blocks = gate_settings["mode"] == "enforce"
         if axis_gate is not None and gate_mode != "off":
             kind = "문헌" if axis_gate is literature_gate else "각성"
             ctx.log(f"{emotion_id} 감정 게이트({kind}) 모드: {gate_mode}")
@@ -442,6 +494,17 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                     gate_mode=gate_mode,
                     emotion_ok=emotion_verdict["passed"],
                 )
+                # Content and naturalness, on clips that got this far (the expensive checks last).
+                quality_verdicts: dict[str, Any] = {}
+                if ok and quality_on:
+                    quality_verdicts = await literature_gate.judge_quality(
+                        clip_id=clip_id,
+                        text=plain_line,
+                        wav=str(Path(scoring_dir) / "wav" / f"{clip_id}.wav"),
+                        stop_on_fail=quality_blocks,
+                    )
+                    if quality_blocks and not all(v["passed"] for v in quality_verdicts.values()):
+                        ok = False
                 # The arousal gate has no single number; the literature gate's is its projection.
                 delta = coalesce(prop(emotion_verdict, "projection"), None)
                 gate_detail = gate_record(emotion_verdict)
@@ -462,6 +525,10 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                         "emotion_cues": coalesce(prop(emotion_verdict, "cues"), None),
                         # Literature gate only: projection/contrast against their pass marks.
                         "emotion_gate": gate_detail,
+                        # {passed, verdict, miss, ins, …} / {passed, verdict, mos, min}; absent
+                        # when the gate is off or the clip fell at an earlier gate.
+                        "transcript": quality_verdicts.get("transcript"),
+                        "mos": quality_verdicts.get("mos"),
                         "passed": ok,
                     }
                 )
@@ -471,7 +538,8 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                     f"dur={to_fixed(duration, 1) if duration is not None else '?'}s "
                     f"prosody={coalesce(prop(prosody, 'verdict'), '-')} "
                     f"emotion={js_str(emotion_verdict['verdict'])}"
-                    f"{f'({js_str(delta)})' if delta is not None else ''} "
+                    f"{f'({js_str(delta)})' if delta is not None else ''}"
+                    f"{_quality_note(quality_verdicts)} "
                     f"→ {'PASS' if ok else 'fail'}"
                 )
                 if ok:
@@ -486,6 +554,8 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
                             "emotion": coalesce(prop(emotion_verdict, "verdict"), None),
                             "emotion_cues": coalesce(prop(emotion_verdict, "cues"), None),
                             "emotion_gate": gate_detail,
+                            "transcript": quality_verdicts.get("transcript"),
+                            "mos": quality_verdicts.get("mos"),
                             "prosody": coalesce(prop(prosody, "verdict"), None),
                         }
                     )

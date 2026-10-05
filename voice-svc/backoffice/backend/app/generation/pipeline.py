@@ -502,6 +502,7 @@ async def pipeline_deps(settings: Any, *, voice_id: Any = None):
         EmotionFeatureGateway,
         FishGateway,
         ProsodyGateway,
+        QualityGateway,
         SpeakerGateway,
     )
     from app.generation.registry_store import (  # noqa: PLC0415
@@ -533,6 +534,7 @@ async def pipeline_deps(settings: Any, *, voice_id: Any = None):
                 registry=registry,
                 scripts=scripts,
                 emotion_features=EmotionFeatureGateway(),
+                quality=QualityGateway(cache_dir=settings.ml_cache_dir),
             )
         finally:
             if database is not None:

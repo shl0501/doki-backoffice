@@ -365,7 +365,7 @@ A/B 평가자는 화면의 Blind 뷰만 쓴다. 그 뷰는 백오피스 API 의 
 - API 와 같은 패키지에 `uv sync --extra ml`(torch·torchaudio·speechbrain·soundfile·parselmouth·msgpack)과
   `ffmpeg`·`fonts-nanum`(커버 이미지 글꼴, `FFMPEG_FONT_PATH`)을 더한다. 실행은 `voice-backoffice worker`.
   torch·torchaudio 는 lock 버전 그대로 PyTorch **CPU 인덱스**에서 받고 CUDA 스택(nvidia-*·triton)은 설치하지 않는다
-  (19.1GB → 4GB). lock 의 torch 버전을 올리면 Dockerfile 의 `TORCH_VERSION`·`TORCHAUDIO_VERSION` 도 같이 올린다.
+  (19.1GB → 4GB; 2026-10 faster-whisper 추가로 약 5GB). lock 의 torch 버전을 올리면 Dockerfile 의 `TORCH_VERSION`·`TORCHAUDIO_VERSION` 도 같이 올린다.
 - **`/work`(`VOICE_WORK_ROOT`)는 캐시다.** 런 기록은 DB 잡 snapshot 과 S3 `generation-work/*` 이고
   (`backoffice/backend/docs/runner-protocol.md` §5), 재개 잡이 시작 전에 디스크를 채운다. 그래서 클라우드에서도
   공유 디스크(EFS) 없이 돈다. 볼륨은 화자 모델(`HF_HOME=/work/hf-cache`)과 인수·스트레스 음원 캐시를 데워 두는 용도다.

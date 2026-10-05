@@ -433,7 +433,7 @@ function JobDetail({
         <>
           <h3>감정 축</h3>
           <table className="table">
-            <thead><tr><th>축</th><th>시도</th><th>감정 게이트 탈락</th><th>TTS 호출</th><th>통과 클립</th></tr></thead>
+            <thead><tr><th>축</th><th>시도</th><th>감정 게이트 탈락</th><th>전사·자연스러움 탈락</th><th>TTS 호출</th><th>통과 클립</th></tr></thead>
             <tbody>
               {emotions.map(([axis, info]) => (
                 <tr key={axis}>
@@ -441,6 +441,9 @@ function JobDetail({
                   <td>{Array.isArray(info?.attempts) ? info.attempts.length : info?.attempts ?? "—"}</td>
                   <td>{Array.isArray(info?.attempts)
                     ? info.attempts.filter((a) => a.emotion === "flat" && !a.passed).length
+                    : "—"}</td>
+                  <td>{Array.isArray(info?.attempts)
+                    ? info.attempts.filter((a) => a.transcript?.passed === false || a.mos?.passed === false).length
                     : "—"}</td>
                   <td>{info?.tts_used ?? "—"}</td>
                   <td>{Array.isArray(info?.passed_clips) ? info.passed_clips.length : "—"}</td>
@@ -508,6 +511,20 @@ function gateLabel(clip) {
   return `${verdict} (${parts.join(" · ")})`;
 }
 
+/** 전사 게이트: 대본 글자 중 빠지거나 뭉개진 비율(누락)과 대본에 없는 소리의 비율(삽입). 문턱은 그 성우 중립 풀의 95 분위. */
+function transcriptLabel(verdict) {
+  if (typeof verdict.miss !== "number") return verdict.verdict ?? "—";
+  const percent = (value) => `${(value * 100).toFixed(0)}%`;
+  return `${verdict.verdict} (누락 ${percent(verdict.miss)}/${percent(verdict.miss_max)} · `
+    + `삽입 ${percent(verdict.ins)}/${percent(verdict.ins_max)})`;
+}
+
+/** 자연스러움 게이트: UTMOS 예측 점수와 문턱(그 성우 중립 풀의 5 분위). */
+function mosLabel(verdict) {
+  if (typeof verdict.mos !== "number") return verdict.verdict ?? "—";
+  return `${verdict.verdict} (${verdict.mos.toFixed(2)}/${Number(verdict.min).toFixed(2)})`;
+}
+
 function ClipReviewPanel({ state, runId, resumable, onResume }) {
   const [rejected, setRejected] = useState({}); // { [축]: { [클립id]: true } }
   const [resample, setResample] = useState({}); // { [축]: "n" }
@@ -572,6 +589,8 @@ function ClipReviewPanel({ state, runId, resumable, onResume }) {
                     <div><dt>cosine</dt><dd>{typeof clip.cosine === "number" ? clip.cosine.toFixed(4) : "—"}</dd></div>
                     <div><dt>길이</dt><dd>{typeof clip.duration_s === "number" ? `${clip.duration_s.toFixed(1)}s` : "—"}</dd></div>
                     <div><dt>감정 게이트</dt><dd>{gateLabel(clip)}</dd></div>
+                    {clip.transcript && <div><dt>전사</dt><dd>{transcriptLabel(clip.transcript)}</dd></div>}
+                    {clip.mos && <div><dt>자연스러움</dt><dd>{mosLabel(clip.mos)}</dd></div>}
                     <div><dt>대사</dt><dd>{clip.plain_text ?? clip.text ?? "—"}</dd></div>
                   </dl>
                   <button type="button"

@@ -28,6 +28,7 @@ from app.domain.voice.literature_gate import (
     pool_stats,
 )
 from app.domain.voice.pipeline_config import build_tts_request
+from app.domain.voice.quality_gate import quality_thresholds
 from app.generation.context import RunContext
 from app.generation.workspace import clean_work_directory, ensure_directory, work_directory
 
@@ -76,11 +77,20 @@ def neutral_pool_lines(ctx: RunContext, language: str) -> list[str] | None:
     return [js_str(line).strip() for line in lines if js_str(line).strip()]
 
 
-def reference_is_current(state: Mapping[str, Any], *, extractor: str) -> bool:
+def quality_wants(settings: Mapping[str, Any]) -> list[str]:
+    """The quality gates the config asks for, in the order they run (cheap one last)."""
+
+    return [name for name in ("transcript", "mos") if settings.get(name)]
+
+
+def reference_is_current(
+    state: Mapping[str, Any], *, extractor: str, wants: list[str] | None = None
+) -> bool:
     built = state.get("emotion_gate") or {}
     return (
         built.get("kind") == GATE_KIND
         and built.get("extractor") == extractor
+        and (built.get("quality_wants") or []) == (wants or [])
         and built.get("base_reference_id") == state["design"]["base_reference_id"]
         and (truthy(built.get("thresholds")) or truthy(built.get("disabled")))
     )
@@ -93,18 +103,52 @@ def _disable(ctx: RunContext, base: dict[str, Any], reason: str) -> dict[str, An
     return ctx.state["emotion_gate"]
 
 
+async def measure_pool_quality(
+    ctx: RunContext, pool: list[dict[str, Any]], *, language: str, wants: list[str]
+) -> dict[str, Any]:
+    """Transcript and MOS pass marks from the pool clips (``{id, wav, text}``)."""
+
+    if not wants or ctx.deps.quality is None:
+        return {}
+    clips = [{"id": item["id"], "wav": item["wav"], "text": item["text"]} for item in pool]
+    transcripts: dict[Any, Any] = {}
+    scores: dict[Any, Any] = {}
+    if "transcript" in wants:
+        ctx.log(f"  중립 풀 전사 {len(clips)}클립 (CPU — 몇 분 걸린다)")
+        transcripts = await ctx.deps.quality.transcribe(clips, language=language)
+    if "mos" in wants:
+        ctx.log(f"  중립 풀 자연스러움(UTMOS) {len(clips)}클립")
+        scores = await ctx.deps.quality.mos(clips)
+    rows = [
+        {
+            "script": item["text"],
+            "transcript": transcripts.get(item["id"]),
+            "mos": scores.get(item["id"]),
+        }
+        for item in pool
+    ]
+    return quality_thresholds(rows, language=language)
+
+
 async def build_emotion_reference(
-    ctx: RunContext, *, extractor: str, language: str, pools: Mapping[str, Any]
+    ctx: RunContext,
+    *,
+    extractor: str,
+    language: str,
+    pools: Mapping[str, Any],
+    wants: list[str] | None = None,
 ) -> dict[str, Any]:
     """Synthesize, measure and store the reference. Idempotent: clips on disk are not re-bought."""
 
     config, state = ctx.config, ctx.state
     base_id = state["design"]["base_reference_id"]
+    wants = list(wants or [])
     header = {
         "kind": GATE_KIND,
         "extractor": extractor,
         "base_reference_id": base_id,
         "language": language,
+        "quality_wants": wants,
     }
     if ctx.deps.emotion_features is None:
         return _disable(ctx, header, "특성 추출기가 조립되지 않았다")
@@ -174,6 +218,7 @@ async def build_emotion_reference(
         ensure_directory(wav.parent)
         if not wav.exists():
             await ctx.deps.ffmpeg.to_wav_16k_mono(str(item["mp3"]), str(wav))
+        item["wav"] = str(wav)
         clips.append({"id": item["id"], "wav": str(wav)})
     features = await ctx.deps.emotion_features.measure(clips, extractor=extractor)
 
@@ -188,6 +233,10 @@ async def build_emotion_reference(
     if not thresholds:
         return _disable(ctx, header, "통제셋에서 문턱을 잡지 못했다 (측정된 통제 클립 부족)")
 
+    quality = await measure_pool_quality(
+        ctx, [item for item in plan if item["group"] == "pool"], language=language, wants=wants
+    )
+
     state["emotion_gate"] = {
         **header,
         "control_fpr": CONTROL_FPR,
@@ -196,6 +245,9 @@ async def build_emotion_reference(
         "control_cues": cue_sets,
         "stats": stats,
         "thresholds": thresholds,
+        # Content / naturalness pass marks from the same pool; a gate that could not be measured
+        # on enough of it is absent and does not judge.
+        "quality": quality,
         "reference_dir": ctx.rel(out_dir),
         "built_at": ctx.clock(),
     }
@@ -207,6 +259,9 @@ async def build_emotion_reference(
             if marks
             else f"  {axis}: 문턱 없음 — 이 축은 판정하지 않는다"
         )
+    for name in wants:
+        marks = quality.get(name)
+        ctx.log(f"  {name}: {marks}" if marks else f"  ⚠ {name}: 문턱 없음 — 판정하지 않는다")
     ctx.save()
     clean_work_directory(str(work_dir))
     return state["emotion_gate"]
