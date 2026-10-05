@@ -178,6 +178,8 @@ rebuild-axis dry-run(기존 state 필요). 이들은 골든 대신 가짜 전송
 | `buildPipelineArgs(null)` | `--run-id=undefined` 를 넘겼다 | run id 가 없으면 명시적 실패 |
 | 레시피 병합 두 벌 | A/B 는 빈 `prosody: {}` 도 보내고 후보 청취는 뺐다 | `merge_tts_request` 한 벌, 빈 prosody 는 뺀다 |
 | clip-review 부분 적용 | 위 `applyClipDecisions` 와 같은 결함 | 위와 같음 |
+| 감정 대본의 허용 태그 `LAB_CUES` | 23개 | **36개**(2026-10, 골든 대본이 쓰는 13개 추가). parity 골든 `emotion-map.json` 도 같이 갱신 |
+| 감정 대본·클립 길이 하한 | 5초(42자), 경고선 45자 | **2초(17자), 경고선 20자**(어드민 규칙·출고 설정 5세트). 옛 파일 lint 의 상수·문구는 parity 고정이라 그대로 |
 
 `base.reference_id: null` 은 **동작을 유지했다** — "기존 base 없음(새로 설계)"의 의미로 쓰이므로
 명시적 `None` 처리로 옮겼고 골든은 전부 통과한다(숫자 id 는 JS 의 `String()` 강제 변환 그대로라

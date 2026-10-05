@@ -263,7 +263,7 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
     "visibility": "public",           // public | unlist | private (public은 커버 이미지 자동 생성)
     "target_clips": 16,               // 감정당 목표 통과 클립 수
     "target_seconds": 80,             // 목표 누적 초
-    "min_clip_seconds": 5,            // 클립 최소 길이 (서명 클립은 3초로 완화됨)
+    "min_clip_seconds": 2,            // 클립 최소 길이 (전 줄 공통, 허용 범위 2~30)
     "per_emotion_tts_cap": 64,        // 감정당 TTS 상한. 감정 게이트를 켜면 문장마다 중립 기준본
                                       //   Fish 1회가 더 들어가므로 32 → 64로 올린다
     "final_gate_min_delta": 0.03,     // 게이트: min ≥ T_op − delta
@@ -557,7 +557,7 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
   "emotions": {                     // 축마다 배열. 배열 순서 = position (0 = 옛 서명 문장 자리)
     "sad": [
       "[sobbing]오빠, 안돼!! 왜 벌써 간거야. …",   // cue 는 텍스트 맨 앞에 미리. 줄은 그대로 TTS 로 간다
-      "[lonely]빈 방에 들어서니까 그 사람 …"        // 태그 없는 줄도 허용(cue 없이 간다). 하한은 전부 5초(42자)
+      "[lonely]빈 방에 들어서니까 그 사람 …"        // 태그 없는 줄도 허용(cue 없이 간다). 하한은 전부 2초(17자)
     ]
   }
 }

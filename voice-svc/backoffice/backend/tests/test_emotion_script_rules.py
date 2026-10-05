@@ -27,24 +27,33 @@ def rejected(text: str, *, kind: str = "emotion") -> str:
     return raised.value.message
 
 
-def test_a_plain_line_needs_five_seconds_and_warns_under_the_marginal_band() -> None:
+def test_a_plain_line_needs_two_seconds_and_warns_under_the_marginal_band() -> None:
     long_enough = validate_script_line(PLAIN_OK, kind="emotion")
     assert (long_enough["tagged"], long_enough["warnings"]) == (False, [])
-    marginal = validate_script_line(
-        "이 문장은 마흔세 글자라서 경고선 아래이지만 하한은 넘긴다, 그래 정말 넘긴다",
-        kind="emotion",
-    )
+    # 19 characters: over the 17-character floor (2 s at 0.12 s/char), under the 20-character band.
+    marginal = validate_script_line("하한은 넘지만 경고선 아래인 줄이다", kind="emotion")
     assert [w["rule"] for w in marginal["warnings"]] == ["line-length-marginal"]
-    assert rejected("짧은 줄.").startswith("line-too-short")
+    # A short fragment the old 5 s floor refused (21 characters) is a normal line now.
+    fragment = validate_script_line("눈 감은 네 얼굴 보니 나도 조용해지네", kind="emotion")
+    assert fragment["warnings"] == []
+    too_short = rejected("짧은 줄.")
+    assert too_short.startswith("line-too-short") and "2초=17자" in too_short
 
 
 def test_a_tagged_line_keeps_its_tags_and_meets_the_same_minimum() -> None:
-    # Tags are not counted; the remainder must still reach 42 characters like any other line.
+    # Tags are not counted; the remainder must still reach 17 characters like any other line.
     long_tagged = "[sobbing]" + PLAIN_OK
     checked = validate_script_line(f"  {long_tagged}  ", kind="emotion")
     assert checked == {"text": long_tagged, "tagged": True, "warnings": []}
-    assert rejected(TAGGED_OK).startswith("line-too-short")
+    assert validate_script_line(TAGGED_OK, kind="emotion")["tagged"] is True
     assert rejected("[sobbing]짧아.").startswith("line-too-short")
+    # A space between the tags and the text is fine: it is what annotate() itself produces.
+    spaced = "[guilty][whispering] 문을 닫고… 네 컵은 그대로고… 나는 끝내 못 치웠다"
+    assert validate_script_line(spaced, kind="emotion") == {
+        "text": spaced,
+        "tagged": True,
+        "warnings": [],
+    }
     # Only leading tags: one in the middle would go through annotate() and leak into the transcript.
     assert rejected(
         "[sad]앞은 되지만 [sobbing] 가운데 태그는 안 된다 안 된다 안 된다 안 된다"
@@ -61,6 +70,10 @@ def test_tags_must_balance_and_be_lab_cues() -> None:
     assert rejected(
         "[yodeling]허용 목록 밖의 cue 는 거절한다 거절한다 거절한다 거절한다"
     ).startswith("unknown-cue-tag")
+    # The cues the emotion-goldset scripts use, multi-word ones included.
+    for tags in ("[nervous][in a hurry tone]", "[upset][screaming]", "[compassionate][calm]"):
+        line = f"{tags} 이번 달 카드가 또 막혔대? 잠깐만, 진짜지… 나 지금 숨이 좀 가빠."
+        assert validate_script_line(line, kind="emotion")["tagged"] is True
 
 
 def test_validation_lines_are_plain_only() -> None:

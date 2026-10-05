@@ -63,11 +63,16 @@ EMOTIONS: list[dict[str, Any]] = [
 
 EMOTION_IDS = [emotion["id"] for emotion in EMOTIONS]
 
+# 감정 대본 줄에 쓸 수 있는 cue 태그. 2026-10: emotion-goldset 골든 대본(ko)이 쓰는 13개를 더했다 —
+# bored, compassionate, confused, depressed, disgusted, embarrassed, emphasis, guilty,
+# in a hurry tone, resigned, screaming, sympathetic, whispering.
+# 전부 Fish 가 받는 태그다(docs/product-reference/fish-emotion-tags.md).
 LAB_CUES = [
-    "angry", "anxious", "calm", "delighted", "disappointed", "empathetic", "excited",
-    "frustrated", "happy", "laughing", "lonely", "moved", "nervous", "regretful",
-    "relaxed", "sad", "scared", "shouting", "sighing", "sobbing", "soft tone",
-    "upset", "worried",
+    "angry", "anxious", "bored", "calm", "compassionate", "confused", "delighted", "depressed",
+    "disappointed", "disgusted", "embarrassed", "empathetic", "emphasis", "excited", "frustrated",
+    "guilty", "happy", "in a hurry tone", "laughing", "lonely", "moved", "nervous", "regretful",
+    "relaxed", "resigned", "sad", "scared", "screaming", "shouting", "sighing", "sobbing",
+    "soft tone", "sympathetic", "upset", "whispering", "worried",
 ]  # fmt: skip
 
 RETRY_LADDER = [

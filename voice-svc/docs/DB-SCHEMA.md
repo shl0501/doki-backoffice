@@ -293,7 +293,7 @@ publish 의 결과라는 위 규칙의 설계 예외다. 두 seed 는 서로를 
 마다의 재료 줄, `kind=validation` 은 감정 공통 검증 줄, `kind=design` 은 목소리 디자인(Fish voice-design)의 참조 대본
 프리셋(평문 150자 이하; 디자인 화면이 언어를 고르면 켜진 첫 줄을 채우고 그 자리에서 고쳐 쓴다). 뒤의 둘은 `emotion` null(CHECK 로 강제). 서명 문장과 대사 풀을 가르는
 열은 없다 — cue 태그는 텍스트 맨 앞에 미리 붙여 두고 파이프라인은 줄을 그대로 TTS 에 보낸다(cue 를 덧붙이지
-않는다). 태그 없는 줄은 cue 없이 간다. 하한은 전부 `loop.min_clip_seconds`(5초 = 태그 뺀 42자).
+않는다). 태그 없는 줄은 cue 없이 간다. 하한은 전부 `loop.min_clip_seconds`(2초 = 태그 뺀 17자).
 `position` 은 언어×kind×감정 안의 순서(0 = 옛 서명 문장 자리)이고 유일하지 않다. `enabled=false` 는 풀에서 빠진다.
 `unique nulls not distinct (language, kind, emotion, text)` 는 완전 동일 문자열만 막고, 정규화 중복·검증 줄과의 겹침·
 길이·태그 규칙은 서비스(`app/db/emotion_script_rules.py`)가 400 으로 막는다.

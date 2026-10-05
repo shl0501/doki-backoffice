@@ -5,8 +5,11 @@ normalized comparison) so the screen refuses exactly what the old file lint refu
 
 Every emotion line goes to TTS exactly as written (docs/pipeline-design.md §8): cue tags belong
 in the text, at the front, and Stage 3 never adds any. A line without tags is allowed and is sent
-without a cue. One minimum for every line: 5 s (``MIN_CLIP_SECONDS``, the lint default). The
-judged and transcribed text is the tag-free remainder, so length counts speech characters only.
+without a cue. One minimum for every line: 2 s (``MIN_CLIP_SECONDS``), the same floor the shipped
+config sets give ``emotion_loop.min_clip_seconds``. It was 5 s until 2026-10; the emotion-goldset
+scripts showed that short fragments (20-30 characters) carry sadness and tenderness best, and the
+5 s floor had no rationale beyond its own derivation. The judged and transcribed text is the
+tag-free remainder, so length counts speech characters only.
 
 Validation lines (``kind=validation``) must be plain: the final gate annotates them itself.
 """
@@ -20,7 +23,6 @@ from app.domain.voice.emotion_map import EMOTION_IDS, LAB_CUES
 from app.domain.voice.languages import voice_language
 from app.domain.voice.script_lint import (
     LINT_RULES,
-    MARGINAL_CHARS,
     SEC_PER_CHAR,
     bigram_dice,
     bracket_balanced,
@@ -31,8 +33,11 @@ from app.domain.voice.script_lint import (
 )
 
 KINDS = ("emotion", "validation", "design")
-MIN_CLIP_SECONDS = 5
-MIN_CHARS = 42  # 5 s at 0.12 s/char, rounded up — pipeline-design.md §8
+MIN_CLIP_SECONDS = 2
+MIN_CHARS = 17  # 2 s at 0.12 s/char, rounded up — pipeline-design.md §8
+# Warning band just above the floor. ``script_lint.MARGINAL_CHARS`` (45) belongs to the old 5 s
+# file lint and stays pinned by parity; the admin rule keeps its own.
+MARGINAL_CHARS = 20
 NEAR_DUPLICATE_PREFIX_CHARS = 4
 NEAR_DUPLICATE_DICE = 0.35
 MAX_TEXT_CHARS = 400
@@ -55,8 +60,16 @@ def is_tagged(text: str) -> bool:
     return text.startswith("[")
 
 
+# ``LINT_RULES`` wording is pinned by parity and still says "5초=42자" / "45자 미만"; the two length
+# rules get their description from this module's own numbers instead.
+_RULE_DESC = {
+    "line-too-short": f"추정 발화가 최소 클립 길이({MIN_CLIP_SECONDS}초={MIN_CHARS}자)에 못 미친다",
+    "line-length-marginal": f"{MARGINAL_CHARS}자 미만 — 경고선 아래",
+}
+
+
 def _violation(rule: str, detail: str) -> ApiError:
-    return ApiError(400, f"{rule}: {LINT_RULES[rule]['desc']} — {detail}")
+    return ApiError(400, f"{rule}: {_RULE_DESC.get(rule, LINT_RULES[rule]['desc'])} — {detail}")
 
 
 def _warning(rule: str, detail: str) -> dict[str, Any]:

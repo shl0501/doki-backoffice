@@ -54,7 +54,7 @@
   "emotion_loop": {
     "target_clips": 2,
     "target_seconds": 20,
-    "min_clip_seconds": 4,
+    "min_clip_seconds": 2,
     "per_emotion_tts_cap": 6,
     "final_gate_min_delta": 0.03,
     "clone_max_seconds": 60,

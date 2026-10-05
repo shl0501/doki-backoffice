@@ -57,7 +57,7 @@
     "visibility": "public",
     "target_clips": 16,
     "target_seconds": 80,
-    "min_clip_seconds": 5,
+    "min_clip_seconds": 2,
     "per_emotion_tts_cap": 64,
     "final_gate_min_delta": 0.03,
     "clone_max_seconds": 120,
