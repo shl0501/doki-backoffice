@@ -9,7 +9,8 @@
   },
   "notes": [
     "validateEmotionVoices is exported from voice-lab/generation/stages/40-finalize.mjs.",
-    "cloneTitle and totalSeconds are NOT exported from voice-lab/generation/stages/30-emotion-loop.mjs; they were captured by evaluating the verbatim function source text (no module import)."
+    "cloneTitle and totalSeconds are NOT exported from voice-lab/generation/stages/30-emotion-loop.mjs; they were captured by evaluating the verbatim function source text (no module import).",
+    "2026-10-06: the wistful(아쉬움) axis was retired after this capture (six axes; sad covers it). The cases and constants here that named the seventh axis were edited by hand to the six-axis values — they no longer mirror the JS at 3721603."
   ],
   "functions": {
     "validateEmotionVoices": {
@@ -45,10 +46,6 @@
                 },
                 {
                   "emotion": "affectionate",
-                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                },
-                {
-                  "emotion": "wistful",
                   "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 }
               ]
@@ -88,7 +85,7 @@
           ],
           "error": {
             "name": "Error",
-            "message": "profiles는 정의된 7감정(neutral, sad, happy, angry, anxious, affectionate, wistful) 전부여야 합니다. 현재: neutral, sad, happy, angry"
+            "message": "profiles는 정의된 6감정(neutral, sad, happy, angry, anxious, affectionate) 전부여야 합니다. 현재: neutral, sad, happy, angry"
           }
         },
         {
@@ -122,10 +119,6 @@
                 },
                 {
                   "emotion": "affectionate",
-                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                },
-                {
-                  "emotion": "wistful",
                   "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 }
               ]
@@ -169,10 +162,6 @@
                 },
                 {
                   "emotion": "affectionate",
-                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                },
-                {
-                  "emotion": "wistful",
                   "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 }
               ]
@@ -225,10 +214,6 @@
                 {
                   "emotion": "affectionate",
                   "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                },
-                {
-                  "emotion": "wistful",
-                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 }
               ]
             }
@@ -239,7 +224,7 @@
           }
         },
         {
-          "name": "7 entries with duplicate and a missing axis",
+          "name": "6 entries with duplicate and a missing axis",
           "input": [
             {
               "version": 1,
@@ -268,10 +253,6 @@
                   "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "emotion": "affectionate",
-                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                },
-                {
                   "emotion": "neutral",
                   "reference_id": "c"
                 }
@@ -280,7 +261,7 @@
           ],
           "error": {
             "name": "Error",
-            "message": "profiles는 정의된 7감정(neutral, sad, happy, angry, anxious, affectionate, wistful) 전부여야 합니다. 현재: neutral, sad, happy, angry, anxious, affectionate, neutral"
+            "message": "profiles는 정의된 6감정(neutral, sad, happy, angry, anxious, affectionate) 전부여야 합니다. 현재: neutral, sad, happy, angry, anxious, neutral"
           }
         },
         {
@@ -314,10 +295,6 @@
                 },
                 {
                   "emotion": "affectionate",
-                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                },
-                {
-                  "emotion": "wistful",
                   "reference_id": null
                 }
               ]
@@ -325,11 +302,11 @@
           ],
           "error": {
             "name": "Error",
-            "message": "wistful의 reference_id가 유효하지 않습니다."
+            "message": "affectionate의 reference_id가 유효하지 않습니다."
           }
         },
         {
-          "name": "extra 8th profile",
+          "name": "extra 7th profile",
           "input": [
             {
               "version": 1,
@@ -362,10 +339,6 @@
                   "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "emotion": "wistful",
-                  "reference_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                },
-                {
                   "emotion": "annoyed",
                   "reference_id": "x"
                 }
@@ -374,7 +347,7 @@
           ],
           "error": {
             "name": "Error",
-            "message": "profiles는 정의된 7감정(neutral, sad, happy, angry, anxious, affectionate, wistful) 전부여야 합니다. 현재: neutral, sad, happy, angry, anxious, affectionate, wistful, annoyed"
+            "message": "profiles는 정의된 6감정(neutral, sad, happy, angry, anxious, affectionate) 전부여야 합니다. 현재: neutral, sad, happy, angry, anxious, affectionate, annoyed"
           }
         }
       ]

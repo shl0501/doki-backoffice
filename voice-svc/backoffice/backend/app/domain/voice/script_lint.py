@@ -108,7 +108,7 @@ def _find_near_duplicates(
 
 
 LINT_RULES = {
-    "axis-set": {"severity": "error", "desc": "대본의 축 목록이 감정 7축과 정확히 일치해야 한다"},
+    "axis-set": {"severity": "error", "desc": "대본의 축 목록이 감정 6축과 정확히 일치해야 한다"},
     "line-count": {"severity": "error", "desc": "축마다 정확히 정해진 줄 수(기본 8)여야 한다"},
     "line-too-short": {
         "severity": "error",

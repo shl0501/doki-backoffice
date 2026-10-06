@@ -56,13 +56,21 @@
         "sad",
         "lonely",
         "unhappy",
-        "depressed"
+        "depressed",
+        "disappointed",
+        "regretful",
+        "nostalgic",
+        "resigned"
       ],
       "best_for": [
         "sadness",
         "loneliness",
         "regret",
-        "quiet confession"
+        "quiet confession",
+        "bright wistfulness",
+        "mild disappointment",
+        "lingering regret",
+        "hesitant confession"
       ],
       "avoid_for": [
         "cheerful cheering",
@@ -215,39 +223,6 @@
         "provider": "fish",
         "provider_reference_id": "418d86e6a3b741228353be6612368ab5",
         "title": "1f32cad8-9073-4871-a84e-3b4965778721-affectionate-5"
-      }
-    },
-    {
-      "id": "474b5a05-6bf2-4178-a6d9-354bede5e8a5",
-      "emotion": "wistful",
-      "display_name": "Wistful",
-      "voice_description": "Bright wistfulness — not heavy lingering regret but wistfulness with light still in it: mild disappointment, a near miss, a hesitant confession. Deep sorrow and wailing belong to the sad profile.",
-      "labels": [
-        "disappointed",
-        "regretful",
-        "nostalgic",
-        "resigned"
-      ],
-      "best_for": [
-        "bright wistfulness",
-        "mild disappointment",
-        "lingering regret",
-        "hesitant confession"
-      ],
-      "avoid_for": [
-        "wailing",
-        "cheering",
-        "strong anger"
-      ],
-      "default_cues": [
-        "disappointed"
-      ],
-      "model": {
-        "id": "cbda62bc-854f-4238-b120-c3b2b5d5bc02",
-        "version": 1,
-        "provider": "fish",
-        "provider_reference_id": "1bbdda70b0ad4b7fbfc1db1e95970624",
-        "title": "1f32cad8-9073-4871-a84e-3b4965778721-wistful-6"
       }
     }
   ]

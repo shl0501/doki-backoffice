@@ -1,8 +1,8 @@
 === dry-run: 호출 계획 (네트워크 호출 없음) ===
-Stage 1 calibration : TTS 21회 (3성우 × 7감정 × 1줄) + GET /model 검색
+Stage 1 calibration : TTS 18회 (3성우 × 6감정 × 1줄) + GET /model 검색
 Stage 2 design-base : voice-design 1회 이하 (후보 n=2, 요청당 ~2000크레딧)
                       + TTS 6회 (base 클립 3 + centroid 3) + 클론 1회
-Stage 3 emotion-loop: TTS 14~42회 + 게이트 TTS 28회 + 클론 7~7회
+Stage 3 emotion-loop: TTS 12~36회 + 게이트 TTS 24회 + 클론 6~6회
 Stage 4 finalize    : 네트워크 호출 없음
 
 === 예산 캡 ===

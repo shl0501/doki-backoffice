@@ -7,6 +7,9 @@
     "icu_locale": "ko-KR",
     "platform": "win32"
   },
+  "notes": [
+    "2026-10-06: the wistful(아쉬움) axis was retired after this capture (six axes; sad covers it). The cases and constants here that named the seventh axis were edited by hand to the six-axis values — they no longer mirror the JS at 3721603."
+  ],
   "constants": {
     "EVIDENCE_SIGN_RATE_MARK": 0.75
   },
@@ -3614,7 +3617,7 @@
           "name": "empty pairedRows -> all n:0, insufficient-evidence flag",
           "input": [
             {
-              "axis": "wistful",
+              "axis": "affectionate",
               "pairedRows": [],
               "reference": {
                 "axis_mapping": {
@@ -3623,8 +3626,7 @@
                   "happy": "happy",
                   "anxious": "fearful",
                   "sad": "sad",
-                  "affectionate": null,
-                  "wistful": null
+                  "affectionate": null
                 },
                 "repetition_noise": {
                   "neutral": {
@@ -3689,7 +3691,7 @@
             }
           ],
           "output": {
-            "axis": "wistful",
+            "axis": "affectionate",
             "corpus_emotion": null,
             "direction": -1,
             "pairs": 0,

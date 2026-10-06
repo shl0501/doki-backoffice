@@ -185,8 +185,7 @@
     }
   },
   "axes_without_reference": [
-    "affectionate",
-    "wistful"
+    "affectionate"
   ],
   "axis_mapping": {
     "neutral": "neutral",
@@ -194,8 +193,7 @@
     "sad": "sad",
     "angry": "angry",
     "anxious": "fearful",
-    "affectionate": null,
-    "wistful": null
+    "affectionate": null
   },
   "emotions": [
     {
@@ -1840,7 +1838,7 @@
   "limits": [
     "이 표는 **크기의 출처**일 뿐 게이트 임계가 아니다. 임계로 승격하려면 사람 청취 보정이 남는다(D-02).",
     "언어가 다르다. 각성 지표는 언어를 비교적 덜 타지만 정서가는 그렇지 않다 — 이 표도 각성만 믿는다.",
-    "affectionate·wistful은 표준 감정 범주가 아니라 어느 코퍼스에도 없다. 인접 감정으로 대리하지 않고 비워 둔다.",
+    "affectionate는 표준 감정 범주가 아니라 어느 코퍼스에도 없다. 인접 감정으로 대리하지 않고 비워 둔다.",
     "연기된 감정이지 자연 발화가 아니다. 배우는 감정을 과장하는 경향이 있어 크기가 상한 쪽으로 치우칠 수 있다.",
     "음원은 재배포하지 않는다. 이 파일에 담긴 것은 측정 수치와 출처뿐이다."
   ]

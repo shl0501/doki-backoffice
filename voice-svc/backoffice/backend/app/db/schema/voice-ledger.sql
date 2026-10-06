@@ -182,3 +182,29 @@ do $$ begin
       check (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$');
   end if;
 end $$;
+
+-- 이행 절 — 2026-10-06 감정 축 wistful(아쉬움) 은퇴. 축은 여섯이고 아쉬움은 sad(슬픔)가 맡는다
+-- (emotion_map.EMOTIONS, 제품은 voice-svc 마이그레이션 0015). 매번 실행되므로 멱등이다 — wistful 행이
+-- 없으면 아래는 전부 no-op 이다.
+-- 제품과 같은 규칙으로 합친다: wistful 정의의 labels·best_for 를 같은 Voice 의 sad 정의 뒤에 붙이고
+-- (겹치는 것은 빼고 순서 유지), wistful 정의와 그 후보(voice_emotion_models, cascade)·draft 선택을 지운다.
+-- 발행 이력(voice_publications.payload)은 보낸 몸통 그대로인 기록이라 건드리지 않는다.
+update voice_emotions sad
+   set labels = sad.labels || coalesce((
+         select array_agg(item order by position)
+           from unnest(wistful.labels) with ordinality as moved(item, position)
+          where item <> all (sad.labels)
+       ), '{}'),
+       best_for = sad.best_for || coalesce((
+         select array_agg(item order by position)
+           from unnest(wistful.best_for) with ordinality as moved(item, position)
+          where item <> all (sad.best_for)
+       ), '{}'),
+       updated_at = now()
+  from voice_emotions wistful
+ where wistful.voice_id = sad.voice_id
+   and wistful.emotion = 'wistful'
+   and sad.emotion = 'sad';
+delete from voice_draft_emotions
+ where voice_emotion_id in (select id from voice_emotions where emotion = 'wistful');
+delete from voice_emotions where emotion = 'wistful';

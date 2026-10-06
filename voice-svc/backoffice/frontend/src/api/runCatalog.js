@@ -114,7 +114,7 @@ export const runCatalog = {
   // 줄은 적힌 그대로 TTS 에 간다(cue 태그는 텍스트 맨 앞에 미리). 규칙(길이·태그·중복)은 서버가 400 으로 거절한다.
   // 설계: docs/BACKOFFICE-UI.md §5
 
-  /** 언어별 줄 수, 감정 7축, cue 허용 목록, 길이 규칙. */
+  /** 언어별 줄 수, 감정 6축, cue 허용 목록, 길이 규칙. */
   getEmotionScriptCatalog: () => getJson("/api/v1/emotion-scripts/catalog"),
   listEmotionScripts: (language) => getJson(`/api/v1/emotion-scripts?language=${encodeURIComponent(language)}`),
   /** { language, kind: "emotion"|"validation", emotion?, text, position?, enabled? } → { line, warnings }. */

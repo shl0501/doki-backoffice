@@ -31,7 +31,6 @@ AXIS_GATE_MODE = {
     "anxious": "observe",
     "sad": "observe",
     "affectionate": "observe",
-    "wistful": "observe",
     "neutral": "off",
 }
 
@@ -40,7 +39,6 @@ AXIS_AROUSAL = {
     "happy": {"direction": 1, "family": "고활성 — 기쁨", "f0_range_hint": 1},
     "anxious": {"direction": 1, "family": "고활성 — 공포/불안", "f0_range_hint": -1},
     "sad": {"direction": -1, "family": "저활성 — 슬픔", "f0_range_hint": -1},
-    "wistful": {"direction": -1, "family": "저활성 — 아쉬움/회상", "f0_range_hint": -1},
     "affectionate": {"direction": -1, "family": "저활성 — 다정함", "f0_range_hint": -1},
 }
 

@@ -106,19 +106,6 @@
         "min": 0.8508523246777168
       },
       "clone_clip_count": 16
-    },
-    {
-      "emotion": "wistful",
-      "label_ko": "아쉬움",
-      "reference_id": "e17d1dc8201244afb839a64c6297fab4",
-      "primary_cues": [
-        "disappointed"
-      ],
-      "gate": {
-        "mean": 0.8728456203140625,
-        "min": 0.8595476580356335
-      },
-      "clone_clip_count": 10
     }
   ],
   "similarity_matrix": {
@@ -129,8 +116,7 @@
       "happy": 0.902,
       "angry": 0.9017,
       "anxious": 0.9163,
-      "affectionate": 0.915,
-      "wistful": 0.9283
+      "affectionate": 0.915
     },
     "neutral": {
       "base": 0.8867,
@@ -139,8 +125,7 @@
       "happy": 0.9514,
       "angry": 0.944,
       "anxious": 0.9269,
-      "affectionate": 0.955,
-      "wistful": 0.9005
+      "affectionate": 0.955
     },
     "sad": {
       "base": 0.9119,
@@ -149,8 +134,7 @@
       "happy": 0.9588,
       "angry": 0.9427,
       "anxious": 0.9601,
-      "affectionate": 0.9509,
-      "wistful": 0.9517
+      "affectionate": 0.9509
     },
     "happy": {
       "base": 0.902,
@@ -159,8 +143,7 @@
       "happy": 1,
       "angry": 0.9743,
       "anxious": 0.9662,
-      "affectionate": 0.9757,
-      "wistful": 0.9464
+      "affectionate": 0.9757
     },
     "angry": {
       "base": 0.9017,
@@ -169,8 +152,7 @@
       "happy": 0.9743,
       "angry": 1,
       "anxious": 0.9515,
-      "affectionate": 0.9717,
-      "wistful": 0.932
+      "affectionate": 0.9717
     },
     "anxious": {
       "base": 0.9163,
@@ -179,8 +161,7 @@
       "happy": 0.9662,
       "angry": 0.9515,
       "anxious": 1,
-      "affectionate": 0.9539,
-      "wistful": 0.9642
+      "affectionate": 0.9539
     },
     "affectionate": {
       "base": 0.915,
@@ -189,18 +170,7 @@
       "happy": 0.9757,
       "angry": 0.9717,
       "anxious": 0.9539,
-      "affectionate": 1,
-      "wistful": 0.9369
-    },
-    "wistful": {
-      "base": 0.9283,
-      "neutral": 0.9005,
-      "sad": 0.9517,
-      "happy": 0.9464,
-      "angry": 0.932,
-      "anxious": 0.9642,
-      "affectionate": 0.9369,
-      "wistful": 1
+      "affectionate": 1
     }
   }
 }

@@ -54,7 +54,7 @@ PostgreSQL 원장의 성우 이름이다. 둘은 다르다 — `3ai` ≠ `3-ai`.
 
 ### anyvoice 세트 — 설정 파일이 base를 모르는 세트
 
-`anyvoice`는 "아무 Fish 보이스나 하나 받아서 그 화자의 7축 감정 세트를 만들어라"는
+`anyvoice`는 "아무 Fish 보이스나 하나 받아서 그 화자의 6축 감정 세트를 만들어라"는
 잡을 받기 위한 세트다. 그래서 `base.reference_id`가 **비어 있다** — 백오피스 잡의
 `flags.base_reference_id`/`flags.voice_actor_name`이 실행 시점에 주입한다.
 base ID 없이 이 세트를 직접 돌리면 `voice_design.instruction`이 빈 문자열이라
@@ -201,7 +201,7 @@ worker 가 `voices.language` 를 넘긴다)로 감정 줄과 검증 줄을 고�
 ### 무엇이 문제인가
 
 외부 base — voice-design 결과물이든, 잡이 던져 준 임의 reference_id든 — 는
-**화자 일관성이 검증되지 않은 재료**다. 그 base로 7축을 전부 뽑고 나서야
+**화자 일관성이 검증되지 않은 재료**다. 그 base로 6축을 전부 뽑고 나서야
 "base 자체가 흔들렸다"는 것을 알게 되면 세트 하나를 통째로 버려야 한다.
 
 ### 승격이 하는 일
@@ -266,7 +266,8 @@ git 과 parity golden 에 남아 있고, 그 근거(사람 배우 검증)는 유
   `base_reference_id`·`extractor`·`stats`·`thresholds` 를 두고, base 나 추출기가 달라지면 다시 짓는다. 오디오는
   `emotion-gate/reference/<base 해시>/pool/` 에 남아 재개가 다시 사지 않는다. 비용은 런당 TTS 약 150회.
   (통제셋으로 지은 옛 런의 기준은 `thresholds_from` 표식이 없어 다시 지어지는데, 풀 오디오가 남아 있어 합성은 다시 하지 않는다.)
-- **문헌 서명이 없는 축**(wistful)과 neutral 은 각성 게이트 그대로다(observe / off). 그 언어의 중립 문장 자산이 없으면
+- neutral 은 판정하지 않는다(off). 문헌 서명이 없던 wistful(아쉬움) 축은 2026-10-06 은퇴해 sad 가 맡는다 — 사람 청취로도
+  음향으로도 둘이 갈리지 않았다(emotion-goldset D-019). 그래서 감정 축 다섯은 전부 문헌 게이트다. 그 언어의 중립 문장 자산이 없으면
   게이트를 끄고 사유를 `state.emotion_gate.disabled` 와 로그에 남긴다 — 그 런의 다섯 축은 각성 게이트(observe)로 돌아간다.
 - **추출기는 둘**(`emotion_gate.extractor`). `praat`(기본, `ml` extra 만으로 동작)는 eGeMAPS 정의에 맞춘 Praat 측정이고
   `opensmile` 은 emotion-goldset 이 대본을 고를 때 쓴 eGeMAPS 그대로다(선언된 의존성이 아니다 — 쓸 곳에 `uv pip install opensmile`, 출고 이미지에 없음, 라이선스 확인 필요).
@@ -287,7 +288,7 @@ git 과 parity golden 에 남아 있고, 그 근거(사람 배우 검증)는 유
 - **자연스러움**: UTMOS(`utmos22_strong`, torch.hub) 예측 점수 ≥ **풀의 5 분위**. 감정과 무관한 "사람 말소리 같음"이라
   속삭임·고함을 깎을 수 있다 — 그래서 절대값이 아니라 그 성우 자신의 중립 분포에 댄다.
 - **순서와 범위**: 화자 → 억양 → 감정 → 전사 → 자연스러움. 앞 게이트를 넘은 클립만 다음을 잰다(전사가 가장 비싸다).
-  기준이 지어진 뒤의 축 전부에 적용한다(wistful 포함). neutral 은 기준보다 먼저 수집되므로 판정하지 않는다.
+  기준이 지어진 뒤의 축 전부에 적용한다. neutral 은 기준보다 먼저 수집되므로 판정하지 않는다.
 - **모드**는 감정 게이트와 같은 `emotion_gate.mode`. `enforce` 면 미달이 그 시도를 탈락시키고, 전사에서 떨어진 클립은
   자연스러움을 재지 않는다. 판정은 `attempts[].transcript`·`attempts[].mos` 에 수치와 함께 남는다.
 - **비용**: 모델은 첫 사용 때 작업 볼륨(`hf-cache/whisper`, `hf-cache/torch`)에 받는다(약 3.4 GB). CPU 에서 전사는 클립당
@@ -542,7 +543,7 @@ centroid 산출물은 그대로 파일에 남는다 — 그 파일은 state 와 
 - **쓸 수 있는 태그는 `LAB_CUES`**(`app/domain/voice/emotion_map.py`, 36개). 2026-10 에 골든 대본이 쓰는 13개를 더했다
   (`whispering`·`emphasis`·`guilty`·`sympathetic`·`in a hurry tone` 등).
 - 순서(`position`)는 어드민이 정한다. ko seed 의 sad·happy·angry·anxious·affectionate 다섯 축은 emotion-goldset 골든 대본
-  9줄씩이고(연애 페르소나 아님, 웃음·흐느낌·숨소리 같은 비언어 소리 태그 없음), neutral·wistful 은 옛 줄(옛 서명 문장을
+  9줄씩이고(연애 페르소나 아님, 웃음·흐느낌·숨소리 같은 비언어 소리 태그 없음), neutral 은 옛 줄(옛 서명 문장을
   0번에, 옛 대사 8줄을 1~8번에) 그대로다. **seed 는 추가만 한다** — 바뀌기 전 줄은 DB 에 켜진 채 남으므로 새 줄만 쓰려면
   어드민에서 옛 줄을 꺼야 한다. 문장이 바뀌었으므로 옛 런은 재개하면 스냅샷 없는 축이 다른 문장을 뽑는다.
 
@@ -588,7 +589,8 @@ centroid 산출물은 그대로 파일에 남는다 — 그 파일은 state 와 
   **효과 분포**(방향 검증·스케일 파악, observe 축 승격의 근거). 표본 생성 방식(인기 보이스 + cue / 감정특화
   클론 / 둘의 혼합)과 observe → enforce 승격 기준치(예: 부호 일치율 ≥ 0.8 · `p_sign` < 0.05)가 정해지지
   않았다. 승격의 최종 판단은 사람 청취다. **2026-10-05: 다섯 축은 문헌 게이트(§3)가 이 자리를 맡았다** — 성우별 중립 풀과
-  통제셋으로 기준을 잡는다. 이 항목은 각성 게이트에 남은 wistful 에만 해당한다.
+  통제셋으로 기준을 잡는다. 각성 게이트에 남아 있던 wistful 축은 2026-10-06 은퇴했으므로, 이 항목은 문헌 게이트가 꺼진 런
+  (중립 문장 자산이 없는 언어, `kind: arousal`)에만 해당한다.
 - **문헌 게이트의 추출기 차이.** HNR·jitter 가 Praat 과 openSMILE 사이에서 어긋난다(§3). 불안·슬픔 축이 이 둘에 기대므로,
   기본 추출기를 무엇으로 둘지와 ko 골든 대본을 그 추출기로 다시 고를지가 미결이다. en·ja 는 중립 문장 자산이 없다.
 - **라벨 이름의 정의처.** `emotion-map`의 `label_ko`와 프로필 `display_name`이 같은 감정 축을 다른 이름으로

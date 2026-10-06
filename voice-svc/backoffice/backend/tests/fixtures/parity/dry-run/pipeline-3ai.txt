@@ -1,9 +1,9 @@
 === dry-run: 호출 계획 (네트워크 호출 없음) ===
-Stage 1 calibration : TTS 112회 (8성우 × 7감정 × 2줄) + GET /model 검색
+Stage 1 calibration : TTS 96회 (8성우 × 6감정 × 2줄) + GET /model 검색
 Stage 2 design-base : 기존 base 43910d602c1d464fa501fccddd3da386
                       + TTS 6회 (centroid) + 클론 0회
-Stage 3 emotion-loop: TTS 112~448회 + 게이트 TTS 28회 + 감정 게이트 중립본 ~20회 + 감정 게이트 기준(중립 풀) ~150회 + 클론 7~14회
-Stage 4 finalize    : 인수 증거 TTS ≤216 + 스트레스 TTS ≤840 (감정 합불은 사람 청취)
+Stage 3 emotion-loop: TTS 96~384회 + 게이트 TTS 24회 + 감정 게이트 중립본 ~10회 + 감정 게이트 기준(중립 풀) ~150회 + 클론 6~12회
+Stage 4 finalize    : 인수 증거 TTS ≤180 + 스트레스 TTS ≤720 (감정 합불은 사람 청취)
 
 === 예산 캡 ===
 TTS 호출        : 3000

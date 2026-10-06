@@ -100,7 +100,7 @@ async def test_empty_ledger_gets_every_row_inserted_in_one_transaction() -> None
         "id": seed.config["voice_id"],
         "name": "1-ai",
         "version": 1,
-        "emotions": 7,
+        "emotions": 6,
         "created": True,
     }
     assert db.transactions == 1
@@ -108,7 +108,7 @@ async def test_empty_ledger_gets_every_row_inserted_in_one_transaction() -> None
     assert inserts == ["voices", "voice_baselines"] + [
         "voice_emotions",
         "voice_emotion_models",
-    ] * 7 + ["voice_publications"]
+    ] * 6 + ["voice_publications"]
     ((_, publication),) = db.matching(r"^insert into voice_publications")
     assert json.loads(publication["payload"]) == seed_publish_payload(seed.config)
     assert json.loads(publication["response"])["source"] == "seed"

@@ -66,7 +66,7 @@ def test_committed_seeds_share_uuids_with_product_seed_v4() -> None:
         assert seed["publication"]["voice_version_id"] == expected["voice_version_id"]
         assert seed["publication"]["version"] == 1
         assert seed["baseline"]["version"] == 1
-        assert len(seed["emotions"]) == 7
+        assert len(seed["emotions"]) == 6
         neutral = next(entry for entry in seed["emotions"] if entry["emotion"] == "neutral")
         # 1-ai·3-ai 는 클론된 neutral 이 곧 baseline 이고, 4-ai 는 목소리 디자인 base(0965c95a…)
         # 위에 neutral 축이 따로 승격됐다 — baseline 과 neutral 모델의 Fish 참조가 다른 첫 seed.
@@ -99,7 +99,7 @@ def test_seed_publish_payload_shape() -> None:
     # 한 Voice 는 언어 하나 — 발행 몸통이 언어를 싣는다(제품 publish 계약의 필수 필드).
     assert list(payload)[:2] == ["name", "language"] and payload["language"] == "ko"
     assert list(payload["baseline"]) == ["id", "version", "provider", "provider_reference_id"]
-    assert len(payload["emotions"]) == 7
+    assert len(payload["emotions"]) == 6
     assert list(payload["emotions"][0]["model"]) == [
         "id",
         "version",

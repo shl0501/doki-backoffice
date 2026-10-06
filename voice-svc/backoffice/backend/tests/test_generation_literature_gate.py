@@ -94,8 +94,6 @@ async def test_the_reference_is_built_once_and_every_gated_axis_is_judged(tmp_pa
         assert attempts[0]["emotion_gate"]["kind"] == "literature"
         assert attempts[0]["emotion_delta"] == attempts[0]["emotion_gate"]["projection"]
         assert state["emotions"][axis]["passed_clips"][0]["emotion_gate"]["reason"] is None
-    # Axes without a literature signature stay on the arousal gate and are never blocked.
-    assert state["emotions"]["wistful"]["attempts"][0]["emotion_gate"] is None
     assert state["emotions"]["neutral"]["attempts"][0]["emotion"] == "skipped"
     assert "문헌 감정 게이트 켜짐" in house.printed
 
@@ -247,11 +245,11 @@ def test_the_config_block_takes_the_new_keys_and_still_refuses_unknown_ones() ->
 
 def test_the_dry_run_plan_quotes_the_reference() -> None:
     plan = "\n".join(dry_run_lines(pipeline_config(emotion_loop={"emotion_gate": LITERATURE})))
-    assert "감정 게이트 중립본 ~20회" in plan  # only neutral·wistful still buy per-sentence refs
+    assert "감정 게이트 중립본 ~10회" in plan  # only neutral still buys per-sentence refs
     assert "감정 게이트 기준(중립 풀) ~150회" in plan
     old = pipeline_config(emotion_loop={"emotion_gate": {"enabled": True}})
     arousal = "\n".join(dry_run_lines(old))
-    assert "감정 게이트 중립본 ~70회" in arousal and "기준(중립 풀" not in arousal
+    assert "감정 게이트 중립본 ~60회" in arousal and "기준(중립 풀" not in arousal
 
 # -- content and naturalness gates -------------------------------------------------------------
 
@@ -274,8 +272,8 @@ async def test_quality_marks_come_from_the_same_pool(tmp_path: Path) -> None:
     # The pool was transcribed and scored once.
     pool_calls = [(kind, ids) for kind, ids in house.quality.calls if ids[0].startswith("pool-")]
     assert [(kind, len(ids)) for kind, ids in pool_calls] == [("transcribe", 40), ("mos", 40)]
-    # Every axis after the reference is checked — wistful too, neutral never.
-    for axis in (*GATED_AXES, "wistful"):
+    # Every axis after the reference is checked — neutral never.
+    for axis in GATED_AXES:
         first = state["emotions"][axis]["attempts"][0]
         assert (first["transcript"]["verdict"], first["mos"]["verdict"]) == ("ok", "ok")
         assert state["emotions"][axis]["passed_clips"][0]["mos"]["passed"] is True

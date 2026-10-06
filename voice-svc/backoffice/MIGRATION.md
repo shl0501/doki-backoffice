@@ -180,7 +180,7 @@ rebuild-axis dry-run(기존 state 필요). 이들은 골든 대신 가짜 전송
 | clip-review 부분 적용 | 위 `applyClipDecisions` 와 같은 결함 | 위와 같음 |
 | 감정 대본의 허용 태그 `LAB_CUES` | 23개 | **36개**(2026-10, 골든 대본이 쓰는 13개 추가). parity 골든 `emotion-map.json` 도 같이 갱신 |
 | 감정 대본·클립 길이 하한 | 5초(42자), 경고선 45자 | **2초(17자), 경고선 20자**(어드민 규칙·출고 설정 5세트). 옛 파일 lint 의 상수·문구는 parity 고정이라 그대로 |
-| 감정 게이트 | 각성 게이트(f0·음량·속도 3 중 2, 문장별 중립 기준본), 전 축 observe | **다섯 축은 문헌 게이트**(2026-10, `emotion_gate.kind: literature` — 성우별 중립 풀에서 잡은 합격선, 미달 차단). `emotion_gate.py` 와 그 parity 골든은 그대로 두고 옆에 `literature_gate.py` 를 뒀다. wistful 은 각성 게이트(observe) 유지 |
+| 감정 게이트 | 각성 게이트(f0·음량·속도 3 중 2, 문장별 중립 기준본), 전 축 observe | **다섯 축은 문헌 게이트**(2026-10, `emotion_gate.kind: literature` — 성우별 중립 풀에서 잡은 합격선, 미달 차단). `emotion_gate.py` 와 그 parity 골든은 그대로 두고 옆에 `literature_gate.py` 를 뒀다. wistful(아쉬움) 축은 2026-10-06 은퇴 — 축은 여섯, sad 가 맡는다 |
 | `emotion_loop.emotion_gate` 설정 키 | `enabled` 만 | `kind`·`extractor`·`mode`·`transcript`·`mos` 추가. 모르는 키 거절 문구는 그대로 |
 | 전사·자연스러움 게이트 | 없음(대본 텍스트를 그대로 전사로 썼다) | **ASR 전사(faster-whisper)·UTMOS 로 클립을 판정**(2026-10, `quality_gate.py`). `ml` extra 에 `faster-whisper` 추가, 모델은 작업 볼륨에 내려받는다 |
 | dry-run 계획의 Stage 3 줄 | `감정 게이트 중립본 ~70회` | 출고 4세트는 `중립본 ~20회 + 감정 게이트 기준(중립 풀) ~150회`. dry-run 골든 4개의 그 한 줄을 갱신(smoke 는 JS 출력 그대로) |

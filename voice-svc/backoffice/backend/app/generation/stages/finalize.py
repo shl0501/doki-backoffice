@@ -119,7 +119,7 @@ async def run(ctx: RunContext) -> dict[str, Any]:
 
     await _collect_evidence(ctx)
 
-    # base + 7 emotions: the 8x8 centroid similarity matrix.
+    # base + every emotion axis: the centroid similarity matrix.
     base_centroid = json.loads(
         Path(ctx.abs(state["design"]["centroid_path"])).read_text(encoding="utf-8")
     )["centroid"]
@@ -246,7 +246,7 @@ def _similarity_report(
         )
     lines += [
         "",
-        "## centroid 유사도 행렬 (base + 7감정)",
+        f"## centroid 유사도 행렬 (base + {len(EMOTIONS)}감정)",
         "",
         f"| | {' | '.join(entry['key'] for entry in entries)} |",
         f"|---|{'|'.join('---' for _ in entries)}|",

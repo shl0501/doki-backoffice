@@ -867,7 +867,7 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
         ctx.log(state["note"])
         return ctx.save()
 
-    # finalize needs all seven axes. An abandoned axis stops the run with needs_attention.
+    # finalize needs all six axes. An abandoned axis stops the run with needs_attention.
     abandoned_axes = [
         emotion
         for emotion in EMOTIONS

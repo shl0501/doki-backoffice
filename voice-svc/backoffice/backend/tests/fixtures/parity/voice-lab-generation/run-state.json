@@ -10,7 +10,8 @@
   "notes": [
     "Pure parts only (saveState/writeStateFile/loadState are I/O). Paths: PIPELINE_ROOT -> <PIPELINE_ROOT>, a fake root C:\\fake -> <ROOT>, separators -> '/'. Captured on win32 where path.resolve() adds the drive.",
     "resolveConfigPath is async and takes an injected loadStateFn: input.load_state describes it ({returns: obj} or {throws: message}); a load_state of null means the default loadState (never reached in captured cases).",
-    "BudgetExceededError is recorded via its constructor as an error object {name,message,kind}."
+    "BudgetExceededError is recorded via its constructor as an error object {name,message,kind}.",
+    "2026-10-06: the wistful(아쉬움) axis was retired after this capture (six axes; sad covers it). The cases and constants here that named the seventh axis were edited by hand to the six-axis values — they no longer mirror the JS at 3721603."
   ],
   "constants": {
     "STAGES": [
@@ -51,8 +52,7 @@
               "happy": null,
               "angry": null,
               "anxious": null,
-              "affectionate": null,
-              "wistful": null
+              "affectionate": null
             }
           }
         },
@@ -84,8 +84,7 @@
               "happy": null,
               "angry": null,
               "anxious": null,
-              "affectionate": null,
-              "wistful": null
+              "affectionate": null
             }
           }
         }

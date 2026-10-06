@@ -1,6 +1,11 @@
-"""Seven emotion axes <-> Fish S2 cue ladders and the per-slot retry ladder.
+"""Six emotion axes <-> Fish S2 cue ladders and the per-slot retry ladder.
 
 Source: voice-lab/lib/emotion-map.mjs.
+
+2026-10-06: the seventh axis, wistful(아쉬움), is retired — sad(슬픔) covers it. Neither
+listeners nor acoustics separated the two (emotion-goldset D-019), so a separate clone only
+split one kind of line across two voices. The product retires the axis in voice-svc migration
+0015.
 """
 
 from collections.abc import Sequence
@@ -51,13 +56,6 @@ EMOTIONS: list[dict[str, Any]] = [
         "title_ko": "애정",
         "cover_color": "0xE0759A",
         "cue_ladder": [["empathetic"], ["soft tone"], ["empathetic", "soft tone"], ["moved"]],
-    },
-    {
-        "id": "wistful",
-        "label_ko": "아쉬움",
-        "title_ko": "아쉬움",
-        "cover_color": "0x6A8CAF",
-        "cue_ladder": [["disappointed"], ["regretful"], ["upset"], ["sighing"]],
     },
 ]
 

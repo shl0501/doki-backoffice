@@ -62,7 +62,7 @@ def test_projection_is_the_mean_signed_z_over_the_axis_features() -> None:
     assert projection(z, "happy") == pytest.approx(1.0)
     assert projection(z, "sad") == pytest.approx((-2 - 1 + 0 + 0 + 0) / 5)
     assert projection({}, "happy") is None
-    assert projection(z, "wistful") is None
+    assert projection(z, "neutral") is None
 
 
 def test_a_subset_pair_is_told_apart_on_the_feature_only_one_axis_names() -> None:
@@ -105,7 +105,7 @@ def test_a_clip_passes_only_when_it_is_strong_and_clean() -> None:
 
 
 def test_axes_without_a_signature_or_a_reference_are_not_blocked() -> None:
-    for axis in ("wistful", "neutral"):
+    for axis in ("neutral", "no-such-axis"):
         assert judge(axis, along("sad", 2), STATS, MARKS)["verdict"] == "no-rule"
     for stats, marks in ((None, MARKS), (STATS, None), (STATS, {"happy": MARKS["happy"]})):
         verdict = judge("sad", along("sad", 2), stats, marks)
@@ -160,6 +160,6 @@ def test_the_stored_record_is_the_numbers_behind_the_verdict() -> None:
         "t_projection": 0.8,
         "t_contrast": 0.2,
     }
-    assert gate_record(judge("wistful", {}, STATS, MARKS)) is None
+    assert gate_record(judge("neutral", {}, STATS, MARKS)) is None
     assert gate_record({"passed": True, "verdict": "flat", "cues": []}) is None  # arousal gate
     assert set(FEATURES) == {f for d in LITERATURE_DIRECTIONS.values() for f in d}

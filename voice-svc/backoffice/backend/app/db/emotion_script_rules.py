@@ -83,7 +83,7 @@ def validate_kind(value: Any) -> str:
 
 
 def validate_emotion(value: Any, kind: str) -> str | None:
-    """``kind=emotion`` needs one of the seven axes; ``kind=validation`` must not name one."""
+    """``kind=emotion`` needs one of the six axes; ``kind=validation`` must not name one."""
 
     if kind in ("validation", "design"):
         if value is not None:

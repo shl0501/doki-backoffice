@@ -51,7 +51,7 @@ canonical JSON)은 그대로다.
       "default_cues": ["sad"],        // 분류기가 참고하는 기본 cue 후보
       "prosody": { "speed": 0.9 }     // (선택) routed 조건에만 실린다. 현행 두 세트는 이 필드를 아예 두지 않음
     }
-    // … 감정 수만큼 반복 (현행 7축)
+    // … 감정 수만큼 반복 (현행 6축)
   ]
 }
 ```
@@ -277,7 +277,7 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
                                       //   affectionate)을 문헌 방향 + 성우별 중립 풀에서 잡은 합격선으로 판정한다
                                       //   (pipeline-design.md §3). 기준 짓기에 런당 TTS 약 150회.
                                       //   arousal: 문장마다 중립 기준본을 만들어 f0·음량·속도 차이를 본다(전 축 observe).
-                                      //   literature 에서도 wistful 은 arousal(observe)로 남고 neutral 은 판정하지 않는다
+                                      //   literature 에서 neutral 은 판정하지 않는다(감정 축 다섯은 전부 문헌 게이트)
       "extractor": "praat",           //   praat(누락 시) | opensmile(`uv pip install opensmile` 필요, 출고 이미지에 없음)
       "mode": "enforce",              //   enforce(누락 시): 미달 클립 탈락·재시도 | observe: 기록만. literature 축에만 적용
       "transcript": { "enabled": true },  // (선택) 전사 게이트 — ASR 전사를 대본과 대어 누락·삽입 비율을 본다. 누락이면 꺼짐
@@ -346,7 +346,7 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
   },
   "review": {                         // (선택) 사람 결정 대기 표식. 있으면 status는 awaiting_user다.
     "stage": "clips",                 //   현재 값은 "clips" 하나 (후보 선택 멈춤은 이 필드를 안 쓴다)
-    "pending": ["sad", "wistful"],    //   결정이 필요한 축들
+    "pending": ["sad", "angry"],      //   결정이 필요한 축들
     "requested_at": "2026-08-07T17:40:02.117Z"
   },                                  //   applyClipDecisions가 결정을 적용하면 이 키를 통째로 지운다
   "budget": { "tts_calls": 1204, "voice_design_requests": 0, "model_creates": 21 },  // 누적 사용량
@@ -460,7 +460,7 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
     // … 감정별
   },
   "emotions_history": {               // (선택) --rebuild-axis=recollect가 아카이브한 이전 세대
-    "wistful": [ { /* 위 감정 기록 그대로 + */ "archived_at": "…", "archive_reason": "…" } ]
+    "sad": [ { /* 위 감정 기록 그대로 + */ "archived_at": "…", "archive_reason": "…" } ]
   }
 }
 ```
@@ -511,7 +511,7 @@ output_file emotion-voices.3ai.json         →  emotion-voices.3ai-babcd1234.js
       "gate": { "mean": 0.916, "min": 0.903 },
       "clone_clip_count": 14
     }
-    // … 7축
+    // … 6축
   ],
   "similarity_matrix": {              // base+감정 centroid 간 코사인 (화자 응집도 확인용)
     "base": { "base": 1.0, "sad": 0.92, /* … */ }
@@ -612,7 +612,7 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
     "resume": "20260819-113045",         // 재개 대상 run id (신규 실행이면 없음)
     "select_candidate": 2,               // --select-candidate=N
     "auto_select": false,                // --auto-select
-    "rebuild_axis": "wistful",           // --rebuild-axis=<csv>
+    "rebuild_axis": "sad",               // --rebuild-axis=<csv>
     "rebuild_mode": "recollect",         // recollect|reclone
     "base_reference_id": "abcd1234ef567890",  // 새 런 한정 base 오버라이드. ^[A-Za-z0-9_-]{1,128}$
                                          //   러너가 --base-reference-id로 옮긴다. **재개 잡에는 얹지

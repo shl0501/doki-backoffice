@@ -1,7 +1,7 @@
 {
   "version": 1,
   "language": "en",
-  "note": "임계값 보정용 영어 감정 대본 — 영어 인기 성우(config.calibration.language_by_voice_language 가 en 을 가리키는 Voice)의 same/diff 분포를 잴 때 읽힌다. 일본어 대본(calibration-script-ja.json)과 같은 구성(감정 7 × 4줄, cue 내장)이며 보정 재현성을 위해 이 파일을 기준으로 쓴다.",
+  "note": "임계값 보정용 영어 감정 대본 — 영어 인기 성우(config.calibration.language_by_voice_language 가 en 을 가리키는 Voice)의 same/diff 분포를 잴 때 읽힌다. 일본어 대본(calibration-script-ja.json)과 같은 구성(감정 6 × 4줄, cue 내장)이며 보정 재현성을 위해 이 파일을 기준으로 쓴다.",
   "lines": [
     { "emotion": "neutral", "cues": ["calm"], "text": "Things should go as planned today, so I might stop by the station on the way home to pick up a few things." },
     { "emotion": "neutral", "cues": ["calm"], "text": "I'll look over this document later. If it's urgent, just let me know first and I'll get to it right away." },
@@ -26,10 +26,6 @@
     { "emotion": "affectionate", "cues": ["empathetic"], "text": "You worked hard again today. Just hearing your voice somehow makes my heart feel warm." },
     { "emotion": "affectionate", "cues": ["empathetic"], "text": "Being here next to you like this is enough for me. Let's stay this way just a little longer." },
     { "emotion": "affectionate", "cues": ["empathetic"], "text": "Aren't you cold? Let's hold hands while we walk. We can go slowly and take the long way home." },
-    { "emotion": "affectionate", "cues": ["empathetic"], "text": "I just had to hear your voice before I fell asleep, so I called. Good night, and have sweet dreams." },
-    { "emotion": "wistful", "cues": ["disappointed"], "text": "If I had had just a little more courage, maybe things would have turned out differently." },
-    { "emotion": "wistful", "cues": ["disappointed"], "text": "There was so much I wanted to say, but in the end I couldn't get any of it across." },
-    { "emotion": "wistful", "cues": ["regretful"], "text": "That day that only lives on in a photo keeps coming back to me lately, more than it should." },
-    { "emotion": "wistful", "cues": ["regretful"], "text": "I smiled and said congratulations, but somewhere inside I felt a little lonely." }
+    { "emotion": "affectionate", "cues": ["empathetic"], "text": "I just had to hear your voice before I fell asleep, so I called. Good night, and have sweet dreams." }
   ]
 }
