@@ -23,6 +23,7 @@ from app.domain.authoring import (
 )
 from app.services.canonical_content import (
     CanonicalContentError,
+    content_locale,
     is_affinity_gated,
     validate_chapter_asset,
     validate_chapter_definition,
@@ -328,6 +329,18 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
     _validate_document_uid_closure(documents, ledger)
     quest = _body(by_key, DocumentKey("QUEST", "main"))
     persona = _body(by_key, DocumentKey("PERSONA", "character"))
+    try:
+        locale = content_locale(quest, "QUEST")
+        for item in documents:
+            localized = (
+                item.body.get("promptFrame", {})
+                if item.key.document_type == "GENERATION_PROFILE"
+                else item.body
+            )
+            if content_locale(localized, item.key.document_type) != locale:
+                raise _InvalidPack(item.key.document_type, "locale", "LOCALE_MISMATCH")
+    except CanonicalContentError as error:
+        raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
 
     try:
         validate_quest_v4(quest)
@@ -502,8 +515,7 @@ def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> V
         if (
             definition.get("opening") is None
             and bundle_document.body["dialogue"].get("openingBlock") is None
-            and generation_document.body["promptFrame"]["writer"].get("openingTurnBlock")
-            is None
+            and generation_document.body["promptFrame"]["writer"].get("openingTurnBlock") is None
         ):
             raise _InvalidPack("CHAPTER_DEFINITION", "opening", "OPENING_SOURCE_MISSING")
         if shared_frame_revision is None:
@@ -725,7 +737,9 @@ def required_evidence(
     backgrounds = {} if report is None else dict(report.free_chat_backgrounds)
     free_chat_uids = frozenset() if report is None else frozenset(report.free_chat_chapter_uids)
     requirements: set[EvidenceRequirement] = set()
-    if scope.kind is ChangeType.INITIAL_CHARACTER:
+    if scope.kind is ChangeType.INITIAL_CHARACTER or (
+        scope.kind is ChangeType.QUEST_REVISION and scope.character_changed and scope.quest_changed
+    ):
         if report is not None and report.progression_chapter_uids:
             requirements.update(
                 {

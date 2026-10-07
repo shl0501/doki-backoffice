@@ -13,8 +13,21 @@ from app.domain.voice.emotion_map import EMOTION_IDS, LAB_CUES
 FIELDS = ("display_name", "voice_description", "labels", "best_for", "avoid_for", "default_cues")
 
 
-def test_the_table_covers_ko_en_ja() -> None:
-    assert DEFINITION_LANGUAGES == ("ko", "en", "ja")
+def test_the_table_covers_ko_en_ja_hi() -> None:
+    assert DEFINITION_LANGUAGES == ("ko", "en", "ja", "hi")
+
+
+def test_hindi_definitions_use_devanagari_and_keep_shared_fish_tags() -> None:
+    for emotion, definition in default_emotion_definitions("hi").items():
+        english = default_emotion_definition("en", emotion)
+        assert english is not None
+        for field in ("display_name", "voice_description", "best_for", "avoid_for"):
+            texts = (
+                definition[field] if isinstance(definition[field], list) else [definition[field]]
+            )
+            assert all(any("\u0900" <= char <= "\u097f" for char in text) for text in texts)
+        assert definition["labels"] == english["labels"]
+        assert definition["default_cues"] == english["default_cues"]
 
 
 @pytest.mark.parametrize("language", DEFINITION_LANGUAGES)

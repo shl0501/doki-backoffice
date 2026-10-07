@@ -17,7 +17,7 @@
 | 발행 몸통 | `PUT /api/v1/backoffice/voices/:voice_id/publish` 에 `language` 를 싣는다. 제품이 Voice 의 언어를 알아야 `GET /api/v1/voices`·`validate` 로 운영자에게 보여 줄 수 있다 |
 | 감정 정의 | Voice 마다 따로(지금 그대로). "언어 공통 감정" 강제는 폐기 |
 
-**디자인 언어와 다르다.** `app/services/voice_design.py` 의 `language`(Fish voice-design 프롬프트 언어, `ko/ja/en/zh`)는
+**디자인 언어와 다르다.** `app/services/voice_design.py` 의 `language`(Fish voice-design 프롬프트 언어, `ko/ja/en/zh/hi`)는
 "어떤 언어로 디자인을 시켰나"이고, `voices.language` 는 "이 Voice 가 어느 언어 대본을 자연스럽게 읽는 모델인가"다.
 `design_base.py` 가 JA 디자인 → KO 대본 클립으로 클론하는 흐름에서 전자는 `ja`, 후자는 `ko` 다. 디자인 언어는 지금처럼
 `provenance` 에 남긴다. Fish 클론 생성에는 언어 파라미터가 없다 — 언어는 우리가 준 대본 클립이 정한다.
@@ -66,7 +66,7 @@ end $$;
   publish 실패로 기록한다(제품 쪽 언어는 첫 발행이 정하고 바뀌지 않는다).
 - `voice_snapshot.py` 등 제품 미러 읽기에 `language` 를 더한다.
 - seed `resources/voice/seed-data/voices/*.json` 에 `language: "ko"` 한 줄. 없으면 `ko` 로 읽되 경고.
-- 언어 상수 `app/domain/voice/languages.py`: `LANGUAGE_TAG` 정규식 하나만. 허용 목록(`ko`·`en`·`ja`)은 화면의 셀렉트가
+- 언어 상수 `app/domain/voice/languages.py`: `LANGUAGE_TAG` 정규식 하나만. 허용 목록(`ko`·`en`·`ja`·`hi`)은 화면의 셀렉트가
   갖고 원장은 문법만 검사한다.
 - 테스트: Voice 생성 언어 필수·문법, publish 몸통 `language`, seed 하위호환.
 
@@ -89,8 +89,20 @@ end $$;
 ## 보정(Stage 1) 언어
 
 임계값 보정은 인기 성우 카탈로그에서 same/diff 분포를 재는데, 어느 언어의 카탈로그인가는 Voice 언어별로
-`config.calibration.language_by_voice_language` 가 명시한다 — 배포 세트 전부 `ko→ja · ja→ja · en→en`(2026-09-26).
+`config.calibration.language_by_voice_language` 가 명시한다. 배포 세트는 `ko→ja · ja→ja · en→en · hi→hi`를 사용한다.
 한국어 Voice 는 일본어 인기 성우(카탈로그가 가장 크고 임계는 화자 무관), 일본어는 일본어, 영어는 영어 인기 성우로 잰다.
-보정 대본도 그 언어 파일(`assets/calibration-script-ja.json`·`-en.json`)이다. 매핑에 없는 Voice 언어는 기본값 없이
+힌디어 Voice는 힌디어 인기 성우로 잰다. 보정 대본도 그 언어 파일(`assets/calibration-script-ja.json`·`-en.json`·`-hi.json`)이다. 매핑에 없는 Voice 언어는 기본값 없이
 실패하므로 새 언어를 열면 매핑과 대본을 함께 추가한다.
 
+힌디어의 디자인·중심 음색·인수·억양 검사 대본도 Voice 언어로 선택한다. 배포 세트의
+`voice_design.language_by_voice_language`, `base.script_file_by_voice_language`,
+`emotion_loop.evidence_language_by_voice_language`에 힌디어 경로를 명시하며, 매핑에 없는 언어는
+각 단계의 기존 기본값을 유지한다. 지정된 힌디어 파일이 없으면 다른 언어 대본으로 대체하지 않고
+실패한다. 감정 정의의 표시 이름과 설명은 힌디어로 제공하지만 Fish cue identifier는 기존 영어
+태그를 유지한다. 실제 Voice 준비와 발행 절차는 [힌디어 운영 절차](../../docs/runbooks/hindi-locale.md)에 있다.
+
+standalone `accept-model`·`stress-test`도 모델과 같은 원장 snapshot의 Voice 언어를 사용한다.
+acceptance dry-run은 실제 실행과 같은 대본·캐시 selector를 사용하며, 원장 언어가 없거나
+잘못되면 실행을 거절한다. 다른 언어의 evidence 캐시는 `<work root>/evidence/<language>/runs/`에
+분리해 기존 한국어 캐시를 재사용하지 않는다. 검증 결과와 남은 Voice 운영 작업은
+[힌디어 Voice 준비 상태](HINDI-READINESS.md)에 정리했다.

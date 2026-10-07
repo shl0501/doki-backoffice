@@ -13,11 +13,16 @@ from app.generation.run_state import WorkRoot, resolve_config_set, state_config_
 
 SHIPPED_SETS = ["1ai", "3ai", "anyvoice", "smoke", "standard"]
 SHIPPED_ASSETS = [
+    "acceptance-emotional-script-hi.json",
     "acceptance-emotional-script-ko.json",
+    "acceptance-script-hi.json",
     "acceptance-script-ko.json",
     "calibration-script-en.json",
+    "calibration-script-hi.json",
     "calibration-script-ja.json",
+    "emotion-coverage-script-hi.txt",
     "emotion-coverage-script.txt",
+    "prosody-stress-script-hi.json",
     "prosody-stress-script-ko.json",
 ]
 
@@ -41,6 +46,7 @@ def test_every_file_a_shipped_set_names_exists(set_name: str) -> None:
     assert not {"script_file", "validation_file", "signature_file"} & set(config["emotion_loop"])
     referenced = [
         config["base"]["script_file"],
+        *config["base"].get("script_file_by_voice_language", {}).values(),
         *([config["calibration"]["artifact"]] if "artifact" in config["calibration"] else []),
     ]
     for relative in referenced:
@@ -53,9 +59,8 @@ def test_every_file_a_shipped_set_names_exists(set_name: str) -> None:
 def test_every_calibration_language_a_shipped_set_maps_to_has_a_script(set_name: str) -> None:
     config = load_config(set_name)
     mapping = config["calibration"]["language_by_voice_language"]
-    # The three Voice languages the screen offers, explicitly: ko and ja on Japanese popular
-    # voices, en on English ones (2026-09-26).
-    assert mapping == {"ko": "ja", "ja": "ja", "en": "en"}
+    # Hindi must calibrate on Hindi voices; other languages keep their existing catalogues.
+    assert mapping == {"ko": "ja", "ja": "ja", "en": "en", "hi": "hi"}
     for language in set(mapping.values()):
         script_path = resources.resource_path(f"assets/calibration-script-{language}.json")
         assert script_path.is_file(), script_path
@@ -74,6 +79,35 @@ def test_the_assets_and_artifacts_the_pipeline_reads_are_shipped() -> None:
     ]
     reference = resources.VOICE_RESOURCES / "data" / "emotion-reference"
     assert [path.name for path in reference.iterdir()] == ["emotion-reference.ravdess.json"]
+
+
+def test_hindi_evidence_scripts_are_complete_judged_and_held_out() -> None:
+    from app.domain.voice.prosody_rules import JUDGED_EXPECTATIONS, expectation_for_text
+    from app.domain.voice.script_lint import normalize_for_compare
+
+    seed = json.loads((resources.EMOTION_SCRIPT_SEED_DIR / "hi.json").read_text(encoding="utf-8"))
+    training = {normalize_for_compare(text) for pool in seed["emotions"].values() for text in pool}
+    for name in (
+        "acceptance-script-hi.json",
+        "acceptance-emotional-script-hi.json",
+        "prosody-stress-script-hi.json",
+    ):
+        asset = json.loads((resources.VOICE_ASSET_DIR / name).read_text(encoding="utf-8"))
+        assert asset["language"] == "hi"
+        if isinstance(asset["lines"], dict):
+            assert list(asset["lines"]) == EMOTION_IDS
+            pools = list(asset["lines"].values())
+            assert all(len(pool) == (12 if name.startswith("prosody") else 6) for pool in pools)
+        else:
+            pools = [asset["lines"]]
+            assert len(pools[0]) == 12
+        for pool in pools:
+            assert len(set(pool)) == len(pool)
+            for text in pool:
+                assert any("\u0900" <= char <= "\u097f" for char in text)
+                assert not text.startswith("[")
+                assert expectation_for_text(text) in JUDGED_EXPECTATIONS
+                assert normalize_for_compare(text) not in training
 
 
 @pytest.mark.parametrize(

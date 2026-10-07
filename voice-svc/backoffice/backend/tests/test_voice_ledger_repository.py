@@ -177,11 +177,13 @@ def stored(**overrides: Any) -> dict[str, Any]:
 
 
 def candidate_db(
-    replay: list[dict[str, Any]] | None = None, baseline_ok: bool = True
+    replay: list[dict[str, Any]] | None = None,
+    baseline_ok: bool = True,
+    language: str = "en",
 ) -> FakeExecutor:
     return (
         FakeExecutor()
-        .on(LOCK_VOICE, [{"id": VOICE}])
+        .on(LOCK_VOICE, [{"id": VOICE, "language": language}])
         .on(r"^select id from voice_baselines", [{"id": BASELINE}] if baseline_ok else [])
         .on(r"^select id from voice_emotions", [{"id": EMOTION}])
         .on(r"^select \* from voice_emotion_models where generation_job_id", replay or [])
@@ -209,7 +211,7 @@ async def test_candidate_index_must_be_a_non_negative_integer(index: object) -> 
 
 
 async def test_registration_fills_a_missing_definition_from_the_language_defaults() -> None:
-    db = candidate_db().on(LOCK_VOICE, [{"id": VOICE, "language": "en"}])
+    db = candidate_db(language="en")
     await register(db, candidate())
     ((_sql, params),) = db.matching(r"^insert into voice_emotions")
     # The English defaults (labels are Fish tags; texts in the Voice's language) — and only a
@@ -224,6 +226,22 @@ async def test_registration_of_an_unknown_emotion_keeps_the_name_only_placeholde
     await register(db, candidate(emotion="grumpy"))
     ((_sql, params),) = db.matching(r"^insert into voice_emotions")
     assert "labels" not in params and "do nothing" in _sql
+
+
+async def test_hindi_registration_fills_a_localized_definition_without_approving_candidate() -> (
+    None
+):
+    db = candidate_db(language="hi")
+    await register(db, candidate())
+    ((_sql, params),) = db.matching(r"^insert into voice_emotions")
+    assert params["display_name"] == "खुशी"
+    assert params["labels"][:2] == ["happy", "excited"]
+    assert params["default_cues"] == ["happy"]
+    assert "where voice_emotions.labels = '{}'" in _sql
+    ((model_sql, _params),) = db.matching(r"^insert into voice_emotion_models")
+    # Registration inherits the schema's pending default and never approves a candidate.
+    assert "review_status" not in model_sql
+    assert db.matching(r"^update voice_emotion_models") == []
 
 
 async def test_candidates_are_required() -> None:

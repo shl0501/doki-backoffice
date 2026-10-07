@@ -660,6 +660,24 @@ async def test_validate_revision_uses_immutable_documents_and_refreshes_exact_le
     assert repository.saved[2]["closureDigest"] == report.closure_digest
 
 
+@pytest.mark.asyncio
+async def test_validation_accepts_hindi_prose_and_a_new_persona_revision():
+    bodies = {item.key: json.loads(json.dumps(item.body)) for item in revision_documents()}
+    persona = bodies[DocumentKey("PERSONA", "character")]
+    persona["revision"] = "persona-nari-hi-r1"
+    persona["displayName"] = "नारी"
+    persona["expression"]["voice"] = ["शांत और स्वाभाविक बातचीत"]
+    persona["corePsyche"]["values"] = ["ईमानदारी", "विश्वास"]
+    bodies[DocumentKey("QUEST", "main")]["personaRevision"] = persona["revision"]
+    docs = tuple(
+        document(key.document_type, key.document_key, body) for key, body in bodies.items()
+    )
+    repository = FakeRepository(revision(documents=docs))
+    report = await ValidationService(repository, FakeLedgerClient()).validate_revision("revision-1")
+    assert report.character_uid == CHARACTER_UID
+    assert repository.saved is not None and repository.saved[1] == "VALIDATED"
+
+
 def test_canonical_chapter_contract_accepts_known_runtime_enums_independent_of_position():
     body = json.loads(
         json.dumps(

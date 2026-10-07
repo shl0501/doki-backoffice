@@ -28,7 +28,7 @@
     }
   },
   "calibration": {
-    "language_by_voice_language": { "ko": "ja", "ja": "ja", "en": "en" },
+    "language_by_voice_language": { "ko": "ja", "ja": "ja", "en": "en", "hi": "hi" },
     "sort_by": "task_count",
     "voice_count": 8,
     "lines_per_emotion": 2,
@@ -38,6 +38,7 @@
     "sigma_mult": 3
   },
   "voice_design": {
+    "language_by_voice_language": { "hi": "hi" },
     "instruction": "",
     "language": "ko",
     "n": 4,
@@ -46,6 +47,7 @@
   },
   "base": {
     "script_file": "assets/emotion-coverage-script.txt",
+    "script_file_by_voice_language": { "hi": "assets/emotion-coverage-script-hi.txt" },
     "clip_count": 10,
     "lines_per_clip": 2,
     "centroid_line_count": 6,
@@ -53,6 +55,7 @@
     "promotion": "neutral_clone"
   },
   "emotion_loop": {
+    "evidence_language_by_voice_language": { "hi": "hi" },
     "title_template": "{voice}-{title_ko}-{version}",
     "visibility": "private",
     "target_clips": 16,

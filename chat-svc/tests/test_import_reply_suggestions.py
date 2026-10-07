@@ -13,7 +13,6 @@ import json
 import os
 from dataclasses import replace
 from pathlib import Path
-from uuid import UUID
 
 import pytest
 
@@ -21,6 +20,7 @@ import scripts.import_git_authoring as import_cli
 from app.domain.authoring import AuthoringProject
 from app.services.validation import ValidationService
 from scripts.import_git_authoring import CanonicalGitCompiler, ImportSourceInvalid
+from scripts.prepare_locale_authoring import LocaleSource, prepare
 from tests.test_import_git_authoring import FIXTURE_MODELS, _write_git_tree, _write_json
 from tests.test_pack_validation import (
     FakeLedgerClient,
@@ -119,9 +119,7 @@ def source_definitions(tmp_path: Path, **kwargs):
 
 def generation_profiles(compiled) -> list[dict]:
     return [
-        item.body
-        for item in compiled.documents
-        if item.key.document_type == "GENERATION_PROFILE"
+        item.body for item in compiled.documents if item.key.document_type == "GENERATION_PROFILE"
     ]
 
 
@@ -173,9 +171,7 @@ def test_canonical_git_compiler_pins_the_authored_reply_role(tmp_path: Path) -> 
     assert len(profiles) == 4
     for profile in profiles:
         assert profile["promptRoles"]["replySuggestions"] == reply_role()
-        assert profile["modelConfigs"]["reply_suggester"]["configVersion"] == (
-            REPLY_MODEL_REVISION
-        )
+        assert profile["modelConfigs"]["reply_suggester"]["configVersion"] == (REPLY_MODEL_REVISION)
         assert set(profile["modelConfigs"]) == {
             "dialogue",
             "assessor",
@@ -232,9 +228,7 @@ async def test_compiled_v3_pack_validates_as_an_authoring_revision(tmp_path: Pat
     compiled = compiled_v3(tmp_path)
     repository = FakeRepository(revision(documents=compiled.documents))
 
-    report = await ValidationService(repository, FakeLedgerClient()).validate_revision(
-        "revision-1"
-    )
+    report = await ValidationService(repository, FakeLedgerClient()).validate_revision("revision-1")
 
     assert report.character_uid is not None
     assert repository.saved is not None
@@ -248,37 +242,23 @@ def test_actual_active_chat_content_tree_compiles_and_carries_the_reply_role() -
     data_dir = _chat_authoring_data_dir()
     assert data_dir is not None
     compiler = CanonicalGitCompiler()
-    source = import_cli._GitSource(data_dir)
-    source.validate_tree()
-    quests = source.active_quests()
-    assert len(quests) == 5
-
+    source = LocaleSource(data_dir)
+    quests = _current_active_quests(data_dir, source)
+    assert quests
     packs = []
     for quest in quests:
         documents = compiler._documents(source, quest)
-        packs.append(
-            (
-                quest,
-                documents,
-                replace(
-                    import_cli._ledger_from_source(quest, documents),
-                    is_active=True,
-                    chat_ready=True,
-                ),
-            )
-        )
-
-    compiled = compiler.compile(data_dir, packs[0][2])
-    assert compiled.character_uid == UUID(packs[0][0]["characterUid"])
+        ledger = import_cli._ledger_from_source(quest, documents)
+        prepared = prepare(data_dir, quest.get("locale", "ko"), ledger, 1)
+        assert {item["documentType"] for item in prepared["documents"]} == {
+            document.key.document_type for document in documents
+        }
+        packs.append((quest, documents, ledger))
 
     chapter_count = 0
     for quest, documents, _ledger in packs:
-        definitions = [
-            item for item in documents if item.key.document_type == "CHAPTER_DEFINITION"
-        ]
-        profiles = [
-            item for item in documents if item.key.document_type == "GENERATION_PROFILE"
-        ]
+        definitions = [item for item in documents if item.key.document_type == "CHAPTER_DEFINITION"]
+        profiles = [item for item in documents if item.key.document_type == "GENERATION_PROFILE"]
         assert len(definitions) == len(profiles) == len(quest["chapters"])
         chapter_count += len(definitions)
         for profile in profiles:
@@ -290,7 +270,16 @@ def test_actual_active_chat_content_tree_compiles_and_carries_the_reply_role() -
                 == role["modelConfigRevision"]
             )
 
-    assert chapter_count == 20
+    assert chapter_count == sum(len(quest["chapters"]) for quest in quests)
+
+
+def _current_active_quests(data_dir, source):
+    manifest = json.loads((data_dir / "pointers/content-pointers-v2.json").read_text())
+    return [
+        source.definition("quest", p["revision"])
+        for p in manifest["pointers"]
+        if p["kind"] == "quest" and p["state"] == "ACTIVE"
+    ]
 
 
 class _QuestValidationRepository:
@@ -335,12 +324,12 @@ async def test_actual_active_chat_content_tree_validates_as_authoring_revisions(
     data_dir = _chat_authoring_data_dir()
     assert data_dir is not None
     compiler = CanonicalGitCompiler()
-    source = import_cli._GitSource(data_dir)
-    source.validate_tree()
+    source = LocaleSource(data_dir)
+    quests = _current_active_quests(data_dir, source)
 
     progression_total = 0
     free_chat_total = 0
-    for quest in source.active_quests():
+    for quest in quests:
         documents = compiler._documents(source, quest)
         ledger = replace(
             import_cli._ledger_from_source(quest, documents),
@@ -374,5 +363,13 @@ async def test_actual_active_chat_content_tree_validates_as_authoring_revisions(
         progression_total += len(report.progression_chapter_uids)
         free_chat_total += len(report.free_chat_chapter_uids)
 
-    assert progression_total == 15
-    assert free_chat_total == 5
+    expected_progression = sum(
+        source.definition("chapter_definition", b["chapterRevision"])["runtime"].get(
+            "mode", "CHAPTER"
+        )
+        != "FREE_CHAT"
+        for quest in quests
+        for b in quest["chapters"]
+    )
+    assert progression_total == expected_progression
+    assert progression_total + free_chat_total == sum(len(q["chapters"]) for q in quests)

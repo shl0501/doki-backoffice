@@ -40,17 +40,42 @@ def test_the_committed_korean_seed_keeps_the_old_pool_shape() -> None:
         assert all(line.startswith("[") for line in lines)
     assert len(seed["validation"]) == 5
     assert len(seed["design"]) == 3 and all(not t.startswith("[") for t in seed["design"])
-    assert select_seed_files(EMOTION_SCRIPT_SEED_DIR, None) == ["en.json", "ja.json", "ko.json"]
+    assert select_seed_files(EMOTION_SCRIPT_SEED_DIR, None) == [
+        "en.json",
+        "hi.json",
+        "ja.json",
+        "ko.json",
+    ]
 
 
-@pytest.mark.parametrize("name", ["en.json", "ja.json"])
-def test_the_english_and_japanese_seeds_follow_the_same_shape(name: str) -> None:
+@pytest.mark.parametrize("name", ["en.json", "ja.json", "hi.json"])
+def test_localized_seeds_follow_the_same_shape(name: str) -> None:
     seed = validate_script_seed(load(name), file=name)
     assert seed["language"] == name.removesuffix(".json")
     for emotion in EMOTION_IDS:
         lines = seed["emotions"][emotion]
         assert len(lines) == 9 and all(line.startswith("[") for line in lines)
     assert len(seed["validation"]) == 5
+
+
+def test_hindi_seed_has_localized_unique_lines_and_plain_design_presets() -> None:
+    from app.db.emotion_script_rules import check_siblings, validate_script_line
+
+    seed = validate_script_seed(load("hi.json"), file="hi.json")
+    lines = seed_lines(seed)
+    assert len(lines) == 5 + 3 + 9 * 7
+    assert len({line["id"] for line in lines}) == len(lines)
+    held_out = [{"text": text} for text in seed["validation"]]
+    for emotion in EMOTION_IDS:
+        siblings = []
+        for text in seed["emotions"][emotion]:
+            check_siblings(text, siblings, kind="emotion", held_out=held_out)
+            siblings.append({"text": text})
+    for line in lines:
+        assert line["language"] == "hi"
+        assert any("\u0900" <= char <= "\u097f" for char in line["text"])
+        checked = validate_script_line(line["text"], kind=line["kind"])
+        assert checked["tagged"] == (line["kind"] == "emotion")
 
 
 def test_seed_lines_carry_positions_and_content_derived_ids() -> None:

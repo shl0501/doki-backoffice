@@ -14,11 +14,14 @@ from typing import Any
 
 import pytest
 
-from app.domain.voice.emotion_map import EMOTION_IDS
+from app.domain.voice.emotion_map import EMOTION_IDS, EMOTIONS
 from app.domain.voice.run_state import BudgetExceededError
-from app.generation.pipeline import PipelineError, run_pipeline
+from app.generation.context import RunContext
+from app.generation.evidence import collect_acceptance_evidence, stress_test_emotion
+from app.generation.pipeline import PipelineError, load_config, run_pipeline
 from app.generation.run_state import WorkRoot
 from app.generation.stages.design_base import StageError
+from app.resources import EMOTION_SCRIPT_SEED_DIR, VOICE_ASSET_DIR
 from tests.generation_fakes import (
     FakeFfmpeg,
     FakeFish,
@@ -151,6 +154,17 @@ async def test_calibration_language_follows_the_voice_language_mapping(tmp_path:
     assert house.fish.named("search")[0]["language"] == "en"
     assert state["calibration"]["language"] == "en"
     assert all("en 보정 문장" in call["request"]["text"] for call in house.fish.named("tts"))
+
+
+async def test_hindi_calibration_uses_hindi_catalogue_and_committed_text(tmp_path: Path) -> None:
+    mapping = load_config("standard")["calibration"]["language_by_voice_language"]
+    house = harness(tmp_path, calibration={"language_by_voice_language": mapping})
+    shutil.copy(VOICE_ASSET_DIR / "calibration-script-hi.json", house.resources / "assets")
+    state = await house.run("--language=hi", "--stage=calibration")
+    assert house.fish.named("search")[0]["language"] == "hi"
+    assert state["calibration"]["language"] == "hi"
+    for call in house.fish.named("tts"):
+        assert any("\u0900" <= char <= "\u097f" for char in call["request"]["text"])
 
 
 async def test_a_voice_language_outside_the_mapping_fails_before_any_search(
@@ -698,6 +712,39 @@ async def test_language_flag_picks_the_pool_and_is_kept_in_the_state(tmp_path: P
     assert state["emotions"]["sad"]["script_pool"]["lines"][1] == "sad en 감정 문장 0입니다."
 
 
+async def test_hindi_generation_snapshots_real_seed_and_waits_for_human_review(
+    tmp_path: Path,
+) -> None:
+    mapping = load_config("standard")["calibration"]["language_by_voice_language"]
+    house = harness(
+        tmp_path,
+        calibration={"language_by_voice_language": mapping},
+        emotion_loop={"human_review": True},
+        base={
+            "script_file_by_voice_language": load_config("standard")["base"].get(
+                "script_file_by_voice_language", {}
+            )
+        },
+    )
+    shutil.copy(VOICE_ASSET_DIR / "calibration-script-hi.json", house.resources / "assets")
+    base_script = VOICE_ASSET_DIR / "emotion-coverage-script-hi.txt"
+    if base_script.is_file():
+        shutil.copy(base_script, house.resources / "assets")
+    seed = json.loads((EMOTION_SCRIPT_SEED_DIR / "hi.json").read_text(encoding="utf-8"))
+    house.scripts.pools_by_language["hi"] = seed
+    state = await house.run("--language=hi", "--base-reference-id=test-hindi-reference")
+    assert state["language"] == "hi" and house.scripts.calls == ["hi"]
+    assert state["scripts"]["validation"] == seed["validation"]
+    assert state["emotions"]["sad"]["script_pool"]["lines"] == seed["emotions"]["sad"]
+    assert state["status"] == "awaiting_user"
+    assert state["review"]["stage"] == "clips" and state["review"]["pending"]
+    assert house.fish.named("voice-design") == []
+    assert all(
+        any("\u0900" <= char <= "\u097f" for char in call["request"]["text"])
+        for call in house.fish.named("tts")
+    )
+
+
 async def test_language_is_rejected_with_resume_and_a_bad_tag_is_refused(tmp_path: Path) -> None:
     house = harness(tmp_path)
     await house.run("--stage=calibration")
@@ -720,3 +767,68 @@ async def test_an_old_state_without_a_language_resumes_as_korean(tmp_path: Path)
 
     assert state["stage"] == "done"
     assert state["scripts"]["language"] == "ko" and house.scripts.calls == ["ko"]
+
+
+async def test_hindi_finalization_uses_hindi_acceptance_and_stress_scripts(tmp_path: Path) -> None:
+    standard = load_config("standard")
+    house = harness(
+        tmp_path,
+        calibration={
+            "language_by_voice_language": standard["calibration"]["language_by_voice_language"]
+        },
+        base={"script_file_by_voice_language": standard["base"]["script_file_by_voice_language"]},
+        voice_design={
+            "language_by_voice_language": standard["voice_design"]["language_by_voice_language"]
+        },
+        emotion_loop={
+            "human_review": True,
+            "acceptance_evidence": True,
+            "auto_stress_reps": 1,
+            "evidence_language_by_voice_language": standard["emotion_loop"].get(
+                "evidence_language_by_voice_language", {}
+            ),
+        },
+    )
+    for filename in (
+        "calibration-script-hi.json",
+        "emotion-coverage-script-hi.txt",
+        "acceptance-script-hi.json",
+        "acceptance-emotional-script-hi.json",
+        "prosody-stress-script-hi.json",
+    ):
+        source = VOICE_ASSET_DIR / filename
+        if source.is_file():
+            shutil.copy(source, house.resources / "assets")
+    seed = json.loads((EMOTION_SCRIPT_SEED_DIR / "hi.json").read_text(encoding="utf-8"))
+    house.scripts.pools_by_language["hi"] = seed
+    paused = await house.run("--language=hi", "--auto-select")
+    assert house.fish.named("voice-design")[0]["language"] == "hi"
+    assert paused["status"] == "awaiting_user" and paused["review"]["stage"] == "clips"
+    decisions = _decisions_file(tmp_path / "review.json", paused)
+    state = await house.run(f"--resume={RUN_ID}", f"--clip-decisions={decisions}")
+    assert state["stage"] == "done"
+    assert state["emotions"]["sad"]["acceptance_evidence"]["verdict_by"] == "human"
+    assert state["emotions"]["sad"]["stress"]["passed"] is True
+    assert all(
+        any("\u0900" <= char <= "\u097f" for char in call["request"]["text"])
+        for call in house.fish.named("tts")
+    )
+
+
+@pytest.mark.parametrize("action", ["acceptance", "stress"])
+async def test_missing_hindi_evidence_script_fails_before_tts_without_korean_fallback(
+    tmp_path: Path, action: str
+) -> None:
+    house = harness(tmp_path)
+    # Korean fixture scripts exist, while the requested Hindi scripts are deliberately absent.
+    ctx = RunContext(
+        config=load_config("standard"),
+        state={"run_id": RUN_ID, "language": "hi", "stage": "finalize"},
+        work=house.work, deps=house.deps, resources_root=house.resources, out=house.out,
+    )
+    with pytest.raises(FileNotFoundError, match="script-hi.json"):
+        if action == "acceptance":
+            await collect_acceptance_evidence(ctx, emotion=EMOTIONS[1], model={}, anchor={})
+        else:
+            await stress_test_emotion(ctx, registry={}, emotion=EMOTIONS[1], model={}, reps=1)
+    assert house.fish.named("tts") == []

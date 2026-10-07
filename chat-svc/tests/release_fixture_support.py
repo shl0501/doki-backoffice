@@ -164,6 +164,7 @@ async def seed_untouched_head(engine: AsyncEngine) -> None:
                         chapter_revision,
                         generation_revision,
                         1,
+                        "ko",
                     ],
                 ]
             ),

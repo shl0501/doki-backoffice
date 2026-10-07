@@ -27,9 +27,13 @@ class StageError(RuntimeError):
 
 
 def load_script_lines(ctx: RunContext) -> list[str]:
-    """Non-empty lines of ``config.base.script_file`` — the promotion path reuses this."""
+    """Voice 언어별 base 대본을 고르며, 매핑이 없으면 기존 ``script_file``을 쓴다."""
 
-    path = ctx.resource(ctx.config["base"]["script_file"])
+    base = ctx.config["base"]
+    script_file = base.get("script_file_by_voice_language", {}).get(
+        ctx.state.get("language"), base["script_file"]
+    )
+    path = ctx.resource(script_file)
     lines = [line.strip() for line in path.read_text(encoding="utf-8").split("\n")]
     lines = [line for line in lines if line]
     if len(lines) < 4:
@@ -95,7 +99,9 @@ async def run(ctx: RunContext) -> dict[str, Any]:  # noqa: PLR0912, PLR0915 - on
             endpoint=config["fish"]["voice_design_endpoint"],
             instruction=design_config["instruction"],
             reference_text=reference_text,
-            language=design_config["language"],
+            language=design_config.get("language_by_voice_language", {}).get(
+                state.get("language"), design_config["language"]
+            ),
             n=design_config["n"],
             seed=None if seed is UNDEFINED else seed + design["rounds"] - 1,
         )

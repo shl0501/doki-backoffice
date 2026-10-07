@@ -15,9 +15,11 @@ from typing import Any, TextIO
 from app.clients.components import build_openai_client, voice_svc_base, voice_svc_token
 from app.clients.voice_svc import VoiceSvcClient
 from app.config import Settings
+from app.domain.voice.errors import VoiceDomainError
+from app.domain.voice.languages import LANGUAGE_TAG
 from app.evaluation.ab_batch import AbBatchDeps
 from app.evaluation.scoring import ScoringDeps
-from app.generation.registry_store import LedgerRegistryStore, MissingRegistry
+from app.generation.registry_store import LedgerRegistryStore, MissingRegistry, MissingScripts
 from app.generation.run_state import WorkRoot
 from app.media.ffmpeg import build_ffmpeg_client
 from app.storage.components import Storage, build_storage
@@ -153,6 +155,10 @@ async def evidence_resources(
     )
 
     async with ledger_resources(settings, voice_id=voice_id) as (ledger, registry):
+        voice = await registry.voice_for(config)
+        language = voice.get("language")
+        if not isinstance(language, str) or LANGUAGE_TAG.fullmatch(language) is None:
+            raise VoiceDomainError("원장 Voice의 language(언어)가 없거나 잘못되었습니다.")
         async with httpx.AsyncClient() as client:
             pipeline = PipelineDeps(
                 fish=FishGateway(api_key=settings.fish_audio_api_key_value, client=client),
@@ -160,6 +166,7 @@ async def evidence_resources(
                 speaker=SpeakerGateway(cache_dir=settings.ml_cache_dir),
                 prosody=ProsodyGateway(),
                 registry=registry,
+                scripts=MissingScripts(),
             )
             yield EvidenceDeps(
                 config=config,
@@ -168,4 +175,5 @@ async def evidence_resources(
                 ledger=ledger,
                 work=WorkRoot(settings.work_root),
                 out=out if out is not None else sys.stdout,
+                language=language,
             )

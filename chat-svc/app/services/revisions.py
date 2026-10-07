@@ -408,6 +408,12 @@ def _calculate_scope(
     all_chapter_uids: tuple[uuid.UUID, ...],
 ) -> ChangeScope:
     keys = tuple(change.key for change in changes)
+    current_quest = next(item.body for item in current if item.key == QUEST_KEY)
+    previous_quest = next((item.body for item in previous or () if item.key == QUEST_KEY), {})
+    if current_quest.get("locale", "ko") != previous_quest.get("locale", "ko"):
+        # 한 workspace는 한 언어 closure를 담는다. 언어 전환은 캐릭터와 전체
+        # 챕터를 함께 snapshot하고, publisher는 해당 언어 membership만 교체한다.
+        return ChangeScope(ChangeType.QUEST_REVISION, True, all_chapter_uids, True)
     character_changed = PERSONA_KEY in keys
     chapter_uids = tuple(
         sorted(
@@ -472,8 +478,7 @@ def _is_persona_reference_sync(
         not isinstance(current_reference, str)
         or not isinstance(previous_reference, str)
         or current_reference == previous_reference
-        or _revision_reference(current_persona, "revision", "personaRevision")
-        != current_reference
+        or _revision_reference(current_persona, "revision", "personaRevision") != current_reference
         or _revision_reference(previous_persona, "revision", "personaRevision")
         != previous_reference
     ):
@@ -519,9 +524,7 @@ def _is_chapter_reference_sync(
         "chapterRevision": ("CHAPTER_DEFINITION", ("chapterRevision", "revision")),
         "profileRevision": ("RELATIONSHIP_PROFILE", ("revision", "profileRevision")),
     }
-    for current_binding, previous_binding in zip(
-        current_bindings, previous_bindings, strict=True
-    ):
+    for current_binding, previous_binding in zip(current_bindings, previous_bindings, strict=True):
         if not isinstance(current_binding, dict) or not isinstance(previous_binding, dict):
             return False
         if not _same_json_value(
@@ -556,8 +559,7 @@ def _is_chapter_reference_sync(
                 current_document is None
                 or previous_document is None
                 or _revision_reference(current_document, *revision_fields) != current_reference
-                or _revision_reference(previous_document, *revision_fields)
-                != previous_reference
+                or _revision_reference(previous_document, *revision_fields) != previous_reference
             ):
                 return False
             changed_reference = True

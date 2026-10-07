@@ -102,7 +102,7 @@ base가 다르면 세트도 달라야 한다.
 ### Stage 1 — calibration
 
 인기 성우의 same/diff 화자 유사도 분포에서 운용 임계값 `T_op`를 뽑는다. **어느 언어의 인기 성우인가는 Voice 언어별로
-config 가 명시한다** — `calibration.language_by_voice_language`(2026-09-26, 배포 세트 전부 `ko→ja · ja→ja · en→en`).
+config 가 명시한다**. `calibration.language_by_voice_language`의 배포 세트는 `ko→ja · ja→ja · en→en · hi→hi`를 사용한다.
 한국어 Voice 는 카탈로그가 가장 큰 일본어 인기 성우로 재고(임계는 화자 무관), 일본어는 일본어, 영어는 영어 인기 성우로
 잰다. 검색한 성우가 읽는 보정 대본도 그 언어 것(`assets/calibration-script-<lang>.json`, ja·en)이다. 매핑에 없는
 Voice 언어는 기본값 없이 실패한다. 고른 언어는 `state.calibration.language` 에 남고, 재개는 저장된 성우 목록과 함께

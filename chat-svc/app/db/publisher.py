@@ -25,6 +25,7 @@ from app.db.schema import (
     release_chapters,
     release_characters,
 )
+from app.services.canonical_content import CanonicalContentError, content_locale
 from app.services.revisions import (
     AuthoringRevision,
     ChangeType,
@@ -106,6 +107,7 @@ class VerificationResult:
 
 @dataclass(frozen=True, slots=True)
 class _CharacterCandidate:
+    locale: str
     character_uid: uuid.UUID
     revision: str
     slug: str | None
@@ -125,6 +127,7 @@ class _GenerationCandidate:
 
 @dataclass(frozen=True, slots=True)
 class _ChapterCandidate:
+    locale: str
     character_uid: uuid.UUID
     chapter_uid: uuid.UUID
     revision: str
@@ -155,6 +158,8 @@ class _CharacterMembership:
     display_order: int
     payload_hash: str
 
+    locale: str = "ko"
+
     def aggregate_material(self) -> list[object]:
         return ["character", str(self.character_uid), self.revision, self.payload_hash]
 
@@ -174,6 +179,8 @@ class _ChapterMembership:
     payload_hash: str
     generation_payload_hash: str
 
+    locale: str = "ko"
+
     def aggregate_material(self) -> list[object]:
         return ["chapter", str(self.chapter_uid), self.revision, self.payload_hash]
 
@@ -185,6 +192,7 @@ class _ChapterMembership:
             self.revision,
             self.generation_revision,
             self.number,
+            self.locale,
         ]
 
 
@@ -624,25 +632,35 @@ class OverlayPublisher:
         chapter_ids: Mapping[uuid.UUID, tuple[int, int]],
     ) -> _ReleaseProjection:
         base = await self._projection(connection, head)
-        characters_by_uid = {item.character_uid: item for item in base.characters}
-        chapters_by_uid = {item.chapter_uid: item for item in base.chapters}
-        requires_existing_chapters = revision.scope.kind in {
-            ChangeType.CHAPTER_REVISION,
-            ChangeType.QUEST_REVISION,
-        } and not revision.scope.quest_changed
+        characters_by_uid = {(item.character_uid, item.locale): item for item in base.characters}
+        character_key = (compiled.character.character_uid, compiled.character.locale)
+        chapters_by_uid = {(item.chapter_uid, item.locale): item for item in base.chapters}
+        requires_existing_chapters = (
+            revision.scope.kind
+            in {
+                ChangeType.CHAPTER_REVISION,
+                ChangeType.QUEST_REVISION,
+            }
+            and not revision.scope.quest_changed
+        )
         if revision.scope.kind is ChangeType.INITIAL_CHARACTER:
-            if compiled.character.character_uid in characters_by_uid:
+            if character_key in characters_by_uid:
                 raise ContentImmutableVersionConflict()
-            characters_by_uid[compiled.character.character_uid] = _character_membership(
+            characters_by_uid[character_key] = _character_membership(
                 compiled.character,
                 character_ids[compiled.character.character_uid],
             )
         elif revision.scope.kind is ChangeType.CHARACTER_REVISION or (
             revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed
         ):
-            if compiled.character.character_uid not in characters_by_uid:
+            if character_key not in characters_by_uid and not (
+                revision.scope.quest_changed
+                and any(
+                    uid == compiled.character.character_uid for uid, _locale in characters_by_uid
+                )
+            ):
                 raise ContentVerifyFailed()
-            characters_by_uid[compiled.character.character_uid] = _character_membership(
+            characters_by_uid[character_key] = _character_membership(
                 compiled.character,
                 character_ids[compiled.character.character_uid],
             )
@@ -650,20 +668,32 @@ class OverlayPublisher:
             chapters_by_uid = {
                 chapter_uid: item
                 for chapter_uid, item in chapters_by_uid.items()
-                if item.character_uid != compiled.character.character_uid
+                if (item.character_uid, item.locale) != character_key
             }
         for candidate in compiled.chapters:
             if candidate.chapter_uid not in chapter_ids:
                 continue
-            if requires_existing_chapters and candidate.chapter_uid not in chapters_by_uid:
+            if (
+                requires_existing_chapters
+                and (candidate.chapter_uid, candidate.locale) not in chapters_by_uid
+            ):
                 raise ContentVerifyFailed()
             chapter_id, generation_id = chapter_ids[candidate.chapter_uid]
-            chapters_by_uid[candidate.chapter_uid] = _chapter_membership(
+            chapters_by_uid[candidate.chapter_uid, candidate.locale] = _chapter_membership(
                 candidate, chapter_id, generation_id
             )
         return _ReleaseProjection(
-            tuple(sorted(characters_by_uid.values(), key=lambda item: str(item.character_uid))),
-            tuple(sorted(chapters_by_uid.values(), key=lambda item: str(item.chapter_uid))),
+            tuple(
+                sorted(
+                    characters_by_uid.values(),
+                    key=lambda item: (str(item.character_uid), item.locale),
+                )
+            ),
+            tuple(
+                sorted(
+                    chapters_by_uid.values(), key=lambda item: (str(item.chapter_uid), item.locale)
+                )
+            ),
         )
 
     @staticmethod
@@ -672,10 +702,11 @@ class OverlayPublisher:
     ) -> None:
         await connection.execute(
             sa.insert(release_characters).from_select(
-                ["release_id", "character_uid", "character_version_id", "display_order"],
+                ["release_id", "character_uid", "locale", "character_version_id", "display_order"],
                 sa.select(
                     sa.literal(target_release_id),
                     release_characters.c.character_uid,
+                    release_characters.c.locale,
                     release_characters.c.character_version_id,
                     release_characters.c.display_order,
                 ).where(release_characters.c.release_id == source_release_id),
@@ -687,6 +718,7 @@ class OverlayPublisher:
                     "release_id",
                     "character_uid",
                     "chapter_uid",
+                    "locale",
                     "chapter_version_id",
                     "generation_profile_version_id",
                     "number",
@@ -695,6 +727,7 @@ class OverlayPublisher:
                     sa.literal(target_release_id),
                     release_chapters.c.character_uid,
                     release_chapters.c.chapter_uid,
+                    release_chapters.c.locale,
                     release_chapters.c.chapter_version_id,
                     release_chapters.c.generation_profile_version_id,
                     release_chapters.c.number,
@@ -717,6 +750,7 @@ class OverlayPublisher:
                 sa.insert(release_characters).values(
                     release_id=release_id,
                     character_uid=character.character_uid,
+                    locale=character.locale,
                     character_version_id=character_ids[character.character_uid],
                     display_order=character.display_order,
                 )
@@ -724,25 +758,34 @@ class OverlayPublisher:
         elif revision.scope.kind is ChangeType.CHARACTER_REVISION or (
             revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed
         ):
-            updated = await connection.execute(
-                sa.update(release_characters)
-                .where(
-                    release_characters.c.release_id == release_id,
-                    release_characters.c.character_uid == character.character_uid,
-                )
+            await connection.execute(
+                pg_insert(release_characters)
                 .values(
+                    release_id=release_id,
+                    character_uid=character.character_uid,
+                    locale=character.locale,
                     character_version_id=character_ids[character.character_uid],
                     display_order=character.display_order,
                 )
+                .on_conflict_do_update(
+                    index_elements=[
+                        release_characters.c.release_id,
+                        release_characters.c.character_uid,
+                        release_characters.c.locale,
+                    ],
+                    set_={
+                        "character_version_id": character_ids[character.character_uid],
+                        "display_order": character.display_order,
+                    },
+                )
             )
-            if updated.rowcount != 1:
-                raise ContentVerifyFailed()
         scoped = [item for item in compiled.chapters if item.chapter_uid in chapter_ids]
         if revision.scope.kind is ChangeType.QUEST_REVISION and revision.scope.quest_changed:
             await connection.execute(
                 sa.delete(release_chapters).where(
                     release_chapters.c.release_id == release_id,
                     release_chapters.c.character_uid == character.character_uid,
+                    release_chapters.c.locale == character.locale,
                 )
             )
         elif revision.scope.kind is not ChangeType.INITIAL_CHARACTER and scoped:
@@ -750,6 +793,7 @@ class OverlayPublisher:
                 sa.delete(release_chapters).where(
                     release_chapters.c.release_id == release_id,
                     release_chapters.c.character_uid == character.character_uid,
+                    release_chapters.c.locale == character.locale,
                     release_chapters.c.chapter_uid.in_([item.chapter_uid for item in scoped]),
                 )
             )
@@ -761,6 +805,7 @@ class OverlayPublisher:
                             "release_id": release_id,
                             "character_uid": item.character_uid,
                             "chapter_uid": item.chapter_uid,
+                            "locale": item.locale,
                             "chapter_version_id": chapter_ids[item.chapter_uid][0],
                             "generation_profile_version_id": chapter_ids[item.chapter_uid][1],
                             "number": item.number,
@@ -784,6 +829,7 @@ class OverlayPublisher:
                 await connection.execute(
                     sa.select(
                         release_characters.c.character_uid,
+                        release_characters.c.locale,
                         release_characters.c.character_version_id,
                         release_characters.c.display_order,
                         character_versions.c.revision,
@@ -826,6 +872,7 @@ class OverlayPublisher:
                     row["revision"],
                     row["display_order"],
                     row["payload_hash"],
+                    row["locale"],
                 )
             )
 
@@ -841,6 +888,7 @@ class OverlayPublisher:
                 await connection.execute(
                     sa.select(
                         release_chapters.c.character_uid,
+                        release_chapters.c.locale,
                         release_chapters.c.chapter_uid,
                         release_chapters.c.chapter_version_id,
                         release_chapters.c.generation_profile_version_id,
@@ -866,6 +914,7 @@ class OverlayPublisher:
                                 release_characters.c.release_id == release_chapters.c.release_id,
                                 release_characters.c.character_uid
                                 == release_chapters.c.character_uid,
+                                release_characters.c.locale == release_chapters.c.locale,
                             ),
                         )
                         .join(
@@ -929,6 +978,7 @@ class OverlayPublisher:
                     row["number"],
                     row["payload_hash"],
                     row["generation_payload_hash"],
+                    row["locale"],
                 )
             )
         complete = raw_character_count == len(character_rows) and raw_chapter_count == len(
@@ -949,6 +999,7 @@ def _compile_revision(revision: AuthoringRevision) -> _CompiledRevision:
         display_order = display["order"]
         if type(display_order) is not int:
             raise ValueError
+        locale = quest.get("locale", "ko")
         quest_revision = _text(quest["questRevision"])
         persona_revision = _text(quest["personaRevision"])
         character_revision = _aggregate_revision(
@@ -963,6 +1014,7 @@ def _compile_revision(revision: AuthoringRevision) -> _CompiledRevision:
             "persona": persona,
         }
         character = _CharacterCandidate(
+            locale=locale,
             character_uid=character_uid,
             revision=character_revision,
             slug=quest.get("characterSlug"),
@@ -1054,6 +1106,7 @@ def _compile_revision(revision: AuthoringRevision) -> _CompiledRevision:
             )
             chapter_candidates.append(
                 _ChapterCandidate(
+                    locale=locale,
                     character_uid=character_uid,
                     chapter_uid=chapter_uid,
                     revision=_aggregate_revision(chapter_sources),
@@ -1091,12 +1144,20 @@ def _validate_publish_input(revision: AuthoringRevision) -> None:
     ):
         raise CharacterPackInvalid("revision")
     try:
+        quest = next(d.body for d in revision.documents if d.key == _key("QUEST", "main"))
+        locale = content_locale(quest, "QUEST")
+        for document in revision.documents:
+            body = document.body
+            if document.key.document_type == "GENERATION_PROFILE":
+                body = _mapping(body["promptFrame"])
+            if content_locale(body, document.key.document_type) != locale:
+                raise CharacterPackInvalid("locale")
         if any(
             _canonical_hash(document.body) != document.body_sha256
             for document in revision.documents
         ):
             raise CharacterPackInvalid("revision")
-    except (TypeError, ValueError):
+    except (CanonicalContentError, KeyError, StopIteration, TypeError, ValueError):
         raise CharacterPackInvalid("revision") from None
 
 
@@ -1136,14 +1197,10 @@ def _validate_compiled_scope(revision: AuthoringRevision, compiled: _CompiledRev
     elif scope.kind is ChangeType.QUEST_REVISION:
         valid = (
             valid
-            and not scope.character_changed
+            and (not scope.character_changed or scope.quest_changed)
             and bool(scoped_uids)
             and revision.target_key == "main"
-            and (
-                scoped_uids == chapter_uids
-                if scope.quest_changed
-                else len(scoped_uids) > 1
-            )
+            and (scoped_uids == chapter_uids if scope.quest_changed else len(scoped_uids) > 1)
         )
     if not valid:
         raise CharacterPackInvalid("revision")
@@ -1195,6 +1252,7 @@ def _character_membership(candidate: _CharacterCandidate, version_id: int) -> _C
         candidate.revision,
         candidate.display_order,
         candidate.payload_hash,
+        candidate.locale,
     )
 
 
@@ -1211,6 +1269,7 @@ def _chapter_membership(
         candidate.number,
         candidate.payload_hash,
         candidate.generation.payload_hash,
+        candidate.locale,
     )
 
 

@@ -36,7 +36,7 @@ export default function EmotionScripts({ language: initial, go }) {
   useEffect(() => { reloadCatalog(); }, [reloadCatalog]);
   useEffect(() => { setLines(null); reload(); }, [reload]);
 
-  // 언어 셀렉트: 줄이 있는 언어 + 기본 셋(ko·en·ja). 새 언어는 태그를 직접 적어 연다.
+  // 언어 셀렉트: 줄이 있는 언어 + VOICE_LANGUAGES. 새 언어는 태그를 직접 적어 연다.
   const languages = useMemo(() => {
     const known = new Set(VOICE_LANGUAGES.map(([tag]) => tag));
     for (const row of catalog?.languages ?? []) known.add(row.language);

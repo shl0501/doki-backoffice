@@ -475,6 +475,19 @@ async def rehearsal() -> AsyncIterator[ReleaseRehearsal]:
 
 @pytest.mark.pg
 @pytest.mark.asyncio
+async def test_seed_manifest_matches_the_current_locale_membership_contract(
+    rehearsal: ReleaseRehearsal,
+) -> None:
+    async with rehearsal.engine.connect() as connection:
+        stored = await connection.scalar(
+            sa.select(content_releases.c.manifest_hash).where(content_releases.c.id == BASE_HEAD)
+        )
+    verified = await rehearsal.publisher.verify(BASE_HEAD, stored)
+    assert verified.passed, verified.findings
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "fixture_name",
     (

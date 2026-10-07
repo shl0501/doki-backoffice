@@ -37,6 +37,7 @@ class LedgerRegistryStore:
         self._voice_id = voice_id
         self._cache: dict[str, dict[str, Any]] = {}
         self._snapshots: dict[str, Any] = {}
+        self._voices: dict[str, dict[str, Any]] = {}
 
     def key_for(self, config: Mapping[str, Any]) -> str:
         return str(self._voice_id) if self._voice_id else voice_actor_name_for(config)
@@ -58,7 +59,7 @@ class LedgerRegistryStore:
         key = self.key_for(config)
         if key in self._cache:
             return self._cache[key]
-        voice = await self._voice_for(key)
+        voice = await self.voice_for(config)
         rows = [
             {**model, "reference_id": model.get("provider_reference_id")}
             for model in (voice.get("emotion_models") or [])
@@ -67,6 +68,14 @@ class LedgerRegistryStore:
         self._cache[key] = registry
         self._snapshots[key] = copy.deepcopy(registry)
         return registry
+
+    async def voice_for(self, config: Mapping[str, Any]) -> dict[str, Any]:
+        """같은 원장 snapshot에서 모델과 standalone evidence의 언어를 읽는다."""
+
+        key = self.key_for(config)
+        if key not in self._voices:
+            self._voices[key] = await self._voice_for(key)
+        return self._voices[key]
 
     async def save(self, registry: Mapping[str, Any], config: Mapping[str, Any]) -> dict[str, Any]:
         key = self.key_for(config)
