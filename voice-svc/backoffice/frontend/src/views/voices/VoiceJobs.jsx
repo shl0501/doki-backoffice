@@ -500,7 +500,10 @@ function gateLabel(clip) {
   const gate = clip.emotion_gate;
   if (gate && typeof gate.projection === "number") {
     const fixed = (value) => (typeof value === "number" ? value.toFixed(2) : "—");
-    const reason = { weak: "약함", confused: `${gate.nearest ?? "다른 축"}와 섞임` }[gate.reason];
+    // 탈락 사유는 약함뿐이다. 이웃 대비 미달은 참고 표시다(옛 런의 confused 는 탈락이었다).
+    const mixed = `${gate.nearest ?? "다른 축"}와 섞임`;
+    const reason = { weak: "약함", confused: mixed }[gate.reason]
+      ?? (gate.clean === false ? `${mixed}(참고)` : null);
     return `${verdict} (투영 ${fixed(gate.projection)}/${fixed(gate.t_projection)} · `
       + `대비 ${fixed(gate.contrast)}/${fixed(gate.t_contrast)}${reason ? ` · ${reason}` : ""})`;
   }

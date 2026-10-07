@@ -1,4 +1,4 @@
-"""Literature emotion gate: does a clip carry its axis' acoustic signature, and only that one.
+"""Literature emotion gate: does a clip carry its axis' acoustic signature strongly enough.
 
 Ported from emotion-goldset, gate_spec v15 (`goldset/features.py`,
 `goldset/gates/literature.py`).
@@ -12,6 +12,13 @@ to move the gate.
 
     projection  = mean signed z over the axis' features          >= T[axis]   (how strong)
     contrast    = weakest discriminating evidence vs other axes  >= D[axis]   (how clean)
+
+Only the projection blocks. The contrast is measured and stored (``clean``, ``nearest``) for the
+review screen but no longer fails a clip (2026-10-07): on 268 blind-rated goldset clips the ones
+it rejected were heard as the target axis as often as the ones it kept (83/103 vs 68/86), and a
+listener picked the axis it named as the neighbour once in 103. A weak projection does matter
+(36/79). It was also what folded happy and anxious — happy differs from angry on HNR alone, so
+the rule asked a happy clip to be clearer than the speaker's neutral.
 
 Pure: no numpy, no I/O. Feature extraction lives behind ``EmotionFeaturePort``.
 """
@@ -214,8 +221,9 @@ def judge(
     """One clip's verdict.
 
     The verdict vocabulary is the arousal gate's (``ok | flat | unmeasured | no-rule``): re-clone
-    and the review screen key on ``flat``. Which mark was missed is in ``reason`` — ``weak``
-    (projection under T) or ``confused`` (strong enough, but not cleanly this axis).
+    and the review screen key on ``flat``. A clip fails on strength alone: ``reason`` is ``weak``
+    (projection under T) or ``None``. ``clean`` says whether it also cleared the contrast mark —
+    recorded for the reviewer, never a reason to fail.
     """
 
     if axis not in LITERATURE_DIRECTIONS:
@@ -245,12 +253,12 @@ def judge(
     ]
     strong = measured["projection"] >= marks["projection"]
     clean = measured["contrast"] >= marks["contrast"]
-    passed = strong and clean
     return {
         "kind": GATE_KIND,
-        "passed": passed,
-        "verdict": "ok" if passed else "flat",
-        "reason": None if passed else ("weak" if not strong else "confused"),
+        "passed": strong,
+        "verdict": "ok" if strong else "flat",
+        "reason": None if strong else "weak",
+        "clean": clean,
         "projection": round(measured["projection"], 4),
         "contrast": round(measured["contrast"], 4),
         "nearest": measured["nearest"],
@@ -267,5 +275,5 @@ def gate_record(verdict: Mapping[str, Any]) -> dict[str, Any] | None:
 
     if verdict.get("kind") != GATE_KIND or "projection" not in verdict:
         return None
-    keys = ("kind", "reason", "projection", "contrast", "nearest", "t_projection", "t_contrast")
-    return {key: verdict.get(key) for key in keys}
+    keys = ("kind", "reason", "clean", "projection", "contrast", "nearest")
+    return {key: verdict.get(key) for key in (*keys, "t_projection", "t_contrast")}

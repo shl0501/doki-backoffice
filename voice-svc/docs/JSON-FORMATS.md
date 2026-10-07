@@ -432,7 +432,8 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
           "emotion_delta": 0.41,      // 문헌 게이트의 투영값(각성 게이트는 null)
           "emotion_cues": [ { "metric": "f0_mean", "delta": -0.8, "agreed": false } ],  // 특성별 부호 z
           "emotion_gate": {           // 문헌 게이트만. 각성 게이트·미측정은 null
-            "kind": "literature", "reason": "weak",          // weak(투영 미달) | confused(이웃 대비 미달) | null(통과)
+            "kind": "literature", "reason": "weak",          // weak(투영 미달) | null(통과). 옛 런은 confused(이웃 대비 미달)도 탈락이었다
+            "clean": false,                                  // 이웃 대비 문턱을 넘었는가 — 기록만, 탈락 사유가 아니다
             "projection": 0.41, "t_projection": 0.82,        // 세기와 그 문턱(중립 풀 대비 z)
             "contrast": 0.05, "t_contrast": 0.19, "nearest": "affectionate"  // 가장 가까운 다른 축과의 구분
           },

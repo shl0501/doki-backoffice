@@ -94,14 +94,16 @@ def test_a_clip_passes_only_when_it_is_strong_and_clean() -> None:
     weak = judge("angry", along("angry", 0.3), STATS, MARKS)
     assert (weak["passed"], weak["verdict"], weak["reason"]) == (False, "flat", "weak")
 
-    # Strong on the shared high-arousal features but with a clean voice: that is happy, not angry.
-    confused = judge("angry", clip(f0_mean=3, f0_range=3, alpha_ratio=3, hnr=1), STATS, MARKS)
-    assert confused["projection"] >= MARKS["angry"]["projection"]
-    assert (confused["verdict"], confused["reason"], confused["nearest"]) == (
-        "flat",
-        "confused",
-        "happy",
-    )
+    assert weak["clean"] is False
+
+    # Strong on the shared high-arousal features but with a clean voice — nearer happy than
+    # angry. The contrast is recorded for the reviewer and does not fail the clip.
+    mixed = judge("angry", clip(f0_mean=3, f0_range=3, alpha_ratio=3, hnr=1), STATS, MARKS)
+    assert mixed["projection"] >= MARKS["angry"]["projection"]
+    assert mixed["contrast"] < MARKS["angry"]["contrast"]
+    assert (mixed["passed"], mixed["verdict"], mixed["reason"]) == (True, "ok", None)
+    assert (mixed["clean"], mixed["nearest"]) == (False, "happy")
+    assert ok["clean"] is True
 
 
 def test_axes_without_a_signature_or_a_reference_are_not_blocked() -> None:
@@ -154,6 +156,7 @@ def test_the_stored_record_is_the_numbers_behind_the_verdict() -> None:
     assert gate_record(verdict) == {
         "kind": "literature",
         "reason": "weak",
+        "clean": verdict["clean"],
         "projection": verdict["projection"],
         "contrast": verdict["contrast"],
         "nearest": verdict["nearest"],
