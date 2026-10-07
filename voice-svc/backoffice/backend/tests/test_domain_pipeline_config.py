@@ -39,6 +39,24 @@ def _committed_1ai() -> dict[str, Any]:
 # -- intentional change #7: calibration language per Voice language ---------------------------
 
 
+@pytest.mark.parametrize(
+    "section, field, value",
+    [
+        ("base", "script_file_by_voice_language", ["hi"]),
+        ("base", "script_file_by_voice_language", {"HI": "assets/hi.txt"}),
+        ("base", "script_file_by_voice_language", {"hi": ""}),
+        ("voice_design", "language_by_voice_language", None),
+        ("voice_design", "language_by_voice_language", {"hi": "Hindi"}),
+        ("emotion_loop", "evidence_language_by_voice_language", {"hi": "Hindi"}),
+    ],
+)
+def test_language_specific_base_and_design_mappings_reject_invalid_config(section, field, value):
+    config = _committed_1ai()
+    config[section][field] = value
+    with pytest.raises(VoiceDomainError, match=field):
+        validate_pipeline_config(config)
+
+
 def test_calibration_language_map_is_required() -> None:
     config = _committed_1ai()
     del config["calibration"]["language_by_voice_language"]

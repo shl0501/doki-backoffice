@@ -4,12 +4,18 @@ This service owns the Admin authoring workspace and promotes validated Quest v4 
 packs into the immutable Content release store. The authoring web UI is deferred; Task 9
 provides a guarded command-line import for onboarding already-published git content.
 
+힌디어와 현행 다언어 v2 pointer tree는 `scripts/prepare_locale_authoring.py`로 전체 locale
+bundle을 준비한 뒤 기존 authoring·review·promotion API를 사용한다. 실제 migration 0027와
+기존 ko/en/ja membership 보존 검증 및 운영 순서는
+[힌디어 콘텐츠 발행 런북](../docs/runbooks/hindi-content-promotion.md)을 따른다.
+아래 git bootstrap import의 v1 pointer 전제와는 구분한다.
+
 ## Prerequisites
 
 - Python 3.12 and `uv`; install dependencies with `uv sync --group dev`.
 - Separate `ADMIN_DATABASE_URL` and `CONTENT_DATABASE_URL` PostgreSQL connections with the
   exact `rqc_admin` and `rqc_content` roles on one host, port, and database, with the current
-  service migrations applied (`EXPECTED_ALEMBIC_REVISION=0007_authoring_workspace`). Connection
+  service migrations applied (`EXPECTED_ALEMBIC_REVISION=0027_release_character_locale`). Connection
   identity query parameters are rejected; the only supported URL option is `ssl` with
   `require`, `verify-ca`, or `verify-full`.
 - `API_SVC_BASE_URL` and `API_SVC_ADMIN_TOKEN` with access to the authoritative platform
@@ -21,7 +27,7 @@ provides a guarded command-line import for onboarding already-published git cont
 - A verified Content HEAD whose deterministic manifest is exactly the manifest compiled
   from that git directory.
 - The platform migration owner must be at `058_file_store_service_prefix`; the chat migration
-  owner must be at `0007_authoring_workspace`. Backoffice is a chat-schema consumer/writer, not
+  owner must be at `0027_release_character_locale`. Backoffice is a chat-schema consumer/writer, not
   another migration owner. Confirm both live heads and the unshipped-old-authoring premise before
   rollout; local tests do not certify a live RDS.
 
@@ -108,5 +114,5 @@ uv run python scripts/run_control_plane_acceptance.py \
 The runner uses disposable local databases and synthetic evidence artifacts. Its product predicate,
 API state, authored opening, runtime owner, release lineage, and restart pin are actual process/runtime
 observations; it is not a live-system certification. The platform head is
-`058_file_store_service_prefix`, the chat head is `0007_authoring_workspace`, and downgrading the
+`058_file_store_service_prefix`, the chat head is `0027_release_character_locale`, and downgrading the
 preceding `057_drop_stage_opening_columns` cannot recover values deleted from the retired columns.

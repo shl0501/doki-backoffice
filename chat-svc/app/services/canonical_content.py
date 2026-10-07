@@ -80,9 +80,7 @@ _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 SPLIT_PROMPT_BUNDLE_SCHEMA_VERSIONS = frozenset(
     {"split-prompt-bundle-v1", "split-prompt-bundle-v2", "split-prompt-bundle-v3"}
 )
-PROMPT_FRAME_SCHEMA_VERSIONS = frozenset(
-    {"prompt-frame-v1", "prompt-frame-v2", "prompt-frame-v3"}
-)
+PROMPT_FRAME_SCHEMA_VERSIONS = frozenset({"prompt-frame-v1", "prompt-frame-v2", "prompt-frame-v3"})
 # A v1 bundle carries no frameRevision and compiles the frozen legacy frame.
 LEGACY_IMPLICIT_FRAME_REVISION = "split-frame-r5-v1"
 # The reply-suggestion role has exactly one output schema.  A bundle that pins another
@@ -178,8 +176,24 @@ def _texts(
     return result
 
 
+SUPPORTED_CONTENT_LOCALES = frozenset({"ko", "en", "ja", "hi"})
+
+
+def content_locale(body: Mapping[str, Any], document: str) -> str:
+    locale = body.get("locale", "ko")
+    if not isinstance(locale, str) or locale not in SUPPORTED_CONTENT_LOCALES:
+        _fail(document, "locale")
+    return locale
+
+
+def _localized_body(body: Mapping[str, Any], document: str) -> dict[str, Any]:
+    content_locale(body, document)
+    return {key: value for key, value in body.items() if key != "locale"}
+
+
 def validate_quest_v4(body: Mapping[str, Any]) -> None:
     document = "QUEST"
+    body = _localized_body(body, document)
     _fields(
         body,
         {
@@ -226,6 +240,9 @@ def validate_quest_v4(body: Mapping[str, Any]) -> None:
 
 def validate_persona_v5(body: Mapping[str, Any]) -> tuple[str, frozenset[str]]:
     document = "PERSONA"
+    body = _localized_body(body, document)
+    if body.get("schemaVersion") == "character-persona-v6":
+        return _validate_persona_v6(body)
     _exact(
         body,
         {
@@ -344,6 +361,46 @@ def validate_persona_v5(body: Mapping[str, Any]) -> tuple[str, frozenset[str]]:
     return persona_id, frozenset(loop_ids)
 
 
+def _validate_persona_v6(body: Mapping[str, Any]) -> tuple[str, frozenset[str]]:
+    document = "PERSONA"
+    sections = {
+        "facts",
+        "lifeAndTastes",
+        "disposition",
+        "wantsAndFears",
+        "readingAndTension",
+        "choices",
+        "voice",
+        "boundaries",
+    }
+    _exact(
+        body,
+        sections
+        | {
+            "schemaVersion",
+            "personaId",
+            "revision",
+            "displayName",
+            "identity",
+            "qualityScenarioIds",
+        },
+        document,
+        "fields",
+    )
+    for name in ("personaId", "revision", "displayName"):
+        _text(body[name], document, name)
+    identity = _object(body["identity"], document, "identity")
+    _exact(identity, {"age", "occupation", "homeBase"}, document, "identity")
+    if type(identity["age"]) is not int or identity["age"] <= 0:
+        _fail(document, "identity.age")
+    for name in ("occupation", "homeBase"):
+        _text(identity[name], document, f"identity.{name}")
+    for name in sections:
+        _texts(body[name], document, name, nonempty=True)
+    _texts(body["qualityScenarioIds"], document, "qualityScenarioIds", unique=True)
+    return body["personaId"], frozenset()
+
+
 def _referenced_texts(value: object, document: str, field: str, all_ids: list[str]) -> set[str]:
     if not isinstance(value, list):
         _fail(document, field)
@@ -366,6 +423,7 @@ def validate_chapter_definition(
     free_chat: bool,
 ) -> tuple[str, str, str, dict[str, str]]:
     document = "CHAPTER_DEFINITION"
+    body = _localized_body(body, document)
     _fields(
         body,
         {
@@ -637,6 +695,7 @@ def validate_relationship_profile(
     지금 마음을 모두 가져야 한다(chat-svc `validate_for`와 같다).
     """
     document = "RELATIONSHIP_PROFILE"
+    body = _localized_body(body, document)
     schema = body.get("schemaVersion")
     if schema not in _PROFILE_FIELDS:
         _fail(document, "schemaVersion")
@@ -660,9 +719,7 @@ def validate_relationship_profile(
     if body["speechLevel"] not in SPEECH_LEVELS:
         _fail(document, "speechLevel")
     _texts(body["entryPosture"], document, "entryPosture", nonempty=True)
-    enabled = _texts(
-        body["enabledLoopRefs"], document, "enabledLoopRefs", nonempty=True, unique=True
-    )
+    enabled = _texts(body["enabledLoopRefs"], document, "enabledLoopRefs", unique=True)
     if set(enabled) - loop_ids:
         _fail(document, "enabledLoopRefs")
     _texts(body["expressionDelta"], document, "expressionDelta", nonempty=True)
@@ -733,6 +790,7 @@ def validate_profile_frame_pairing(profile: Mapping[str, Any], frame: Mapping[st
 
 def validate_chapter_asset(body: Mapping[str, Any], *, chapter_id: str) -> str:
     document = "CHAPTER_ASSET"
+    body = _localized_body(body, document)
     _fields(
         body,
         {"chapterAssetId", "chapterId", "sceneFacts", "relationshipCanon", "activityCandidates"},
@@ -770,6 +828,7 @@ def validate_split_bundle(
     body: Mapping[str, Any], *, expected_revision: str, free_chat: bool
 ) -> str:
     document = "SPLIT_PROMPT_BUNDLE"
+    body = _localized_body(body, document)
     schema = body.get("schemaVersion")
     if schema not in SPLIT_PROMPT_BUNDLE_SCHEMA_VERSIONS:
         _fail(document, "schemaVersion")
@@ -830,9 +889,10 @@ def validate_split_bundle(
             _fail(document, f"dialogue.{name}")
     compiler = _object(body["compilerOptions"], document, "compilerOptions")
     _exact(compiler, {"writerRegister", "assessorVocabulary"}, document, "compilerOptions")
-    if compiler["writerRegister"] not in {"v1", "v2", "v3"} or compiler[
-        "assessorVocabulary"
-    ] not in ASSESSOR_VOCABULARIES:
+    if (
+        compiler["writerRegister"] not in {"v1", "v2", "v3"}
+        or compiler["assessorVocabulary"] not in ASSESSOR_VOCABULARIES
+    ):
         _fail(document, "compilerOptions")
     if not free_chat:
         expected_rules = RULE_SET_VERSION_BY_ASSESSOR_VOCABULARY[compiler["assessorVocabulary"]]
@@ -983,6 +1043,7 @@ def validate_model_config(body: Mapping[str, Any]) -> None:
 
 def validate_prompt_frame(body: Mapping[str, Any]) -> str:
     document = "GENERATION_PROFILE"
+    body = _localized_body(body, document)
     schema = body.get("schemaVersion")
     if schema not in PROMPT_FRAME_SCHEMA_VERSIONS:
         _fail(document, "promptFrame.schemaVersion")
@@ -1287,7 +1348,11 @@ def _validate_character_context(value: object) -> None:
         "activityCandidate",
     }
     _fields(
-        block, required, {"speechLevelBlocks"}, document, "promptFrame.context.characterContext"
+        block,
+        required,
+        {"speechLevelBlocks", "personaSectionsV6"},
+        document,
+        "promptFrame.context.characterContext",
     )
     sections = _object(
         block["personaSections"], document, "promptFrame.context.characterContext.personaSections"
@@ -1320,6 +1385,35 @@ def _validate_character_context(value: object) -> None:
             document,
             f"promptFrame.context.characterContext.personaSections.{name}",
         )
+    if "personaSectionsV6" in block:
+        v6 = _object(
+            block["personaSectionsV6"],
+            document,
+            "promptFrame.context.characterContext.personaSectionsV6",
+        )
+        _exact(
+            v6,
+            {
+                "facts",
+                "lifeAndTastes",
+                "disposition",
+                "wantsAndFears",
+                "readingAndTension",
+                "choices",
+                "voice",
+                "boundaries",
+            },
+            document,
+            "promptFrame.context.characterContext.personaSectionsV6",
+        )
+        for name, template in v6.items():
+            _template(
+                template,
+                {"items"},
+                {"items"},
+                document,
+                f"promptFrame.context.characterContext.personaSectionsV6.{name}",
+            )
     _template(
         block["personaHeader"],
         {"display_name"},

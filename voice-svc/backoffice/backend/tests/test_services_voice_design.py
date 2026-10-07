@@ -2,12 +2,14 @@
 
 import base64
 import copy
+import json
 from typing import Any
 
 import pytest
 
 from app.api.errors import ApiError
 from app.clients.fish import FishError
+from app.resources import EMOTION_SCRIPT_SEED_DIR
 from app.services.voice_design import (
     FISH_KEY_REJECTED,
     MISSING_KEY_DESIGN,
@@ -148,6 +150,7 @@ def service(**kwargs: Any) -> tuple[VoiceDesignService, dict[str, Any]]:
         design=parts["design"],
         clone=parts["clone"],
         new_id=parts["new_id"],
+        scripts=parts.get("scripts"),
     ), record
 
 
@@ -262,6 +265,34 @@ async def test_clone_into_a_new_voice_defaults_to_the_design_language() -> None:
     # voice.language 를 안 보내면 ko 가 아니라 디자인 세션의 언어다 — en 디자인이 ko 대본으로
     # 돌던 사고(2026-09-26)의 회귀 테스트.
     assert (kind, body["language"]) == ("create_voice", "en")
+
+
+async def test_hindi_design_preserves_language_reference_and_clone_provenance() -> None:
+    text = "आज तुम्हारा दिन कैसा रहा? तुम्हारी आवाज़ सुनकर मन को थोड़ा सुकून मिला।"
+    svc, record = service()
+    result = await svc.start(
+        {"instruction": "स्वाभाविक, गर्मजोशी भरी आवाज़", "language": "hi", "reference_text": text}
+    )
+    assert result["language"] == "hi"
+    assert record["design"][0]["language"] == "hi"
+    assert record["design"][0]["reference_text"] == text
+    await svc.clone(DESIGN_ID, {"round": 1, "index": 0, "voice": {"name": "test-hi"}})
+    kind, body = record["parts"]["ledger"].calls[0]
+    assert kind == "create_voice" and body["language"] == "hi"
+    assert body["baseline"]["provenance"]["language"] == "hi"
+
+
+async def test_hindi_design_uses_its_committed_preset_when_reference_is_missing() -> None:
+    seed = json.loads((EMOTION_SCRIPT_SEED_DIR / "hi.json").read_text(encoding="utf-8"))
+
+    class Scripts:
+        async def design_scripts(self, language: str) -> list[str]:
+            assert language == "hi"
+            return seed["design"]
+
+    svc, record = service(scripts=Scripts())
+    await svc.start({"instruction": "स्वाभाविक आवाज़", "language": "hi"})
+    assert record["design"][0]["reference_text"] == seed["design"][0]
 
 
 async def test_clone_into_the_sessions_voice_adds_a_baseline() -> None:

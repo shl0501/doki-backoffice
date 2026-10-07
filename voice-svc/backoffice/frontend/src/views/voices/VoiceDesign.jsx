@@ -8,7 +8,7 @@ import { fmtDate } from "../../lib/format.js";
 import { VOICE_LANGUAGES } from "./labels.js";
 
 const ROUNDS_CAP = 3;
-const LANGUAGES = [["ko", "한국어"], ["ja", "일본어"], ["en", "영어"], ["zh", "중국어"]];
+const LANGUAGES = [["ko", "한국어"], ["ja", "일본어"], ["en", "영어"], ["zh", "중국어"], ["hi", "힌디어"]];
 
 export default function VoiceDesign({ voice = null, onDone }) {
   const [sessions, setSessions] = useState([]);

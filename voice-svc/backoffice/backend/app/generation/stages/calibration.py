@@ -7,7 +7,7 @@ validated against the current config and loaded, costing zero TTS.
 
 The popular-voice language (and the calibration script read by those voices) is chosen per
 Voice language through ``config.calibration.language_by_voice_language`` — ko→ja, ja→ja,
-en→en in the shipped sets. It is recorded in ``state.calibration.language`` so a resume keeps
+en→en, hi→hi in the shipped sets. It is recorded in ``state.calibration.language`` so a resume keeps
 the same catalogue even if the mapping changes later.
 """
 

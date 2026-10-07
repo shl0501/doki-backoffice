@@ -207,7 +207,18 @@ class FakeFish:
         n: Any,
         seed: Any,
     ) -> list[dict[str, Any]]:
-        self.calls.append(("voice-design", {"instruction": instruction, "n": n, "seed": seed}))
+        self.calls.append(
+            (
+                "voice-design",
+                {
+                    "instruction": instruction,
+                    "n": n,
+                    "seed": seed,
+                    "language": language,
+                    "reference_text": reference_text,
+                },
+            )
+        )
         audio = base64.b64encode(b"RIFFfake").decode("ascii")
         return [
             {

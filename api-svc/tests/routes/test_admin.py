@@ -864,6 +864,36 @@ async def test_character_voice_crud_round_trip(client, db, admin_pw):
     ).status_code == 404
 
 
+@pytest.mark.parametrize("language", ["hi", "hi-IN", "fr"])
+async def test_character_voice_accepts_valid_language_tags_without_an_allowlist(
+    client, admin_pw, language
+):
+    # 실제 Voice를 조회하거나 발행하지 않는 인메모리 SQLite 계약 테스트입니다.
+    from uuid import uuid4
+
+    token = await _token(client)
+    voice_id = str(uuid4())
+    created = await client.post(
+        "/api/v1/admin/character-voices", headers=_auth(token),
+        json={"name": "언어 매핑 테스트", "languages": {language: voice_id}},
+    )
+    assert created.status_code == 201, created.text
+    bundle_id = created.json()["id"]
+    replacement_id = str(uuid4())
+    updated = await client.put(
+        f"/api/v1/admin/character-voices/{bundle_id}/languages/{language}",
+        headers=_auth(token), json={"voiceId": replacement_id},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["languages"] == {language: replacement_id}
+    listed = await client.get(f"/api/v1/admin/character-voices/{bundle_id}", headers=_auth(token))
+    assert listed.json()["languages"] == {language: replacement_id}
+    removed = await client.delete(
+        f"/api/v1/admin/character-voices/{bundle_id}/languages/{language}", headers=_auth(token)
+    )
+    assert removed.status_code == 200 and removed.json()["languages"] == {}
+
+
 async def test_character_voice_rejects_bad_language_tags(client, admin_pw):
     token = await _token(client)
 

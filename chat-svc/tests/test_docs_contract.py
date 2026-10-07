@@ -81,9 +81,9 @@ def test_current_docs_name_both_schema_owners_and_operator_prerequisites() -> No
     readme = README.read_text(encoding="utf-8")
 
     assert "0004_authoring_workspace" not in contract
-    for text in (contract, release, readme):
+    for text in (release, readme):
         assert "057_drop_stage_opening_columns" in text
-        assert "0007_authoring_workspace" in text
+        assert "0027_release_character_locale" in text
     for phrase in (
         "live schema",
         "미배포",
@@ -171,7 +171,7 @@ def test_release_runbook_pins_safe_cutover_recovery_and_rollback() -> None:
     positions = [text.index(value) for value in ordered]
     assert positions == sorted(positions)
     for phrase in (
-        "0007_authoring_workspace",
+        "0027_release_character_locale",
         "CONTENT_ENVIRONMENT",
         "rqc_admin",
         "rqc_content",

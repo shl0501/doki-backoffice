@@ -182,11 +182,13 @@ EXPECTED_CONTENT_SIGNATURE = (
     ("content", "release_chapters", "chapter_version_id", "BIGINT", False, False),
     ("content", "release_chapters", "character_uid", "CHAR(32)", False, True),
     ("content", "release_chapters", "generation_profile_version_id", "BIGINT", False, False),
+    ("content", "release_chapters", "locale", "TEXT", False, True),
     ("content", "release_chapters", "number", "INTEGER", False, False),
     ("content", "release_chapters", "release_id", "TEXT", False, True),
     ("content", "release_characters", "character_uid", "CHAR(32)", False, True),
     ("content", "release_characters", "character_version_id", "BIGINT", False, False),
     ("content", "release_characters", "display_order", "INTEGER", False, False),
+    ("content", "release_characters", "locale", "TEXT", False, True),
     ("content", "release_characters", "release_id", "TEXT", False, True),
 )
 

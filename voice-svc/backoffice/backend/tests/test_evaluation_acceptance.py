@@ -2,6 +2,9 @@
 
 import io
 import json
+import re
+import shutil
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +21,7 @@ from app.evaluation.acceptance import (
     stress_test,
 )
 from app.generation.run_state import WorkRoot
+from app.resources import VOICE_ASSET_DIR
 from tests.evaluation_fakes import FakeLedger
 from tests.generation_fakes import FakeRegistry, build_deps, pipeline_config, write_resources
 
@@ -182,3 +186,159 @@ async def test_the_stress_cache_lives_under_the_work_root(tmp_path: Path) -> Non
     await stress_test(deps=deps, emotion="sad", reps=1)
 
     assert list((tmp_path / "work" / "runs").glob("stress-*"))
+
+
+@pytest.fixture
+def hindi_evidence(monkeypatch, tmp_path):
+    from app.config import Settings
+    from app.evaluation import components
+    from app.generation import ports
+    from app.generation.registry_store import LedgerRegistryStore
+    from tests.generation_fakes import FakeFfmpeg, FakeFish, FakeProsody, FakeSpeaker
+    from tests.test_generation_registry_store import VOICE_ID, a_ledger, a_model
+
+    ledger = a_ledger(
+        language="hi",
+        emotion_models=[
+            a_model(id="hi-neutral", emotion="neutral", provider_reference_id="hi-neutral"),
+            a_model(id="hi-sad", emotion="sad", provider_reference_id="hi-sad"),
+        ],
+    )
+    fish = FakeFish()
+
+    @asynccontextmanager
+    async def ledger_resources(_settings, *, voice_id=None):
+        yield ledger, LedgerRegistryStore(ledger, voice_id=voice_id)
+
+    monkeypatch.setattr(components, "ledger_resources", ledger_resources)
+    monkeypatch.setattr(components, "build_ffmpeg_client", lambda _: FakeFfmpeg())
+    monkeypatch.setattr(ports, "FishGateway", lambda **_: fish)
+    monkeypatch.setattr(ports, "SpeakerGateway", lambda **_: FakeSpeaker())
+    monkeypatch.setattr(ports, "ProsodyGateway", FakeProsody)
+    resources = write_resources(tmp_path / "resources")
+    for name in (
+        "acceptance-script-hi.json",
+        "acceptance-emotional-script-hi.json",
+        "prosody-stress-script-hi.json",
+    ):
+        shutil.copyfile(VOICE_ASSET_DIR / name, resources / "assets" / name)
+    config = pipeline_config(emotion_loop={"evidence_language_by_voice_language": {"hi": "hi"}})
+    settings = Settings(_env_file=None, voice_work_root=str(tmp_path / "work"))
+
+    @asynccontextmanager
+    async def opened(*, by_id=True):
+        async with components.evidence_resources(
+            settings, config=config, voice_id=VOICE_ID if by_id else None, out=io.StringIO()
+        ) as deps:
+            deps.resources_root = resources
+            yield deps
+
+    return opened, ledger, fish, resources
+
+
+@pytest.mark.parametrize("by_id", [True, False])
+@pytest.mark.parametrize("command", ["accept", "dry-run", "stress"])
+async def test_standalone_evidence_uses_the_ledger_hindi_language(hindi_evidence, command, by_id):
+    opened, ledger, fish, _ = hindi_evidence
+    async with opened(by_id=by_id) as deps:
+        if command == "stress":
+            result = await stress_test(deps=deps, emotion="sad", reps=1)
+            assert result[0]["measured"] == 12
+        else:
+            result = await accept_model(deps=deps, emotion="sad", dry_run=command == "dry-run")
+            if command == "dry-run":
+                assert result["lines"]["neutral"] == 12
+                assert (
+                    "acceptance-emotional-script-hi.json" in result["lines"]["emotional_per_axis"]
+                )
+                assert result["planned_fish_calls"] == 36
+                assert not any(path.is_file() for path in deps.work.root.rglob("*"))
+                assert ledger.patches == []
+            else:
+                assert result["reports"][0]["evidence"]["pairs"] == 12
+                assert result["planned_fish_calls"] == 36
+    calls = [call for call in fish.calls if call[0] == "tts"]
+    if command == "dry-run":
+        assert calls == []
+    else:
+        assert calls and all(
+            re.search(r"[\u0900-\u097f]", call[1]["request"]["text"]) for call in calls
+        )
+
+
+@pytest.mark.parametrize("command", ["accept", "dry-run", "stress"])
+async def test_standalone_hindi_evidence_refuses_a_missing_native_script(hindi_evidence, command):
+    opened, ledger, fish, resources = hindi_evidence
+    name = "prosody-stress-script-hi.json" if command == "stress" else "acceptance-script-hi.json"
+    (resources / "assets" / name).unlink()
+    async with opened() as deps:
+        with pytest.raises(FileNotFoundError, match=name):
+            if command == "stress":
+                await stress_test(deps=deps, emotion="sad", reps=1)
+            else:
+                await accept_model(deps=deps, emotion="sad", dry_run=command == "dry-run")
+    assert fish.calls == [] and ledger.patches == []
+
+
+@pytest.mark.parametrize("language", [None, "", "hi/invalid"])
+async def test_standalone_evidence_refuses_missing_or_invalid_ledger_language(
+    hindi_evidence, language
+):
+    opened, ledger, fish, _ = hindi_evidence
+    voice = next(iter(ledger.detail.values()))
+    voice["language"] = language
+    with pytest.raises((ValueError, RuntimeError), match="language|언어"):
+        async with opened():
+            pass
+    assert fish.calls == [] and ledger.patches == []
+
+
+@pytest.mark.parametrize("command", ["accept", "dry-run", "stress"])
+async def test_hindi_evidence_does_not_reuse_the_legacy_korean_cache(hindi_evidence, command):
+    opened, _, fish, _ = hindi_evidence
+    async with opened() as deps:
+        if command == "stress":
+            legacy = deps.work.root / "runs" / "stress-test-sad-v1" / "mp3" / "l00-r00.mp3"
+        else:
+            legacy = deps.work.root / "runs" / "acceptance-test" / "sad-v1" / "mp3" / "l00.mp3"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_bytes(b"old-korean-audio")
+        if command == "stress":
+            await stress_test(deps=deps, emotion="sad", reps=1)
+            assert len(fish.calls) == 12
+        else:
+            result = await accept_model(deps=deps, emotion="sad", dry_run=command == "dry-run")
+            assert result["planned_fish_calls"] == 36
+        assert legacy.read_bytes() == b"old-korean-audio"
+
+
+@pytest.mark.parametrize("language", ["en", "ja"])
+@pytest.mark.parametrize("command", ["accept", "dry-run", "stress"])
+async def test_korean_fallback_evidence_reuses_its_existing_cache(
+    hindi_evidence, language, command
+):
+    opened, ledger, fish, resources = hindi_evidence
+    voice = next(iter(ledger.detail.values()))
+    voice["language"] = "ko"
+    for name in (
+        "acceptance-script-ko.json",
+        "acceptance-emotional-script-ko.json",
+        "prosody-stress-script-ko.json",
+    ):
+        shutil.copyfile(VOICE_ASSET_DIR / name, resources / "assets" / name)
+    async with opened() as deps:
+        if command == "stress":
+            await stress_test(deps=deps, emotion="sad", reps=1)
+        else:
+            await accept_model(deps=deps, emotion="sad")
+    cached_calls = len(fish.calls)
+    assert cached_calls == (12 if command == "stress" else 36)
+
+    voice["language"] = language
+    async with opened() as deps:
+        if command == "stress":
+            await stress_test(deps=deps, emotion="sad", reps=1)
+        else:
+            report = await accept_model(deps=deps, emotion="sad", dry_run=command == "dry-run")
+            assert report["planned_fish_calls"] == 0
+    assert len(fish.calls) == cached_calls

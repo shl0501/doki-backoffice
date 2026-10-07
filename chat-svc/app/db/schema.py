@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
-CHAT_SCHEMA_CONTRACT_REVISION = "0007_authoring_workspace"
+CHAT_SCHEMA_CONTRACT_REVISION = "0027_release_character_locale"
 
 
 class ContentContractVersionMismatch(RuntimeError):
@@ -831,11 +831,15 @@ release_characters = sa.Table(
     content_metadata,
     sa.Column("release_id", sa.Text, nullable=False),
     sa.Column("character_uid", sa.Uuid(as_uuid=True), nullable=False),
+    # 콘텐츠 변형 축(migration 0026). persona·name·tagline이 캐릭터 버전 payload에
+    # 실리므로, 언어별 버전을 pin하려면 membership 키에 언어가 있어야 한다.
+    sa.Column("locale", sa.Text, nullable=False, server_default=sa.text("'ko'")),
     sa.Column("character_version_id", sa.BigInteger, nullable=False),
     sa.Column("display_order", sa.Integer, nullable=False),
     sa.PrimaryKeyConstraint(
         "release_id",
         "character_uid",
+        "locale",
         name="pk_content_release_characters",
     ),
     sa.ForeignKeyConstraint(
@@ -860,11 +864,22 @@ release_characters = sa.Table(
         name="fk_content_release_characters_version_projection",
         ondelete="RESTRICT",
     ),
+    sa.CheckConstraint(
+        "locale ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$'",
+        name="ck_content_release_characters_locale",
+    ),
     sa.UniqueConstraint(
         "release_id",
         "character_uid",
         "character_version_id",
         name="uq_release_characters_snapshot_target",
+    ),
+    sa.UniqueConstraint(
+        "release_id",
+        "character_uid",
+        "locale",
+        "character_version_id",
+        name="uq_release_characters_locale_snapshot",
     ),
     sa.Index(
         "idx_release_characters_page",
@@ -880,6 +895,8 @@ release_chapters = sa.Table(
     sa.Column("release_id", sa.Text, nullable=False),
     sa.Column("character_uid", sa.Uuid(as_uuid=True), nullable=False),
     sa.Column("chapter_uid", sa.Uuid(as_uuid=True), nullable=False),
+    # 콘텐츠 변형 축(migration 0025). 같은 chapterUid가 언어별 revision을 가질 수 있다.
+    sa.Column("locale", sa.Text, nullable=False, server_default=sa.text("'ko'")),
     sa.Column("chapter_version_id", sa.BigInteger, nullable=False),
     sa.Column("generation_profile_version_id", sa.BigInteger, nullable=False),
     sa.Column("number", sa.Integer, nullable=False),
@@ -887,13 +904,15 @@ release_chapters = sa.Table(
         "release_id",
         "character_uid",
         "chapter_uid",
+        "locale",
         name="pk_content_release_chapters",
     ),
     sa.ForeignKeyConstraint(
-        ["release_id", "character_uid"],
+        ["release_id", "character_uid", "locale"],
         [
             "content.release_characters.release_id",
             "content.release_characters.character_uid",
+            "content.release_characters.locale",
         ],
         name="fk_content_release_chapters_release_character",
         ondelete="RESTRICT",
@@ -920,6 +939,10 @@ release_chapters = sa.Table(
         name="fk_content_release_chapters_generation_profile_version",
         ondelete="RESTRICT",
     ),
+    sa.CheckConstraint(
+        "locale ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$'",
+        name="ck_content_release_chapters_locale",
+    ),
     sa.UniqueConstraint(
         "release_id",
         "character_uid",
@@ -927,6 +950,15 @@ release_chapters = sa.Table(
         "chapter_version_id",
         "generation_profile_version_id",
         name="uq_release_chapters_snapshot_target",
+    ),
+    sa.UniqueConstraint(
+        "release_id",
+        "character_uid",
+        "chapter_uid",
+        "locale",
+        "chapter_version_id",
+        "generation_profile_version_id",
+        name="uq_release_chapters_locale_snapshot",
     ),
     sa.Index(
         "idx_release_chapters_character",

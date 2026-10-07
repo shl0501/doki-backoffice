@@ -35,13 +35,14 @@ from app.generation.evidence import (
     ACCEPTANCE_EMOTIONAL_SCRIPT,
     ACCEPTANCE_SCRIPT,
     collect_acceptance_evidence,
+    evidence_script_path,
+    evidence_work_root,
     stress_test_emotion,
 )
-from app.resources import VOICE_RESOURCES, resource_path
+from app.resources import VOICE_RESOURCES
 
 ANCHOR_EMOTION = "neutral"
 NEUTRAL_IS_THE_ANCHOR = "neutral은 비교 원점이다 — 증거 수집 대상이 아니다"
-LINES_NOTE = "축별 6 (assets/acceptance-emotional-script-ko.json)"
 
 
 @dataclass
@@ -55,6 +56,7 @@ class EvidenceDeps:
     work: Any = None  # app.generation.run_state.WorkRoot
     resources_root: Path = VOICE_RESOURCES
     out: TextIO | None = None
+    language: str = "ko"
 
     def say(self, message: Any) -> None:
         if self.out is not None:
@@ -64,7 +66,7 @@ class EvidenceDeps:
 def _context(deps: EvidenceDeps, run_id: str) -> RunContext:
     return RunContext(
         config=dict(deps.config),
-        state={"run_id": run_id, "stage": "evidence"},
+        state={"run_id": run_id, "stage": "evidence", "language": deps.language},
         work=deps.work,
         deps=deps.pipeline,
         resources_root=deps.resources_root,
@@ -109,16 +111,16 @@ def count_misses(clips: Sequence[Mapping[str, Any]]) -> int:
     return sum(1 for clip in clips if not Path(str(clip["mp3"])).is_file())
 
 
-def _load(deps: EvidenceDeps, relative: str) -> Any:
-    path = resource_path(relative, root=deps.resources_root)
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 async def acceptance_targets(deps: EvidenceDeps, *, emotion_ids: Sequence[str], version: Any):
     registry = await deps.registry.load(deps.config)
     anchor = latest_active(registry, ANCHOR_EMOTION)
-    lines = _load(deps, ACCEPTANCE_SCRIPT)["lines"]
-    emotional = _load(deps, ACCEPTANCE_EMOTIONAL_SCRIPT)["lines"]
+    context = _context(deps, "acceptance-plan")
+    lines = json.loads(
+        evidence_script_path(context, ACCEPTANCE_SCRIPT).read_text(encoding="utf-8")
+    )["lines"]
+    emotional = json.loads(
+        evidence_script_path(context, ACCEPTANCE_EMOTIONAL_SCRIPT).read_text(encoding="utf-8")
+    )["lines"]
     targets = []
     for emotion_id in emotion_ids:
         if emotion_id == ANCHOR_EMOTION:
@@ -134,7 +136,7 @@ async def acceptance_targets(deps: EvidenceDeps, *, emotion_ids: Sequence[str], 
             anchor=anchor,
             lines=lines,
             emotional_lines=emotional.get(emotion_id) or [],
-            root=str(deps.work.root),
+            root=str(evidence_work_root(context)),
         )
         targets.append(
             {
@@ -156,6 +158,8 @@ def acceptance_dry_run(
     deps: EvidenceDeps, *, anchor: Mapping[str, Any], lines: Sequence[Any], targets: Sequence
 ) -> dict[str, Any]:
     planned = sum(item["target_misses"] + item["anchor_misses"] for item in targets)
+    script = evidence_script_path(_context(deps, "acceptance-plan"), ACCEPTANCE_EMOTIONAL_SCRIPT)
+    script_note = f"축별 대본 ({script.relative_to(deps.resources_root).as_posix()})"
     return {
         "tool": "accept-emotion-model",
         "decision": "",
@@ -167,7 +171,7 @@ def acceptance_dry_run(
             "reference_id": prop(anchor, "reference_id"),
         },
         "our_voices_used_as_standard": False,
-        "lines": {"neutral": len(lines), "emotional_per_axis": LINES_NOTE},
+        "lines": {"neutral": len(lines), "emotional_per_axis": script_note},
         "targets": [
             {
                 "emotion": item["emotion"]["id"],

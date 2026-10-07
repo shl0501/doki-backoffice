@@ -314,6 +314,24 @@ async def test_put_document_rejects_stale_workspace_version(service: AuthoringSe
 
 
 @pytest.mark.asyncio
+async def test_authoring_preserves_hindi_text_and_locale_revision(
+    service: AuthoringService, repository: FakeRepository
+):
+    project = await service.create_project(42, AUTHOR)
+    key = DocumentKey("PERSONA", "character")
+    body = {
+        "revision": "persona-nari-hi-r1",
+        "displayName": "नारी",
+        "expression": {"voice": ["शांत और स्वाभाविक बातचीत"]},
+    }
+    result = await service.put_document(project.id, key, body, 1, AUTHOR)
+    saved = repository.documents[(project.id, key)]
+    assert saved.body == body
+    canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    assert result.body_sha256 == hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+@pytest.mark.asyncio
 async def test_bundle_rejects_duplicate_keys_before_repository_write(
     service: AuthoringService, repository: FakeRepository
 ):

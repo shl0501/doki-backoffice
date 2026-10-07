@@ -403,12 +403,19 @@ async def test_search_trained_voices_dedupes_authors_and_skips_untrained() -> No
     assert http.calls[0].headers["authorization"] == "Bearer k"
 
 
-async def test_search_trained_voices_stops_on_an_empty_page_and_reports_a_shortfall() -> None:
-    http = FakeHttp(json_response({"items": [voice_item("a")]}), json_response({"items": []}))
+@pytest.mark.parametrize("language", ["ko", "hi"])
+async def test_search_trained_voices_stops_on_an_empty_page_and_reports_a_shortfall(
+    language: str,
+) -> None:
+    http = FakeHttp(
+        json_response({"items": [{**voice_item("a"), "languages": [language]}]}),
+        json_response({"items": []}),
+    )
     with pytest.raises(FishError) as raised:
-        await search_trained_voices(api_key="k", language="ko", limit=8, client=http.client)
-    assert raised.value.message == "trained 보이스가 부족합니다 (1/8, language=ko)."
+        await search_trained_voices(api_key="k", language=language, limit=8, client=http.client)
+    assert raised.value.message == f"trained 보이스가 부족합니다 (1/8, language={language})."
     assert len(http.calls) == 2
+    assert all(f"language={language}" in str(call.url) for call in http.calls)
 
 
 async def test_search_trained_voices_reports_an_http_failure() -> None:

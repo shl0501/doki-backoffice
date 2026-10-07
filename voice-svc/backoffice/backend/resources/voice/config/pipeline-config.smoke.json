@@ -27,7 +27,7 @@
     }
   },
   "calibration": {
-    "language_by_voice_language": { "ko": "ja", "ja": "ja", "en": "en" },
+    "language_by_voice_language": { "ko": "ja", "ja": "ja", "en": "en", "hi": "hi" },
     "sort_by": "task_count",
     "voice_count": 3,
     "lines_per_emotion": 1,
@@ -37,6 +37,7 @@
     "sigma_mult": 3
   },
   "voice_design": {
+    "language_by_voice_language": { "hi": "hi" },
     "instruction": "20대 후반 한국인 여성의 밝고 또렷한 목소리. 발음이 정확하고 톤이 안정적이며, 과장되지 않은 자연스러운 일상 말투. 감정 표현의 폭이 넓어 중립부터 기쁨·슬픔까지 무리 없이 소화한다.",
     "language": "ko",
     "n": 2,
@@ -45,6 +46,7 @@
   },
   "base": {
     "script_file": "assets/emotion-coverage-script.txt",
+    "script_file_by_voice_language": { "hi": "assets/emotion-coverage-script-hi.txt" },
     "clip_count": 3,
     "lines_per_clip": 2,
     "centroid_line_count": 3,
@@ -52,6 +54,7 @@
   },
   "output_file": "generation/artifacts/emotion-voices.smoke.json",
   "emotion_loop": {
+    "evidence_language_by_voice_language": { "hi": "hi" },
     "target_clips": 2,
     "target_seconds": 20,
     "min_clip_seconds": 2,

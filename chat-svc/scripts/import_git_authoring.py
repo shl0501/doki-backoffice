@@ -30,16 +30,9 @@ from app.db.schema import (
     authoring_projects,
     authoring_revision_documents,
     authoring_revisions,
-    chapter_versions,
-    chapters,
-    character_versions,
-    characters,
     content_release_head,
     content_releases,
-    generation_profile_versions,
     principals,
-    release_chapters,
-    release_characters,
     role_bindings,
 )
 from app.db.session import create_database_engines
@@ -388,6 +381,7 @@ class CanonicalGitCompiler:
                             chapter.revision,
                             chapter.generation.revision,
                             chapter.number,
+                            chapter.locale,
                         ]
                     )
                     previous_hash = generation_hashes.setdefault(
@@ -708,197 +702,19 @@ class ReadOnlyContentHeadReader:
         if head is None:
             raise ImportContentVerificationFailed("Content HEAD is missing")
         release_id = head["release_id"]
-        raw_character_count = await connection.scalar(
-            sa.select(sa.func.count())
-            .select_from(release_characters)
-            .where(release_characters.c.release_id == release_id)
-        )
-        character_rows = (
-            (
-                await connection.execute(
-                    sa.select(
-                        release_characters.c.character_uid,
-                        release_characters.c.display_order,
-                        character_versions.c.revision,
-                        character_versions.c.slug,
-                        character_versions.c.name,
-                        character_versions.c.tagline,
-                        character_versions.c.persona,
-                        character_versions.c.payload_hash,
-                    )
-                    .select_from(
-                        release_characters.join(
-                            characters,
-                            characters.c.character_uid == release_characters.c.character_uid,
-                        ).join(
-                            character_versions,
-                            sa.and_(
-                                character_versions.c.id
-                                == release_characters.c.character_version_id,
-                                character_versions.c.character_uid
-                                == release_characters.c.character_uid,
-                                character_versions.c.display_order
-                                == release_characters.c.display_order,
-                            ),
-                        )
-                    )
-                    .where(release_characters.c.release_id == release_id)
-                )
-            )
-            .mappings()
-            .all()
-        )
-        aggregate_rows: list[list[object]] = []
-        membership_rows: list[list[object]] = []
-        for row in character_rows:
-            actual_payload_hash = canonical_digest(
-                {
-                    "characterUid": str(row["character_uid"]),
-                    "characterSlug": row["slug"],
-                    "name": row["name"],
-                    "tagline": row["tagline"],
-                    "displayOrder": row["display_order"],
-                    "persona": row["persona"],
-                }
-            )
-            if actual_payload_hash != row["payload_hash"]:
-                raise ImportContentVerificationFailed("Content character payload is inconsistent")
-            aggregate_rows.append(
-                [
-                    "character",
-                    str(row["character_uid"]),
-                    row["revision"],
-                    row["payload_hash"],
-                ]
-            )
-            membership_rows.append(
-                [
-                    "character",
-                    str(row["character_uid"]),
-                    row["revision"],
-                    row["display_order"],
-                ]
-            )
+        from app.db.publisher import ContentVerifyFailed, OverlayPublisher
 
-        raw_chapter_count = await connection.scalar(
-            sa.select(sa.func.count())
-            .select_from(release_chapters)
-            .where(release_chapters.c.release_id == release_id)
-        )
-        chapter_rows = (
-            (
-                await connection.execute(
-                    sa.select(
-                        release_chapters.c.character_uid,
-                        release_chapters.c.chapter_uid,
-                        release_chapters.c.number,
-                        chapter_versions.c.revision,
-                        chapter_versions.c.source_chapter_revision,
-                        chapter_versions.c.slug,
-                        chapter_versions.c.title,
-                        chapter_versions.c.goal,
-                        chapter_versions.c.turn_limit,
-                        chapter_versions.c.entry_stage,
-                        chapter_versions.c.kernel_ready,
-                        chapter_versions.c.payload,
-                        chapter_versions.c.payload_hash,
-                        generation_profile_versions.c.revision.label("generation_revision"),
-                        generation_profile_versions.c.payload.label("generation_payload"),
-                        generation_profile_versions.c.payload_hash.label("generation_payload_hash"),
-                    )
-                    .select_from(
-                        release_chapters.join(
-                            release_characters,
-                            sa.and_(
-                                release_characters.c.release_id == release_chapters.c.release_id,
-                                release_characters.c.character_uid
-                                == release_chapters.c.character_uid,
-                            ),
-                        )
-                        .join(
-                            chapters,
-                            sa.and_(
-                                chapters.c.chapter_uid == release_chapters.c.chapter_uid,
-                                chapters.c.character_uid == release_chapters.c.character_uid,
-                            ),
-                        )
-                        .join(
-                            chapter_versions,
-                            sa.and_(
-                                chapter_versions.c.id == release_chapters.c.chapter_version_id,
-                                chapter_versions.c.chapter_uid == release_chapters.c.chapter_uid,
-                                chapter_versions.c.number == release_chapters.c.number,
-                            ),
-                        )
-                        .join(
-                            generation_profile_versions,
-                            generation_profile_versions.c.id
-                            == release_chapters.c.generation_profile_version_id,
-                        )
-                    )
-                    .where(release_chapters.c.release_id == release_id)
-                )
+        try:
+            projection = await OverlayPublisher._projection(connection, release_id)
+        except ContentVerifyFailed:
+            raise ImportContentVerificationFailed(
+                "Content immutable payload is inconsistent"
+            ) from None
+        actual_manifest = projection.manifest_hash()
+        if not projection.complete or actual_manifest != head["manifest_hash"]:
+            raise ImportContentVerificationFailed(
+                "Content HEAD projection or manifest is inconsistent"
             )
-            .mappings()
-            .all()
-        )
-        generation_hashes: dict[str, str] = {}
-        for row in chapter_rows:
-            chapter_payload_hash = canonical_digest(
-                {
-                    "chapterUid": str(row["chapter_uid"]),
-                    "characterUid": str(row["character_uid"]),
-                    "sourceChapterRevision": row["source_chapter_revision"],
-                    "chapterSlug": row["slug"],
-                    "number": row["number"],
-                    "title": row["title"],
-                    "goal": row["goal"],
-                    "turnLimit": row["turn_limit"],
-                    "entryStage": row["entry_stage"],
-                    "kernelReady": row["kernel_ready"],
-                    "payload": row["payload"],
-                }
-            )
-            generation_payload_hash = canonical_digest(row["generation_payload"])
-            if (
-                chapter_payload_hash != row["payload_hash"]
-                or generation_payload_hash != row["generation_payload_hash"]
-            ):
-                raise ImportContentVerificationFailed("Content chapter payload is inconsistent")
-            aggregate_rows.append(
-                ["chapter", str(row["chapter_uid"]), row["revision"], row["payload_hash"]]
-            )
-            membership_rows.append(
-                [
-                    "chapter",
-                    str(row["character_uid"]),
-                    str(row["chapter_uid"]),
-                    row["revision"],
-                    row["generation_revision"],
-                    row["number"],
-                ]
-            )
-            previous_hash = generation_hashes.setdefault(
-                row["generation_revision"], row["generation_payload_hash"]
-            )
-            if previous_hash != row["generation_payload_hash"]:
-                raise ImportContentVerificationFailed(
-                    "Content generation revision has conflicting payloads"
-                )
-        if raw_character_count != len(character_rows) or raw_chapter_count != len(chapter_rows):
-            raise ImportContentVerificationFailed("Content HEAD projection is incomplete")
-        aggregate_rows.extend(
-            ["generation_profile", revision, revision, payload_hash]
-            for revision, payload_hash in generation_hashes.items()
-        )
-        actual_manifest = canonical_digest(
-            {
-                "aggregates": sorted(aggregate_rows),
-                "memberships": sorted(membership_rows),
-            }
-        )
-        if actual_manifest != head["manifest_hash"]:
-            raise ImportContentVerificationFailed("Content HEAD manifest is inconsistent")
         return ContentHeadSnapshot(release_id, actual_manifest)
 
 

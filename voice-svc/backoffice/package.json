@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite frontend",
+    "test": "node --test frontend/tests/*.test.mjs",
     "build": "vite build frontend",
     "preview": "vite preview frontend"
   },

@@ -245,6 +245,28 @@ def validate_pipeline_config(config: Any) -> Any:
     )
     _assert_number(prop(base, "reanchor_margin"), "base.reanchor_margin", minimum=0, maximum=0.2)
 
+    for section, field, language_values in (
+        ("voice_design", "language_by_voice_language", True),
+        ("base", "script_file_by_voice_language", False),
+        ("emotion_loop", "evidence_language_by_voice_language", True),
+    ):
+        language_mapping = prop(config[section], field)
+        if language_mapping is UNDEFINED:
+            continue
+        if not isinstance(language_mapping, Mapping):
+            raise VoiceDomainError(f"config.{section}.{field}는 언어별 매핑이어야 합니다.")
+        for tag, value in language_mapping.items():
+            if (
+                not isinstance(tag, str)
+                or _LANGUAGE_TAG.fullmatch(tag) is None
+                or not isinstance(value, str)
+                or not js_trim(value)
+                or (language_values and _LANGUAGE_TAG.fullmatch(value) is None)
+            ):
+                raise VoiceDomainError(
+                    f"config.{section}.{field}의 {tag!r}: {value!r}가 잘못되었습니다."
+                )
+
     loop = prop(config, "emotion_loop")
     _assert_number(
         prop(loop, "target_clips"), "emotion_loop.target_clips", minimum=2, maximum=20, integer=True

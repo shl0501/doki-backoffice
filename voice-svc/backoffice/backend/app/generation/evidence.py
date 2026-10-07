@@ -47,6 +47,28 @@ def _load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _evidence_language(ctx: RunContext) -> str:
+    return (
+        ctx.config["emotion_loop"]
+        .get("evidence_language_by_voice_language", {})
+        .get(ctx.state.get("language"), "ko")
+    )
+
+
+def evidence_script_path(ctx: RunContext, default: str) -> Path:
+    """Voice 언어별 인수·억양 대본을 고르며 매핑이 없으면 기존 한국어 대본을 쓴다."""
+
+    language = _evidence_language(ctx)
+    return ctx.resource(f"{default.removesuffix('-ko.json')}-{language}.json")
+
+
+def evidence_work_root(ctx: RunContext) -> Path:
+    """실제 대본 언어로 캐시를 나누며 한국어 fallback의 기존 경로를 유지한다."""
+
+    language = _evidence_language(ctx)
+    return ctx.work.root if language == "ko" else ctx.work.root / "evidence" / language
+
+
 def _write_json(path: str | Path, payload: Any) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -126,9 +148,13 @@ async def collect_acceptance_evidence(
     """
 
     config = ctx.config
-    lines = _load_json(ctx.resource(ACCEPTANCE_SCRIPT))["lines"]
+    lines = _load_json(evidence_script_path(ctx, ACCEPTANCE_SCRIPT))["lines"]
     emotional_lines = coalesce(
-        prop(_load_json(ctx.resource(ACCEPTANCE_EMOTIONAL_SCRIPT))["lines"], emotion["id"]), []
+        prop(
+            _load_json(evidence_script_path(ctx, ACCEPTANCE_EMOTIONAL_SCRIPT))["lines"],
+            emotion["id"],
+        ),
+        [],
     )
     reference = _load_json(ctx.resource(REFERENCE_DOC))
     plan = acceptance_plan(
@@ -138,7 +164,7 @@ async def collect_acceptance_evidence(
         anchor=anchor,
         lines=lines,
         emotional_lines=emotional_lines,
-        root=str(ctx.work.root),
+        root=str(evidence_work_root(ctx)),
     )
 
     ensure_directory(Path(plan["dir"]) / "mp3")
@@ -238,7 +264,7 @@ async def stress_test_emotion(
     """Sentence-final intonation of a finished model: 12 lines x ``reps``, 99% must pass."""
 
     config = ctx.config
-    script = _load_json(ctx.resource(STRESS_SCRIPT))
+    script = _load_json(evidence_script_path(ctx, STRESS_SCRIPT))
     lines = prop(script["lines"], emotion["id"])
     if not truthy(lines) or not len(lines):
         raise ValueError(f"스트레스 대본에 {emotion['id']} 줄이 없습니다.")
@@ -246,7 +272,7 @@ async def stress_test_emotion(
 
     work_dir = Path(
         ensure_directory(
-            ctx.work.root
+            evidence_work_root(ctx)
             / "runs"
             / f"stress-{set_name_for(config)}-{emotion['id']}-v{js_str(prop(model, 'version'))}"
         )

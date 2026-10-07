@@ -640,6 +640,7 @@ async def _canonical_manifest_from_storage(engine: AsyncEngine, release_id: str)
                     chapter_versions.c.revision,
                     generation_profile_versions.c.revision.label("generation_revision"),
                     release_chapters.c.number,
+                    release_chapters.c.locale,
                     chapter_versions.c.payload_hash,
                     generation_profile_versions.c.payload_hash.label("generation_payload_hash"),
                 )
@@ -690,6 +691,7 @@ async def _canonical_manifest_from_storage(engine: AsyncEngine, release_id: str)
                         row.revision,
                         row.generation_revision,
                         row.number,
+                        row.locale,
                     ]
                     for row in chapter_rows
                 ]

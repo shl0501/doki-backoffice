@@ -70,7 +70,7 @@ def test_deployment_requires_separate_writer_urls_and_trusted_runtime_settings()
         "RQC_ADMIN_BOOTSTRAP_OWNER_ID": "${RQC_ADMIN_BOOTSTRAP_OWNER_ID:-}",
         "CONTENT_DATABASE_URL": "${CONTENT_DATABASE_URL:?CONTENT_DATABASE_URL is required}",
         "CONTENT_ENVIRONMENT": "${CONTENT_ENVIRONMENT:?CONTENT_ENVIRONMENT is required}",
-        "EXPECTED_ALEMBIC_REVISION": "0007_authoring_workspace",
+        "EXPECTED_ALEMBIC_REVISION": "0027_release_character_locale",
         "API_SVC_BASE_URL": "${API_SVC_BASE_URL:?API_SVC_BASE_URL is required}",
         "API_SVC_ADMIN_TOKEN": "${API_SVC_ADMIN_TOKEN:?API_SVC_ADMIN_TOKEN is required}",
         "JWT_SECRET": "${JWT_SECRET:?JWT_SECRET is required}",
@@ -92,7 +92,7 @@ def test_rendered_deployment_preserves_credentials_and_has_a_healthcheck() -> No
         content.port,
         content.database,
     )
-    assert service["environment"]["EXPECTED_ALEMBIC_REVISION"] == ("0007_authoring_workspace")
+    assert service["environment"]["EXPECTED_ALEMBIC_REVISION"] == ("0027_release_character_locale")
     assert service["healthcheck"]["test"] == [
         "CMD",
         "python",
@@ -148,5 +148,5 @@ def test_local_example_satisfies_the_production_startup_guards() -> None:
     )
 
     assert settings.debug is False
-    assert settings.expected_alembic_revision == "0007_authoring_workspace"
+    assert settings.expected_alembic_revision == "0027_release_character_locale"
     assert settings.admin_bootstrap_owner_id == "local-owner"

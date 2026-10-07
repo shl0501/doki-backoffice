@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from app.generation.run_state import WorkRoot
+from app.resources import EMOTION_SCRIPT_SEED_DIR
 from app.worker import runner as runner_module
 from app.worker.runner import RESUME_NOTE, Runner, runner_id
 from tests.generation_fakes import FakeScripts, pipeline_config, write_resources
@@ -438,18 +439,31 @@ async def test_preflight_refusals_fail_the_job_without_spawning(
     ],
     ids=["no-emotion-lines", "no-validation-lines"],
 )
+@pytest.mark.parametrize("language", ["ko", "hi"])
 async def test_missing_scripts_fail_the_job_before_spawning(
-    house: Harness, pools: dict[str, Any], expected: str
+    house: Harness, pools: dict[str, Any], expected: str, language: str
 ) -> None:
+    house.ledger.voice["language"] = language
     house.jobs.queue.append(a_job())
-    scripts = FakeScripts(pools_by_language={"ko": pools})
+    scripts = FakeScripts(pools_by_language={language: pools})
 
     await house.runner(scripts=scripts).tick()
 
     assert house.argv == []
     assert house.jobs.statuses() == ["failed"]
-    assert expected in house.jobs.final()["note"]
-    assert scripts.calls == ["ko"]
+    assert expected.replace("언어 ko", f"언어 {language}") in house.jobs.final()["note"]
+    assert scripts.calls == [language]
+
+
+async def test_hindi_preflight_uses_voice_language_and_its_own_baseline(house: Harness) -> None:
+    house.ledger.voice["language"] = "hi"
+    seed = json.loads((EMOTION_SCRIPT_SEED_DIR / "hi.json").read_text(encoding="utf-8"))
+    scripts = FakeScripts(pools_by_language={"hi": seed})
+    prepared = await house.runner(scripts=scripts).preflight(a_job(), ["test"])
+    flags = prepared["job"]["flags"]
+    assert flags["language"] == "hi"
+    assert flags["base_reference_id"] == house.ledger.voice["baselines"][0]["provider_reference_id"]
+    assert scripts.calls == ["hi"]
 
 
 async def test_a_voice_without_a_language_runs_as_korean_and_checks_that_pool(

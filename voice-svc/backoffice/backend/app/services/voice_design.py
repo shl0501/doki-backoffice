@@ -38,7 +38,7 @@ MAX_CANDIDATES = 4
 DEFAULT_CANDIDATES = 4
 INSTRUCTION_MAX = 1000
 DEFAULT_LANGUAGE = "ko"
-LANGUAGES = frozenset({"ko", "ja", "en", "zh"})
+LANGUAGES = frozenset({"ko", "ja", "en", "zh", "hi"})
 # The pipeline's base script (base.script_file); its first line is Stage 2's reference text too.
 DEFAULT_SCRIPT = VOICE_ASSET_DIR / "emotion-coverage-script.txt"
 
