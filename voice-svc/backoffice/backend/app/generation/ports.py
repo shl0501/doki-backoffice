@@ -237,6 +237,66 @@ class ProsodyGateway:
         return await prosody.prosody_gate_async(clip)
 
 
+EMOTION_FEATURE_EXTRACTORS = ("praat", "opensmile")
+
+
+class EmotionFeaturePort(Protocol):
+    """The six literature-gate features of each clip, by the named extractor."""
+
+    async def measure(
+        self, clips: Iterable[Mapping[str, Any]], *, extractor: str
+    ) -> dict[Any, dict[str, float] | None]: ...
+
+
+@dataclass
+class EmotionFeatureGateway:
+    """:class:`EmotionFeaturePort` over :mod:`app.ml.emotion_features` / :mod:`app.ml.egemaps`."""
+
+    async def measure(
+        self, clips: Iterable[Mapping[str, Any]], *, extractor: str
+    ) -> dict[Any, dict[str, float] | None]:
+        if extractor == "opensmile":
+            from app.ml import egemaps  # noqa: PLC0415 - needs opensmile, installed by hand
+
+            return await egemaps.measure_async(clips)
+        from app.ml import emotion_features  # noqa: PLC0415 - optional extra `ml`
+
+        return await emotion_features.measure_async(clips)
+
+
+class QualityPort(Protocol):
+    """Transcripts and predicted naturalness for the content / MOS gates.
+
+    Clips are ``{id, wav, text}``; ``text`` is the script, which the models never read (it is
+    there for the record and for test doubles).
+    """
+
+    async def transcribe(
+        self, clips: Iterable[Mapping[str, Any]], *, language: str
+    ) -> dict[Any, str | None]: ...
+
+    async def mos(self, clips: Iterable[Mapping[str, Any]]) -> dict[Any, float | None]: ...
+
+
+@dataclass
+class QualityGateway:
+    """:class:`QualityPort` over :mod:`app.ml.asr` / :mod:`app.ml.mos` (models load lazily)."""
+
+    cache_dir: Path
+
+    async def transcribe(
+        self, clips: Iterable[Mapping[str, Any]], *, language: str
+    ) -> dict[Any, str | None]:
+        from app.ml import asr  # noqa: PLC0415 - optional extra `ml`
+
+        return await asr.transcribe_async(clips, language=language, cache_dir=self.cache_dir)
+
+    async def mos(self, clips: Iterable[Mapping[str, Any]]) -> dict[Any, float | None]:
+        from app.ml import mos  # noqa: PLC0415 - optional extra `ml`
+
+        return await mos.score_async(clips, cache_dir=self.cache_dir)
+
+
 class RegistryPort(Protocol):
     """The emotion-model registry document, backed by the voice ledger."""
 
@@ -265,4 +325,6 @@ class PipelineDeps:
     prosody: ProsodyPort
     registry: RegistryPort
     scripts: ScriptPort
+    emotion_features: EmotionFeaturePort | None = None
+    quality: QualityPort | None = None
     extra: dict[str, Any] = field(default_factory=dict)

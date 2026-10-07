@@ -1,7 +1,7 @@
 {
   "version": 1,
   "language": "en",
-  "note": "영어 감정 대본 seed — 페르소나(2026-09-26): 성인 연애 대사 — 예술가 기질과 반항기가 있는 연인(가치관·감정 기복·절제 없는 표현), 마음은 어리고 연애·친밀함은 성인. 축마다 9줄(0번이 대표 발화), cue 태그는 텍스트 맨 앞에 미리 붙였고 파이프라인은 줄을 그대로 TTS 에 보낸다. 하한은 전부 loop.min_clip_seconds(5초, 태그 뺀 42자). validation 은 감정 공통 평문 5줄. seed-emotion-scripts 는 있으면 검증, 없으면 삽입하고 position·enabled 는 어드민 소유라 비교하지 않는다. design 은 목소리 디자인(voice-design) 참조 대본 프리셋 — 평문, 150자 이하, 디자인 화면이 언어별로 불러 채운다.",
+  "note": "영어 감정 대본 seed — 페르소나(2026-09-26): 성인 연애 대사 — 예술가 기질과 반항기가 있는 연인(가치관·감정 기복·절제 없는 표현), 마음은 어리고 연애·친밀함은 성인. 축마다 9줄(0번이 대표 발화), cue 태그는 텍스트 맨 앞에 미리 붙였고 파이프라인은 줄을 그대로 TTS 에 보낸다. 하한은 전부 loop.min_clip_seconds(2초, 태그 뺀 17자). validation 은 감정 공통 평문 5줄. seed-emotion-scripts 는 있으면 검증, 없으면 삽입하고 position·enabled 는 어드민 소유라 비교하지 않는다. design 은 목소리 디자인(voice-design) 참조 대본 프리셋 — 평문, 150자 이하, 디자인 화면이 언어별로 불러 채운다.",
   "validation": [
     "Tomorrow morning I'll head out a little early and wait at the cafe by the station with a warm coffee.",
     "When I closed the last page of that book, I just stared out the window for a long while without a word.",
@@ -80,17 +80,6 @@
       "[soft tone]Before you sleep, one on the forehead, one on each eye, one on the lips. Same order, every night, forever.",
       "[empathetic][soft tone]When you cry I cry too. So if you need to cry, do it in my arms. We'll get soaked together, it's fine.",
       "[moved]Nobody has ever put up with someone like me for this long. You're the first. It makes me cry, like an idiot."
-    ],
-    "wistful": [
-      "[nervous][upset]That's not what my heart meant, but it keeps coming out wrong. How do I say it so it actually reaches you?",
-      "[disappointed]A one-line birthday text, that was it. Last year you showed up at my door at dawn. It's just, you know.",
-      "[regretful]If I'd been a little more honest back then, would we be somewhere else now? I spend whole nights on that question.",
-      "[upset]Everyone looks happy and I feel like I'm on the outside. Even sitting next to you. That's what makes it sting.",
-      "[sighing]I went back to the alley where we first met. The shop is gone, only the wall is left. I still stood there a long time.",
-      "[disappointed]You never say I love you first anymore. I hate that I've started counting. I really hate it.",
-      "[regretful]The day you said you were struggling, all I did was get angry. If I could go back I'd just hold you. Too late now.",
-      "[upset]I smiled when you said you were doing well. I meant it, mostly. But part of me went quiet and never came back.",
-      "[sighing]Three letters in my drawer I never sent. Every time I see you my hand won't move. Will I ever give them to you?"
     ]
   }
 }

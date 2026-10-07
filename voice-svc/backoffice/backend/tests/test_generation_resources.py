@@ -22,6 +22,7 @@ SHIPPED_ASSETS = [
     "calibration-script-ja.json",
     "emotion-coverage-script-hi.txt",
     "emotion-coverage-script.txt",
+    "neutral-pool-ko.json",
     "prosody-stress-script-hi.json",
     "prosody-stress-script-ko.json",
 ]
@@ -212,7 +213,7 @@ def test_the_shipped_artifacts_match_the_voice_lab_originals() -> None:
         (resources.VOICE_ARTIFACT_DIR / "emotion-voices.1ai.json").read_text(encoding="utf-8")
     )
     assert artifact["version"] == 1
-    assert len(artifact["profiles"]) == 7
+    assert len(artifact["profiles"]) == 6
 
 
 def test_generation_profiles_put_new_job_profiles_first() -> None:

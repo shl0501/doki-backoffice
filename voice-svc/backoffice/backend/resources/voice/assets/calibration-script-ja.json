@@ -170,34 +170,6 @@
         "empathetic"
       ],
       "text": "眠る前に、どうしても声が聞きたくなって電話しちゃった。おやすみ、いい夢を見てね。"
-    },
-    {
-      "emotion": "wistful",
-      "cues": [
-        "disappointed"
-      ],
-      "text": "あと少しだけ勇気があれば、結果は違ったのかもしれないね。"
-    },
-    {
-      "emotion": "wistful",
-      "cues": [
-        "disappointed"
-      ],
-      "text": "言いたいことはたくさんあったのに、結局何も伝えられなかった。"
-    },
-    {
-      "emotion": "wistful",
-      "cues": [
-        "regretful"
-      ],
-      "text": "写真にだけ残ったあの日が、最近やけに思い出されるんだ。"
-    },
-    {
-      "emotion": "wistful",
-      "cues": [
-        "regretful"
-      ],
-      "text": "おめでとうって笑って言ったけど、心の中は少し寂しかった。"
     }
   ]
 }

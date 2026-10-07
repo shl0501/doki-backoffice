@@ -20,7 +20,7 @@ SCRIPTS = f"{API_PREFIX}/emotion-scripts"
 
 @router.get(f"{SCRIPTS}/catalog")
 async def get_catalog(request: Request) -> Response:
-    """Languages with line counts, the seven axes, the cue allowlist and the length rules."""
+    """Languages with line counts, the six axes, the cue allowlist and the length rules."""
 
     return js_response(await service.catalog(emotion_scripts(request)))
 

@@ -13,8 +13,8 @@ test("오류 메시지에서 API 키를 제거한다", () => {
 // ── 도구 CLI 공용 헬퍼 ──
 
 test("parseFlags: 값 있는 플래그와 없는 플래그, 하이픈→밑줄", () => {
-  assert.deepEqual(parseFlags(["--set=3ai", "--dry-run", "--rebuild-axis=sad,wistful"]), {
-    set: "3ai", dry_run: true, rebuild_axis: "sad,wistful",
+  assert.deepEqual(parseFlags(["--set=3ai", "--dry-run", "--rebuild-axis=sad,angry"]), {
+    set: "3ai", dry_run: true, rebuild_axis: "sad,angry",
   });
   assert.deepEqual(parseFlags([]), {});
 });

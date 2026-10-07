@@ -37,7 +37,7 @@ def total_seconds(clips: Iterable[Mapping[str, Any]]) -> float:
 
 
 def validate_emotion_voices(output: Any) -> Any:
-    """Final ``emotion-voices.<set>.json``: version 1, a base, exactly the seven emotions."""
+    """Final ``emotion-voices.<set>.json``: version 1, a base, exactly the six emotions."""
 
     version = prop(output, "version")
     if not (is_number(version) and version == 1):

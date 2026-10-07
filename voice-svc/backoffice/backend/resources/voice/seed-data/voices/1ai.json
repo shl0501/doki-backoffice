@@ -53,13 +53,19 @@
       "voice_description": "슬픔, 외로움, 후회, 낮은 에너지 연기에 강한 동일 성우 프로필이다.",
       "labels": [
         "sad",
-        "lonely"
+        "lonely",
+        "disappointed",
+        "regretful"
       ],
       "best_for": [
         "슬픔",
         "외로움",
         "후회",
-        "조용한 고백"
+        "조용한 고백",
+        "밝은 아쉬움",
+        "가벼운 서운함",
+        "미련",
+        "머뭇거리는 고백"
       ],
       "avoid_for": [
         "활기찬 환호",
@@ -207,37 +213,6 @@
         "provider": "fish",
         "provider_reference_id": "09f5395c6fc64df99b01c06a8f4690c4",
         "title": "애정 (1-ai-애정3)"
-      }
-    },
-    {
-      "id": "b1b70b14-7ef0-4df2-a250-5774a23b4a9b",
-      "emotion": "wistful",
-      "display_name": "아쉬움 (1-ai-아쉬움1)",
-      "voice_description": "밝은 아쉬움 성우 — 무겁게 가라앉는 미련이 아니라, 밝은 기운이 남아 있는 아쉬움, 서운함, 한 끗 차이의 미련 연기에 강한 동일 성우 프로필이다. 깊은 슬픔·오열은 슬픔 프로필이 담당한다.",
-      "labels": [
-        "disappointed",
-        "regretful"
-      ],
-      "best_for": [
-        "밝은 아쉬움",
-        "가벼운 서운함",
-        "미련",
-        "머뭇거리는 고백"
-      ],
-      "avoid_for": [
-        "오열",
-        "환호",
-        "강한 분노"
-      ],
-      "default_cues": [
-        "disappointed"
-      ],
-      "model": {
-        "id": "85137546-1a83-454f-90cf-69394281ab6c",
-        "version": 1,
-        "provider": "fish",
-        "provider_reference_id": "e17d1dc8201244afb839a64c6297fab4",
-        "title": "아쉬움 (1-ai-아쉬움1)"
       }
     }
   ]

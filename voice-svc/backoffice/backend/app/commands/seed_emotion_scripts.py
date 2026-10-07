@@ -1,6 +1,6 @@
 """``seed-emotion-scripts``: per-language emotion script seed → ``emotion_script_lines``.
 
-Mirrors ``seed-voices``: validate every file first (every line passes the admin rules, all seven
+Mirrors ``seed-voices``: validate every file first (every line passes the admin rules, all six
 axes present), print the plan, then verify-or-insert in one transaction. ``--dry-run`` writes
 nothing. Re-running is safe — present lines are verified, and position/enabled are left to the
 admin.

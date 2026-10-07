@@ -37,9 +37,9 @@ def test_catalog_lists_languages_axes_cues_and_rules() -> None:
     assert [e["id"] for e in body["emotions"]][:2] == ["neutral", "sad"]
     assert "sobbing" in body["cues"]
     assert body["rules"] == {
-        "min_clip_seconds": 5,
-        "min_chars": 42,
-        "marginal_chars": 45,
+        "min_clip_seconds": 2,
+        "min_chars": 17,
+        "marginal_chars": 20,
         "gate_lines": 4,
     }
 

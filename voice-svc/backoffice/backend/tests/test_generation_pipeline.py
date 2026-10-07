@@ -133,9 +133,9 @@ async def test_calibration_without_an_artifact_synthesizes_and_calibrates(tmp_pa
     state = await house.run("--stage=calibration")
 
     # voice_count(2) x 7 axes x lines_per_emotion(1)
-    assert len(house.fish.named("tts")) == 14
+    assert len(house.fish.named("tts")) == 12
     assert len(house.fish.named("search")) == 1
-    assert state["budget"]["tts_calls"] == 14
+    assert state["budget"]["tts_calls"] == 12
     assert state["calibration"]["t_op"] == 0.55
     assert state["calibration"]["eer"] == 0.04
     assert state["stage"] == "design-base"
@@ -180,7 +180,7 @@ async def test_a_voice_language_outside_the_mapping_fails_before_any_search(
 async def test_calibration_resume_skips_clips_already_on_disk(tmp_path: Path) -> None:
     house = harness(tmp_path)
     await house.run("--stage=calibration")
-    assert len(house.fish.named("tts")) == 14
+    assert len(house.fish.named("tts")) == 12
 
     # Drop only the derived threshold: the mp3s stay, so the stage must reuse them.
     state = house.work.load_state(RUN_ID)
@@ -189,8 +189,8 @@ async def test_calibration_resume_skips_clips_already_on_disk(tmp_path: Path) ->
 
     resumed = await house.run(f"--resume={RUN_ID}", "--stage=calibration")
 
-    assert len(house.fish.named("tts")) == 14
-    assert resumed["budget"]["tts_calls"] == 14
+    assert len(house.fish.named("tts")) == 12
+    assert resumed["budget"]["tts_calls"] == 12
 
 
 async def test_seed_calibration_from_copies_another_runs_result(tmp_path: Path) -> None:

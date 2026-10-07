@@ -51,7 +51,7 @@ canonical JSON)은 그대로다.
       "default_cues": ["sad"],        // 분류기가 참고하는 기본 cue 후보
       "prosody": { "speed": 0.9 }     // (선택) routed 조건에만 실린다. 현행 두 세트는 이 필드를 아예 두지 않음
     }
-    // … 감정 수만큼 반복 (현행 7축)
+    // … 감정 수만큼 반복 (현행 6축)
   ]
 }
 ```
@@ -263,7 +263,7 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
     "visibility": "public",           // public | unlist | private (public은 커버 이미지 자동 생성)
     "target_clips": 16,               // 감정당 목표 통과 클립 수
     "target_seconds": 80,             // 목표 누적 초
-    "min_clip_seconds": 5,            // 클립 최소 길이 (서명 클립은 3초로 완화됨)
+    "min_clip_seconds": 2,            // 클립 최소 길이 (전 줄 공통, 허용 범위 2~30)
     "per_emotion_tts_cap": 64,        // 감정당 TTS 상한. 감정 게이트를 켜면 문장마다 중립 기준본
                                       //   Fish 1회가 더 들어가므로 32 → 64로 올린다
     "final_gate_min_delta": 0.03,     // 게이트: min ≥ T_op − delta
@@ -271,11 +271,17 @@ CLI 는 **세트 이름만** 받는다(`--config=3ai`) — 임의 경로는 받�
     "reclone_retries": 1,             // 게이트 실패 시 재클론 횟수
     "human_review": false,            // (선택) 켜면 감정 루프가 클론 전 awaiting_user로 멈추고
                                       //   사람이 클립을 승인/제외/추가샘플링한다. 누락은 false
-    "emotion_gate": {                 // (선택) 상대 감정 판정. 누락이면 꺼짐. `enabled` 외 키는 검증기가 거부한다
-      "enabled": true                 //   문장마다 같은 base 화자·같은 문장·중립 cue의 기준본을 만들어
-                                      //   그 차이를 본다. 축별 모드는 코드의 AXIS_GATE_MODE가 정한다 —
-                                      //   enforce 3축(angry·happy·anxious)만 차단, observe 3축은 기록만,
-                                      //   neutral은 기준선이라 판정하지 않는다
+    "emotion_gate": {                 // (선택) 감정 판정. 누락이면 꺼짐. 아래 네 키 외에는 검증기가 거부한다
+      "enabled": true,
+      "kind": "literature",           //   literature | arousal(누락 시). literature: 다섯 축(angry·happy·anxious·sad·
+                                      //   affectionate)을 문헌 방향 + 성우별 중립 풀에서 잡은 합격선으로 판정한다
+                                      //   (pipeline-design.md §3). 기준 짓기에 런당 TTS 약 150회.
+                                      //   arousal: 문장마다 중립 기준본을 만들어 f0·음량·속도 차이를 본다(전 축 observe).
+                                      //   literature 에서 neutral 은 판정하지 않는다(감정 축 다섯은 전부 문헌 게이트)
+      "extractor": "praat",           //   praat(누락 시) | opensmile(`uv pip install opensmile` 필요, 출고 이미지에 없음)
+      "mode": "enforce",              //   enforce(누락 시): 미달 클립 탈락·재시도 | observe: 기록만. literature 축에만 적용
+      "transcript": { "enabled": true },  // (선택) 전사 게이트 — ASR 전사를 대본과 대어 누락·삽입 비율을 본다. 누락이면 꺼짐
+      "mos": { "enabled": true }      //   (선택) 자연스러움 게이트 — UTMOS 점수. 둘 다 kind=literature 의 중립 풀에서 문턱을 잡는다
     },
     "acceptance_evidence": true,      // (선택) Stage 4 인수 증거 수집. 누락·true면 켬, false만 끈다.
                                       //   축당 Fish 36회 (중립 대본 12 + 감정 대본 6, 전담·중립 양쪽),
@@ -340,10 +346,25 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
   },
   "review": {                         // (선택) 사람 결정 대기 표식. 있으면 status는 awaiting_user다.
     "stage": "clips",                 //   현재 값은 "clips" 하나 (후보 선택 멈춤은 이 필드를 안 쓴다)
-    "pending": ["sad", "wistful"],    //   결정이 필요한 축들
+    "pending": ["sad", "angry"],      //   결정이 필요한 축들
     "requested_at": "2026-08-07T17:40:02.117Z"
   },                                  //   applyClipDecisions가 결정을 적용하면 이 키를 통째로 지운다
   "budget": { "tts_calls": 1204, "voice_design_requests": 0, "model_creates": 21 },  // 누적 사용량
+  "emotion_gate": {                   // 문헌 감정 게이트의 성우별 기준 (Stage 3 가 승격 뒤에 짓는다)
+    "kind": "literature", "extractor": "praat", "language": "ko",
+    "base_reference_id": "…",         //   이 기준을 지은 base. 현재 base 와 다르면 다시 짓는다
+    "n_pool": 150, "thresholds_from": "pool", "neutral_pass_rate": 0.1,   //   합격선 = 풀 자신의 0.9 분위
+    "stats": { "f0_mean": { "median": 37.4, "mad": 0.51, "n": 150 } },          //   중립 풀 특성별 통계
+    "thresholds": { "sad": { "projection": 0.73, "contrast": 0.20, "n_pool": 150 } },  //   풀 0.9 분위
+    "quality_wants": ["transcript", "mos"],                  //   설정이 켠 품질 게이트
+    "quality": {                      //   같은 풀에서 잡은 전사·자연스러움 문턱(측정이 부족한 게이트는 빠진다)
+      "transcript": { "miss_max": 0.07, "ins_max": 0.0, "n_pool": 150 },
+      "mos": { "min": 3.28, "pool_median": 3.76, "n_pool": 150 }
+    },
+    "reference_dir": "runs/<run>/emotion-gate/reference/<base 해시>",
+    "built_at": "…"
+    // 지을 수 없었으면 stats·thresholds 대신 "disabled": "<사유>" — 그 런은 각성 게이트(observe)로 돈다
+  },
   "calibration": {                    // Stage 1 결과 (--seed-calibration-from으로 복사 가능)
     "language": "ja",                 // 인기 성우를 검색한 언어(config 매핑이 Voice 언어로 고른 것); 재개·seed 대조에 쓴다
     "voices": [ { "reference_id": "…", "title": "初音ミク", "task_count": 191293 } ],
@@ -406,7 +427,20 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
       ],
       "attempts": [                   // 모든 시도 기록 (통과/탈락 사유 추적)
         { "clip": "sad-s0-a0", "slot": 0, "attempt": 0, "cues": ["sad"],
-          "cosine": 0.854, "duration_s": 6.9, "prosody": "ok", "passed": true }
+          "cosine": 0.854, "duration_s": 6.9, "prosody": "ok",
+          "emotion": "flat",          // 감정 게이트 판정: ok | flat | unmeasured | no-rule | skipped(앞 게이트 탈락)
+          "emotion_delta": 0.41,      // 문헌 게이트의 투영값(각성 게이트는 null)
+          "emotion_cues": [ { "metric": "f0_mean", "delta": -0.8, "agreed": false } ],  // 특성별 부호 z
+          "emotion_gate": {           // 문헌 게이트만. 각성 게이트·미측정은 null
+            "kind": "literature", "reason": "weak",          // weak(투영 미달) | null(통과). 옛 런은 confused(이웃 대비 미달)도 탈락이었다
+            "clean": false,                                  // 이웃 대비 문턱을 넘었는가 — 기록만, 탈락 사유가 아니다
+            "projection": 0.41, "t_projection": 0.82,        // 세기와 그 문턱(중립 풀 대비 z)
+            "contrast": 0.05, "t_contrast": 0.19, "nearest": "affectionate"  // 가장 가까운 다른 축과의 구분
+          },
+          "transcript": { "passed": true, "verdict": "ok", "miss": 0.0, "ins": 0.0,   // 전사 게이트(없으면 null)
+                          "miss_max": 0.07, "ins_max": 0.0, "transcript": "…" },      //   verdict: ok | garbled | unmeasured
+          "mos": { "passed": true, "verdict": "ok", "mos": 3.71, "min": 3.28 },         // 자연스러움(없으면 null): ok | unnatural
+          "passed": false }           // enforce 면 flat·garbled·unnatural 은 탈락
       ],
       "tts_used": 18,
       "reclone_left": 1,              // 남은 재클론 예산 — state에 살아야 --resume이 리셋 못 한다
@@ -427,7 +461,7 @@ Stage 2에서 멈춘다 — voice-design 크레딧을 실수로 쓰지 않기 �
     // … 감정별
   },
   "emotions_history": {               // (선택) --rebuild-axis=recollect가 아카이브한 이전 세대
-    "wistful": [ { /* 위 감정 기록 그대로 + */ "archived_at": "…", "archive_reason": "…" } ]
+    "sad": [ { /* 위 감정 기록 그대로 + */ "archived_at": "…", "archive_reason": "…" } ]
   }
 }
 ```
@@ -478,7 +512,7 @@ output_file emotion-voices.3ai.json         →  emotion-voices.3ai-babcd1234.js
       "gate": { "mean": 0.916, "min": 0.903 },
       "clone_clip_count": 14
     }
-    // … 7축
+    // … 6축
   ],
   "similarity_matrix": {              // base+감정 centroid 간 코사인 (화자 응집도 확인용)
     "base": { "base": 1.0, "sad": 0.92, /* … */ }
@@ -557,7 +591,7 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
   "emotions": {                     // 축마다 배열. 배열 순서 = position (0 = 옛 서명 문장 자리)
     "sad": [
       "[sobbing]오빠, 안돼!! 왜 벌써 간거야. …",   // cue 는 텍스트 맨 앞에 미리. 줄은 그대로 TTS 로 간다
-      "[lonely]빈 방에 들어서니까 그 사람 …"        // 태그 없는 줄도 허용(cue 없이 간다). 하한은 전부 5초(42자)
+      "[lonely]빈 방에 들어서니까 그 사람 …"        // 태그 없는 줄도 허용(cue 없이 간다). 하한은 전부 2초(17자)
     ]
   }
 }
@@ -579,7 +613,7 @@ KO centroid는 그 런의 base에 종속이라 Stage 2가 런마다 새로 잰�
     "resume": "20260819-113045",         // 재개 대상 run id (신규 실행이면 없음)
     "select_candidate": 2,               // --select-candidate=N
     "auto_select": false,                // --auto-select
-    "rebuild_axis": "wistful",           // --rebuild-axis=<csv>
+    "rebuild_axis": "sad",               // --rebuild-axis=<csv>
     "rebuild_mode": "recollect",         // recollect|reclone
     "base_reference_id": "abcd1234ef567890",  // 새 런 한정 base 오버라이드. ^[A-Za-z0-9_-]{1,128}$
                                          //   러너가 --base-reference-id로 옮긴다. **재개 잡에는 얹지

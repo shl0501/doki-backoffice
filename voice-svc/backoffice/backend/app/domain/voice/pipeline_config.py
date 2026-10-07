@@ -15,6 +15,7 @@ from typing import Any
 
 from ._js import (
     UNDEFINED,
+    coalesce,
     is_finite,
     is_integer,
     is_nullish,
@@ -32,6 +33,7 @@ __all__ = [
     "REFERENCE_ID_PATTERN",
     "apply_base_override",
     "build_tts_request",
+    "emotion_gate_settings",
     "validate_pipeline_config",
 ]
 
@@ -41,6 +43,34 @@ _SET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 # Same grammar as voices.language (app/domain/voice/languages.py, kept out of the domain layer
 # because that module raises API errors).
 _LANGUAGE_TAG = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
+
+
+# emotion_loop.emotion_gate keys beside ``enabled``. ``kind`` picks the rule: ``arousal`` is the
+# voice-lab gate (emotion_gate.py, the default when the key is absent), ``literature`` the
+# emotion-goldset one (literature_gate.py) with its feature ``extractor`` and blocking ``mode``.
+EMOTION_GATE_CHOICES: dict[str, tuple[str, ...]] = {
+    "kind": ("arousal", "literature"),
+    "extractor": ("praat", "opensmile"),
+    "mode": ("enforce", "observe"),
+}
+
+# The two quality gates that ride on the literature gate's neutral pool (quality_gate.py):
+# ``transcript`` (ASR against the script) and ``mos`` (predicted naturalness).
+EMOTION_GATE_SWITCHES = ("transcript", "mos")
+
+
+def emotion_gate_settings(config: Mapping[str, Any]) -> dict[str, Any]:
+    """The emotion gate as the loop reads it, defaults filled in."""
+
+    gate = prop(prop(config, "emotion_loop"), "emotion_gate")
+    return {
+        "enabled": truthy(prop(gate, "enabled")),
+        "kind": coalesce(prop(gate, "kind"), "arousal"),
+        "extractor": coalesce(prop(gate, "extractor"), "praat"),
+        "mode": coalesce(prop(gate, "mode"), "enforce"),
+        "transcript": truthy(prop(prop(gate, "transcript"), "enabled")),
+        "mos": truthy(prop(prop(gate, "mos"), "enabled")),
+    }
 
 
 def calibration_language(config: Mapping[str, Any], voice_language: str) -> str:
@@ -280,11 +310,32 @@ def validate_pipeline_config(config: Any) -> Any:
             raise VoiceDomainError(
                 "config.emotion_loop.emotion_gate는 { enabled: boolean } 객체여야 합니다."
             )
-        unknown = [key for key in gate if key != "enabled"]
+        known = ("enabled", *EMOTION_GATE_CHOICES, *EMOTION_GATE_SWITCHES)
+        unknown = [key for key in gate if key not in known]
         if unknown:
             raise VoiceDomainError(
                 f"config.emotion_loop.emotion_gate에 모르는 키가 있습니다: {', '.join(unknown)}"
             )
+        for key, choices in EMOTION_GATE_CHOICES.items():
+            value = prop(gate, key)
+            if value is not UNDEFINED and value not in choices:
+                raise VoiceDomainError(
+                    f"config.emotion_loop.emotion_gate.{key}는 "
+                    f"{'|'.join(choices)} 중 하나여야 합니다."
+                )
+        for key in EMOTION_GATE_SWITCHES:
+            switch = prop(gate, key)
+            if switch is UNDEFINED:
+                continue
+            if (
+                not isinstance(switch, Mapping)
+                or not isinstance(prop(switch, "enabled"), bool)
+                or [name for name in switch if name != "enabled"]
+            ):
+                raise VoiceDomainError(
+                    f"config.emotion_loop.emotion_gate.{key}는 "
+                    "{ enabled: boolean } 객체여야 합니다."
+                )
 
     budget = prop(config, "budget")
     _assert_number(prop(budget, "tts_calls"), "budget.tts_calls", minimum=1, integer=True)

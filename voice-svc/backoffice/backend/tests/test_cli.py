@@ -86,7 +86,7 @@ def test_seed_emotion_scripts_dry_run_validates_the_committed_seed(
     assert cli.main(["seed-emotion-scripts", "--dry-run"]) == 0
     printed = capsys.readouterr().out
     assert "감정 대본 Seed 검증 완료" in printed
-    assert "언어 ko (ko.json) — 감정 줄 63(태그 63) · 검증 줄 5 · 디자인 줄 3" in printed
+    assert "언어 ko (ko.json) — 감정 줄 54(태그 54) · 검증 줄 5 · 디자인 줄 3" in printed
     assert "언어 en (en.json)" in printed and "언어 ja (ja.json)" in printed
 
 

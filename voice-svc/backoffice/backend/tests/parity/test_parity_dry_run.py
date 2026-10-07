@@ -5,6 +5,11 @@ The goldens in ``tests/fixtures/parity/dry-run/`` are the exact stdout bytes of 
 translation this test applies is the one intentional flag change: the JS took a config *path*,
 the Python CLI takes the config *set name* resolved through the resources allowlist.
 
+One line of four goldens is no longer the JS bytes (2026-10, MIGRATION.md): the shipped sets
+moved to the literature emotion gate, so the Stage 3 line quotes the neutral-pool reference
+(~150 TTS) and 20 instead of 70 per-sentence neutral references. ``pipeline-smoke.txt`` (no
+gate) is still the untouched JS output.
+
 The entry point is the real ``app.cli.main``; no network, no files written (the ``--dry-run``
 branch returns before any key check, any state file and any port).
 """

@@ -20,6 +20,8 @@ dependencies = [
 # Operator-PC only (worker, pipeline, scoring). The API image never installs this extra.
 ml = [
     # app.clients.fish.tts_inline_reference encodes the inline reference as msgpack (the Fish SDK did this internally).
+    # app.ml.asr — transcripts for the content gate (emotion_gate.transcript). CPU, int8.
+    "faster-whisper>=1.1.0",
     "msgpack>=1.0",
     "numpy>=1.26.0",
     "praat-parselmouth>=0.4.5",

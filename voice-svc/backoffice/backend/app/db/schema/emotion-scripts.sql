@@ -32,3 +32,7 @@ create index if not exists emotion_script_lines_pool_idx
 alter table emotion_script_lines drop constraint if exists emotion_script_lines_kind_check;
 alter table emotion_script_lines add constraint emotion_script_lines_kind_check
   check (kind in ('emotion', 'validation', 'design'));
+
+-- 이행 절 — 2026-10-06 감정 축 wistful(아쉬움) 은퇴(emotion_map.EMOTIONS 는 여섯 축). 그 축의 줄은 읽는 축이
+-- 없어 풀에 다시 들어오지 않는다 — 슬픔 풀은 자기 줄을 따로 갖고 있으므로 옮기지 않고 지운다. 멱등이다.
+delete from emotion_script_lines where emotion = 'wistful';

@@ -119,17 +119,17 @@ async def test_seed_is_idempotent_and_the_service_sees_the_pool(database: Databa
     bundle = ScriptSeedBundle("ko.json", config)
     (first,) = await seed_emotion_script_bundles(database, [bundle])
     (second,) = await seed_emotion_script_bundles(database, [bundle])
-    assert (first["inserted"], first["verified"]) == (71, 0)
-    assert (second["inserted"], second["verified"]) == (0, 71)
+    assert (first["inserted"], first["verified"]) == (62, 0)
+    assert (second["inserted"], second["verified"]) == (0, 62)
 
     pools = await repo.pools("ko")
-    assert [len(pools["emotions"][emotion]) for emotion in EMOTION_IDS] == [9] * 7
+    assert [len(pools["emotions"][emotion]) for emotion in EMOTION_IDS] == [9] * 6
     assert all(pools["emotions"][emotion][0].startswith("[") for emotion in EMOTION_IDS)
     assert len(pools["validation"]) == 5
     assert "design" not in pools and len(await repo.design_scripts("ko")) == 3
 
     listed = await service.list_lines(repo, "ko")
-    assert len(listed) == 71 and sum(1 for row in listed if row["tagged"]) == 63
+    assert len(listed) == 62 and sum(1 for row in listed if row["tagged"]) == 54
     # An admin edit that collides with a held-out line is refused by the service, not the DB.
     with pytest.raises(ApiError, match="held-out-overlap"):
         await service.create_line(

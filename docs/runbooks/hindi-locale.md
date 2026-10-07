@@ -20,7 +20,7 @@ Voice 화면의 생성·디자인·감정 대본 선택 항목에 `hi`를 추가
 design 3줄을 담는다. 기존 언어의 대본 파일과 Voice seed는 수정하지 않았다. 생성 세트는
 `hi→hi` 보정 카탈로그와 새 힌디어 보정 대본 28줄을 사용한다. 디자인 language,
 baseline 중심 음색 대본 10줄, 인수 평문 12줄, 감정별 인수 대본 6줄, 감정별 억양 검사
-대본 12줄도 Voice language로 선택한다. 억양 검사는 동일한 중립 문장을 7축의 cue로 읽어
+대본 12줄도 Voice language로 선택한다. 억양 검사는 동일한 중립 문장을 6축의 cue로 읽어
 어휘 차이를 통제하며 평서 10줄과 감탄 2줄을 사용한다.
 
 배포 세트는 `voice_design.language_by_voice_language`, `base.script_file_by_voice_language`,

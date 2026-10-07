@@ -56,13 +56,21 @@
         "sad",
         "lonely",
         "unhappy",
-        "depressed"
+        "depressed",
+        "disappointed",
+        "regretful",
+        "nostalgic",
+        "resigned"
       ],
       "best_for": [
         "悲しみ",
         "寂しさ",
         "後悔",
-        "静かな告白"
+        "静かな告白",
+        "明るい名残惜しさ",
+        "軽い寂しさ",
+        "未練",
+        "ためらいがちな告白"
       ],
       "avoid_for": [
         "元気な歓声",
@@ -215,39 +223,6 @@
         "provider": "fish",
         "provider_reference_id": "17924d486e18448e940793621b445e21",
         "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-affectionate-5"
-      }
-    },
-    {
-      "id": "a9977114-6431-4b62-9cba-e8646c48c822",
-      "emotion": "wistful",
-      "display_name": "切なさ",
-      "voice_description": "明るい切なさ — 重く沈む未練ではなく、明るさの残る名残惜しさ、寂しさ、あと一歩の未練を演じるのに強い同一話者プロファイル。深い悲しみ・号泣は悲しみプロファイルが担当する。",
-      "labels": [
-        "disappointed",
-        "regretful",
-        "nostalgic",
-        "resigned"
-      ],
-      "best_for": [
-        "明るい名残惜しさ",
-        "軽い寂しさ",
-        "未練",
-        "ためらいがちな告白"
-      ],
-      "avoid_for": [
-        "号泣",
-        "歓声",
-        "強い怒り"
-      ],
-      "default_cues": [
-        "disappointed"
-      ],
-      "model": {
-        "id": "a8d76a18-cb5b-4eaa-96fe-a37287d1f8f9",
-        "version": 1,
-        "provider": "fish",
-        "provider_reference_id": "8190be5b5d5c44d8a5ca8463fa95b2f9",
-        "title": "af07da0e-127a-4d75-9739-b92bfc4c449e-wistful-6"
       }
     }
   ]

@@ -1,6 +1,11 @@
-"""Seven emotion axes <-> Fish S2 cue ladders and the per-slot retry ladder.
+"""Six emotion axes <-> Fish S2 cue ladders and the per-slot retry ladder.
 
 Source: voice-lab/lib/emotion-map.mjs.
+
+2026-10-06: the seventh axis, wistful(아쉬움), is retired — sad(슬픔) covers it. Neither
+listeners nor acoustics separated the two (emotion-goldset D-019), so a separate clone only
+split one kind of line across two voices. The product retires the axis in voice-svc migration
+0015.
 """
 
 from collections.abc import Sequence
@@ -52,22 +57,20 @@ EMOTIONS: list[dict[str, Any]] = [
         "cover_color": "0xE0759A",
         "cue_ladder": [["empathetic"], ["soft tone"], ["empathetic", "soft tone"], ["moved"]],
     },
-    {
-        "id": "wistful",
-        "label_ko": "아쉬움",
-        "title_ko": "아쉬움",
-        "cover_color": "0x6A8CAF",
-        "cue_ladder": [["disappointed"], ["regretful"], ["upset"], ["sighing"]],
-    },
 ]
 
 EMOTION_IDS = [emotion["id"] for emotion in EMOTIONS]
 
+# 감정 대본 줄에 쓸 수 있는 cue 태그. 2026-10: emotion-goldset 골든 대본(ko)이 쓰는 13개를 더했다 —
+# bored, compassionate, confused, depressed, disgusted, embarrassed, emphasis, guilty,
+# in a hurry tone, resigned, screaming, sympathetic, whispering.
+# 전부 Fish 가 받는 태그다(docs/product-reference/fish-emotion-tags.md).
 LAB_CUES = [
-    "angry", "anxious", "calm", "delighted", "disappointed", "empathetic", "excited",
-    "frustrated", "happy", "laughing", "lonely", "moved", "nervous", "regretful",
-    "relaxed", "sad", "scared", "shouting", "sighing", "sobbing", "soft tone",
-    "upset", "worried",
+    "angry", "anxious", "bored", "calm", "compassionate", "confused", "delighted", "depressed",
+    "disappointed", "disgusted", "embarrassed", "empathetic", "emphasis", "excited", "frustrated",
+    "guilty", "happy", "in a hurry tone", "laughing", "lonely", "moved", "nervous", "regretful",
+    "relaxed", "resigned", "sad", "scared", "screaming", "shouting", "sighing", "sobbing",
+    "soft tone", "sympathetic", "upset", "whispering", "worried",
 ]  # fmt: skip
 
 RETRY_LADDER = [

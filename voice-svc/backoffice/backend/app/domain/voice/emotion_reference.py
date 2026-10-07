@@ -290,7 +290,6 @@ AXIS_TO_CORPUS_EMOTION = {
         "angry": "angry",
         "anxious": "fearful",
         "affectionate": None,
-        "wistful": None,
     },
 }
 

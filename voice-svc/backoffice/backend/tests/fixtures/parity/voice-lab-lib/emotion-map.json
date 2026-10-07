@@ -7,6 +7,9 @@
     "icu_locale": "ko-KR",
     "platform": "win32"
   },
+  "notes": [
+    "2026-10-06: the wistful(아쉬움) axis was retired after this capture (six axes; sad covers it). The cases and constants here that named the seventh axis were edited by hand to the six-axis values — they no longer mirror the JS at 3721603."
+  ],
   "constants": {
     "EMOTIONS": [
       {
@@ -126,26 +129,6 @@
             "moved"
           ]
         ]
-      },
-      {
-        "id": "wistful",
-        "label_ko": "아쉬움",
-        "title_ko": "아쉬움",
-        "cover_color": "0x6A8CAF",
-        "cue_ladder": [
-          [
-            "disappointed"
-          ],
-          [
-            "regretful"
-          ],
-          [
-            "upset"
-          ],
-          [
-            "sighing"
-          ]
-        ]
       }
     ],
     "EMOTION_IDS": [
@@ -154,32 +137,44 @@
       "happy",
       "angry",
       "anxious",
-      "affectionate",
-      "wistful"
+      "affectionate"
     ],
     "LAB_CUES": [
       "angry",
       "anxious",
+      "bored",
       "calm",
+      "compassionate",
+      "confused",
       "delighted",
+      "depressed",
       "disappointed",
+      "disgusted",
+      "embarrassed",
       "empathetic",
+      "emphasis",
       "excited",
       "frustrated",
+      "guilty",
       "happy",
+      "in a hurry tone",
       "laughing",
       "lonely",
       "moved",
       "nervous",
       "regretful",
       "relaxed",
+      "resigned",
       "sad",
       "scared",
+      "screaming",
       "shouting",
       "sighing",
       "sobbing",
       "soft tone",
+      "sympathetic",
       "upset",
+      "whispering",
       "worried"
     ],
     "RETRY_LADDER": [
@@ -574,66 +569,6 @@
           "output": [
             "empathetic",
             "soft tone"
-          ]
-        },
-        {
-          "name": "wistful attempt 0",
-          "input": [
-            "wistful",
-            0
-          ],
-          "output": [
-            "disappointed"
-          ]
-        },
-        {
-          "name": "wistful attempt 1",
-          "input": [
-            "wistful",
-            1
-          ],
-          "output": [
-            "disappointed"
-          ]
-        },
-        {
-          "name": "wistful attempt 2",
-          "input": [
-            "wistful",
-            2
-          ],
-          "output": [
-            "regretful"
-          ]
-        },
-        {
-          "name": "wistful attempt 3",
-          "input": [
-            "wistful",
-            3
-          ],
-          "output": [
-            "upset"
-          ]
-        },
-        {
-          "name": "wistful attempt 4",
-          "input": [
-            "wistful",
-            4
-          ],
-          "output": [
-            "upset"
-          ]
-        },
-        {
-          "name": "wistful attempt 5",
-          "input": [
-            "wistful",
-            5
-          ],
-          "output": [
-            "upset"
           ]
         },
         {

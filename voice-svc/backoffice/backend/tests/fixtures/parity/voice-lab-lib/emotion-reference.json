@@ -10,7 +10,8 @@
   "notes": [
     "measurements arguments are JS Maps ({\"$map\": [[id,row],...]}); pairedDifferences returns a Map.",
     "buildRepetitionPairs sorts takes with String.prototype.localeCompare (ICU collation, see captured_with.icu_locale) — not code-point order.",
-    "CORPUS_ADAPTERS.ravdess.parse is the function parseRavdessFilename (encoded {\"$fn\"})."
+    "CORPUS_ADAPTERS.ravdess.parse is the function parseRavdessFilename (encoded {\"$fn\"}).",
+    "2026-10-06: the wistful(아쉬움) axis was retired after this capture (six axes; sad covers it). The cases and constants here that named the seventh axis were edited by hand to the six-axis values — they no longer mirror the JS at 3721603."
   ],
   "constants": {
     "CORPUS_ADAPTERS": {
@@ -51,8 +52,7 @@
         "sad": "sad",
         "angry": "angry",
         "anxious": "fearful",
-        "affectionate": null,
-        "wistful": null
+        "affectionate": null
       }
     }
   },
@@ -1892,8 +1892,7 @@
             "ravdess"
           ],
           "output": [
-            "affectionate",
-            "wistful"
+            "affectionate"
           ]
         },
         {

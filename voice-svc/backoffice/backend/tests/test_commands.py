@@ -29,8 +29,8 @@ from app.resources import SCHEMA_DIR, VOICE_SEED_DIR
 # this pins them so a later edit to the copies is a deliberate, visible change.
 LEGACY_SCHEMA_SHA256 = {
     # 2026-09-25: emotion_script_lines — 감정 대본을 파일에서 DB 로(언어별). 새 파일이라 legacy
-    # 원본은 없다.
-    "emotion-scripts.sql": "c1ff756c408143972d5aaa976e26236bac29fa174d6d43b51111599ddf60cfb8",
+    # 원본은 없다. 2026-10-06: + 파일 끝 이행 절 — wistful(아쉬움) 축 은퇴, 그 축의 줄 삭제.
+    "emotion-scripts.sql": "477907d152e8ee3022209ad4cc24219ea19ed046e7365d4a5b54255b8a117b03",
     "generation-jobs.sql": "d6395e331922df59654bbcb96ad8f902ccdb691a79f16270ce66c6ada4ee8345",
     "run-blind-mappings.sql": "2de69cee74a35d35a64b9c20c9097f3641a77a94eb6b32fafb2d096024f6f916",
     "run-calls.sql": "30f68d75224d7e6f5c6e933b2eb2b4432ed304f166a14418174e7cf78370bb17",
@@ -42,19 +42,22 @@ LEGACY_SCHEMA_SHA256 = {
     "runs-blind.view.sql": "f78d6f57e9222d1ff56c5191d6c70bf33c5bf6cff862d4195ee7ad69adb28527",
     "runs.sql": "d0fc320f18b372cf062508d888617d6f76247deebfdd88d8769c2f93d9f3dd00",
     # 2026-09-22: + voice_designs (목소리 디자인 세션); 2026-09-25: + voices.language
-    # (한 Voice 는 언어 하나, create 블록 + 파일 끝 이행 절) — the deliberate edits since the copy.
-    "voice-ledger.sql": "cd11c9c3da31c6873c5a454e1593a32f0a11982855d3bdc2fe492b86b868fa09",
+    # (한 Voice 는 언어 하나, create 블록 + 파일 끝 이행 절); 2026-10-06: + 이행 절 —
+    # wistful(아쉬움) 축 은퇴, 정의를 sad 에 합치고 지운다 — the deliberate edits since the copy.
+    "voice-ledger.sql": "a72a473da3c3775f8f984b6bad69a473a761f32f758aad17cbdc9dcedd264112",
 }
 LEGACY_SEED_SHA256 = {
+    # 2026-10-06: 다섯 파일 전부 — wistful(아쉬움) 축 은퇴. 그 정의의 labels·best_for 를 sad 뒤에
+    # 붙이고 항목을 뺐다(감정 7 → 6, 제품 seed v4 와 같은 결과).
     # 2026-09-25: + "language": "ko" — 발행 몸통이 언어를 싣는다.
-    "1ai.json": "6394a22b1ecf24bb738b66a8a432530593548a56b7dae57e419937869f659c99",
-    "3ai.json": "65f8f3cb4618ed678e4e8b1073773bc8dba5ceea88d8ab88c39c3bea507d75be",
+    "1ai.json": "0ed1d7df0960447b0f4b111cb1a272e695d3719999267673aa7e569df20aed4c",
+    "3ai.json": "2e1972a447af77c02f9e1e2060b05c5ee5be1e13480824fd6f6dda558a65e13a",
     # 2026-09-26: 4-ai — 목소리 디자인으로 만든 첫 Voice(로컬 런 20260926-062148, 발행 v1).
-    "4ai.json": "2001eb8c3d3fd34308f14aba02cc08a81ee102b348ebabe76dbe94e546642952",
+    "4ai.json": "b9ebb64675db62f967ce6af5b5bfa924c32bdfa068a6f2693ae6ece8d20305da",
     # 2026-09-27: 1-en — 첫 영어 Voice(디자인 base + 영어 기본 감정 정의, 발행 v1).
-    "1en.json": "1f2c0f2b33c05bdf8b79fc93094b20b9bc476671defa196ae17af5b93d054ea3",
+    "1en.json": "a5a1091278af5f479ca2d58fd9100ba06066ebee181c2d43bb3b42b5e36e992b",
     # 2026-09-29: 1-ja — 첫 일본어 Voice(디자인 base + 일본어 기본 감정 정의, 발행 v1).
-    "1ja.json": "c3e22622a775a9686c78de2ade5796f5911e3be8b96efb7da808714c16e86150",
+    "1ja.json": "2390eb92adbd9af89382b6e813e5065598b8dd782b170d098370ea46cb68a95d",
 }
 
 # Order produced by the legacy apply-database.mjs (priority list, then localeCompare).
@@ -167,7 +170,7 @@ def test_seed_dry_run_validates_without_a_database(
     assert "검증 완료 (dry-run — 아무것도 쓰지 않는다)" in out
     assert "61a12029-bc92-4753-97b5-1eb3c71b962c" in out
     assert "8c714355-5555-471e-a565-b09c7c2edb50" in out
-    assert "합계 Voice 5 · 감정 35" in out
+    assert "합계 Voice 5 · 감정 30" in out
     assert "  Voice 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (1ai.json)" in out
 
 
@@ -176,7 +179,7 @@ def test_seed_files_option_selects_files(
 ) -> None:
     monkeypatch.setattr(cli, "get_settings", no_settings)
     assert cli.main(["seed-voices", "--dry-run", "--files=1ai.json"]) == 0
-    assert "합계 Voice 1 · 감정 7" in capsys.readouterr().out
+    assert "합계 Voice 1 · 감정 6" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("files", ["../1ai.json", "1ai.txt", "a b.json"])
@@ -224,7 +227,7 @@ def test_seed_success_prints_results(
                 "id": b.config["voice_id"],
                 "name": b.config["name"],
                 "version": 1,
-                "emotions": 7,
+                "emotions": 6,
                 "created": i == 0,
             }
             for i, b in enumerate(bundles)
@@ -233,8 +236,8 @@ def test_seed_success_prints_results(
     monkeypatch.setattr(seed_voices, "load_seed", loaded)
     assert cli.main(["seed-voices"]) == 0
     out = capsys.readouterr().out
-    assert "  생성 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (published v1, 감정 7)" in out
-    assert "  검증 3-ai → 8c714355-5555-471e-a565-b09c7c2edb50 (published v1, 감정 7)" in out
+    assert "  생성 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (published v1, 감정 6)" in out
+    assert "  검증 3-ai → 8c714355-5555-471e-a565-b09c7c2edb50 (published v1, 감정 6)" in out
     assert "완료. 원장 확인: GET /api/v1/voices" in out
 
 

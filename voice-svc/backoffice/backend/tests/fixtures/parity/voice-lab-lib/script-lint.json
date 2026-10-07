@@ -11,7 +11,8 @@
     "String lengths/indexes are UTF-16 code units (JS .length / slice). Cases with emoji pin this; a Python port must count UTF-16 units (len(s.encode('utf-16-le'))//2) to match.",
     "normalizeForCompare strips everything that is not \\p{L} or \\p{N} (Unicode letters/numbers).",
     "lintAcceptanceScript lexicon input is EMOTION_LEXICON from voice-lab/evaluation/analysis/axis-validation.mjs (a research module); its value is embedded in the inputs and in constants.EXTERNAL_EMOTION_LEXICON.",
-    "No operational (non-test) caller of lintEmotionLoopAssets / lintAcceptanceScript exists at 3721603."
+    "No operational (non-test) caller of lintEmotionLoopAssets / lintAcceptanceScript exists at 3721603.",
+    "2026-10-06: the wistful(아쉬움) axis was retired after this capture (six axes; sad covers it). The cases and constants here that named the seventh axis were edited by hand to the six-axis values — they no longer mirror the JS at 3721603."
   ],
   "constants": {
     "SEC_PER_CHAR": 0.12,
@@ -19,7 +20,7 @@
     "LINT_RULES": {
       "axis-set": {
         "severity": "error",
-        "desc": "대본의 축 목록이 감정 7축과 정확히 일치해야 한다"
+        "desc": "대본의 축 목록이 감정 6축과 정확히 일치해야 한다"
       },
       "line-count": {
         "severity": "error",

@@ -34,26 +34,29 @@ async def test_seed_creates_then_verifies_without_rewriting(
 ) -> None:
     first = await seed_voices.load_seed(pg_target.url, committed_bundles())
     assert [(row["name"], row["created"], row["emotions"]) for row in first] == [
-        ("1-ai", True, 7),
-        ("3-ai", True, 7),
+        ("1-ai", True, 6),
+        ("1-en", True, 6),
+        ("1-ja", True, 6),
+        ("3-ai", True, 6),
+        ("4-ai", True, 6),
     ]
     expected = {
-        "voices": 2,
-        "voice_baselines": 2,
-        "voice_emotions": 14,
-        "voice_emotion_models": 14,
-        "voice_publications": 2,
+        "voices": 5,
+        "voice_baselines": 5,
+        "voice_emotions": 30,
+        "voice_emotion_models": 30,
+        "voice_publications": 5,
     }
     assert await counts(owner) == expected
 
     second = await seed_voice_bundles(database, committed_bundles())
-    assert [row["created"] for row in second] == [False, False]
+    assert [row["created"] for row in second] == [False] * 5
     assert await counts(owner) == expected
 
     voice = await VoiceLedgerRepository(database, database).get_voice(VOICE_1AI)
     assert voice is not None
     assert (voice["publication_status"], voice["published_version"]) == ("active", 1)
-    assert voice["published"] is not None and len(voice["published"]["emotions"]) == 7
+    assert voice["published"] is not None and len(voice["published"]["emotions"]) == 6
     assert all(model["review_status"] == "approved" for model in voice["emotion_models"])
 
 

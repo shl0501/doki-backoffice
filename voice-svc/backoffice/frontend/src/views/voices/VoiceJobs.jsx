@@ -433,12 +433,18 @@ function JobDetail({
         <>
           <h3>감정 축</h3>
           <table className="table">
-            <thead><tr><th>축</th><th>시도</th><th>TTS 호출</th><th>통과 클립</th></tr></thead>
+            <thead><tr><th>축</th><th>시도</th><th>감정 게이트 탈락</th><th>전사·자연스러움 탈락</th><th>TTS 호출</th><th>통과 클립</th></tr></thead>
             <tbody>
               {emotions.map(([axis, info]) => (
                 <tr key={axis}>
                   <td>{axis}</td>
                   <td>{Array.isArray(info?.attempts) ? info.attempts.length : info?.attempts ?? "—"}</td>
+                  <td>{Array.isArray(info?.attempts)
+                    ? info.attempts.filter((a) => a.emotion === "flat" && !a.passed).length
+                    : "—"}</td>
+                  <td>{Array.isArray(info?.attempts)
+                    ? info.attempts.filter((a) => a.transcript?.passed === false || a.mos?.passed === false).length
+                    : "—"}</td>
                   <td>{info?.tts_used ?? "—"}</td>
                   <td>{Array.isArray(info?.passed_clips) ? info.passed_clips.length : "—"}</td>
                 </tr>
@@ -483,14 +489,43 @@ function JobDetail({
  * `{ approved, rejected, resample? }`를 만들어 재개 잡의 `review.decisions`에 싣는다.
  * 설계: docs/BACKOFFICE-UI.md §7
  */
-/** 게이트 판정 + 중립 기준본 대비 지표 차이(f0 Hz · 음량 dB · 발성 속도 Hz). 관찰용 — 지금은 어느 축도 차단하지 않는다. */
+/**
+ * 감정 게이트 판정.
+ * 문헌 게이트(`emotion_gate`가 있는 클립): 투영(감정 서명의 세기)과 이웃 대비(다른 축과 얼마나 갈리는지)를
+ * 각자의 문턱과 함께 보인다 — 단위는 그 성우 중립 풀 대비 z. 설정이 enforce 면 미달 클립은 여기까지 오지 않는다.
+ * 각성 게이트(그 밖): 중립 기준본 대비 지표 차이(f0 Hz · 음량 dB · 발성 속도 Hz), 관찰용.
+ */
 function gateLabel(clip) {
   const verdict = clip.emotion ?? "—";
+  const gate = clip.emotion_gate;
+  if (gate && typeof gate.projection === "number") {
+    const fixed = (value) => (typeof value === "number" ? value.toFixed(2) : "—");
+    // 탈락 사유는 약함뿐이다. 이웃 대비 미달은 참고 표시다(옛 런의 confused 는 탈락이었다).
+    const mixed = `${gate.nearest ?? "다른 축"}와 섞임`;
+    const reason = { weak: "약함", confused: mixed }[gate.reason]
+      ?? (gate.clean === false ? `${mixed}(참고)` : null);
+    return `${verdict} (투영 ${fixed(gate.projection)}/${fixed(gate.t_projection)} · `
+      + `대비 ${fixed(gate.contrast)}/${fixed(gate.t_contrast)}${reason ? ` · ${reason}` : ""})`;
+  }
   const cues = Array.isArray(clip.emotion_cues) ? clip.emotion_cues : [];
   if (!cues.length) return verdict;
   const short = { f0_median_hz: "f0", intensity_mean_db: "dB", voiced_rate_hz: "rate" };
   const parts = cues.map((c) => `${short[c.metric] ?? c.metric} ${c.delta > 0 ? "+" : ""}${Number(c.delta).toFixed(2)}${c.agreed ? "✓" : ""}`);
   return `${verdict} (${parts.join(" · ")})`;
+}
+
+/** 전사 게이트: 대본 글자 중 빠지거나 뭉개진 비율(누락)과 대본에 없는 소리의 비율(삽입). 문턱은 그 성우 중립 풀의 95 분위. */
+function transcriptLabel(verdict) {
+  if (typeof verdict.miss !== "number") return verdict.verdict ?? "—";
+  const percent = (value) => `${(value * 100).toFixed(0)}%`;
+  return `${verdict.verdict} (누락 ${percent(verdict.miss)}/${percent(verdict.miss_max)} · `
+    + `삽입 ${percent(verdict.ins)}/${percent(verdict.ins_max)})`;
+}
+
+/** 자연스러움 게이트: UTMOS 예측 점수와 문턱(그 성우 중립 풀의 5 분위). */
+function mosLabel(verdict) {
+  if (typeof verdict.mos !== "number") return verdict.verdict ?? "—";
+  return `${verdict.verdict} (${verdict.mos.toFixed(2)}/${Number(verdict.min).toFixed(2)})`;
 }
 
 function ClipReviewPanel({ state, runId, resumable, onResume }) {
@@ -557,6 +592,8 @@ function ClipReviewPanel({ state, runId, resumable, onResume }) {
                     <div><dt>cosine</dt><dd>{typeof clip.cosine === "number" ? clip.cosine.toFixed(4) : "—"}</dd></div>
                     <div><dt>길이</dt><dd>{typeof clip.duration_s === "number" ? `${clip.duration_s.toFixed(1)}s` : "—"}</dd></div>
                     <div><dt>감정 게이트</dt><dd>{gateLabel(clip)}</dd></div>
+                    {clip.transcript && <div><dt>전사</dt><dd>{transcriptLabel(clip.transcript)}</dd></div>}
+                    {clip.mos && <div><dt>자연스러움</dt><dd>{mosLabel(clip.mos)}</dd></div>}
                     <div><dt>대사</dt><dd>{clip.plain_text ?? clip.text ?? "—"}</dd></div>
                   </dl>
                   <button type="button"

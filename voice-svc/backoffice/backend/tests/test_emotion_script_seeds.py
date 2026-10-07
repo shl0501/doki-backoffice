@@ -63,7 +63,7 @@ def test_hindi_seed_has_localized_unique_lines_and_plain_design_presets() -> Non
 
     seed = validate_script_seed(load("hi.json"), file="hi.json")
     lines = seed_lines(seed)
-    assert len(lines) == 5 + 3 + 9 * 7
+    assert len(lines) == 5 + 3 + 9 * 6
     assert len({line["id"] for line in lines}) == len(lines)
     held_out = [{"text": text} for text in seed["validation"]]
     for emotion in EMOTION_IDS:
@@ -80,7 +80,7 @@ def test_hindi_seed_has_localized_unique_lines_and_plain_design_presets() -> Non
 
 def test_seed_lines_carry_positions_and_content_derived_ids() -> None:
     lines = seed_lines(validate_script_seed(load(), file="ko.json"))
-    assert len(lines) == 5 + 3 + 9 * 7
+    assert len(lines) == 5 + 3 + 9 * 6
     assert [line["position"] for line in lines[:5]] == [0, 1, 2, 3, 4]
     assert [line["kind"] for line in lines[5:8]] == ["design"] * 3
     neutral = [line for line in lines if line["emotion"] == "neutral"]
@@ -153,4 +153,4 @@ def test_print_plan_counts_tagged_lines(capsys: pytest.CaptureFixture[str]) -> N
 
     print_plan([bundle], dry_run=True, out=sys.stdout)
     printed = capsys.readouterr().out
-    assert "언어 ko (ko.json) — 감정 줄 63(태그 63) · 검증 줄 5 · 디자인 줄 3" in printed
+    assert "언어 ko (ko.json) — 감정 줄 54(태그 54) · 검증 줄 5 · 디자인 줄 3" in printed

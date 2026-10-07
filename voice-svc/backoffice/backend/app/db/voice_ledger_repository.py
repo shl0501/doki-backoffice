@@ -75,7 +75,7 @@ _PLACEHOLDER = (
 
 async def _ensure_emotion_definition(tx: Query, voice_id: str, emotion: str, language: Any) -> None:
     """Create the definition row for ``emotion`` if missing — from the per-language defaults
-    when the emotion is one of the lab's seven, from the name alone otherwise — and fill a
+    when the emotion is one of the lab's six, from the name alone otherwise — and fill a
     name-only placeholder the same way. A definition with any evidence is never overwritten."""
 
     default = default_emotion_definition(language, emotion)

@@ -7,6 +7,9 @@
     "icu_locale": "ko-KR",
     "platform": "win32"
   },
+  "notes": [
+    "2026-10-06: the wistful(아쉬움) axis was retired after this capture (six axes; sad covers it). The cases and constants here that named the seventh axis were edited by hand to the six-axis values — they no longer mirror the JS at 3721603."
+  ],
   "constants": {
     "AROUSAL_CUES": [
       {
@@ -52,11 +55,6 @@
       "sad": {
         "direction": -1,
         "family": "저활성 — 슬픔",
-        "f0_range_hint": -1
-      },
-      "wistful": {
-        "direction": -1,
-        "family": "저활성 — 아쉬움/회상",
         "f0_range_hint": -1
       },
       "affectionate": {
@@ -601,9 +599,9 @@
           }
         },
         {
-          "name": "wistful down by exactly min_delta per metric (direction -1)",
+          "name": "affectionate down by exactly min_delta per metric (direction -1)",
           "input": [
-            "wistful",
+            "affectionate",
             {
               "f0_median_hz": 214.76,
               "intensity_mean_db": 64.15,

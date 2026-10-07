@@ -53,12 +53,14 @@ DEFAULT_DEFINITION_LANGUAGE = "en"
 # Tags are language-neutral: one list per emotion, shared by every language below.
 _LABELS: dict[str, list[str]] = {
     "neutral": ["neutral", "calm", "relaxed"],
-    "sad": ["sad", "lonely", "unhappy", "depressed"],
+    "sad": [
+        "sad", "lonely", "unhappy", "depressed",
+        "disappointed", "regretful", "nostalgic", "resigned",
+    ],  # fmt: skip
     "happy": ["happy", "excited", "delighted", "satisfied"],
     "angry": ["angry", "frustrated", "upset", "sarcastic", "determined"],
     "anxious": ["nervous", "anxious", "worried", "scared", "confused", "embarrassed"],
     "affectionate": ["empathetic", "grateful", "moved", "compassionate", "sympathetic"],
-    "wistful": ["disappointed", "regretful", "nostalgic", "resigned"],
 }
 _DEFAULT_CUES: dict[str, list[str]] = {
     "neutral": ["calm"],
@@ -67,7 +69,6 @@ _DEFAULT_CUES: dict[str, list[str]] = {
     "angry": ["angry"],
     "anxious": ["nervous"],
     "affectionate": ["empathetic", "soft tone"],
-    "wistful": ["disappointed"],
 }
 
 _TEXT: dict[str, dict[str, dict[str, Any]]] = {
@@ -86,7 +87,16 @@ _TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "voice_description": (
                 "슬픔, 외로움, 후회, 낮은 에너지 연기에 강한 동일 성우 프로필이다."
             ),
-            "best_for": ["슬픔", "외로움", "후회", "조용한 고백"],
+            "best_for": [
+                "슬픔",
+                "외로움",
+                "후회",
+                "조용한 고백",
+                "밝은 아쉬움",
+                "가벼운 서운함",
+                "미련",
+                "머뭇거리는 고백",
+            ],
             "avoid_for": ["활기찬 환호", "강한 분노", "장난"],
         },
         "happy": {
@@ -122,16 +132,6 @@ _TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "best_for": ["애정 표현", "밝은 호감", "친밀한 고백", "따뜻한 감사", "안도"],
             "avoid_for": ["격한 분노", "사무적인 설명", "비명"],
         },
-        "wistful": {
-            "display_name": "아쉬움",
-            "voice_description": (
-                "밝은 아쉬움 성우 — 무겁게 가라앉는 미련이 아니라, 밝은 기운이 남아 있는 아쉬움, "
-                "서운함, 한 끗 차이의 미련 연기에 강한 동일 성우 프로필이다. 깊은 슬픔·오열은 "
-                "슬픔 프로필이 담당한다."
-            ),
-            "best_for": ["밝은 아쉬움", "가벼운 서운함", "미련", "머뭇거리는 고백"],
-            "avoid_for": ["오열", "환호", "강한 분노"],
-        },
     },
     "en": {
         "neutral": {
@@ -150,7 +150,16 @@ _TEXT: dict[str, dict[str, dict[str, Any]]] = {
                 "The same speaker, strongest at sadness, "
                 "loneliness, regret and low-energy delivery."
             ),
-            "best_for": ["sadness", "loneliness", "regret", "quiet confession"],
+            "best_for": [
+                "sadness",
+                "loneliness",
+                "regret",
+                "quiet confession",
+                "bright wistfulness",
+                "mild disappointment",
+                "lingering regret",
+                "hesitant confession",
+            ],
             "avoid_for": ["cheerful cheering", "strong anger", "playful teasing"],
         },
         "happy": {
@@ -195,22 +204,6 @@ _TEXT: dict[str, dict[str, dict[str, Any]]] = {
             ],
             "avoid_for": ["intense anger", "businesslike explanation", "screaming"],
         },
-        "wistful": {
-            "display_name": "Wistful",
-            "voice_description": (
-                "Bright wistfulness — not heavy lingering "
-                "regret but wistfulness with light still in "
-                "it: mild disappointment, a near miss, a hesitant confession. Deep sorrow and "
-                "wailing belong to the sad profile."
-            ),
-            "best_for": [
-                "bright wistfulness",
-                "mild disappointment",
-                "lingering regret",
-                "hesitant confession",
-            ],
-            "avoid_for": ["wailing", "cheering", "strong anger"],
-        },
     },
     "ja": {
         "neutral": {
@@ -227,7 +220,16 @@ _TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "voice_description": (
                 "悲しみ、寂しさ、後悔、低いエネルギーの演技に強い同一話者プロファイル。"
             ),
-            "best_for": ["悲しみ", "寂しさ", "後悔", "静かな告白"],
+            "best_for": [
+                "悲しみ",
+                "寂しさ",
+                "後悔",
+                "静かな告白",
+                "明るい名残惜しさ",
+                "軽い寂しさ",
+                "未練",
+                "ためらいがちな告白",
+            ],
             "avoid_for": ["元気な歓声", "強い怒り", "ふざけ"],
         },
         "happy": {
@@ -263,16 +265,6 @@ _TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "best_for": ["愛情表現", "明るい好意", "親密な告白", "温かい感謝", "安堵"],
             "avoid_for": ["激しい怒り", "事務的な説明", "悲鳴"],
         },
-        "wistful": {
-            "display_name": "切なさ",
-            "voice_description": (
-                "明るい切なさ — 重く沈む未練ではなく、明るさの残る名残惜しさ、寂しさ、"
-                "あと一歩の未練を演じるのに強い同一話者プロファイル。深い悲しみ・号泣は悲しみ"
-                "プロファイルが担当する。"
-            ),
-            "best_for": ["明るい名残惜しさ", "軽い寂しさ", "未練", "ためらいがちな告白"],
-            "avoid_for": ["号泣", "歓声", "強い怒り"],
-        },
     },
     "hi": {
         "neutral": {
@@ -289,7 +281,16 @@ _TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "voice_description": (
                 "उदासी, अकेलेपन, पछतावे और धीमी, कम ऊर्जा वाली अभिव्यक्ति में प्रभावी उसी वक्ता की आवाज़।"
             ),
-            "best_for": ["उदासी", "अकेलापन", "पछतावा", "धीमे स्वर में दिल की बात"],
+            "best_for": [
+                "उदासी",
+                "अकेलापन",
+                "पछतावा",
+                "धीमे स्वर में दिल की बात",
+                "हल्की कसक",
+                "हल्की निराशा",
+                "अधूरी चाह",
+                "झिझक भरा इज़हार",
+            ],
             "avoid_for": ["खुशी से जयकार", "तीव्र गुस्सा", "मज़ाक"],
         },
         "happy": {
@@ -325,16 +326,6 @@ _TEXT: dict[str, dict[str, dict[str, Any]]] = {
             "best_for": ["स्नेह जताना", "खुशदिल लगाव", "निजी प्रेम का इज़हार", "हार्दिक आभार", "राहत"],
             "avoid_for": ["तीव्र गुस्सा", "औपचारिक विवरण", "चीखना"],
         },
-        "wistful": {
-            "display_name": "कसक",
-            "voice_description": (
-                "हल्की उजली कसक। भारी पछतावे के बजाय उम्मीद के साथ रह गई चाह, हल्की निराशा "
-                "और झिझक भरे इज़हार में प्रभावी उसी वक्ता की आवाज़। गहरा दुख और बिलखना "
-                "उदासी की आवाज़ के लिए हैं।"
-            ),
-            "best_for": ["हल्की कसक", "हल्की निराशा", "अधूरी चाह", "झिझक भरा इज़हार"],
-            "avoid_for": ["बिलखना", "जयकार", "तीव्र गुस्सा"],
-        },
     },
 }
 
@@ -343,7 +334,7 @@ DEFINITION_LANGUAGES = tuple(_TEXT)
 
 def default_emotion_definition(language: Any, emotion: str) -> dict[str, Any] | None:
     """The default definition for ``emotion`` in ``language`` (English for other languages), or
-    ``None`` for an emotion outside the lab's seven — that one stays a name-only placeholder."""
+    ``None`` for an emotion outside the lab's six — that one stays a name-only placeholder."""
 
     if emotion not in _LABELS:
         return None
@@ -362,7 +353,7 @@ def default_emotion_definition(language: Any, emotion: str) -> dict[str, Any] | 
 
 
 def default_emotion_definitions(language: Any) -> Mapping[str, dict[str, Any]]:
-    """All seven defaults for a language, keyed by emotion id."""
+    """All six defaults for a language, keyed by emotion id."""
 
     return {
         emotion: definition
