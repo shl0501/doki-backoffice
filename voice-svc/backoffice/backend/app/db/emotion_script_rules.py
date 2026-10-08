@@ -14,6 +14,7 @@ tag-free remainder, so length counts speech characters only.
 Validation lines (``kind=validation``) must be plain: the final gate annotates them itself.
 """
 
+import math
 import re
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -35,6 +36,12 @@ from app.domain.voice.script_lint import (
 KINDS = ("emotion", "validation", "design")
 MIN_CLIP_SECONDS = 2
 MIN_CHARS = 17  # 2 s at 0.12 s/char, rounded up — pipeline-design.md §8
+# The floor is two seconds of speech, so the character count that reaches it depends on how fast
+# the language is spoken. 0.12 s/char is the Korean estimate every language used to share; a
+# language listed here has a measured rate instead. ja: 6.2 chars/s over the 1-ja neutral pool
+# (emotion-goldset, 150 clips) — 13 characters are already two seconds, and the lines that carry
+# tenderness best in Japanese are that short.
+SEC_PER_CHAR_BY_LANGUAGE = {"ja": 0.16}
 # Warning band just above the floor. ``script_lint.MARGINAL_CHARS`` (45) belongs to the old 5 s
 # file lint and stays pinned by parity; the admin rule keeps its own.
 MARGINAL_CHARS = 20
@@ -44,10 +51,32 @@ MAX_TEXT_CHARS = 400
 # Fish voice-design reference text (the screen's input is capped the same way).
 DESIGN_MAX_CHARS = 150
 
+
+def sec_per_char(language: str | None) -> float:
+    """Seconds one speech character takes in ``language`` (the primary subtag decides)."""
+
+    primary = (language or "").split("-")[0]
+    return SEC_PER_CHAR_BY_LANGUAGE.get(primary, SEC_PER_CHAR)
+
+
+def min_chars(language: str | None = None) -> int:
+    """The fewest speech characters that reach ``MIN_CLIP_SECONDS`` in ``language``."""
+
+    return math.ceil(MIN_CLIP_SECONDS / sec_per_char(language) - 1e-9)
+
+
+def marginal_chars(language: str | None = None) -> int:
+    """The warning band keeps its width above the floor (17 → 20)."""
+
+    return min_chars(language) + (MARGINAL_CHARS - MIN_CHARS)
+
+
 RULES = {
     "min_clip_seconds": MIN_CLIP_SECONDS,
     "min_chars": MIN_CHARS,
     "marginal_chars": MARGINAL_CHARS,
+    # Languages whose floor differs from ``min_chars``; the screen shows the open language's.
+    "min_chars_by_language": {tag: min_chars(tag) for tag in SEC_PER_CHAR_BY_LANGUAGE},
 }
 
 _LEADING_TAGS = re.compile(r"^(\s*\[[^\]]*\])+")
@@ -116,8 +145,10 @@ def validate_enabled(value: Any) -> bool:
     return value
 
 
-def validate_script_line(text: Any, *, kind: str) -> dict[str, Any]:
-    """Trim and check one line. Raises 400 on a violation; returns ``{text, tagged, warnings}``."""
+def validate_script_line(text: Any, *, kind: str, language: str | None = None) -> dict[str, Any]:
+    """Trim and check one line. Raises 400 on a violation; returns ``{text, tagged, warnings}``.
+
+    ``language`` picks the speech rate behind the length floor (``None``: the shared estimate)."""
 
     if not isinstance(text, str) or not text.strip():
         raise ApiError(400, "text must be a non-empty string")
@@ -148,11 +179,12 @@ def validate_script_line(text: Any, *, kind: str) -> dict[str, Any]:
     if unknown:
         raise _violation("unknown-cue-tag", ", ".join(unknown))
     chars = speech_char_count(line)
-    seconds = chars * SEC_PER_CHAR
+    floor = min_chars(language)
+    seconds = chars * sec_per_char(language)
     warnings: list[dict[str, Any]] = []
-    if seconds < MIN_CLIP_SECONDS:
-        raise _violation("line-too-short", f"{chars}자 ≈ {seconds:.1f}초 (최소 {MIN_CHARS}자)")
-    if chars < MARGINAL_CHARS:
+    if chars < floor:
+        raise _violation("line-too-short", f"{chars}자 ≈ {seconds:.1f}초 (최소 {floor}자)")
+    if chars < marginal_chars(language):
         warnings.append(_warning("line-length-marginal", f"{chars}자"))
     return {"text": line, "tagged": tagged, "warnings": warnings}
 

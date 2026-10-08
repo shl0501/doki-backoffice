@@ -93,7 +93,7 @@ export default function EmotionScripts({ language: initial, go }) {
       />
       <p className="assist">
         생성 잡은 Voice 의 언어로 여기 줄을 읽습니다. 감정마다 줄이 하나도 없거나 검증 줄이 없으면 그 언어의 잡은 시작 전에 거절됩니다.
-        {rules && ` 줄은 적힌 그대로 TTS 에 갑니다 — 감정 cue 는 텍스트 맨 앞에 [sobbing] 처럼 직접 붙이세요(태그 없는 줄은 cue 없이 갑니다). 태그를 뺀 글자수 ${rules.min_chars}자(약 ${rules.min_clip_seconds}초) 이상. 검증 줄은 앞 ${rules.gate_lines}줄이 최종 게이트에 쓰입니다.`}
+        {rules && ` 줄은 적힌 그대로 TTS 에 갑니다 — 감정 cue 는 텍스트 맨 앞에 [sobbing] 처럼 직접 붙이세요(태그 없는 줄은 cue 없이 갑니다). 태그를 뺀 글자수 ${rules.min_chars_by_language?.[language.split("-")[0]] ?? rules.min_chars}자(약 ${rules.min_clip_seconds}초) 이상. 검증 줄은 앞 ${rules.gate_lines}줄이 최종 게이트에 쓰입니다.`}
       </p>
       <form className="control-row" onSubmit={openLanguage}>
         <input value={newLanguage} onChange={(e) => setNewLanguage(e.target.value)} placeholder="새 언어 태그 (예: en)" />

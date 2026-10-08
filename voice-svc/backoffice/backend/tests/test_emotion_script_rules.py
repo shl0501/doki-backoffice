@@ -138,3 +138,20 @@ def test_field_rules() -> None:
     with pytest.raises(ApiError, match="position"):
         validate_position(True)
     assert is_tagged("[calm]x") and not is_tagged(" [calm]x")
+
+
+def test_the_length_floor_follows_the_speech_rate_of_the_language() -> None:
+    # 13 characters: two seconds of Japanese (0.16 s/char), 1.6 s by the shared 0.12 estimate.
+    line = "[moved][soft tone] そのまま、ここで寝てていい"
+    with pytest.raises(ApiError) as raised:
+        validate_script_line(line, kind="emotion")
+    assert raised.value.message.startswith("line-too-short")
+    checked = validate_script_line(line, kind="emotion", language="ja")
+    assert [w["rule"] for w in checked["warnings"]] == ["line-length-marginal"]
+    assert validate_script_line(line, kind="emotion", language="ja-JP")["text"] == line
+    with pytest.raises(ApiError) as raised:
+        validate_script_line("[moved] もう、鍵も返したんだよ…", kind="emotion", language="ja")
+    assert "최소 13자" in raised.value.message
+    # A language without a measured rate keeps the shared floor.
+    with pytest.raises(ApiError):
+        validate_script_line(line, kind="emotion", language="en")

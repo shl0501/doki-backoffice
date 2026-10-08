@@ -39,6 +39,7 @@ def test_catalog_lists_languages_axes_cues_and_rules() -> None:
     assert body["rules"] == {
         "min_clip_seconds": 2,
         "min_chars": 17,
+        "min_chars_by_language": {"ja": 13},
         "marginal_chars": 20,
         "gate_lines": 4,
     }

@@ -60,7 +60,7 @@ async def create_line(repo: Any, body: Mapping[str, Any] | None) -> dict[str, An
     language = validate_language(body.get("language"))
     kind = validate_kind(body.get("kind"))
     emotion = validate_emotion(body.get("emotion"), kind)
-    checked = validate_script_line(body.get("text"), kind=kind)
+    checked = validate_script_line(body.get("text"), kind=kind, language=language)
     siblings, held_out = await _siblings_and_held_out(repo, language, kind, emotion)
     warnings = [
         *checked["warnings"],
@@ -88,7 +88,9 @@ async def update_line(repo: Any, line_id: str, body: Mapping[str, Any] | None) -
     warnings: list[dict[str, Any]] = []
     text = None
     if "text" in body:
-        checked = validate_script_line(body.get("text"), kind=current["kind"])
+        checked = validate_script_line(
+            body.get("text"), kind=current["kind"], language=current["language"]
+        )
         text = checked["text"]
         siblings, held_out = await _siblings_and_held_out(
             repo, current["language"], current["kind"], current["emotion"]

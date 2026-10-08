@@ -101,3 +101,13 @@ def test_mos_verdicts() -> None:
 def test_dashes_are_word_boundaries_not_glue() -> None:
     rates = split_rates("so I stayed—because I knew", "So I stayed, because I knew.", "en")
     assert rates is not None and rates["miss_rate"] == 0 and rates["ins_rate"] == 0
+
+
+def test_japanese_is_compared_by_reading_not_spelling() -> None:
+    pytest.importorskip("pykakasi")
+    same = split_rates("うそ、ふたりで祝杯あげようよ！", "嘘?二人で祝杯あげようよ。", "ja")
+    assert same is not None and same["miss_rate"] == 0 and same["ins_rate"] == 0
+    digits = split_rates("八時の電車で出ます", "8時の電車で出ます", "ja")
+    assert digits is not None and digits["miss_rate"] == 0
+    added = split_rates("おまえの寝顔、ずっと見てたい", "お前の寝顔をずっと見ていたい", "ja")
+    assert added is not None and added["ins_rate"] > 0

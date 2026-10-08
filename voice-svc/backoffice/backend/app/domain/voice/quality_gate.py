@@ -31,15 +31,38 @@ MIN_POOL_CLIPS = 30
 
 _PUNCTUATION = re.compile(r"[^\w\s]", re.UNICODE)
 _WHITESPACE = re.compile(r"\s+")
+_JA_DIGITS = str.maketrans("0123456789", "〇一二三四五六七八九")
+_kakasi: Any = None
 # Dashes join words in English scripts ("stayed—because"); dropped outright they glue two words into
 # one, which reads as a substitution plus an insertion. They are word boundaries.
 _DASH = re.compile(r"[‐-―−-]+")
 
 
+def _ja_reading(text: str) -> str:
+    """Japanese writes one word several ways (ほんとに/本当に, さおり/サオリ, 八時/8時), and a
+    transcript rarely picks the script's spelling — compared character by character, a clip that
+    was read correctly loses content it never lost. Both sides are turned into their hiragana
+    reading first. A wrong reading guess cancels out wherever both sides share the spelling."""
+
+    global _kakasi
+    if _kakasi is None:
+        try:
+            import pykakasi
+        except ImportError as error:  # falling back to spelling would silently move the gate
+            raise RuntimeError("the ja transcript gate needs pykakasi (the ml extra)") from error
+        _kakasi = pykakasi.kakasi()
+    reading = "".join(item["hira"] for item in _kakasi.convert(text.translate(_JA_DIGITS)))
+    return reading.replace("ー", "")
+
+
 def normalize(text: Any, language: str) -> str:
-    """NFKC, lower-case, dashes to spaces, no punctuation; CJK languages also drop spaces (they are not content)."""
+    """NFKC, lower-case, dashes to spaces, no punctuation; ja goes to its reading first.
+
+    CJK languages also drop spaces (they are not content)."""
 
     folded = unicodedata.normalize("NFKC", str(text)).lower()
+    if language.split("-")[0] == "ja":
+        folded = _ja_reading(folded)
     folded = _PUNCTUATION.sub("", _DASH.sub(" ", folded))
     folded = _WHITESPACE.sub(" ", folded).strip()
     return folded.replace(" ", "") if language in CHARACTER_LANGUAGES else folded

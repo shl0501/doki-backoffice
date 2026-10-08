@@ -73,7 +73,7 @@ def validate_script_seed(config: Any, *, file: str = "seed") -> dict[str, Any]:
         for index, text in enumerate(texts):
             where = f"{file}:{emotion or 'validation'}[{index}]"
             try:
-                checked = validate_script_line(text, kind=kind)
+                checked = validate_script_line(text, kind=kind, language=language)
             except Exception as error:  # noqa: BLE001 - ApiError → command error
                 raise ScriptSeedError(f"{where}: {error}") from None
             if checked["text"] != text:
