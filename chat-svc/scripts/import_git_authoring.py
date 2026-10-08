@@ -37,6 +37,7 @@ from app.db.schema import (
 )
 from app.db.session import create_database_engines
 from app.domain.authoring import AuthoringLedger, ChapterSlot, DocumentKey
+from app.services.canonical_content import DEFAULT_CONTENT_LOCALE, SUPPORTED_CONTENT_LOCALES
 from app.services.git_source_validation import (
     validate_active_git_packs,
     validate_git_definition_tree,
@@ -123,6 +124,8 @@ class CompiledGitAuthoring:
     manifest_hash: str
     character_uid: UUID
     documents: tuple[RevisionDocument, ...]
+    #: 가져올 묶음의 언어. 한 캐릭터는 언어마다 저작 프로젝트를 하나씩 가진다.
+    locale: str = DEFAULT_CONTENT_LOCALE
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +147,9 @@ class AdminImportOutcome:
 
 
 class GitCompiler(Protocol):
-    def compile(self, data_dir: Path, ledger: AuthoringLedger) -> CompiledGitAuthoring: ...
+    def compile(
+        self, data_dir: Path, ledger: AuthoringLedger, locale: str = DEFAULT_CONTENT_LOCALE
+    ) -> CompiledGitAuthoring: ...
 
 
 class ContentReader(Protocol):
@@ -173,36 +178,51 @@ class _GitSource:
         self.data_dir = data_dir
         self._inventory: dict[tuple[str, str], Path] | None = None
 
-    def active_quests(self) -> tuple[dict[str, Any], ...]:
-        manifest_path = self.data_dir / "pointers" / "content-pointers-v1.json"
+    def active_quests(self) -> tuple[tuple[str, dict[str, Any]], ...]:
+        """ACTIVE 퀘스트 포인터를 (언어, 퀘스트 원문) 쌍으로 읽는다.
+
+        chat-svc의 v2 manifest는 포인터마다 언어를 싣는다. v1 manifest는 한국어만 있던
+        시절의 형식이라 모든 포인터를 한국어로 읽는다. 둘이 함께 있으면 어느 쪽이 정본인지
+        알 수 없으므로 거부한다(chat-svc 로더와 같다).
+        """
+
+        pointers = self.data_dir / "pointers"
+        v1_path = pointers / "content-pointers-v1.json"
+        v2_path = pointers / "content-pointers-v2.json"
+        if v1_path.exists() and v2_path.exists():
+            raise ImportSourceInvalid("pointer manifests v1 and v2 must not coexist")
+        if v2_path.exists():
+            manifest_path, schema = v2_path, "content-pointer-manifest-v2"
+            entry_fields = {"kind", "key", "state", "revision", "locale"}
+        else:
+            manifest_path, schema = v1_path, "content-pointer-manifest-v1"
+            entry_fields = {"kind", "key", "state", "revision"}
         manifest = self._read_json(manifest_path, allow_crlf=True)
         if set(manifest) != {"schemaVersion", "pointers"}:
             raise ImportSourceInvalid("pointer manifest fields differ")
-        if manifest.get("schemaVersion") != "content-pointer-manifest-v1":
+        if manifest.get("schemaVersion") != schema:
             raise ImportSourceInvalid("unsupported pointer manifest schema")
         entries = manifest.get("pointers")
         if not isinstance(entries, list):
             raise ImportSourceInvalid("pointer manifest pointers must be a list")
         inventory = self._inventory_paths()
-        seen: set[tuple[str, str]] = set()
-        quests: list[dict[str, Any]] = []
+        seen: set[tuple[str, str, str]] = set()
+        quests: list[tuple[str, dict[str, Any]]] = []
         for index, entry in enumerate(entries):
-            if not isinstance(entry, dict) or set(entry) != {
-                "kind",
-                "key",
-                "state",
-                "revision",
-            }:
+            if not isinstance(entry, dict) or set(entry) != entry_fields:
                 raise ImportSourceInvalid(f"pointer manifest entry {index} fields differ")
             kind = entry["kind"]
             key = entry["key"]
             state = entry["state"]
             revision = entry["revision"]
+            locale = entry.get("locale", DEFAULT_CONTENT_LOCALE)
             if kind not in _POINTER_KINDS or not isinstance(key, str) or not key.strip():
                 raise ImportSourceInvalid(f"invalid pointer manifest entry {index}")
-            identity = (kind, key)
+            if locale not in SUPPORTED_CONTENT_LOCALES:
+                raise ImportSourceInvalid(f"unsupported pointer locale at entry {index}")
+            identity = (kind, key, locale)
             if identity in seen:
-                raise ImportSourceInvalid(f"pointer manifest repeats {kind}/{key}")
+                raise ImportSourceInvalid(f"pointer manifest repeats {kind}/{key}/{locale}")
             seen.add(identity)
             if state == "RETIRED" and revision is None:
                 continue
@@ -222,10 +242,10 @@ class _GitSource:
                 or quest.get("characterUid") != key
             ):
                 raise ImportSourceInvalid("active quest pointer and canonical identity differ")
-            quests.append(quest)
+            quests.append((locale, quest))
         if not quests:
             raise ImportSourceInvalid("pointer manifest has no active quests")
-        return tuple(sorted(quests, key=lambda value: str(value["characterUid"])))
+        return tuple(sorted(quests, key=lambda value: (str(value[1]["characterUid"]), value[0])))
 
     def definition(self, kind: str, revision: str) -> dict[str, Any]:
         if kind not in _DIRECTORIES:
@@ -301,23 +321,38 @@ class CanonicalGitCompiler:
         if set(self.model_config_revisions) != {"dialogue", "assessor", "final", "user_final"}:
             raise ValueError("all four generation model roles must be pinned")
 
-    def compile(self, data_dir: Path, ledger: AuthoringLedger) -> CompiledGitAuthoring:
+    def compile(
+        self,
+        data_dir: Path,
+        ledger: AuthoringLedger,
+        locale: str = DEFAULT_CONTENT_LOCALE,
+    ) -> CompiledGitAuthoring:
+        """활성 묶음 전부를 컴파일해 release manifest를 만들고, (캐릭터, 언어) 하나를 고른다.
+
+        manifest 재료는 chat-svc `CompiledRelease.manifest_material`과 같다 — 챕터 목록
+        재료에 언어가 들어가고, 버전 aggregate는 한 번만 센다.
+        """
+
+        if locale not in SUPPORTED_CONTENT_LOCALES:
+            raise ImportSourceInvalid(f"unsupported content locale: {locale}")
         source = _GitSource(data_dir)
         try:
             source.validate_tree()
             quests = source.active_quests()
             validate_active_git_packs(quests, source.definitions())
             target_documents: tuple[RevisionDocument, ...] | None = None
-            aggregate_rows: list[list[object]] = []
+            aggregate_rows: dict[str, list[object]] = {}
             membership_rows: list[list[object]] = []
             generation_hashes: dict[str, str] = {}
-            character_uids: set[UUID] = set()
+            character_packs: set[tuple[UUID, str]] = set()
             chapter_owners: dict[UUID, UUID] = {}
-            for quest in quests:
+            for quest_locale, quest in quests:
                 character_uid = _canonical_uuid(quest.get("characterUid"), "QUEST.characterUid")
-                if character_uid in character_uids:
-                    raise ImportSourceInvalid(f"duplicate active characterUid: {character_uid}")
-                character_uids.add(character_uid)
+                if (character_uid, quest_locale) in character_packs:
+                    raise ImportSourceInvalid(
+                        f"duplicate active characterUid: {character_uid} ({quest_locale})"
+                    )
+                character_packs.add((character_uid, quest_locale))
                 documents = self._documents(source, quest)
                 pack_ledger = (
                     ledger
@@ -325,7 +360,7 @@ class CanonicalGitCompiler:
                     else _ledger_from_source(quest, documents)
                 )
                 revision = _initial_revision(documents, pack_ledger)
-                validate_snapshot(revision, pack_ledger)
+                validate_snapshot(revision, pack_ledger, locale=quest_locale)
                 compiled = _compile_revision(
                     AuthoringRevision(
                         id=revision.id,
@@ -342,13 +377,18 @@ class CanonicalGitCompiler:
                         scope=revision.scope,
                     )
                 )
-                aggregate_rows.append(
+                if compiled.character.locale != quest_locale:
+                    raise ImportSourceInvalid(
+                        f"quest {quest.get('questRevision')} locale differs from its pointer"
+                    )
+                _add_aggregate(
+                    aggregate_rows,
                     [
                         "character",
                         str(compiled.character.character_uid),
                         compiled.character.revision,
                         compiled.character.payload_hash,
-                    ]
+                    ],
                 )
                 membership_rows.append(
                     [
@@ -365,13 +405,14 @@ class CanonicalGitCompiler:
                             f"chapterUid belongs to two characters: {chapter.chapter_uid}"
                         )
                     chapter_owners[chapter.chapter_uid] = chapter.character_uid
-                    aggregate_rows.append(
+                    _add_aggregate(
+                        aggregate_rows,
                         [
                             "chapter",
                             str(chapter.chapter_uid),
                             chapter.revision,
                             chapter.payload_hash,
-                        ]
+                        ],
                     )
                     membership_rows.append(
                         [
@@ -391,7 +432,7 @@ class CanonicalGitCompiler:
                         raise ImportSourceInvalid(
                             "one generation revision resolves to conflicting payloads"
                         )
-                if character_uid == ledger.character_uid:
+                if character_uid == ledger.character_uid and quest_locale == locale:
                     if target_documents is not None:
                         raise ImportCharacterNotFound(
                             "authoritative character has more than one active quest"
@@ -399,19 +440,21 @@ class CanonicalGitCompiler:
                     target_documents = documents
             if target_documents is None:
                 raise ImportCharacterNotFound(
-                    "authoritative character UID is not an active git quest"
+                    f"authoritative character UID has no active {locale} git quest"
                 )
-            aggregate_rows.extend(
-                ["generation_profile", revision, revision, payload_hash]
-                for revision, payload_hash in generation_hashes.items()
-            )
+            for revision, payload_hash in generation_hashes.items():
+                _add_aggregate(
+                    aggregate_rows, ["generation_profile", revision, revision, payload_hash]
+                )
             manifest_hash = canonical_digest(
                 {
-                    "aggregates": sorted(aggregate_rows),
+                    "aggregates": sorted(aggregate_rows.values()),
                     "memberships": sorted(membership_rows),
                 }
             )
-            return CompiledGitAuthoring(manifest_hash, ledger.character_uid, target_documents)
+            return CompiledGitAuthoring(
+                manifest_hash, ledger.character_uid, target_documents, locale
+            )
         except ImportSourceInvalid:
             raise
         except Exception as exc:
@@ -531,6 +574,16 @@ class CanonicalGitCompiler:
         return tuple(
             sorted(documents, key=lambda item: (item.key.document_type, item.key.document_key))
         )
+
+
+def _add_aggregate(rows: dict[str, list[object]], material: list[object]) -> None:
+    """버전 aggregate는 (종류, uid, revision)마다 한 번 센다. 같은 버전을 여러 언어 목록이
+    가리켜도 chat-svc manifest처럼 한 줄이다. 같은 revision이 다른 payload를 내면 거부한다."""
+
+    key = json.dumps(material[:3], ensure_ascii=False)
+    previous = rows.setdefault(key, material)
+    if previous != material:
+        raise ImportSourceInvalid(f"one {material[0]} revision resolves to conflicting payloads")
 
 
 def _document(document_type: str, document_key: str, body: dict[str, Any]) -> RevisionDocument:
@@ -733,10 +786,13 @@ class SqlAdminImporter:
         if compiled.character_uid != ledger.character_uid:
             raise ImportAdminConflict("compiled character and platform ledger differ")
         revision = _initial_revision(compiled.documents, ledger)
-        report = validate_snapshot(revision, ledger).to_dict()
-        project_id = _stable_id(
-            "project_git", f"{ledger.platform_character_id}:{ledger.character_uid}"
-        )
+        locale = compiled.locale
+        report = validate_snapshot(revision, ledger, locale=locale).to_dict()
+        # 한국어 프로젝트 ID는 언어 칸이 생기기 전과 같게 둔다(이미 가져온 프로젝트의 재실행).
+        project_material = f"{ledger.platform_character_id}:{ledger.character_uid}"
+        if locale != DEFAULT_CONTENT_LOCALE:
+            project_material = f"{project_material}:{locale}"
+        project_id = _stable_id("project_git", project_material)
         revision_id = _stable_id("revision_git", f"{project_id}:{revision.snapshot_digest}")
         ledger_body = ledger.to_json()
         workspace_documents = (
@@ -772,9 +828,16 @@ class SqlAdminImporter:
                         await connection.execute(
                             sa.select(authoring_projects).where(
                                 sa.or_(
-                                    authoring_projects.c.platform_character_id
-                                    == ledger.platform_character_id,
-                                    authoring_projects.c.character_uid == ledger.character_uid,
+                                    sa.and_(
+                                        authoring_projects.c.platform_character_id
+                                        == ledger.platform_character_id,
+                                        authoring_projects.c.locale == locale,
+                                    ),
+                                    sa.and_(
+                                        authoring_projects.c.character_uid
+                                        == ledger.character_uid,
+                                        authoring_projects.c.locale == locale,
+                                    ),
                                     authoring_projects.c.id == project_id,
                                 )
                             )
@@ -794,6 +857,7 @@ class SqlAdminImporter:
                         workspace_documents=workspace_documents,
                         ledger=ledger,
                         actor=actor,
+                        locale=locale,
                     ):
                         raise ImportAdminConflict("conflicting authoring project already exists")
                     return AdminImportOutcome(project_id, revision_id, True)
@@ -802,6 +866,7 @@ class SqlAdminImporter:
                         id=project_id,
                         platform_character_id=ledger.platform_character_id,
                         character_uid=ledger.character_uid,
+                        locale=locale,
                         state="ACTIVE",
                         workspace_version=1,
                         latest_revision_id=None,
@@ -893,12 +958,14 @@ class SqlAdminImporter:
         workspace_documents: tuple[RevisionDocument, ...],
         ledger: AuthoringLedger,
         actor: str,
+        locale: str,
     ) -> bool:
         if any(
             (
                 project["id"] != project_id,
                 project["platform_character_id"] != ledger.platform_character_id,
                 project["character_uid"] != ledger.character_uid,
+                project["locale"] != locale,
                 project["state"] != "ACTIVE",
                 project["workspace_version"] != 1,
                 project["latest_revision_id"] != revision_id,
@@ -1063,6 +1130,12 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
     )
     parser.add_argument("--actor", type=_nonempty_actor, required=True)
+    parser.add_argument(
+        "--locale",
+        choices=SUPPORTED_CONTENT_LOCALES,
+        default=DEFAULT_CONTENT_LOCALE,
+        help="content locale of the pack to import; one Admin project per character and locale",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--dry-run",
@@ -1099,6 +1172,7 @@ async def _run_cli(args: argparse.Namespace) -> ImportResult:
             platform_character_id=args.platform_character_id,
             actor=args.actor,
             apply=args.apply,
+            locale=args.locale,
         )
     finally:
         await engines.dispose()
@@ -1148,9 +1222,10 @@ class GitAuthoringImporter:
         platform_character_id: int,
         actor: str,
         apply: bool = False,
+        locale: str = DEFAULT_CONTENT_LOCALE,
     ) -> ImportResult:
         ledger = await self.ledger_client.get_authoring_ledger(platform_character_id)
-        compiled = self.compiler.compile(data_dir, ledger)
+        compiled = self.compiler.compile(data_dir, ledger, locale)
         if apply:
             async with self.content_reader.locked_verified_head() as head:
                 self._require_matching_manifest(compiled, head)

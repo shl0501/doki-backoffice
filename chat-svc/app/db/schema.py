@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
-CHAT_SCHEMA_CONTRACT_REVISION = "0027_release_character_locale"
+CHAT_SCHEMA_CONTRACT_REVISION = "0028_authoring_project_locale"
 
 
 class ContentContractVersionMismatch(RuntimeError):
@@ -99,8 +99,10 @@ authoring_projects = sa.Table(
     "authoring_projects",
     admin_metadata,
     sa.Column("id", sa.Text, primary_key=True),
-    sa.Column("platform_character_id", sa.BigInteger, nullable=False, unique=True),
-    sa.Column("character_uid", sa.Uuid, nullable=False, unique=True),
+    sa.Column("platform_character_id", sa.BigInteger, nullable=False),
+    sa.Column("character_uid", sa.Uuid, nullable=False),
+    # 저작 언어(migration 0028). 한 캐릭터는 언어마다 프로젝트를 하나씩 가진다.
+    sa.Column("locale", sa.Text, nullable=False, server_default=sa.text("'ko'")),
     sa.Column("state", sa.Text, nullable=False),
     sa.Column("workspace_version", sa.Integer, nullable=False, server_default="1"),
     sa.Column(
@@ -134,6 +136,20 @@ authoring_projects = sa.Table(
     sa.CheckConstraint(
         "workspace_version > 0",
         name="ck_admin_authoring_projects_version",
+    ),
+    sa.CheckConstraint(
+        "locale ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$'",
+        name="ck_admin_authoring_projects_locale",
+    ),
+    sa.UniqueConstraint(
+        "platform_character_id",
+        "locale",
+        name="uq_admin_authoring_projects_platform_locale",
+    ),
+    sa.UniqueConstraint(
+        "character_uid",
+        "locale",
+        name="uq_admin_authoring_projects_character_locale",
     ),
 )
 
@@ -831,8 +847,7 @@ release_characters = sa.Table(
     content_metadata,
     sa.Column("release_id", sa.Text, nullable=False),
     sa.Column("character_uid", sa.Uuid(as_uuid=True), nullable=False),
-    # 콘텐츠 변형 축(migration 0026). persona·name·tagline이 캐릭터 버전 payload에
-    # 실리므로, 언어별 버전을 pin하려면 membership 키에 언어가 있어야 한다.
+    # 콘텐츠 언어(chat-svc migration 0027). 언어마다 자기 캐릭터 버전을 pin한다.
     sa.Column("locale", sa.Text, nullable=False, server_default=sa.text("'ko'")),
     sa.Column("character_version_id", sa.BigInteger, nullable=False),
     sa.Column("display_order", sa.Integer, nullable=False),
@@ -895,7 +910,7 @@ release_chapters = sa.Table(
     sa.Column("release_id", sa.Text, nullable=False),
     sa.Column("character_uid", sa.Uuid(as_uuid=True), nullable=False),
     sa.Column("chapter_uid", sa.Uuid(as_uuid=True), nullable=False),
-    # 콘텐츠 변형 축(migration 0025). 같은 chapterUid가 언어별 revision을 가질 수 있다.
+    # 콘텐츠 언어(chat-svc migration 0025). 같은 chapterUid가 언어별 버전을 가진다.
     sa.Column("locale", sa.Text, nullable=False, server_default=sa.text("'ko'")),
     sa.Column("chapter_version_id", sa.BigInteger, nullable=False),
     sa.Column("generation_profile_version_id", sa.BigInteger, nullable=False),

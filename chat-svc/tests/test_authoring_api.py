@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -71,9 +72,10 @@ REVISION = AuthoringRevision(
 
 
 class FakeService:
-    async def create_project(self, platform_character_id, actor):
+    async def create_project(self, platform_character_id, actor, locale="ko"):
         assert platform_character_id == 42
-        return PROJECT
+        self.created_locale = locale
+        return replace(PROJECT, locale=locale)
 
     async def list_projects(self):
         return [PROJECT]
@@ -187,7 +189,31 @@ async def test_create_project_response_exposes_server_issued_uids(app):
     assert response.status_code == 201
     payload = response.json()
     assert payload["characterUid"] == str(CHARACTER_UID)
+    assert payload["locale"] == "ko"
     assert payload["ledgerSnapshot"]["chapterSlots"][0]["chapterUid"] == str(CHAPTER_UID)
+
+
+@pytest.mark.asyncio
+async def test_create_project_opens_a_project_per_content_locale(app):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/admin/v1/authoring/projects", json={"platformCharacterId": 42, "locale": "ja"}
+        )
+
+    assert response.status_code == 201
+    assert response.json()["locale"] == "ja"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("locale", ["JA", "japanese", "", 3])
+async def test_create_project_rejects_a_malformed_locale(app, locale: object):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/admin/v1/authoring/projects", json={"platformCharacterId": 42, "locale": locale}
+        )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "ADMIN_INPUT_INVALID"
 
 
 @pytest.mark.asyncio

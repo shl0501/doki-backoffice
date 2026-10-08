@@ -160,3 +160,42 @@ async def test_authoring_mutations_commit_modifier_and_audit_atomically_without_
             ("AUTHORING_BUNDLE_PUT", MODIFIER),
             ("AUTHORING_REVISION_CREATED", MODIFIER),
         ]
+
+
+@pytest.mark.pg
+@pytest.mark.asyncio
+async def test_one_character_opens_one_authoring_project_per_content_locale(
+    admin_engine: AsyncEngine,
+) -> None:
+    """캐릭터 × 언어마다 프로젝트 하나. 같은 언어로 다시 열면 기존 프로젝트를 돌려준다."""
+
+    repository = SqlAuthoringRepository(admin_engine)
+    authoritative = ledger()
+
+    korean = await repository.create_project(42, authoritative, AUTHOR)
+    japanese = await repository.create_project(42, authoritative, AUTHOR, locale="ja")
+    korean_again = await repository.create_project(42, authoritative, AUTHOR, locale="ko")
+
+    assert korean.locale == "ko" and japanese.locale == "ja"
+    assert japanese.id != korean.id
+    assert korean_again.id == korean.id
+    async with admin_engine.connect() as connection:
+        rows = (
+            await connection.execute(
+                sa.select(authoring_projects.c.locale).where(
+                    authoring_projects.c.character_uid == authoritative.character_uid
+                )
+            )
+        ).scalars()
+        audit_locales = sorted(
+            row["locale"]
+            for row in (
+                await connection.execute(
+                    sa.select(audit_events.c.metadata).where(
+                        audit_events.c.action == "AUTHORING_PROJECT_CREATED"
+                    )
+                )
+            ).scalars()
+        )
+    assert sorted(rows) == ["ja", "ko"]
+    assert audit_locales == ["ja", "ko"]

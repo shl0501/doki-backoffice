@@ -75,6 +75,7 @@ SECOND_CHAPTER_UIDS = tuple(
 )
 MATCHING_MANIFEST = "a" * 64
 HEAD = "release-11111111111111111111111111111111"
+# chat-svc manifest 재료(챕터 목록 재료에 언어가 들어간다)로 계산한 fixture release의 값.
 FIXTURE_MANIFEST = "ad4a6f421c88f29940a6286cf9f4e629ffea8245b77b2506e9312f00f28a2747"
 FIXTURE_MODELS = {
     "dialogue": "model-dialogue-r1",
@@ -116,9 +117,12 @@ class _Compiler:
     def __init__(self, manifest_hash: str) -> None:
         self.manifest_hash = manifest_hash
 
-    def compile(self, data_dir: Path, ledger: AuthoringLedger) -> CompiledGitAuthoring:
+    def compile(
+        self, data_dir: Path, ledger: AuthoringLedger, locale: str = "ko"
+    ) -> CompiledGitAuthoring:
         assert data_dir == Path("/explicit/git/data")
         assert ledger == _ledger()
+        assert locale == "ko"
         return CompiledGitAuthoring(
             manifest_hash=self.manifest_hash,
             character_uid=CHARACTER_UID,
@@ -642,7 +646,7 @@ def test_canonical_git_compiler_rejects_different_frames_across_active_packs(
 
     with pytest.raises(
         ImportSourceInvalid,
-        match="active quest packs must use one prompt frame",
+        match="active ko quest packs must use one prompt frame",
     ):
         CanonicalGitCompiler(FIXTURE_MODELS).compile(data_dir, ledger())
 

@@ -184,7 +184,7 @@ async def test_actual_hindi_authoring_review_and_promotion_preserves_other_langu
     revisions = RevisionService(repository, LedgerClient())
     project = await authoring.create_project(ledger.platform_character_id, author)
     ko = localized_baseline(hindi, "ko")
-    mutation = await authoring.put_bundle(
+    await authoring.put_bundle(
         project.id, [(d.key, d.body) for d in ko.documents], 1, author
     )
     previous = await revisions.create_revision(
@@ -278,10 +278,16 @@ async def test_actual_hindi_authoring_review_and_promotion_preserves_other_langu
         return draft
 
     await approve_revision(previous)
-    await authoring.put_bundle(
-        project.id, [(d.key, d.body) for d in hindi.documents], mutation.workspace_version, author
+    # 언어마다 저작 프로젝트를 따로 소유한다. 한국어 이력은 원래 프로젝트에 보존한다.
+    hindi_project = await authoring.create_project(
+        ledger.platform_character_id, author, locale="hi"
     )
-    current = await revisions.create_revision(project.id, ChangeType.QUEST_REVISION, "main", author)
+    await authoring.put_bundle(
+        hindi_project.id, [(d.key, d.body) for d in hindi.documents], 1, author
+    )
+    current = await revisions.create_revision(
+        hindi_project.id, ChangeType.INITIAL_CHARACTER, None, author
+    )
     assert current.scope.character_changed and current.scope.quest_changed
     assert (await repository.get_revision(previous.id)).documents == previous.documents
     draft = await approve_revision(current)

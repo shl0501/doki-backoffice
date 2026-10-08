@@ -31,7 +31,7 @@ export ALLOWED_HOSTS='chat-authoring.internal.example'
 ### Schema owner 선행 조건
 
 최종 owner head는 platform api-svc의 `058_file_store_service_prefix`와 chat-svc의
-`0027_release_character_locale`다. backoffice는 chat schema consumer/writer이고 새 migration owner가
+`0028_authoring_project_locale`다. backoffice는 chat schema consumer/writer이고 새 migration owner가
 아니다. 운영자는 각 live schema head와 구 `0004_authoring_workspace`의 미배포 전제를 migration
 직전에 확인한다. 전제가 다르면 renumber 기반 rollout을 중단한다. 이 로컬 검증은 live schema를
 조회하거나 인증하지 않았다. 앞선 platform `057_drop_stage_opening_columns` downgrade는
@@ -41,7 +41,7 @@ opening column을 다시 만들지만 삭제된 값을
 ### 최초 OWNER 기동 순서
 
 1. migration owner로 `alembic upgrade head`와 application-role grant를 먼저 적용하고 schema
-   fence가 `0027_release_character_locale`인지 확인한다. application role에는 schema CREATE/ownership을
+   fence가 `0028_authoring_project_locale`인지 확인한다. application role에는 schema CREATE/ownership을
    주지 않는다.
 2. migration owner의 read-only query로 `admin.principals`가 정확히 비었는지 확인한다. 비었을 때만
    첫 기동 process에 `export RQC_ADMIN_BOOTSTRAP_OWNER_ID='bootstrap-owner'`를 추가한다.
@@ -65,7 +65,7 @@ opening column을 다시 만들지만 삭제된 값을
 
 1. **migration** — 별도 migration owner로 Alembic upgrade.
 2. **schema fence** — platform `058_file_store_service_prefix`, chat/backoffice
-   `0027_release_character_locale`를 각 owner 경계에서 확인.
+   `0028_authoring_project_locale`를 각 owner 경계에서 확인.
 3. **git import dry-run** — 명시적 checkout, platform ID, ACTIVE+AUTHOR actor로 read-only Content 검증.
 4. **git import apply** — 동일 입력으로 Admin project/workspace/initial revision/modifier/audit를
    atomic 생성; exact replay는 audit를 중복하지 않음.
@@ -141,6 +141,6 @@ candidate selection 때문에 **이전 승인 revision**을 그대로 재발행�
 canonical validation/evidence/독립 review를 다시 거쳐 현재 head를 pin한 **새 release**로 promotion한다.
 
 application rollback, Content rollback, DB PITR은 별도다. PITR은 새 격리 target에 복원해 검증하고
-live DB를 덮어쓰지 않는다. 다음이면 즉시 중단한다: head가 `0027_release_character_locale`가 아님,
+live DB를 덮어쓰지 않는다. 다음이면 즉시 중단한다: head가 `0028_authoring_project_locale`가 아님,
 disposable safety 거부/시나리오 실패, old writer 미정지, writer secret 중복, importer drift,
 promotion successor 모호성.

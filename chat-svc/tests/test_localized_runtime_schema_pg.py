@@ -70,7 +70,7 @@ async def test_real_runtime_migrations_and_existing_three_locales_accept_hindi_o
         async with engine.connect() as connection:
             assert (
                 await connection.scalar(sa.text("SELECT version_num FROM alembic_version"))
-                == "0027_release_character_locale"
+                == "0028_authoring_project_locale"
             )
         actual_data = Path(runtime) / "data"
         baseline = tmp_path / "data"

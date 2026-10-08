@@ -14,6 +14,11 @@ from urllib.parse import urlparse
 from uuid import UUID
 
 STAGES = frozenset({"STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING"})
+# 콘텐츠 언어. chat-svc `aggregates.SUPPORTED_CONTENT_LOCALES`와 같은 목록·문법이다. 발행 가능한
+# 언어는 이 목록이고, 토큰 문법은 DB check(`ck_content_release_*_locale`)와 같다.
+DEFAULT_CONTENT_LOCALE = "ko"
+SUPPORTED_CONTENT_LOCALES = frozenset({"ko", "en", "ja", "hi"})
+_LOCALE_TOKEN = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")
 MEETING_CONTEXTS = frozenset({"ARRANGED_INTRODUCTION", "CHANCE_ENCOUNTER"})
 # 관계 설정의 말투 값. `_KOREAN` 접미 값은 과거에 pin된 revision의 표기이고, 새 자산은
 # 접미 없는 값을 쓴다. chat-svc는 어느 쪽이든 frame의 두 블록 키 집합 모두에서 해소한다.
@@ -153,6 +158,50 @@ def _optional_text(value: object, document: str, field: str) -> str | None:
     return None if value is None else _text(value, document, field)
 
 
+def supported_locale(value: object) -> str:
+    """발행할 수 있는 콘텐츠 언어인지 본다. 아니면 `ValueError`."""
+
+    if not isinstance(value, str) or value not in SUPPORTED_CONTENT_LOCALES:
+        raise ValueError("unsupported content locale")
+    return value
+
+
+def declared_locale(body: Mapping[str, Any], document: str) -> str | None:
+    """문서 원문이 적어 둔 저작 언어. 적지 않았으면 None이다.
+
+    chat-svc 언어 팩 파일은 원문에 `"locale"`을 싣고, 발행 payload에도 그 원문이 그대로
+    들어간다. 옛 자산과 언어 중립 자산(모델 설정 등)은 이 필드가 없다.
+    """
+
+    if "locale" not in body:
+        return None
+    value = body["locale"]
+    if not isinstance(value, str) or _LOCALE_TOKEN.fullmatch(value) is None:
+        _fail(document, "locale")
+    return value
+
+
+def without_locale(
+    body: Mapping[str, Any], document: str, *, expected: str | None = None
+) -> dict[str, Any]:
+    """언어 메타데이터를 확인하고 뗀 사본. 도메인 필드 검증은 이 사본으로 한다.
+
+    적힌 언어가 있으면 `expected`(묶음의 언어)와 같아야 한다. chat-svc 컴파일러의
+    `_validate_declared_locale`와 같은 규칙이다 — 적지 않은 문서는 통과한다.
+    """
+
+    declared = declared_locale(body, document)
+    if declared is not None and expected is not None and declared != expected:
+        _fail(document, "locale")
+    return {key: value for key, value in body.items() if key != "locale"}
+
+
+def pack_locale(quest: Mapping[str, Any]) -> str:
+    """캐릭터 묶음의 언어. 퀘스트 문서가 적은 언어이고, 적지 않았으면 한국어다."""
+
+    return declared_locale(quest, "QUEST") or DEFAULT_CONTENT_LOCALE
+
+
 def _media_key(value: str, document: str, field: str) -> None:
     if value != value.strip() or "://" in value or value.startswith("/") or "\\" in value:
         _fail(document, field)
@@ -174,9 +223,6 @@ def _texts(
     if (nonempty and not result) or (unique and len(result) != len(set(result))):
         _fail(document, field)
     return result
-
-
-SUPPORTED_CONTENT_LOCALES = frozenset({"ko", "en", "ja", "hi"})
 
 
 def content_locale(body: Mapping[str, Any], document: str) -> str:
@@ -1521,6 +1567,11 @@ def _template(
 
 __all__ = [
     "CanonicalContentError",
+    "DEFAULT_CONTENT_LOCALE",
+    "SUPPORTED_CONTENT_LOCALES",
+    "declared_locale",
+    "pack_locale",
+    "supported_locale",
     "validate_chapter_asset",
     "validate_chapter_definition",
     "validate_generation_profile",
@@ -1529,4 +1580,5 @@ __all__ = [
     "validate_quest_v4",
     "validate_relationship_profile",
     "validate_split_bundle",
+    "without_locale",
 ]

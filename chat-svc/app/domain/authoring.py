@@ -39,6 +39,17 @@ class AuthoringVersionConflict(AdminApiError):
         )
 
 
+class ContentLocaleUnsupported(AdminApiError):
+    def __init__(self) -> None:
+        super().__init__(
+            "CONTENT_LOCALE_UNSUPPORTED",
+            "지원하지 않는 콘텐츠 언어입니다.",
+            False,
+            {},
+            422,
+        )
+
+
 class AuthoringDocumentInvalid(AdminApiError):
     def __init__(self, document: str, field: str | None = None) -> None:
         details: dict[str, str] = {"document": document}
@@ -196,6 +207,9 @@ class AuthoringProject:
     created_by: str
     updated_by: str
     ledger_snapshot: AuthoringLedger
+    #: 이 프로젝트가 저작하는 콘텐츠 언어. 한 캐릭터는 언어마다 프로젝트를 하나씩 가진다 —
+    #: chat-svc 언어 팩이 페르소나부터 챕터까지 통째로 따로 있는 것과 같은 단위다.
+    locale: str = "ko"
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +245,7 @@ __all__ = [
     "AuthoringRevisionNotFound",
     "AuthoringVersionConflict",
     "ChapterSlot",
+    "ContentLocaleUnsupported",
     "DocumentKey",
     "PlatformLedgerMismatch",
     "WorkspaceMutation",

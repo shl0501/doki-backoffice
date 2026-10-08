@@ -46,12 +46,14 @@ class LedgerSnapshotResponse(AuthoringWireModel):
 
 class CreateProjectBody(AuthoringWireModel):
     platform_character_id: int = Field(alias="platformCharacterId", ge=1)
+    locale: str = Field(default="ko", pattern=r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
 
 
 class AuthoringProjectResponse(AuthoringWireModel):
     id: str
     platform_character_id: int = Field(serialization_alias="platformCharacterId")
     character_uid: uuid.UUID = Field(serialization_alias="characterUid")
+    locale: str
     state: str
     workspace_version: int = Field(serialization_alias="workspaceVersion")
     latest_revision_id: str | None = Field(serialization_alias="latestRevisionId")

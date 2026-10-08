@@ -94,7 +94,12 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
 
     @_translate_persistence_errors
     async def create_project(
-        self, platform_character_id: int, ledger: AuthoringLedger, created_by: str
+        self,
+        platform_character_id: int,
+        ledger: AuthoringLedger,
+        created_by: str,
+        *,
+        locale: str = "ko",
     ) -> AuthoringProject:
         project_id = f"project_{uuid.uuid4().hex}"
         ledger_body = ledger.to_json()
@@ -106,6 +111,7 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
                     id=project_id,
                     platform_character_id=platform_character_id,
                     character_uid=ledger.character_uid,
+                    locale=locale,
                     state="ACTIVE",
                     workspace_version=1,
                     created_by=created_by,
@@ -135,6 +141,7 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
                     metadata={
                         "platformCharacterId": platform_character_id,
                         "characterUid": str(ledger.character_uid),
+                        "locale": locale,
                         "workspaceVersion": 1,
                     },
                 )
@@ -142,7 +149,8 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
 
             existing_result = await connection.execute(
                 sa.select(authoring_projects).where(
-                    authoring_projects.c.platform_character_id == platform_character_id
+                    authoring_projects.c.platform_character_id == platform_character_id,
+                    authoring_projects.c.locale == locale,
                 )
             )
             existing = existing_result.mappings().first()
@@ -154,7 +162,8 @@ class SqlAuthoringRepository(SqlDraftReviewRepositoryMixin):
 
             uid_result = await connection.execute(
                 sa.select(authoring_projects.c.id).where(
-                    authoring_projects.c.character_uid == ledger.character_uid
+                    authoring_projects.c.character_uid == ledger.character_uid,
+                    authoring_projects.c.locale == locale,
                 )
             )
             if uid_result.first() is not None:
@@ -1257,6 +1266,7 @@ def _project_from_row(row: Mapping[str, Any], ledger: AuthoringLedger) -> Author
         created_by=row["created_by"],
         updated_by=row["updated_by"],
         ledger_snapshot=ledger,
+        locale=row["locale"],
     )
 
 

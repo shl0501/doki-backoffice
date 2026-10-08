@@ -637,6 +637,7 @@ async def _canonical_manifest_from_storage(engine: AsyncEngine, release_id: str)
                 sa.select(
                     release_chapters.c.character_uid,
                     release_chapters.c.chapter_uid,
+                    release_chapters.c.locale,
                     chapter_versions.c.revision,
                     generation_profile_versions.c.revision.label("generation_revision"),
                     release_chapters.c.number,
@@ -691,6 +692,7 @@ async def _canonical_manifest_from_storage(engine: AsyncEngine, release_id: str)
                         row.revision,
                         row.generation_revision,
                         row.number,
+                        # chat-svc 챕터 목록 재료는 언어를 싣는다(CompiledReleaseChapter).
                         row.locale,
                     ]
                     for row in chapter_rows
@@ -1205,3 +1207,135 @@ async def test_verify_recomputes_manifest_and_detects_generation_payload_tamperi
     assert not failed.complete
     assert "IMMUTABLE_PAYLOAD_HASH_MISMATCH" in failed.findings
     assert "INCOMPLETE_FK_PROJECTION" in failed.findings
+
+
+# ── 언어별 발행 목록 ──────────────────────────────────────────────────────────
+# chat-svc migration 0025·0027 이후 release 목록의 키에는 언어가 있다. 백오피스 저작 프로젝트는
+# 캐릭터 × 언어 하나를 소유하고, 발행기는 퀘스트 문서가 적은 언어의 목록만 갈아 끼운다.
+
+_LOCALIZED_REVISIONS = (
+    "new-quest-r1",
+    "new-persona-r1",
+    "new-chapter-r1",
+    "new-profile-r1",
+    "new-asset-r1",
+    "new-bundle-r1",
+)
+
+
+def _localized(revision: AuthoringRevision, locale: str, *, suffix: str) -> AuthoringRevision:
+    """같은 캐릭터의 다른 언어 팩. 원문마다 언어를 적고 revision 이름을 언어별로 바꾼다."""
+
+    documents = []
+    for item in revision.documents:
+        text = json.dumps(item.body, ensure_ascii=False)
+        for name in _LOCALIZED_REVISIONS:
+            text = text.replace(f'"{name}"', f'"{name.replace("-r1", f"-{suffix}")}"')
+        body = json.loads(text)
+        if item.key.document_type != "GENERATION_PROFILE":
+            body["locale"] = locale
+        documents.append(_document(item.key.document_type, item.key.document_key, body))
+    documents = tuple(sorted(documents, key=lambda d: (d.key.document_type, d.key.document_key)))
+    return replace(
+        revision,
+        id=f"{revision.id}-{locale}",
+        project_id=f"{revision.project_id}-{locale}",
+        documents=documents,
+        snapshot_digest=snapshot_digest(documents),
+    )
+
+
+async def _publish_locale(engine: AsyncEngine, revision: AuthoringRevision, head: str) -> str:
+    publisher = OverlayPublisher(engine)
+    plan = await publisher.plan(revision, head)
+    result = await publisher.publish(
+        revision, head, "publisher", planned_manifest_hash=plan.manifest_hash
+    )
+    assert result.manifest_hash == plan.manifest_hash
+    assert result.manifest_hash == await _canonical_manifest_from_storage(engine, result.release_id)
+    assert (await publisher.verify(result.release_id, plan.manifest_hash)).passed
+    return result.release_id
+
+
+async def _locale_memberships(engine: AsyncEngine, release_id: str):
+    async with engine.connect() as connection:
+        characters = (
+            await connection.execute(
+                sa.select(
+                    release_characters.c.character_uid,
+                    release_characters.c.locale,
+                    release_characters.c.character_version_id,
+                ).where(release_characters.c.release_id == release_id)
+            )
+        ).all()
+        chapters = (
+            await connection.execute(
+                sa.select(
+                    release_chapters.c.chapter_uid,
+                    release_chapters.c.locale,
+                    release_chapters.c.chapter_version_id,
+                ).where(release_chapters.c.release_id == release_id)
+            )
+        ).all()
+    return (
+        {(row.character_uid, row.locale): row.character_version_id for row in characters},
+        {(row.chapter_uid, row.locale): row.chapter_version_id for row in chapters},
+    )
+
+
+async def test_second_locale_pack_joins_the_release_beside_the_first(pg_engine: AsyncEngine):
+    ko_release = await _publish_locale(pg_engine, _initial_revision(), HEAD)
+    ja_release = await _publish_locale(
+        pg_engine, _localized(_initial_revision(), "ja", suffix="ja-r1"), ko_release
+    )
+
+    ko_characters, ko_chapters = await _locale_memberships(pg_engine, ko_release)
+    characters, chapters = await _locale_memberships(pg_engine, ja_release)
+    assert {key for key in characters if key[0] == NEW_CHARACTER_UID} == {
+        (NEW_CHARACTER_UID, "ko"),
+        (NEW_CHARACTER_UID, "ja"),
+    }
+    assert {key for key in chapters if key[0] == NEW_CHAPTER_UID} == {
+        (NEW_CHAPTER_UID, "ko"),
+        (NEW_CHAPTER_UID, "ja"),
+    }
+    # 한국어 목록은 그대로 복사됐고, 일본어는 자기 버전을 가리킨다.
+    assert characters[NEW_CHARACTER_UID, "ko"] == ko_characters[NEW_CHARACTER_UID, "ko"]
+    assert chapters[NEW_CHAPTER_UID, "ko"] == ko_chapters[NEW_CHAPTER_UID, "ko"]
+    assert characters[NEW_CHARACTER_UID, "ja"] != characters[NEW_CHARACTER_UID, "ko"]
+
+
+async def test_the_same_locale_cannot_be_introduced_twice(pg_engine: AsyncEngine):
+    ja = _localized(_initial_revision(), "ja", suffix="ja-r1")
+    release = await _publish_locale(pg_engine, ja, HEAD)
+
+    with pytest.raises(ContentImmutableVersionConflict):
+        await OverlayPublisher(pg_engine).plan(
+            _localized(_initial_revision(), "ja", suffix="ja-r2"), release
+        )
+
+
+async def test_quest_revision_replaces_only_its_own_locale(pg_engine: AsyncEngine):
+    ko_release = await _publish_locale(pg_engine, _initial_revision(), HEAD)
+    ja_initial = _localized(_initial_revision(), "ja", suffix="ja-r1")
+    ja_release = await _publish_locale(pg_engine, ja_initial, ko_release)
+    before_characters, before_chapters = await _locale_memberships(pg_engine, ja_release)
+
+    revised = _localized(_initial_revision(), "ja", suffix="ja-r2")
+    ja_quest = replace(
+        revised,
+        id="revision-new-ja-r2",
+        project_id=ja_initial.project_id,
+        revision_number=2,
+        previous_revision_id=ja_initial.id,
+        change_type=ChangeType.QUEST_REVISION,
+        target_key="main",
+        scope=ChangeScope(ChangeType.QUEST_REVISION, False, (NEW_CHAPTER_UID,), True),
+    )
+    after_release = await _publish_locale(pg_engine, ja_quest, ja_release)
+    after_characters, after_chapters = await _locale_memberships(pg_engine, after_release)
+
+    assert after_characters[NEW_CHARACTER_UID, "ko"] == before_characters[NEW_CHARACTER_UID, "ko"]
+    assert after_chapters[NEW_CHAPTER_UID, "ko"] == before_chapters[NEW_CHAPTER_UID, "ko"]
+    assert after_characters[NEW_CHARACTER_UID, "ja"] != before_characters[NEW_CHARACTER_UID, "ja"]
+    assert after_chapters[NEW_CHAPTER_UID, "ja"] != before_chapters[NEW_CHAPTER_UID, "ja"]

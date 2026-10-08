@@ -54,7 +54,12 @@ class FakeRepository:
         self.bundle_snapshot_calls = 0
 
     async def create_project(
-        self, platform_character_id: int, ledger: AuthoringLedger, created_by: str
+        self,
+        platform_character_id: int,
+        ledger: AuthoringLedger,
+        created_by: str,
+        *,
+        locale: str = "ko",
     ) -> AuthoringProject:
         project = AuthoringProject(
             id="project-1",
@@ -66,6 +71,7 @@ class FakeRepository:
             created_by=created_by,
             updated_by=created_by,
             ledger_snapshot=ledger,
+            locale=locale,
         )
         self.projects[project.id] = project
         return project
@@ -176,6 +182,29 @@ async def test_create_project_persists_authoritative_ledger_snapshot(
     assert project.character_uid == CHARACTER_UID
     assert project.ledger_snapshot == (await service.api_svc.get_authoring_ledger(42))
     assert repository.projects[project.id].ledger_snapshot == project.ledger_snapshot
+    assert project.locale == "ko"
+
+
+@pytest.mark.asyncio
+async def test_create_project_carries_the_requested_content_locale(
+    service: AuthoringService, repository: FakeRepository
+):
+    project = await service.create_project(platform_character_id=42, actor=AUTHOR, locale="ja")
+
+    assert project.locale == "ja"
+    assert repository.projects[project.id].locale == "ja"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("locale", ["fr", "pt-BR", "KO"])
+async def test_create_project_rejects_a_locale_chat_svc_cannot_publish(
+    service: AuthoringService, repository: FakeRepository, locale: str
+):
+    with pytest.raises(AdminApiError) as exc_info:
+        await service.create_project(platform_character_id=42, actor=AUTHOR, locale=locale)
+
+    assert exc_info.value.code == "CONTENT_LOCALE_UNSUPPORTED"
+    assert repository.projects == {}
 
 
 @pytest.mark.asyncio
@@ -463,6 +492,7 @@ async def test_concurrent_same_platform_and_uid_creation_returns_existing_projec
         "latest_revision_id": None,
         "created_by": "author-1",
         "updated_by": "author-1",
+        "locale": "ko",
     }
     connection = Mock()
     connection.execute = AsyncMock(side_effect=[insert_result, platform_result])

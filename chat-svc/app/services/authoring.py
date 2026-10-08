@@ -17,10 +17,12 @@ from app.domain.authoring import (
     AuthoringLedger,
     AuthoringProject,
     AuthoringProjectNotFound,
+    ContentLocaleUnsupported,
     DocumentKey,
     PlatformLedgerMismatch,
     WorkspaceMutation,
 )
+from app.services.canonical_content import DEFAULT_CONTENT_LOCALE, supported_locale
 
 
 async def _call_dependency[T](operation: Awaitable[T]) -> T:
@@ -34,7 +36,12 @@ async def _call_dependency[T](operation: Awaitable[T]) -> T:
 
 class AuthoringRepository(Protocol):
     async def create_project(
-        self, platform_character_id: int, ledger: AuthoringLedger, created_by: str
+        self,
+        platform_character_id: int,
+        ledger: AuthoringLedger,
+        created_by: str,
+        *,
+        locale: str = DEFAULT_CONTENT_LOCALE,
     ) -> AuthoringProject: ...
 
     async def list_projects(self) -> list[AuthoringProject]: ...
@@ -78,14 +85,23 @@ class AuthoringService:
         self.api_svc = api_svc
 
     async def create_project(
-        self, platform_character_id: int, actor: AdminPrincipal | str
+        self,
+        platform_character_id: int,
+        actor: AdminPrincipal | str,
+        locale: str = DEFAULT_CONTENT_LOCALE,
     ) -> AuthoringProject:
+        """캐릭터 하나의 한 언어 저작 프로젝트를 연다. 같은 캐릭터라도 언어마다 따로 연다."""
+
+        try:
+            supported_locale(locale)
+        except ValueError:
+            raise ContentLocaleUnsupported() from None
         ledger = await _call_dependency(self.api_svc.get_authoring_ledger(platform_character_id))
         if ledger.platform_character_id != platform_character_id:
             raise PlatformLedgerMismatch()
         actor_id = actor.actor_id if isinstance(actor, AdminPrincipal) else actor
         return await _call_dependency(
-            self.repository.create_project(platform_character_id, ledger, actor_id)
+            self.repository.create_project(platform_character_id, ledger, actor_id, locale=locale)
         )
 
     async def list_projects(self) -> list[AuthoringProject]:

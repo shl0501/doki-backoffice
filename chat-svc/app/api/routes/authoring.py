@@ -83,7 +83,7 @@ async def create_project(
     actor: Annotated[AdminPrincipal, Depends(require_author)],
     service: Annotated[AuthoringService, Depends(get_authoring_service)],
 ) -> AuthoringProjectResponse:
-    project = await service.create_project(body.platform_character_id, actor)
+    project = await service.create_project(body.platform_character_id, actor, body.locale)
     return AuthoringProjectResponse.from_domain(project)
 
 

@@ -10,6 +10,7 @@ from uuid import UUID
 from app.services.canonical_content import (
     CanonicalContentError,
     is_affinity_gated,
+    pack_locale,
     validate_chapter_asset,
     validate_chapter_definition,
     validate_model_config,
@@ -18,6 +19,7 @@ from app.services.canonical_content import (
     validate_quest_v4,
     validate_relationship_profile,
     validate_split_bundle,
+    without_locale,
 )
 
 _QUEST_SCHEMAS = {
@@ -132,8 +134,10 @@ def validate_git_definition_tree(
     prompt_frames: set[str] = set()
     model_configs: set[str] = set()
 
-    for (kind, revision), body in sorted(definitions.items()):
+    for (kind, revision), raw_body in sorted(definitions.items()):
         try:
+            # 언어 팩 파일은 원문에 저작 언어를 적는다. 토큰을 확인하고 떼어 낸 사본으로 본다.
+            body = without_locale(raw_body, kind.upper())
             if kind == "persona":
                 if body.get("schemaVersion") == "character-persona-v5":
                     persona_metadata[revision] = validate_persona_v5(body)
@@ -208,13 +212,17 @@ def validate_git_definition_tree(
 
 
 def validate_active_git_packs(
-    active_quest_bodies: tuple[Mapping[str, Any], ...],
+    active_quests: tuple[tuple[str, Mapping[str, Any]], ...],
     definitions: Mapping[tuple[str, str], Mapping[str, Any]],
 ) -> None:
-    """Enforce source-wide invariants across already validated ACTIVE Quest packs."""
+    """Enforce source-wide invariants across already validated ACTIVE Quest packs.
+
+    `active_quests`는 (포인터 언어, 퀘스트 원문) 쌍이다. 캐릭터와 챕터 UID는 언어마다 한 번씩
+    나올 수 있고, frame은 언어마다 하나다(chat-svc도 언어별 팩이 각자의 frame을 쓴다).
+    """
 
     chapter_metadata = {
-        revision: _validate_chapter(body, revision)
+        revision: _validate_chapter(without_locale(body, "CHAPTER_DEFINITION"), revision)
         for (kind, revision), body in definitions.items()
         if kind == "chapter_definition"
     }
@@ -223,47 +231,62 @@ def validate_active_git_packs(
         for (kind, revision), body in definitions.items()
         if kind == "split_prompt_bundle"
     }
-    seen_characters: dict[UUID, str] = {}
-    seen_chapters: dict[UUID, str] = {}
-    active_frames: set[str] = set()
-    for body in active_quest_bodies:
+    seen_characters: dict[tuple[UUID, str], str] = {}
+    seen_chapters: dict[tuple[UUID, str], str] = {}
+    chapter_owners: dict[UUID, UUID] = {}
+    active_frames: dict[str, set[str]] = {}
+    for locale, raw_body in active_quests:
+        body = without_locale(raw_body, "QUEST")
         revision = _text(body.get("questRevision"), "questRevision")
+        # 퀘스트가 적은 언어(없으면 한국어)가 포인터 언어와 같아야 한다. 한국어가 아닌 팩은
+        # 퀘스트에 언어를 적어야 발행기가 그 언어의 목록을 고를 수 있다.
+        if pack_locale(raw_body) != locale:
+            raise ValueError(f"active quest {revision} declares a locale other than {locale}")
         quest = _parse_quest(body, revision)
         if body.get("schemaVersion") != "character-quest-v4" or quest.character_uid is None:
             raise ValueError("active quest must use character-quest-v4")
         display = _mapping(body.get("display"), "display")
         if type(display.get("order")) is not int:
             raise ValueError(f"active quest {revision} is missing display.order")
-        previous_character = seen_characters.get(quest.character_uid)
+        previous_character = seen_characters.get((quest.character_uid, locale))
         if previous_character is not None:
             raise ValueError(
-                f"duplicate characterUid {quest.character_uid} in "
+                f"duplicate characterUid {quest.character_uid} ({locale}) in "
                 f"{previous_character} and {revision}"
             )
-        seen_characters[quest.character_uid] = revision
+        seen_characters[quest.character_uid, locale] = revision
 
         chapters: list[_Chapter] = []
         for binding in quest.bindings:
             if binding.chapter_uid is None or binding.chapter_revision is None:
                 raise ValueError(f"active quest {revision} has an incomplete chapter")
-            previous_quest = seen_chapters.get(binding.chapter_uid)
+            previous_quest = seen_chapters.get((binding.chapter_uid, locale))
             if previous_quest is not None:
                 raise ValueError(
-                    f"duplicate chapterUid {binding.chapter_uid} in {previous_quest} and {revision}"
+                    f"duplicate chapterUid {binding.chapter_uid} ({locale}) in "
+                    f"{previous_quest} and {revision}"
                 )
-            seen_chapters[binding.chapter_uid] = revision
+            seen_chapters[binding.chapter_uid, locale] = revision
+            owner = chapter_owners.setdefault(binding.chapter_uid, quest.character_uid)
+            if owner != quest.character_uid:
+                raise ValueError(
+                    f"chapterUid {binding.chapter_uid} belongs to two characters across locales"
+                )
             chapter = chapter_metadata[binding.chapter_revision]
             chapters.append(chapter)
             bundle = bundle_bodies[chapter.bundle_revision]
-            active_frames.add(bundle.get("frameRevision", "split-frame-r5-v1"))
+            active_frames.setdefault(locale, set()).add(
+                bundle.get("frameRevision", "split-frame-r5-v1")
+            )
 
         if not chapters:
             raise ValueError(f"active quest {revision} must bind at least one chapter")
 
-    if len(active_frames) > 1:
-        raise ValueError(
-            f"active quest packs must use one prompt frame; found={sorted(active_frames)}"
-        )
+    for locale, frames in sorted(active_frames.items()):
+        if len(frames) > 1:
+            raise ValueError(
+                f"active {locale} quest packs must use one prompt frame; found={sorted(frames)}"
+            )
 
 
 def _historical_opening_audio_ref(value: str) -> str | None:

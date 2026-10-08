@@ -880,6 +880,7 @@ async def test_sql_repository_locks_project_and_atomically_inserts_initial_snaps
         "latest_revision_id": None,
         "created_by": "author-1",
         "updated_by": "author-1",
+        "locale": "ko",
     }
     documents_result = Mock()
     documents_result.mappings.return_value = [

@@ -7,7 +7,7 @@ import json
 import re
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Protocol
 
 from app.api.errors import AdminApiError
@@ -22,9 +22,12 @@ from app.domain.authoring import (
     PlatformLedgerMismatch,
 )
 from app.services.canonical_content import (
+    DEFAULT_CONTENT_LOCALE,
     CanonicalContentError,
     content_locale,
+    declared_locale,
     is_affinity_gated,
+    supported_locale,
     validate_chapter_asset,
     validate_chapter_definition,
     validate_generation_profile,
@@ -33,6 +36,7 @@ from app.services.canonical_content import (
     validate_quest_v4,
     validate_relationship_profile,
     validate_split_bundle,
+    without_locale,
 )
 from app.services.revisions import (
     AuthoringRevision,
@@ -213,7 +217,7 @@ class ValidationService:
                 self.api_svc.get_authoring_ledger(project.platform_character_id)
             )
             _validate_ledger_identity(project, ledger)
-            report = validate_snapshot(revision, ledger)
+            report = validate_snapshot(revision, ledger, locale=project.locale)
         except PlatformLedgerMismatch:
             invalid_report = {
                 "schemaVersion": "authoring-validation-report-v1",
@@ -276,7 +280,7 @@ class ValidationService:
         ledger = await _dependency(self.api_svc.get_authoring_ledger(project.platform_character_id))
         _validate_ledger_identity(project, ledger)
         try:
-            report = validate_snapshot(revision, ledger)
+            report = validate_snapshot(revision, ledger, locale=project.locale)
         except _InvalidPack as error:
             raise CharacterPackInvalid(error.finding.document) from None
         self._last_report = report
@@ -316,31 +320,33 @@ def canonical_digest(value: object) -> str:
     return hashlib.sha256(canonical_json(value)).hexdigest()
 
 
-def validate_snapshot(revision: AuthoringRevision, ledger: AuthoringLedger) -> ValidationReport:
+def validate_snapshot(
+    revision: AuthoringRevision,
+    ledger: AuthoringLedger,
+    *,
+    locale: str | None = None,
+) -> ValidationReport:
+    """한 언어의 캐릭터 묶음을 검증한다. `locale`은 그 묶음을 소유한 프로젝트의 언어다."""
+
     documents = revision.documents
     for item in documents:
         if canonical_digest(item.body) != item.body_sha256:
             raise _InvalidPack(item.key.document_type, "bodySha256", "DIGEST_MISMATCH")
     if snapshot_digest(documents) != revision.snapshot_digest:
         raise _InvalidPack("revision", "snapshotDigest", "DIGEST_MISMATCH")
+    if locale is None:
+        quest_body = _body({item.key: item for item in documents}, DocumentKey("QUEST", "main"))
+        try:
+            locale = content_locale(quest_body, "QUEST")
+        except CanonicalContentError as error:
+            raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
+    documents = _documents_without_locale(documents, locale)
     by_key = {item.key: item for item in documents}
     if len(by_key) != len(documents):
         raise _InvalidPack("document", "key", "DUPLICATE_DOCUMENT")
     _validate_document_uid_closure(documents, ledger)
     quest = _body(by_key, DocumentKey("QUEST", "main"))
     persona = _body(by_key, DocumentKey("PERSONA", "character"))
-    try:
-        locale = content_locale(quest, "QUEST")
-        for item in documents:
-            localized = (
-                item.body.get("promptFrame", {})
-                if item.key.document_type == "GENERATION_PROFILE"
-                else item.body
-            )
-            if content_locale(localized, item.key.document_type) != locale:
-                raise _InvalidPack(item.key.document_type, "locale", "LOCALE_MISMATCH")
-    except CanonicalContentError as error:
-        raise _InvalidPack(error.document, error.field, "CANONICAL_SCHEMA_INVALID") from None
 
     try:
         validate_quest_v4(quest)
@@ -1041,6 +1047,48 @@ def _optional_evidence_uuid(value: object, field: str) -> uuid.UUID | None:
     if str(parsed) != value:
         raise EvidenceArtifactError(field)
     return parsed
+
+
+def _documents_without_locale(
+    documents: tuple[RevisionDocument, ...], locale: str
+) -> tuple[RevisionDocument, ...]:
+    """문서마다 적힌 언어를 묶음 언어와 대조하고, 언어 메타데이터를 뗀 사본을 준다.
+
+    원문과 digest는 그대로 둔다(발행 payload는 원문을 싣는다). 도메인 검증기는 정확한
+    필드 집합을 보므로 `locale`을 뗀 사본으로 돈다. 생성 설정 문서는 frame과 모델 설정
+    원문을 안에 품으므로 그 안쪽도 같은 규칙으로 본다. 한국어가 아닌 묶음은 퀘스트가
+    언어를 적어야 한다 — 발행기가 그 값으로 언어별 목록을 고른다.
+    """
+
+    try:
+        supported_locale(locale)
+    except ValueError:
+        raise _InvalidPack("revision", "locale", "LOCALE_UNSUPPORTED") from None
+    stripped: list[RevisionDocument] = []
+    for item in documents:
+        document = item.key.document_type
+        try:
+            body = without_locale(item.body, document, expected=locale)
+            if document == "GENERATION_PROFILE":
+                if isinstance(body.get("promptFrame"), Mapping):
+                    body["promptFrame"] = without_locale(
+                        body["promptFrame"], document, expected=locale
+                    )
+                if isinstance(body.get("modelConfigs"), Mapping):
+                    body["modelConfigs"] = {
+                        role: without_locale(config, document, expected=locale)
+                        if isinstance(config, Mapping)
+                        else config
+                        for role, config in body["modelConfigs"].items()
+                    }
+            if item.key == DocumentKey("QUEST", "main"):
+                declared = declared_locale(item.body, document)
+                if locale != DEFAULT_CONTENT_LOCALE and declared != locale:
+                    raise CanonicalContentError(document, "locale")
+        except CanonicalContentError as error:
+            raise _InvalidPack(error.document, error.field, "LOCALE_MISMATCH") from None
+        stripped.append(replace(item, body=body))
+    return tuple(stripped)
 
 
 __all__ = [

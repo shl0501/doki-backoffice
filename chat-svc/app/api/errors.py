@@ -49,6 +49,9 @@ KNOWN_ADMIN_ERRORS = MappingProxyType(
         "CONTENT_IMMUTABLE_VERSION_CONFLICT": _ErrorContract(
             "불변 콘텐츠 버전이 충돌합니다.", False, 409
         ),
+        "CONTENT_LOCALE_UNSUPPORTED": _ErrorContract(
+            "지원하지 않는 콘텐츠 언어입니다.", False, 422
+        ),
         "CONTENT_RELEASE_HEAD_CONFLICT": _ErrorContract(
             "콘텐츠 릴리스가 변경되었습니다.", False, 409
         ),

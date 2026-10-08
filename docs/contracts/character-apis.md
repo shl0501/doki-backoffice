@@ -135,7 +135,7 @@ bounded recovery한다. blind head mutation이나 중복 live execution은 금�
 `ADMIN_DATABASE_URL`과 `CONTENT_DATABASE_URL`은 같은 PostgreSQL host/port/database를 가리키되
 username은 정확히 `rqc_admin`/`rqc_content`다. 지원 query는 `ssl=require`, `ssl=verify-ca`,
 `ssl=verify-full`뿐이다. migration owner는 별도다. 최종 owner head는 platform api-svc의
-`058_file_store_service_prefix`와 chat-svc의 `0007_authoring_workspace`이며, backoffice는 chat
+`058_file_store_service_prefix`와 chat-svc의 `0028_authoring_project_locale`이며, backoffice는 chat
 schema의 consumer/writer일 뿐 새 migration owner가 아니다. 운영자는 배포 전에 각 owner migration과
 이전 authoring migration의 미배포 전제를 확인해야 한다. local 검증은 live schema 상태를 인증하지 않는다.
 앞선 platform `057_drop_stage_opening_columns` downgrade는 제거된 opening column을 다시 만들지만

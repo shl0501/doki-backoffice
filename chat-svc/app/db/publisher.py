@@ -25,7 +25,7 @@ from app.db.schema import (
     release_chapters,
     release_characters,
 )
-from app.services.canonical_content import CanonicalContentError, content_locale
+from app.services.canonical_content import CanonicalContentError, content_locale, declared_locale
 from app.services.revisions import (
     AuthoringRevision,
     ChangeType,
@@ -1150,7 +1150,8 @@ def _validate_publish_input(revision: AuthoringRevision) -> None:
             body = document.body
             if document.key.document_type == "GENERATION_PROFILE":
                 body = _mapping(body["promptFrame"])
-            if content_locale(body, document.key.document_type) != locale:
+            declared = declared_locale(body, document.key.document_type)
+            if declared is not None and declared != locale:
                 raise CharacterPackInvalid("locale")
         if any(
             _canonical_hash(document.body) != document.body_sha256

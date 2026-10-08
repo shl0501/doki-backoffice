@@ -31,6 +31,7 @@ EXPECTED_ADMIN_SIGNATURE = (
     ("admin", "authoring_projects", "created_by", "TEXT", False, False),
     ("admin", "authoring_projects", "id", "TEXT", False, True),
     ("admin", "authoring_projects", "latest_revision_id", "TEXT", True, False),
+    ("admin", "authoring_projects", "locale", "TEXT", False, False),
     ("admin", "authoring_projects", "platform_character_id", "BIGINT", False, False),
     ("admin", "authoring_projects", "state", "TEXT", False, False),
     ("admin", "authoring_projects", "updated_at", "TIMESTAMP", False, False),

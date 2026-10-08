@@ -15,19 +15,20 @@ bundle을 준비한 뒤 기존 authoring·review·promotion API를 사용한다.
 - Python 3.12 and `uv`; install dependencies with `uv sync --group dev`.
 - Separate `ADMIN_DATABASE_URL` and `CONTENT_DATABASE_URL` PostgreSQL connections with the
   exact `rqc_admin` and `rqc_content` roles on one host, port, and database, with the current
-  service migrations applied (`EXPECTED_ALEMBIC_REVISION=0027_release_character_locale`). Connection
+  service migrations applied (`EXPECTED_ALEMBIC_REVISION=0028_authoring_project_locale`). Connection
   identity query parameters are rejected; the only supported URL option is `ssl` with
   `require`, `verify-ca`, or `verify-full`.
 - `API_SVC_BASE_URL` and `API_SVC_ADMIN_TOKEN` with access to the authoritative platform
   character-ledger endpoint.
 - An active Admin principal matching `--actor`.
-- An explicit canonical git `data/` directory containing
-  `pointers/content-pointers-v1.json` and every revision referenced by its active Quest v4
+- An explicit canonical git `data/` directory containing exactly one pointer manifest
+  (`pointers/content-pointers-v2.json` with a `locale` per pointer, or the ko-only
+  `pointers/content-pointers-v1.json`) and every revision referenced by its active Quest v4
   packs.
 - A verified Content HEAD whose deterministic manifest is exactly the manifest compiled
   from that git directory.
 - The platform migration owner must be at `058_file_store_service_prefix`; the chat migration
-  owner must be at `0027_release_character_locale`. Backoffice is a chat-schema consumer/writer, not
+  owner must be at `0028_authoring_project_locale`. Backoffice is a chat-schema consumer/writer, not
   another migration owner. Confirm both live heads and the unshipped-old-authoring premise before
   rollout; local tests do not certify a live RDS.
 
@@ -35,6 +36,13 @@ See `.env.example` for the complete environment variable set. Run the command fr
 `chat-svc/`; it never discovers or imports a source checkout implicitly.
 
 ## Import existing git authoring
+
+Content is authored per language. One Admin project owns one character in one content locale
+(`ko`, `en`, or `ja`), matching the chat-svc language packs that carry their own persona,
+relationship profiles, chapters, bundles, and prompt frame. Documents of a non-Korean pack
+declare `"locale"` in their source body, and the Quest must declare it; validation compares every
+declared locale with the project locale and publishes into that locale's release memberships only.
+Pass `--locale` to import a language pack (default `ko`); import each locale separately.
 
 Always run the explicit dry-run first:
 
@@ -67,7 +75,8 @@ Safety invariants:
   compiled with the service's canonical compiler before any Admin transaction starts.
 - Every ACTIVE quest and chapter-asset pointer key must be a canonical UUID; Quest keys must match
   their authoritative `characterUid`. Across active Quest packs, character/chapter identities are
-  unique, pack shape is canonical, and every chapter uses one shared prompt-frame revision.
+  unique per locale, pack shape is canonical, and every chapter of one locale uses one shared
+  prompt-frame revision.
 - Content is independently verified in a PostgreSQL `READ ONLY` transaction. During apply, that
   transaction holds the publisher's advisory lock through the Admin commit so HEAD cannot advance
   after comparison. Its HEAD and all Content rows remain unchanged; the importer never invokes
@@ -114,5 +123,5 @@ uv run python scripts/run_control_plane_acceptance.py \
 The runner uses disposable local databases and synthetic evidence artifacts. Its product predicate,
 API state, authored opening, runtime owner, release lineage, and restart pin are actual process/runtime
 observations; it is not a live-system certification. The platform head is
-`058_file_store_service_prefix`, the chat head is `0027_release_character_locale`, and downgrading the
+`058_file_store_service_prefix`, the chat head is `0028_authoring_project_locale`, and downgrading the
 preceding `057_drop_stage_opening_columns` cannot recover values deleted from the retired columns.
