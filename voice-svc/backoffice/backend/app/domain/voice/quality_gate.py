@@ -31,13 +31,17 @@ MIN_POOL_CLIPS = 30
 
 _PUNCTUATION = re.compile(r"[^\w\s]", re.UNICODE)
 _WHITESPACE = re.compile(r"\s+")
+# Dashes join words in English scripts ("stayed—because"); dropped outright they glue two words into
+# one, which reads as a substitution plus an insertion. They are word boundaries.
+_DASH = re.compile(r"[‐-―−-]+")
 
 
 def normalize(text: Any, language: str) -> str:
-    """NFKC, lower-case, no punctuation; CJK languages also drop spaces (they are not content)."""
+    """NFKC, lower-case, dashes to spaces, no punctuation; CJK languages also drop spaces (they are not content)."""
 
     folded = unicodedata.normalize("NFKC", str(text)).lower()
-    folded = _WHITESPACE.sub(" ", _PUNCTUATION.sub("", folded)).strip()
+    folded = _PUNCTUATION.sub("", _DASH.sub(" ", folded))
+    folded = _WHITESPACE.sub(" ", folded).strip()
     return folded.replace(" ", "") if language in CHARACTER_LANGUAGES else folded
 
 

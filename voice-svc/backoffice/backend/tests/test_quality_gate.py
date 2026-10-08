@@ -96,3 +96,8 @@ def test_mos_verdicts() -> None:
     assert judge_mos(3.1, marks)["verdict"] == "unnatural"
     assert judge_mos(None, marks) == {"passed": True, "verdict": "unmeasured"}
     assert judge_mos(3.5, None)["verdict"] == "unmeasured"
+
+
+def test_dashes_are_word_boundaries_not_glue() -> None:
+    rates = split_rates("so I stayed—because I knew", "So I stayed, because I knew.", "en")
+    assert rates is not None and rates["miss_rate"] == 0 and rates["ins_rate"] == 0

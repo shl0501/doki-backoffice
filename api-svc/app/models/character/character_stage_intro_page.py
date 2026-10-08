@@ -13,5 +13,7 @@ class CharacterStageIntroPage(Base):
     page_no: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     body: Mapped[str | None] = mapped_column(Text)
+    # 원천 이름(응답에 내려가는 주소가 아니다). 주소는 image_media_id 의 파일 키로 만든다(api-svc ADR-0032).
     image_url: Mapped[str | None] = mapped_column(Text)
+    image_media_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("media.id", ondelete="SET NULL"))
     character_stage: Mapped["CharacterStage"] = relationship(back_populates="intro_pages")
