@@ -9,7 +9,8 @@ Intentional change: the pipeline's TTS calls do not ask for the ffprobe measurem
 processes per synthesized line; the measured path (A/B evaluation, Task 6) keeps it.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+import asyncio
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -64,12 +65,41 @@ class FishPort(Protocol):
     ) -> Mapping[str, Any]: ...
 
 
+# A synthesis call is safe to repeat (it only writes its own output file), and a run makes
+# several hundred of them: one dropped connection or one 502 used to end the whole job. The
+# waits are between attempts, so a call is tried ``len(TRANSIENT_WAITS) + 1`` times.
+# Clone creation and voice design are not retried — a repeat could leave a second model behind.
+TRANSIENT_WAITS = (2.0, 10.0)
+
+
+def is_transient(error: BaseException) -> bool:
+    """A dropped or timed-out connection, or Fish answering 429 / 5xx."""
+
+    if isinstance(error, httpx.TransportError):
+        return True
+    status = getattr(error, "status", None)
+    return (
+        isinstance(error, fish_api.FishError) and bool(status) and (status == 429 or status >= 500)
+    )
+
+
 @dataclass
 class FishGateway:
     """:class:`FishPort` over one shared ``httpx.AsyncClient`` and one API key."""
 
     api_key: Any
     client: httpx.AsyncClient | None = None
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+
+    async def _synthesize(self, call: Callable[[], Awaitable[Mapping[str, Any]]]) -> Any:
+        for wait in TRANSIENT_WAITS:
+            try:
+                return await call()
+            except Exception as error:
+                if not is_transient(error):
+                    raise
+                await self.sleep(wait)
+        return await call()
 
     async def search_trained_voices(
         self, *, language: Any, sort_by: Any, limit: int
@@ -86,13 +116,15 @@ class FishGateway:
         self, *, endpoint: Any, model: Any, request: Mapping[str, Any], output_path: str
     ) -> Mapping[str, Any]:
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-        return await fish_api.request_audio(
-            endpoint=endpoint,
-            api_key=self.api_key,
-            model=model,
-            request=request,
-            output_path=output_path,
-            client=self.client,
+        return await self._synthesize(
+            lambda: fish_api.request_audio(
+                endpoint=endpoint,
+                api_key=self.api_key,
+                model=model,
+                request=request,
+                output_path=output_path,
+                client=self.client,
+            )
         )
 
     async def request_voice_design(
@@ -149,15 +181,17 @@ class FishGateway:
         output_path: str,
     ) -> Mapping[str, Any]:
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-        return await fish_api.tts_inline_reference(
-            api_key=self.api_key,
-            model=model,
-            request=request,
-            reference_path=reference_path,
-            reference_text=reference_text,
-            output_path=output_path,
-            endpoint=endpoint,
-            client=self.client,
+        return await self._synthesize(
+            lambda: fish_api.tts_inline_reference(
+                api_key=self.api_key,
+                model=model,
+                request=request,
+                reference_path=reference_path,
+                reference_text=reference_text,
+                output_path=output_path,
+                endpoint=endpoint,
+                client=self.client,
+            )
         )
 
 
