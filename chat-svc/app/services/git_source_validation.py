@@ -139,7 +139,10 @@ def validate_git_definition_tree(
             # 언어 팩 파일은 원문에 저작 언어를 적는다. 토큰을 확인하고 떼어 낸 사본으로 본다.
             body = without_locale(raw_body, kind.upper())
             if kind == "persona":
-                if body.get("schemaVersion") == "character-persona-v5":
+                if body.get("schemaVersion") in {
+                    "character-persona-v5",
+                    "character-persona-v6",
+                }:
                     persona_metadata[revision] = validate_persona_v5(body)
                 else:
                     _validate_legacy_persona(body, revision)

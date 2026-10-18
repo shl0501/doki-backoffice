@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.domain.authoring import AuthoringDocument, AuthoringLedger, AuthoringProject, DocumentKey
+from app.services.git_source_validation import validate_git_definition_tree
 from app.services.revisions import (
     AuthoringRevision,
     ChangeScope,
@@ -18,6 +19,21 @@ from app.services.revisions import (
 from app.services.validation import canonical_digest, validate_snapshot
 
 FIXTURES = Path(__file__).parent / "fixtures" / "hindi-closure"
+
+
+@pytest.mark.parametrize("slug", ("han-somin", "lee-haeun", "lee-seoyeon", "park-sera", "seo-jian"))
+def test_git_tree_validates_v6_persona(slug):
+    pack = json.loads((FIXTURES / f"{slug}.json").read_text())
+    persona = next(item["body"] for item in pack["documents"] if item["documentType"] == "PERSONA")
+    validate_git_definition_tree({("persona", persona["revision"]): persona})
+
+
+def test_git_tree_rejects_invalid_v6_persona():
+    pack = json.loads((FIXTURES / "han-somin.json").read_text())
+    persona = next(item["body"] for item in pack["documents"] if item["documentType"] == "PERSONA")
+    invalid = {key: value for key, value in persona.items() if key != "facts"}
+    with pytest.raises(ValueError, match="PERSONA"):
+        validate_git_definition_tree({("persona", persona["revision"]): invalid})
 
 
 def hindi_revision(slug: str = "han-somin"):
