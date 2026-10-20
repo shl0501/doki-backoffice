@@ -62,7 +62,8 @@ services:
       - "host.docker.internal:host-gateway"
     # SIGTERM → 자식을 접고(최대 10초) 잡을 "resume 가능" 으로 닫을 시간.
     stop_grace_period: 30s
-    restart: unless-stopped
+    # 재시작 정책을 두지 않는다(다른 서비스와 같다). 과금 프로세스라 Docker 재기동 때 혼자 살아나면
+    # 안 된다 — postgres 없이 떠서 DNS 실패로 무한 재시작했고, 누가 postgres 만 켜면 대기 잡을 바로 집는다.
     depends_on:
       postgres:
         condition: service_healthy
