@@ -150,6 +150,34 @@ async def test_save_draft_compare_and_swap_survives_publication(
     assert unconditional["revision"] == 1
 
 
+async def test_base_candidate_publishes_the_baseline_as_the_one_neutral_profile(
+    database: Database,
+) -> None:
+    # 현행 생성 방식(base 하나): 잡 없이 baseline 의 Fish ref 가 승인된 neutral 후보가 되고,
+    # 그 후보 하나로 초안·발행 payload 가 선다.
+    ledger = ledger_for(database)
+    created = await make_voice(ledger, "Base Only")
+    voice, baseline = created["voice"], created["baseline"]
+
+    first = await ledger.ensure_base_candidate(voice["id"], baseline["id"], {"reviewed_by": "it"})
+    again = await ledger.ensure_base_candidate(voice["id"], baseline["id"])
+    assert first["created"] is True and again["created"] is False
+    assert again["id"] == first["id"]
+    assert first["generation_job_id"] is None and first["candidate_index"] is None
+    assert (first["review_status"], first["reviewed_by"]) == ("approved", "it")
+    assert first["provider_reference_id"] == baseline["provider_reference_id"]
+
+    draft = await ledger.save_draft(
+        voice["id"], {"baseline_id": baseline["id"], "emotion_model_ids": [first["id"]]}
+    )
+    begun = await ledger.begin_publication(voice["id"], {"expected_revision": draft["revision"]})
+    (emotion,) = begun["payload"]["emotions"]
+    assert emotion["emotion"] == "neutral"
+    assert emotion["model"]["provider_reference_id"] == baseline["provider_reference_id"]
+    # 제품 API 가 비어 있으면 거절하는 분류 근거가 ko 기본값으로 차 있다.
+    assert all(emotion[key] for key in ("labels", "best_for", "avoid_for", "default_cues"))
+
+
 async def test_candidate_replay_is_immutable(database: Database) -> None:
     ledger = ledger_for(database)
     created = await make_voice(ledger, "Candidate Replay")

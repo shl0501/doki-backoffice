@@ -18,6 +18,7 @@ from app.api.deps import audition, publisher, voice_ledger
 from app.api.errors import ApiError, error_response
 from app.api.paths import API_PREFIX
 from app.api.wire import first_query, js_response, read_body
+from app.services.voice_production import BaseOnlyProduction
 from app.services.voice_publisher import VoiceInUseError
 
 router = APIRouter()
@@ -61,6 +62,17 @@ async def add_baseline(request: Request, voice_id: str) -> Response:
     ledger = voice_ledger(request)
     body: Any = await read_body(request)
     return js_response(await ledger.add_baseline(voice_id, body), 201)
+
+
+@router.post(f"{VOICES}/{{voice_id}}/baselines/{{baseline_id}}/base-candidate")
+async def base_candidate(request: Request, voice_id: str, baseline_id: str) -> Response:
+    """The current production method: the baseline as the one approved ``neutral`` candidate.
+    201 when it was made now, 200 when it already existed."""
+
+    production = BaseOnlyProduction(voice_ledger(request))
+    body: Any = await read_body(request)
+    model = await production.produce(voice_id, baseline_id, body)
+    return js_response(model, 201 if model.get("created") else 200)
 
 
 @router.put(f"{VOICES}/{{voice_id}}/emotions/{{emotion}}")

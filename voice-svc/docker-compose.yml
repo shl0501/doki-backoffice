@@ -36,6 +36,10 @@ services:
         condition: service_completed_successfully
 
   backoffice-worker:
+    # 폐기(2026-10-21): 감정 클론 생성 잡은 더 쓰지 않는다(새 잡·재개 410). 그래서 기본 `up` 에서 빠진다 —
+    # 굳이 띄우려면 `docker compose --profile legacy-worker up -d backoffice-worker`.
+    # 현행 생성 방식은 API 의 base 후보(docs/ARCHITECTURE.md §Voice 생성 방식).
+    profiles: ["legacy-worker"]
     # 생성 worker — 잡을 집어 파이프라인을 자식 프로세스로 돌린다. 같은 패키지의 worker 이미지(ml extra + ffmpeg).
     # 진행 기록은 DB(잡 snapshot)와 S3 generation-work/* 가 기준이고 /work 는 캐시다 — 볼륨을 지워도 재개된다.
     build:

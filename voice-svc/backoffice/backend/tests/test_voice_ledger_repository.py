@@ -303,6 +303,54 @@ async def test_new_candidate_is_inserted_with_the_next_version() -> None:
     assert db.matching(r"^insert into voice_emotions .* on conflict \(voice_id,emotion\) do update")
 
 
+# ── base candidate (production: base only) ────────────────────────────────────
+
+
+def base_db(existing: list[dict[str, Any]] | None = None, baseline_ok: bool = True) -> FakeExecutor:
+    baseline = {"id": BASELINE, "version": 1, "provider": "fish",
+                "provider_reference_id": "base-ref", "title": "ko-F-1"}
+    return (
+        FakeExecutor()
+        .on(LOCK_VOICE, [{"id": VOICE, "language": "ko"}])
+        .on(r"^select \* from voice_baselines", [baseline] if baseline_ok else [])
+        .on(r"^select id from voice_emotions", [{"id": EMOTION}])
+        .on(r"^select \* from voice_emotion_models", existing or [])
+        .on(r"^insert into voice_emotion_models", lambda _s, p: [{"id": "new", "version": 1, **p}])
+    )
+
+
+async def test_base_candidate_is_the_baseline_reference_approved_under_neutral() -> None:
+    db = base_db()
+    saved = await ledger(db).ensure_base_candidate(VOICE, BASELINE, {"reviewed_by": "op"})
+    assert saved["created"] is True and saved["emotion"] == "neutral"
+    ((sql, params),) = db.matching(r"^insert into voice_emotion_models")
+    # 잡 없는 행 — 잡 id·후보 번호를 쓰지 않고, 들어 본 base 그대로라 승인으로 만든다.
+    assert "generation_job_id" not in sql and "'approved'" in sql
+    assert params["provider_reference_id"] == "base-ref" and params["title"] == "ko-F-1"
+    assert params["reviewed_by"] == "op"
+    assert json.loads(params["provenance"]) == {"source": "base_only", "baseline_version": 1}
+    # 정의는 언어 기본값(ko neutral)으로 채운다 — 비어 있으면 제품이 발행을 400 으로 거절한다.
+    ((_def_sql, definition),) = db.matching(r"^insert into voice_emotions")
+    assert definition["emotion"] == "neutral" and definition["labels"]
+    assert db.transactions == 1
+
+
+async def test_base_candidate_is_idempotent_per_baseline() -> None:
+    db = base_db(existing=[{"id": MODEL, "version": 1, "provider_reference_id": "base-ref"}])
+    saved = await ledger(db).ensure_base_candidate(VOICE, BASELINE)
+    assert saved == {"id": MODEL, "version": 1, "provider_reference_id": "base-ref",
+                     "emotion": "neutral", "created": False}
+    assert db.matching(r"^insert into voice_emotion_models") == []
+    ((sql, params),) = db.matching(r"^select \* from voice_emotion_models")
+    assert "generation_job_id is null" in sql and params["provider_reference_id"] == "base-ref"
+
+
+async def test_base_candidate_for_a_foreign_baseline_is_404() -> None:
+    db = base_db(baseline_ok=False)
+    await expect_error(404, ledger(db).ensure_base_candidate(VOICE, BASELINE), "baseline not found")
+    assert db.matching(r"^insert") == []
+
+
 # ── review and pruning ────────────────────────────────────────────────────────
 
 

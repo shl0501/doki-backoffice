@@ -1,18 +1,17 @@
-// Voice 상세 — 제작 순서대로 하위 영역을 나눈다: 개요(baseline) → 감정 정의 → 생성 잡 → 후보 검수 → 발행.
-// 탭 옆 표시가 사람이 할 일을 알린다(사람 대기 잡, 발행 전송 대기). 범위를 정하는 값(평가 문장·baseline
+// Voice 상세 — 제작 순서대로 하위 영역을 나눈다: 개요(baseline) → 감정 정의 → 후보 만들기 → 후보 검수 → 발행.
+// 탭 옆 표시가 사람이 할 일을 알린다(발행 전송 대기). 범위를 정하는 값(평가 문장·baseline
 // 선택·초안에 담을 후보)은 영역을 넘나들므로 여기 둔다. 설계: docs/BACKOFFICE-UI.md §5
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { runCatalog } from "../../api/runCatalog.js";
 import PageHeader, { SectionTabs } from "../../components/PageHeader.jsx";
-import VoiceJobs from "./VoiceJobs.jsx";
 import { publicationLabel } from "./labels.js";
+import VoiceProduction from "./VoiceProduction.jsx";
 import { VoiceCandidates, VoiceEmotions, VoiceOverview, VoicePublish } from "./VoiceSections.jsx";
 
-const POLL_MS = 5000;
 const SECTIONS = [
   { key: "overview", label: "개요" },
   { key: "emotions", label: "감정 정의" },
-  { key: "jobs", label: "생성 잡" },
+  { key: "production", label: "후보 만들기" },
   { key: "candidates", label: "후보 검수" },
   { key: "publish", label: "발행" },
 ];
@@ -30,7 +29,7 @@ export default function VoiceDetail({ voiceId, section, jobId, go }) {
   const [baselineId, setBaselineId] = useState("");
   const [selectedModels, setSelectedModels] = useState([]);
   const [evaluationText, setEvaluationText] = useState("안녕하세요. 목소리를 확인합니다.");
-  const [jobsData, setJobsData] = useState({ jobs: [], runners: [] });
+  const [jobs, setJobs] = useState([]);
   const [jobsError, setJobsError] = useState(null);
 
   const reload = useCallback(async () => {
@@ -44,27 +43,17 @@ export default function VoiceDetail({ voiceId, section, jobId, go }) {
   }, [voiceId]);
   useEffect(() => { reload(); }, [reload]);
 
-  // 잡은 이 화면 어디서든 폴링한다 — 탭 표시(사람 대기)와 후보 등록(잡이 끝나면 원장이 바뀐다)에 쓴다.
-  const statusSignature = useRef("");
+  // 폐기된 감정 클론 잡의 이력 — 새 잡이 서지 않으므로 폴링하지 않고 열 때·닫은 뒤에만 읽는다.
   const reloadJobs = useCallback(async () => {
     try {
-      const { jobs, runners } = await runCatalog.listGenerationJobs(100);
-      const mine = jobs.filter((job) => job.voice_id === voiceId);
-      setJobsData({ jobs: mine, runners });
+      const { jobs: all } = await runCatalog.listGenerationJobs(100);
+      setJobs(all.filter((job) => job.voice_id === voiceId));
       setJobsError(null);
-      const signature = mine.map((job) => `${job.id}:${job.status}`).join(",");
-      if (statusSignature.current && signature !== statusSignature.current) reload();
-      statusSignature.current = signature;
     } catch (err) { setJobsError(err.message); }
-  }, [voiceId, reload]);
-  useEffect(() => {
-    reloadJobs();
-    const timer = setInterval(reloadJobs, POLL_MS);
-    return () => clearInterval(timer);
-  }, [reloadJobs]);
+  }, [voiceId]);
+  useEffect(() => { reloadJobs(); }, [reloadJobs]);
 
   const pending = useMemo(() => (voice?.publications ?? []).find((entry) => entry.status === "pending") ?? null, [voice]);
-  const awaitingCount = jobsData.jobs.filter((job) => job.status === "awaiting_user").length;
 
   async function act(work, message) {
     try { await work(); setNote(message); setError(null); await reload(); }
@@ -91,8 +80,7 @@ export default function VoiceDetail({ voiceId, section, jobId, go }) {
   const current = SECTIONS.find((entry) => entry.key === section) ?? SECTIONS[0];
   const tabs = SECTIONS.map((entry) => ({
     ...entry,
-    mark: entry.key === "jobs" && awaitingCount ? `● ${awaitingCount}`
-      : entry.key === "publish" && pending ? "●" : null,
+    mark: entry.key === "publish" && pending ? "●" : null,
   }));
   const crumbs = [
     { label: "Voice", onClick: () => go({ tab: "voices" }) },
@@ -127,14 +115,15 @@ export default function VoiceDetail({ voiceId, section, jobId, go }) {
 
       {current.key === "overview" && <VoiceOverview {...shared} go={go} remove={remove} />}
       {current.key === "emotions" && <VoiceEmotions {...shared} />}
-      {current.key === "jobs" && (
-        <VoiceJobs voice={voice} jobs={jobsData.jobs} runners={jobsData.runners} loadError={jobsError}
-          jobId={jobId} onOpen={(id) => goSection("jobs", { jobId: id })} reloadJobs={reloadJobs} />
+      {current.key === "production" && (
+        <VoiceProduction {...shared} jobs={jobs} jobsError={jobsError} jobId={jobId}
+          onOpenJob={(id) => goSection("production", { jobId: id })} reloadJobs={reloadJobs}
+          onReview={() => goSection("candidates")} />
       )}
       {current.key === "candidates" && (
         <VoiceCandidates {...shared} baselineId={baselineId} setBaselineId={setBaselineId}
           selectedModels={selectedModels} setSelectedModels={setSelectedModels}
-          onOpenJob={(id) => goSection("jobs", { jobId: id })} onPublish={() => goSection("publish")} />
+          onOpenJob={(id) => goSection("production", { jobId: id })} onPublish={() => goSection("publish")} />
       )}
       {current.key === "publish" && (
         <VoicePublish {...shared} pending={pending} baselineId={baselineId} selectedModels={selectedModels}

@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "note": "생성 프로필 = 파이프라인을 어떤 규칙으로 돌릴지(정책). 목소리는 잡의 Voice·baseline 이 정한다 — worker 가 baseline 의 Fish ID 를 base 로 덮어쓰고 Voice 이름을 성우 이름으로 쓴다. new_jobs=false 인 것은 예전 '설정 세트'(성우 = 파일 하나 시절)로, 그 런을 재개할 때만 쓰인다.",
+  "note": "생성 프로필 = 감정 클론 파이프라인을 어떤 규칙으로 돌릴지(정책). 2026-10-21 감정 클론 생성 방식이 폐기돼 새 잡·재개를 받지 않는다(PUT /generation-jobs 410) — 이 목록은 옛 잡의 프로필 이름을 보여 주는 데만 쓰인다. 현행 생성 방식은 base 하나(POST /voices/:id/baselines/:baseline_id/base-candidate).",
   "profiles": {
     "standard": {
-      "label": "표준",
-      "description": "neutral 을 먼저 클론·검증해 나머지 감정의 base 로 승격하고, 클론 전 클립을 사람이 검토한다. 만든 모델은 private. 새 Voice(디자인 포함)는 이것으로 만든다.",
-      "new_jobs": true
+      "label": "표준 (폐기)",
+      "description": "neutral 을 먼저 클론·검증해 나머지 감정의 base 로 승격하고, 클론 전 클립을 사람이 검토했다. 2026-10-21 폐기.",
+      "new_jobs": false
     },
     "smoke": {
-      "label": "빠른 확인",
-      "description": "파이프라인이 도는지만 보는 초소형(감정당 클립 2개, TTS 60회 상한). 품질을 기대하지 않는다.",
-      "new_jobs": true
+      "label": "빠른 확인 (폐기)",
+      "description": "파이프라인이 도는지만 보는 초소형(감정당 클립 2개, TTS 60회 상한). 2026-10-21 폐기.",
+      "new_jobs": false
     },
     "anyvoice": {
       "label": "anyvoice (예전 — 표준으로 대체)",

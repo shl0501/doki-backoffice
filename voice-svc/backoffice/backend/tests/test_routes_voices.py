@@ -191,6 +191,22 @@ def test_add_baseline_is_201() -> None:
     assert log.args("ledger.add_baseline") == (VOICE_ID, {"provider_reference_id": "ref2"})
 
 
+BASE_CANDIDATE = f"{VOICES}/{VOICE_ID}/baselines/{BASELINE_ID}/base-candidate"
+
+
+@pytest.mark.parametrize(("created", "status"), [(True, 201), (False, 200)])
+def test_base_candidate_is_201_when_made_and_200_when_it_existed(
+    created: bool, status: int
+) -> None:
+    model = {"id": MODEL_ID, "emotion": "neutral", "review_status": "approved", "created": created}
+    client, log = voices_client(ensure_base_candidate=model)
+    response = client.post(BASE_CANDIDATE, json={"reviewed_by": "op"}, headers=AUTH_HEADER)
+    assert response.status_code == status
+    assert response.json() == model
+    body = {"reviewed_by": "op"}
+    assert log.args("ledger.ensure_base_candidate") == (VOICE_ID, BASELINE_ID, body)
+
+
 def test_emotion_upsert_passes_the_decoded_name() -> None:
     client, log = voices_client()
     response = client.put(
@@ -476,6 +492,7 @@ def test_audition_body_errors_come_from_the_service() -> None:
         ("post", VOICES),
         ("get", f"{VOICES}/{VOICE_ID}"),
         ("post", f"{VOICES}/{VOICE_ID}/baselines"),
+        ("post", BASE_CANDIDATE),
         ("put", f"{VOICES}/{VOICE_ID}/emotions/sad"),
         ("put", f"{VOICES}/{VOICE_ID}/draft"),
         ("patch", f"{MODELS}/{MODEL_ID}"),
@@ -522,6 +539,7 @@ def test_without_an_audition_service_the_path_is_501() -> None:
         ("post", VOICES),
         ("get", f"{VOICES}/{VOICE_ID}"),
         ("post", f"{VOICES}/{VOICE_ID}/baselines"),
+        ("post", BASE_CANDIDATE),
         ("put", f"{VOICES}/{VOICE_ID}/emotions/sad"),
         ("put", f"{VOICES}/{VOICE_ID}/draft"),
         ("post", f"{VOICES}/{VOICE_ID}/publish"),

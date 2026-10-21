@@ -17,17 +17,16 @@
 
 ```
 {tab:"studio"}
-{tab:"voices", voiceId?, section?, jobId?, create?}   // section: overview|emotions|jobs|candidates|publish
+{tab:"voices", voiceId?, section?, jobId?, create?}   // section: overview|emotions|production|candidates|publish
 {tab:"eval",   runId?,   sub?}                        // sub: overview|blind|scores
 ```
 
 **깊이는 셋이다 — 상단 탭(화면) › 페이지(목록·상세) › 하위 영역(탭).** 상단 탭은 셋(제작실 · Voice · 평가)이고,
 나머지는 전부 그 아래로 들어간다. 기준은 "무엇의 하위 작업인가"다.
 
-- **생성 잡은 Voice 아래다.** 잡의 입력이 Voice·baseline 이고 결과(후보)도 그 Voice 로 돌아온다. 예전에 최상위
-  "생성" 탭이었을 때는 잡 상세에 Voice 가 보이지 않았고, 사람이 답할 차례(후보 선택·클립 검토)가 Voice 와 떨어진
-  탭의 3단 밑에 묻혔다. 지금은 Voice 상세의 "생성 잡" 영역이고, 탭 옆 표시(● n)와 Voice 목록의 "사람 차례" 열이
-  기다리는 잡을 먼저 알린다.
+- **후보 만들기는 Voice 아래다.** 입력이 Voice·baseline 이고 결과(후보)도 그 Voice 로 돌아온다. Voice 상세의
+  "후보 만들기" 영역이 현행 생성 방식(base 하나)을 부르고, 폐기된 감정 클론 생성 잡(2026-10-21)은 그 아래 접힌
+  이력으로만 남는다 — 사람이 답할 잡이 더 생기지 않으므로 탭 표시와 Voice 목록의 "사람 차례" 열은 없앴다.
 - **블라인드·채점은 런 상세 아래다.** 예전에는 앱 최상위 화면이라 "← 목록" 이 런 상세를 건너뛰었고 둘 사이를
   오갈 수 없었다. 지금은 런 상세의 하위 탭이다.
 
@@ -210,14 +209,16 @@ Voice 상세의 하위 영역 순서가 곧 제작 순서다. 영역을 넘나�
 1. **개요** — 요약과 **baseline 표**(버전·출처·reference·제목). 출처는 `provenance.source` 로, 디자인이면 "목소리 디자인",
    ID 로 넣었으면 "Fish 모델 ID" 다. baseline 추가도 두 갈래이고 듣기(과금)가 여기 있다. 서비스 중지(retire)는
    맨 아래 위험 영역이다.
-2. **감정 정의** — 러너가 후보를 등록하면 Voice 언어의 기본 정의(ko·en·ja, `emotion_defaults.py`)로 생기고,
+2. **감정 정의** — 후보가 생기면(base 후보·옛 러너 등록) Voice 언어의 기본 정의(ko·en·ja, `emotion_defaults.py`)로 생기고,
    분류 근거(설명·라벨·적합·부적합·cue)는 여기서 고친다. 비어 있으면 제품 API 가 Publish 를 400 으로 거절한다 —
    발행 뒤 분류가 터지는 것보다 낫다.
    백오피스 API 는 502 로 답하고 그 발행은 `거절됨`(`failed`)으로 남으며, 거절 사유(제품 API 의 400 과 본문)는 발행 이력의
    오류 칸에 뜬다. 초안은 열린 채로 남는다.
-3. **생성 잡** — 이 Voice 의 잡(§7). 새 잡은 Voice 가 고정이고 baseline 만 고른다.
-4. **후보 검수** — 승인/반려(사유 필수)/활성 토글/듣기, "만든 잡" 링크(후보 → 그 잡 상세). 체크박스는 approved 이고
-   active 인 후보만 열린다.
+3. **후보 만들기** — `VoiceProduction.jsx`. baseline 마다 "이 base 를 발행 후보로" 버튼 하나
+   (`POST …/base-candidate`, 과금 0, 이미 있으면 막힌다). 만든 후보는 승인된 `neutral` 하나다 — 근거는
+   `docs/ARCHITECTURE.md` §Voice 생성 방식. 아래 접힌 "이력" 이 폐기된 감정 클론 잡(§7)이다.
+4. **후보 검수** — 승인/반려(사유 필수)/활성 토글/듣기, "출처" 칸(옛 잡 후보는 그 잡 상세 링크, base 후보는
+   "base 그대로"). 체크박스는 approved 이고 active 인 후보만 열린다.
 5. **발행** — 초안에 담은 후보 목록 → 초안 저장 → Publish, 그리고 발행 이력. 초안은 `expected_revision` 으로 낙관 잠금.
    Publish 는 2단계 발행이라 제품 API 가 답하지 않으면 502 와 함께 `pending` 이 남고(탭에 ● 표시), 이 영역 맨 위의
    재시도가 같은 payload 를 다시 보낸다. pending 이 있는 동안은 초안 저장·Publish 가 잠긴다. 발행이 성공하면 초안이
@@ -229,8 +230,8 @@ Voice 상세의 하위 영역 순서가 곧 제작 순서다. 영역을 넘나�
 `VoiceDesign.jsx` 는 새 Voice 와 기존 Voice 의 새 baseline 둘 다에 쓰인다. 지시문(어떤 목소리인가)·언어·후보 수·
 (선택) 후보가 읽을 문장을 넣으면 백오피스 API 가 Fish voice-design 을 불러 후보를 만들고, 후보 오디오는 S3 에
 남아 `GET /objects` 로 재생된다. 마음에 드는 후보가 없으면 한 라운드 더(세션당 3라운드). 고르면 **그 후보 오디오를
-그대로 클론**해 baseline 으로 등록한다 — 파이프라인 Stage 2 처럼 base 클립을 더 뽑지 않는다. 화자 안정성 검증은
-그다음 생성 잡(neutral 게이트)이 한다.
+그대로 클론**해 baseline 으로 등록한다 — 파이프라인 Stage 2 처럼 base 클립을 더 뽑지 않는다. 그 baseline 이
+곧 발행 후보가 된다(§5 의 3. 후보 만들기).
 
 - **세션은 서버에 남는다**(`voice_designs`). 창을 닫아도 "열린 세션" 에서 이어서 듣고 고른다.
 - **과금은 버튼이 말한다** — "후보 만들기 (Fish voice-design 1회)", "한 라운드 더 (… 남은 n회)",
@@ -306,6 +307,10 @@ calibration·design 상태에 기록하고, 화면은 채점 차트의 기준선
 > 여기 상수를 함께 갱신한다.
 
 ## 7. Voice › 생성 잡 — "queued는 실행 중이 아니다"
+
+> **폐기(2026-10-21).** 감정 클론 생성 잡은 더 쓰지 않는다 — 화면은 "후보 만들기" 아래 접힌 이력으로 옛 잡을
+> 읽고 닫기만 하고(넣기·재개·클립 검토 패널·러너 배너는 없앴다), 서버는 새 잡·재개를 410 으로 거절한다.
+> 아래는 그때의 설계 기록이다. 현행은 §5 의 3. 후보 만들기.
 
 `backoffice/frontend/src/views/voices/VoiceJobs.jsx`. 잡 목록과 러너는 `VoiceDetail` 이 폴링해 내려준다 —
 탭 표시(사람 대기)와 후보 갱신(잡 상태가 바뀌면 원장을 다시 읽는다)이 같은 데이터를 쓴다.

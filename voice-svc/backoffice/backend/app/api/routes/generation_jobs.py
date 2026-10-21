@@ -7,16 +7,14 @@ codebase now and talks to the repositories directly. What the browser uses is un
 Contract: ``backoffice/backend/docs/contract/v1.md`` §생성 잡.
 """
 
-from typing import Any
-
 from fastapi import APIRouter, Request, Response
 
-from app.api.deps import generation_jobs_repository, optional_voice_ledger
+from app.api.deps import generation_jobs_repository
 from app.api.errors import NOT_FOUND, ApiError
 from app.api.paths import API_PREFIX, is_word_id
-from app.api.wire import first_query, js_limit, js_response, read_body
+from app.api.wire import first_query, js_limit, js_response
 from app.resources import generation_profiles
-from app.services.generation_jobs import enqueue_job
+from app.services.voice_production import EmotionCloneJobsProduction
 
 router = APIRouter()
 
@@ -60,12 +58,11 @@ async def get_generation_job(request: Request, job_id: str) -> Response:
 
 @router.put(f"{API_PREFIX}/generation-jobs/{{job_id}}")
 async def enqueue_generation_job(request: Request, job_id: str) -> Response:
-    """``:id`` is a UUID the browser made, so a retried enqueue is ``enqueued: false``."""
+    """Retired with the emotion-clone method (``services/voice_production``): new jobs and resumes
+    are 410. Listing, reading and cancelling old jobs stay."""
 
-    repo = generation_jobs_repository(request)
-    body: Any = await read_body(request)
-    result = await enqueue_job(repo, optional_voice_ledger(request), job_id_or_404(job_id), body)
-    return js_response(result)
+    job_id_or_404(job_id)
+    return js_response(await EmotionCloneJobsProduction().produce())
 
 
 @router.post(f"{API_PREFIX}/generation-jobs/{{job_id}}/cancel")

@@ -1,8 +1,7 @@
-"""``/generation-jobs`` routes: the mailbox the browser writes to and reads.
+"""``/generation-jobs`` routes: the mailbox of the retired emotion-clone method.
 
-Covers the ``runCatalog.js`` bindings ``listGenerationJobs``, ``getGenerationJob``,
-``enqueueGenerationJob`` and ``cancelGenerationJob``, including the ledger check the legacy
-router ran before inserting a job.
+Old jobs can still be listed, read and cancelled; enqueueing (new or resume) is 410
+(``services/voice_production``).
 """
 
 import datetime as dt
@@ -12,12 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.routes.generation_jobs import JOB_NOT_FOUND
-from app.services.generation_jobs import (
-    BASELINE_VERSION_ID_REQUIRED,
-    CONFIG_SET_REQUIRED,
-    NOT_IN_LEDGER,
-    VOICE_ID_REQUIRED,
-)
+from app.services.voice_production import EMOTION_CLONE_JOBS_RETIRED
 from tests.conftest import AUTH_HEADER
 from tests.route_fakes import BASELINE_ID, JOB_ID, VOICE_ID, CallLog, Stub, route_client
 
@@ -109,72 +103,21 @@ def test_a_job_id_outside_the_legacy_pattern_is_a_plain_404() -> None:
     assert log.calls == []
 
 
-# ── enqueue ──────────────────────────────────────────────────────────────────
-
-
-def test_enqueue_checks_the_ledger_then_inserts() -> None:
-    client, log = jobs_client()
-    response = client.put(f"{JOBS}/{JOB_ID}", json=ENQUEUE, headers=AUTH_HEADER)
-
-    assert response.status_code == 200
-    assert response.json() == {"job_id": JOB_ID, "enqueued": True}
-    assert log.names == ["ledger.get_baseline", "jobs.enqueue_job"]
-    assert log.args("ledger.get_baseline") == (VOICE_ID, BASELINE_ID)
-    assert log.args("jobs.enqueue_job")[1] == {**ENQUEUE, "review": None}
-
-
-def test_a_repeated_enqueue_reports_enqueued_false() -> None:
-    client, _ = jobs_client(enqueue_job={"job_id": JOB_ID, "enqueued": False})
-    body = client.put(f"{JOBS}/{JOB_ID}", json=ENQUEUE, headers=AUTH_HEADER).json()
-    assert body == {"job_id": JOB_ID, "enqueued": False}
-
-
-def test_flags_and_review_are_passed_through_uninterpreted() -> None:
-    client, log = jobs_client()
-    review = {"decisions": {"sad": {"approved": ["sad-s0-a0"], "rejected": [], "resample": 0}}}
-    flags = {"resume": "20260819-101010", "select_candidate": 2}
-    client.put(
-        f"{JOBS}/{JOB_ID}",
-        json={**ENQUEUE, "flags": flags, "review": review},
-        headers=AUTH_HEADER,
-    )
-    body = log.args("jobs.enqueue_job")[1]
-    assert (body["flags"], body["review"]) == (flags, review)
+# ── enqueue (retired 2026-10-21) ─────────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
-    ("missing", "message"),
-    [
-        ("config_set", CONFIG_SET_REQUIRED),
-        ("voice_id", VOICE_ID_REQUIRED),
-        ("baseline_version_id", BASELINE_VERSION_ID_REQUIRED),
-    ],
+    "body",
+    [ENQUEUE, {**ENQUEUE, "flags": {"resume": "20260819-101010"}}, {}],
 )
-def test_enqueue_names_the_missing_field(missing: str, message: str) -> None:
+def test_new_jobs_and_resumes_are_gone_and_touch_nothing(body: dict[str, Any]) -> None:
+    # 감정 클론 생성 방식이 폐기됐다 — 새 잡도 재개도 받지 않고, 원장·우편함을 건드리지 않는다.
     client, log = jobs_client()
-    body = {key: value for key, value in ENQUEUE.items() if key != missing}
     response = client.put(f"{JOBS}/{JOB_ID}", json=body, headers=AUTH_HEADER)
 
-    assert response.status_code == 400
-    assert response.json() == {"error": message}
+    assert response.status_code == 410
+    assert response.json() == {"error": EMOTION_CLONE_JOBS_RETIRED}
     assert log.calls == []
-
-
-def test_a_voice_or_baseline_outside_the_ledger_is_400_and_inserts_nothing() -> None:
-    client, log = jobs_client(ledger=Stub(CallLog(), "ledger", get_baseline=None))
-    response = client.put(f"{JOBS}/{JOB_ID}", json=ENQUEUE, headers=AUTH_HEADER)
-
-    assert response.status_code == 400
-    assert response.json() == {"error": NOT_IN_LEDGER}
-    assert not log.called("jobs.enqueue_job")
-
-
-def test_without_a_ledger_the_existence_check_is_skipped() -> None:
-    client, log = jobs_client(ledger=None)
-    response = client.put(f"{JOBS}/{JOB_ID}", json=ENQUEUE, headers=AUTH_HEADER)
-
-    assert response.status_code == 200
-    assert log.names == ["jobs.enqueue_job"]
 
 
 # ── cancel ───────────────────────────────────────────────────────────────────
@@ -216,4 +159,6 @@ def test_generation_profiles_are_listed_behind_the_token() -> None:
     response = client.get("/api/v1/generation-profiles", headers=AUTH_HEADER)
     profiles = response.json()["profiles"]
     assert response.status_code == 200
-    assert profiles[0]["name"] == "standard" and profiles[0]["new_jobs"] is True
+    # 감정 클론 방식이 폐기돼 새 잡용 프로필은 없다 — 목록은 옛 잡의 라벨용이다.
+    assert {profile["name"] for profile in profiles} >= {"standard", "smoke"}
+    assert not any(profile["new_jobs"] for profile in profiles)

@@ -21,26 +21,16 @@ export const runCatalog = {
   getScores: (id) => getJson(`/api/v1/runs/${id}/scores`),
   saveEvaluation: (id, rows) => postJson(`/api/v1/runs/${id}/evaluation`, { rows }),
 
-  // ── 생성 잡 우편함 ───────────────────────────────────────
-  // 잡을 대기열에 넣고 상태를 읽는 면. 실행은 운영자 기계의 러너가 한다.
+  // ── 생성 잡 우편함 (폐기 2026-10-21) ─────────────────────
+  // s2.1 감정 클론 생성 방식의 잡. 새 잡·재개는 서버가 410 으로 거절한다 — 옛 잡을 읽고 닫는 면만 남았다.
 
-  /** 생성 프로필(= 파이프라인 규칙 한 벌) — 이름·표시 이름·설명·새 잡에 쓸 수 있는지. */
+  /** 생성 프로필 — 옛 잡의 프로필 이름을 라벨로 보이는 데만 쓴다. */
   listGenerationProfiles: () => getJson("/api/v1/generation-profiles"),
   /** 목록 + 러너 하트비트. 목록 응답에는 snapshot.log_tail이 없다. */
   listGenerationJobs: (limit = 50) => getJson(`/api/v1/generation-jobs?limit=${limit}`),
   /** 잡 하나 — snapshot을 자르지 않은 전체 행(log_tail 포함). */
   getGenerationJob: (id) => getJson(`/api/v1/generation-jobs/${id}`),
-  /**
-   * 잡 넣기(멱등 PUT). `id`는 부르는 쪽이 만든 UUID다.
-   * 같은 런을 재개하는 잡이 이미 대기·실행 중이면 409로 거절된다.
-   * `review`는 클립 검토 결정으로, 재개 잡에만 실린다.
-   */
-  enqueueGenerationJob: (id, { config_set, voice_id, baseline_version_id, flags, review }) =>
-    sendJson("PUT", `/api/v1/generation-jobs/${id}`, {
-      config_set, voice_id, baseline_version_id,
-      flags: flags ?? null, ...(review ? { review } : {}),
-    }),
-  /** 취소 요청. queued면 여기서 끝나고, running이면 러너가 다음 체크포인트에서 접는다. */
+  /** 옛 잡 닫기. queued·사람 대기·확인 필요는 여기서 끝나고, running이면 러너가 다음 체크포인트에서 접는다. */
   cancelGenerationJob: (id) => postJson(`/api/v1/generation-jobs/${id}/cancel`),
 
   /** <audio src>용 오브젝트 스트림 URL. 토큰을 쿼리로 붙인다. */
@@ -62,6 +52,13 @@ export const runCatalog = {
   addVoiceBaseline: (id, providerReferenceId, title = null) => postJson(
     `/api/v1/voices/${id}/baselines`,
     { provider: "fish", provider_reference_id: providerReferenceId, title, provenance: { source: "fish_reference" } },
+  ),
+  /**
+   * 현행 생성 방식(base 하나): baseline 의 Fish 모델을 그대로 승인된 neutral 후보로 올린다. 과금 없음.
+   * 이미 있으면 그 후보를 돌려준다(`created: false`).
+   */
+  makeBaseCandidate: (id, baselineId) => postJson(
+    `/api/v1/voices/${id}/baselines/${baselineId}/base-candidate`, {},
   ),
   /** 분류 근거(voice_description·labels·best_for·avoid_for·default_cues)가 비면 publish 가 400 이다. */
   upsertVoiceEmotion: (id, emotion, metadata) => sendJson(

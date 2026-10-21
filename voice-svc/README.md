@@ -12,9 +12,9 @@
   분류 벤치, 감정 오디오 프로브와 그 데이터·문서). 읽기 전용 기록이며 테스트·린트·이미지에서 빠진다.
   경로별 SHA-256 은 그 안의 `MANIFEST.md` 에 있다
 
-백오피스 API의 책임은 넷이다 — run 메타데이터·평가·산출물, **생성 잡 우편함**(잡 행을 저장·중계만 한다),
-**잡 청취 자산**(worker 가 올린 후보 오디오·검토 클립을 S3의 `generation-jobs/*`에 두고 `GET /objects`로
-재생한다), **Voice 제작 원장**(성우 UUID 발급·baseline·감정 정의·후보 검수·draft·publish/retire·후보 청취·**목소리 디자인**).
+백오피스 API의 책임은 넷이다 — run 메타데이터·평가·산출물, **생성 잡 우편함**(폐기 2026-10-21 — 옛 잡을 읽고 닫기만 한다),
+**잡 청취 자산**(worker 가 올렸던 후보 오디오·검토 클립을 S3의 `generation-jobs/*`에 두고 `GET /objects`로
+재생한다), **Voice 제작 원장**(성우 UUID 발급·baseline·**base 후보**·감정 정의·후보 검수·draft·publish/retire·후보 청취·**목소리 디자인**).
 제품 API에는 publish 로 넘긴 발행본만 있다. 백오피스 API의 과금 면은 둘 — 후보 청취와 목소리 디자인
 (지시문 → Fish voice-design 후보 → 고른 후보 클론 → baseline)이다. 경계는
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), 계약은
@@ -52,14 +52,15 @@ docker compose run --rm backoffice-api voice-backoffice seed-emotion-scripts
 
 화면은 백오피스 API 하나만 부른다. Runs·Scores·GenerationJobs·Voices는 백오피스 API만 있으면 뜬다. Studio(제작실)와 제품 API를 거친 런(`audio_asset_id`)의 Blind 오디오는 백오피스 API 의 **Studio 중계**(`/api/v1/studio/*`)를 거치므로, 백오피스 API 가 `VOICE_SVC_BASE`의 제품 API 에 닿아야 한다(제품 API 는 내부 전용 — 브라우저가 직접 부르지 않는다). 화면 설계는 [docs/BACKOFFICE-UI.md](docs/BACKOFFICE-UI.md)에 있다.
 
-## 생성 worker — 구성에 들어 있다
+## Voice 생성 방식 — base 하나 (감정 클론 생성 잡은 폐기)
 
-`docker compose up -d --build` 가 `backoffice-worker` 컨테이너(ml extra + ffmpeg)도 띄운다. 따로 켤 것이 없다.
-worker 의 디스크(`voice-work` 볼륨)는 캐시이고 런 기록은 DB(잡 snapshot)와 S3 `generation-work/*` 에 있어서,
-볼륨을 지우거나 컨테이너를 새로 만들어도 멈춘 런을 재개할 수 있다. 첫 빌드는 torch(CPU) 때문에 몇 분 걸리고 이미지는 약 5GB 다(전사 게이트의 faster-whisper 포함). 전사·자연스러움 모델(약 3.4GB)은 이미지가 아니라 작업 볼륨의 `hf-cache/` 에 첫 사용 때 받는다.
+발행 후보는 Voice 상세 › **후보 만들기**에서 baseline 을 그대로 올려 만든다(`POST /voices/:id/baselines/:baseline_id/base-candidate`,
+Fish 과금 없음). 그다음 후보 검수 → 발행이다. 제품이 drama-3 + 목소리 하나 + 감정 지시문으로 말하므로 감정마다
+만들 모델이 없다 — 근거는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §Voice 생성 방식.
 
-> **worker 는 뜨자마자 대기열의 잡을 집는다.** `queued` 로 남아 있던 잡이 있으면 곧바로 실제 생성(Fish 과금)이
-> 시작된다 — 켜기 전에 Voice › 생성 잡에서 대기 중인 잡을 확인하고, 필요 없으면 취소한다.
+s2.1 감정 클론 생성 잡(worker·파이프라인)은 **2026-10-21 폐기**됐다. 새 잡·재개는 `410` 이고, `backoffice-worker`
+는 compose profile `legacy-worker` 로 빠져 `docker compose up` 이 띄우지 않는다. 아래 "운영자 PC" 절과 파이프라인
+설명은 옛 런 기록을 해석하기 위해 남긴다.
 
 ## 운영자 PC 에서 돌릴 때 (선택) — worker·파이프라인·평가 명령
 

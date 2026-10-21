@@ -1,5 +1,9 @@
 # 생성 파이프라인 설계 — 임의 base·승격·사람 검토
 
+> **폐기(2026-10-21).** s2.1 감정 클론 생성 방식은 더 쓰지 않는다 — 새 잡·재개는 410 이다. 현행 생성 방식은
+> base 하나이고 근거는 [`docs/ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md#voice-생성-방식) §Voice 생성 방식.
+> 이 문서는 옛 런·잡 기록을 해석하기 위해 그대로 남긴다.
+
 > 이 문서는 **왜 그렇게 도는가**를 담는다. 무엇을 하는가는 코드가, 필드의 모양은
 > [`docs/JSON-FORMATS.md`](../../../docs/JSON-FORMATS.md)가 말한다. worker 와의 프로토콜은
 > [`runner-protocol.md`](runner-protocol.md), 게이트 임계의 출처는
@@ -26,7 +30,7 @@
 >
 > | 프로필 | 새 잡 | 무엇 |
 > |---|---|---|
-> | `standard` (표준) | ✅ | anyvoice 정책(neutral 승격 + 사람 클립 검토), 모델 public — Fish 비공개 슬롯이 다 차서(2026-10-21). 모델 이름은 `{voice}-{title_ko}-{version}` |
+> | `standard` (표준) | ✅ | anyvoice 정책(neutral 승격 + 사람 클립 검토, 모델 private). 모델 이름은 `{voice}-{title_ko}-{version}` |
 > | `smoke` (빠른 확인) | ✅ | 파이프라인이 도는지만 보는 초소형 |
 > | `anyvoice` · `1ai` · `3ai` | — | 예전 세트. 그 런을 **재개할 때만** 쓰인다(재개는 잡의 원래 세트를 그대로 쓴다) |
 >

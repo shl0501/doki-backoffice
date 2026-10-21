@@ -246,7 +246,7 @@ export function VoiceCandidates({
         승인·활성인 후보를 감정마다 하나씩 골라 초안에 담습니다(baseline 을 바꾸면 선택이 비워집니다). 듣기는 Fish 1회 과금입니다.
         {" "}선택 {selectedModels.length}개 — <button type="button" className="link-button" onClick={onPublish}>발행으로</button>
       </p>
-      <table className="table"><thead><tr><th>선택</th><th>감정</th><th>버전/후보</th><th>검토</th><th>활성</th><th>만든 잡</th><th>Reference</th><th /></tr></thead>
+      <table className="table"><thead><tr><th>선택</th><th>감정</th><th>버전/후보</th><th>검토</th><th>활성</th><th>출처</th><th>Reference</th><th /></tr></thead>
         <tbody>{models.map((model) => <tr key={model.id}>
           <td><input type="checkbox" checked={selectedModels.includes(model.id)} disabled={model.review_status !== "approved" || !model.active} onChange={() => toggle(model)} /></td>
           <td>{model.emotion}</td><td>v{model.version}{model.candidate_index != null ? ` / #${model.candidate_index}` : ""}</td>
@@ -257,7 +257,7 @@ export function VoiceCandidates({
           )}>{model.active ? "활성" : "비활성"}</button></td>
           <td>{model.generation_job_id
             ? <button type="button" className="link-button" onClick={() => onOpenJob(model.generation_job_id)}>잡 보기</button>
-            : "—"}</td>
+            : model.provenance?.source === "base_only" ? "base 그대로" : "—"}</td>
           <td><code>{model.provider_reference_id}</code></td>
           <td className="model-actions">
             <button type="button" className="ghost-button" disabled={!evaluationText.trim() || model.retired_at} onClick={() => listen({ emotion_model_id: model.id })}>듣기</button>

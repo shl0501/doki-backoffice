@@ -54,12 +54,6 @@ def voice_ledger(request: Request) -> Any:
     return _required(getattr(storage(request), "voice_ledger", None), LEDGER_UNAVAILABLE)
 
 
-def optional_voice_ledger(request: Request) -> Any:
-    """The ledger if one is wired, else ``None`` — the job enqueue check is skipped without it."""
-
-    return getattr(getattr(request.app.state, "storage", None), "voice_ledger", None)
-
-
 def publisher(request: Request) -> Any:
     return _required(getattr(request.app.state, "publisher", None), PUBLISHER_UNAVAILABLE)
 

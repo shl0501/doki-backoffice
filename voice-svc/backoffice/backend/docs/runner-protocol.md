@@ -1,5 +1,9 @@
 # worker 프로토콜 — 잡 우편함과 파이프라인 사이
 
+> **폐기(2026-10-21).** 생성 잡(s2.1 감정 클론)은 더 쓰지 않아 worker 를 켜지 않는다 — 새 잡·재개는 410 이다.
+> 현행 생성 방식은 [`docs/ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md#voice-생성-방식) §Voice 생성 방식.
+> 이 문서는 옛 잡 기록을 해석하기 위해 남긴다.
+
 > 잡 행의 계약은 [`contract/v1.md`](contract/v1.md) §생성 잡, 실행 경계는
 > [`docs/ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md#생성-잡),
 > 파이프라인 쪽 설계는 [`pipeline-design.md`](pipeline-design.md)에 있다.

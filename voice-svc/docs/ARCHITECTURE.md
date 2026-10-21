@@ -243,7 +243,30 @@ api-svc 어드민 조회는 이 둘과 다른 자격증명이다 — chat-svc �
 조용히 쓰는 것이 가장 나쁜 실패이기 때문이다. 형식은 `docs/JSON-FORMATS.md`, 설계 근거는
 [`archive/voice-lab-research-20260916/voice-lab/docs/emotion/calibration.md`](../archive/voice-lab-research-20260916/voice-lab/docs/emotion/calibration.md)가 맡는다.
 
+## Voice 생성 방식
+
+발행 후보(`voice_emotion_models` 행)를 어떻게 만드는가. 방식은 `app/services/voice_production.py` 의
+`VoiceProduction` 하나의 꼴이고, 검수·초안·발행은 어느 방식이든 같다.
+
+| 방식 | 상태 | 무엇을 하나 | 어디서 |
+|---|---|---|---|
+| **base 하나** (`BaseOnlyProduction`) | 현행 | baseline 의 Fish 모델을 그대로 승인된 `neutral` 후보 하나로 올린다. Fish 호출 0 | 백오피스 API `POST /voices/:id/baselines/:baseline_id/base-candidate` (멱등) |
+| **감정 클론 생성 잡** (`EmotionCloneJobsProduction`) | **폐기 2026-10-21** | s2.1 파이프라인이 감정 축마다 클립을 모아 클론 모델을 만들었다 | 운영자 PC 의 worker. 새 잡·재개는 `PUT /generation-jobs/:id` 가 410 |
+
+**왜 base 하나인가.** 감정 클론은 s2.1-pro 의 태그만으로는 감정이 충분히 드러나지 않아 만든 것이다.
+제품은 2026-10-19 부터 drama-3 + 목소리 하나(기준 profile `neutral`) + jev 가 고른 감정 지시문으로 말한다
+(제품 voice-svc `b3a738d`, `CLASSIFY_STRATEGY=jev`). 그 전제가 바뀌었는지 2026-10-21 에 쟀다 — 1-ai,
+drama-3 고정, 같은 지시문으로 감정 클론과 base 하나를 대사 10줄 × 3회 합성해 쌍으로 들었을 때 사람이 가르지
+못했고, 문헌 감정 게이트(v15, drama-3 로 지은 중립 풀)로 재도 통과가 클론 17/30 · base 15/30 이었다(회차 간
+흔들림이 조건 차이보다 컸다). 그래서 감정마다 만들 것이 없다.
+
+**폐기의 범위.** 코드(파이프라인·worker·잡 우편함)는 지우지 않는다 — 옛 잡·런 기록과 그 후보를 읽고,
+끝나지 않은 잡을 닫는 데 쓴다. 아래 §생성 잡, `backoffice/backend/docs/pipeline-design.md`,
+`runner-protocol.md` 는 그 기록을 해석하는 문서다. compose 의 `backoffice-worker` 는 켜지 않는다.
+
 ## 생성 잡
+
+> **폐기(2026-10-21)** — 위 §Voice 생성 방식. 이 절은 옛 잡·런 기록을 해석하기 위해 남긴다.
 
 Generation 파이프라인은 화면에서 트리거하고 운영자 머신에서 실행한다. 백오피스 API는 잡 우편함이다 — 잡 행을 저장·중계만 한다. 생성에 드는 Fish·OpenAI 호출과 그 키는 worker(`uv run voice-backoffice worker`)와 그 자식 파이프라인에 있다.
 

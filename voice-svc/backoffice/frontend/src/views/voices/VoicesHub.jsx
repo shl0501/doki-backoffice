@@ -1,4 +1,4 @@
-// Voice — 제작의 중심. 목록 → (새 Voice | Voice 상세[개요·감정 정의·생성 잡·후보 검수·발행]).
+// Voice — 제작의 중심. 목록 → (새 Voice | Voice 상세[개요·감정 정의·후보 만들기·후보 검수·발행]).
 // 백오피스 API 의 Voice 제작 원장만 부른다. 제품 API 에는 publish 로 넘긴 발행본만 있다.
 // 상태는 앱의 view 객체 하나(`{tab:"voices", voiceId?, section?, jobId?, create?, scripts?, language?, note?}`)가 든다.
 // `note` 는 상세에서 목록으로 돌아올 때 들고 오는 한 줄(삭제 결과) — 상세는 이미 사라진 Voice 라 띄울 곳이 없다.
@@ -23,20 +23,12 @@ export default function VoicesHub({ view, go }) {
 
 function VoiceList({ go, note }) {
   const [voices, setVoices] = useState(null);
-  const [awaiting, setAwaiting] = useState({}); // voice_id → 사람 대기 잡 수
   const [error, setError] = useState(null);
 
   const reload = useCallback(async () => {
     try {
-      const [{ voices: list }, { jobs }] = await Promise.all([
-        runCatalog.listVoices(), runCatalog.listGenerationJobs(100),
-      ]);
-      const counts = {};
-      for (const job of jobs) {
-        if (job.status === "awaiting_user" && job.voice_id) counts[job.voice_id] = (counts[job.voice_id] ?? 0) + 1;
-      }
+      const { voices: list } = await runCatalog.listVoices();
       setVoices(list);
-      setAwaiting(counts);
       setError(null);
     } catch (err) { setError(err.message); }
   }, []);
@@ -58,7 +50,7 @@ function VoiceList({ go, note }) {
       {!voices ? <p className="assist">불러오는 중…</p> : (
         <>
           <table className="table">
-            <thead><tr><th>이름</th><th>언어</th><th>발행 상태</th><th>현재 버전</th><th>초안</th><th>Baseline</th><th>후보</th><th>사람 차례</th></tr></thead>
+            <thead><tr><th>이름</th><th>언어</th><th>발행 상태</th><th>현재 버전</th><th>초안</th><th>Baseline</th><th>후보</th></tr></thead>
             <tbody>{voices.map((voice) => (
               <tr key={voice.id} className="row-link" onClick={() => open(voice.id)}>
                 <td>{voice.name}</td>
@@ -68,15 +60,6 @@ function VoiceList({ go, note }) {
                 <td>{voice.draft_revision ? `rev ${voice.draft_revision}` : "—"}</td>
                 <td>{voice.baseline_count}</td>
                 <td>{voice.model_count}</td>
-                <td>
-                  {awaiting[voice.id]
-                    // 목록이 통로다 — 기다리는 잡으로 바로 간다.
-                    ? <button type="button" className="ghost-button attention"
-                        onClick={(event) => { event.stopPropagation(); open(voice.id, "jobs"); }}>
-                        잡 {awaiting[voice.id]}개 대기
-                      </button>
-                    : "—"}
-                </td>
               </tr>
             ))}</tbody>
           </table>
@@ -120,7 +103,7 @@ function VoiceCreate({ go }) {
           <h2>목소리 디자인으로</h2>
           <p className="assist">
             원하는 목소리를 글로 적으면 Fish 가 후보를 만듭니다. 들어 보고 하나를 고르면 그 후보를 클론해 새 Voice 의
-            baseline v1 으로 등록합니다. 그다음 "생성 잡" 으로 감정 모델을 만듭니다.
+            baseline v1 으로 등록합니다. 그다음 "후보 만들기" 에서 그 base 를 발행 후보로 올립니다.
           </p>
           <VoiceDesign onDone={(result) => go({ tab: "voices", voiceId: result.voice_id, section: "overview" })} />
         </section>

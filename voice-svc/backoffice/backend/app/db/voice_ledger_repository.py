@@ -47,6 +47,9 @@ NEVER_PUBLISHED = "voice has never been published"
 PENDING_BLOCKS_DELETION = "pending publication must be retried before deletion"
 ACTIVE_BLOCKS_DELETION = "voice must be retired before deletion"
 OPEN_JOB_BLOCKS_DELETION = "a generation job for this voice is still open"
+# The base-only candidate's emotion: the product speaks every line with this profile (jev picks
+# `neutral`, else the first profile) and carries the emotion in drama directives.
+BASE_CANDIDATE_EMOTION = "neutral"
 # generation_jobs.status values a job cannot come back from (generation-jobs.sql).
 FINISHED_JOB_STATUSES = ("done", "failed", "cancelled")
 MAX_ERROR_LENGTH = 2000
@@ -487,6 +490,75 @@ class VoiceLedgerRepository:
                 )
                 saved.append({**rows[0], "emotion": candidate["emotion"]})
             return saved
+
+        return await self._db.transaction(work)
+
+    async def ensure_base_candidate(
+        self, raw_voice_id: Any, raw_baseline_id: Any, body: Mapping[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """The baseline itself as the Voice's one publish candidate (``BASE_CANDIDATE_EMOTION``).
+
+        No generation job: the row points at the baseline's own Fish reference and is approved on
+        creation — the baseline is what was listened to. The emotion definition is created from
+        the per-language defaults like a job's candidate. Idempotent per baseline: an existing
+        jobless row with the same reference comes back with ``created: False``.
+        """
+
+        body = body or {}
+        voice_id = uuid_value(raw_voice_id, "voice_id")
+        baseline_id = uuid_value(raw_baseline_id, "baseline_id")
+        reviewed_by = text_param(body.get("reviewed_by"))
+        emotion = BASE_CANDIDATE_EMOTION
+
+        async def work(tx: Query) -> dict[str, Any]:
+            voice = await _lock_voice(tx, voice_id)
+            baselines = await tx(
+                "select * from voice_baselines where id=:baseline_id and voice_id=:voice_id",
+                {"baseline_id": baseline_id, "voice_id": voice_id},
+            )
+            if not baselines:
+                raise ApiError(404, "baseline not found")
+            baseline = baselines[0]
+            await _ensure_emotion_definition(tx, voice_id, emotion, voice.get("language"))
+            emotions = await tx(
+                "select id from voice_emotions where voice_id=:voice_id and emotion=:emotion",
+                {"voice_id": voice_id, "emotion": emotion},
+            )
+            emotion_id = emotions[0]["id"]
+            existing = await tx(
+                "select * from voice_emotion_models where voice_emotion_id=:emotion_id "
+                "and baseline_id=:baseline_id and generation_job_id is null "
+                "and provider_reference_id=:provider_reference_id order by version limit 1",
+                {
+                    "emotion_id": emotion_id,
+                    "baseline_id": baseline_id,
+                    "provider_reference_id": baseline["provider_reference_id"],
+                },
+            )
+            if existing:
+                return {**existing[0], "emotion": emotion, "created": False}
+            rows = await tx(
+                """insert into voice_emotion_models
+                     (voice_id,voice_emotion_id,baseline_id,version,provider,provider_reference_id,
+                      title,review_status,reviewed_by,reviewed_at,provenance)
+                   select :voice_id,:emotion_id,:baseline_id,coalesce(max(version),0)+1,:provider,
+                          :provider_reference_id,:title,'approved',:reviewed_by,now(),:provenance
+                     from voice_emotion_models where voice_emotion_id=:emotion_id
+                   returning *""",
+                {
+                    "voice_id": voice_id,
+                    "emotion_id": emotion_id,
+                    "baseline_id": baseline_id,
+                    "provider": baseline["provider"],
+                    "provider_reference_id": baseline["provider_reference_id"],
+                    "title": baseline.get("title"),
+                    "reviewed_by": reviewed_by,
+                    "provenance": json_param(
+                        {"source": "base_only", "baseline_version": baseline.get("version")}
+                    ),
+                },
+            )
+            return {**rows[0], "emotion": emotion, "created": True}
 
         return await self._db.transaction(work)
 

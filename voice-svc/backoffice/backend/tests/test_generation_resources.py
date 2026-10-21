@@ -218,15 +218,13 @@ def test_the_shipped_artifacts_match_the_voice_lab_originals() -> None:
     assert len(artifact["profiles"]) == 6
 
 
-def test_generation_profiles_put_new_job_profiles_first() -> None:
+def test_no_shipped_profile_takes_new_jobs_after_the_emotion_clone_retirement() -> None:
+    # 2026-10-21 감정 클론 생성 방식 폐기 — 프로필은 옛 잡의 라벨로만 남는다.
     profiles = resources.generation_profiles()
-    names = [p["name"] for p in profiles]
-    assert sorted(names) == SHIPPED_SETS
-    new_jobs = [p["name"] for p in profiles if p["new_jobs"]]
-    assert new_jobs == ["standard", "smoke"]
-    assert names[:2] == ["standard", "smoke"]
-    standard = profiles[0]
-    assert standard["label"] == "표준" and standard["description"]
+    assert sorted(p["name"] for p in profiles) == SHIPPED_SETS
+    assert not any(p["new_jobs"] for p in profiles)
+    standard = next(p for p in profiles if p["name"] == "standard")
+    assert standard["label"] == "표준 (폐기)" and standard["description"]
 
 
 def test_a_set_the_registry_does_not_name_is_listed_bare(tmp_path) -> None:
@@ -244,8 +242,7 @@ def test_the_standard_profile_is_a_valid_config_named_after_the_voice() -> None:
     config = load_config("standard")
     assert config["base"]["promotion"] == "neutral_clone"
     assert config["emotion_loop"]["human_review"] is True
-    # 계정의 Fish 비공개 슬롯이 다 찼다(2026-10-21) — 감정 클론은 공개로 만든다.
-    assert config["emotion_loop"]["visibility"] == "public"
+    assert config["emotion_loop"]["visibility"] == "private"
     named = {**config, "voice_actor_name": "테스트음성"}
     title = clone_title(named, {"id": "sad", "label_ko": "슬픔", "title_ko": "슬픔"}, 2)
     assert title == "테스트음성-슬픔-2"
