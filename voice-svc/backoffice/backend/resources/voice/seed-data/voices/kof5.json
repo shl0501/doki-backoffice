@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "f313d247-851d-4ad0-b474-55096cd58f34",
   "name": "ko-F-5",
+  "display_name": "허스키한 여성",
+  "description": "중간보다 조금 높은 음역에 살짝 허스키한 결이 섞인 젊은 음색. 발음이 또렷하다.",
   "language": "ko",
   "baseline": {
     "id": "67f31b58-561b-4043-864a-3f1a53b30903",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "d6e6950dbde948f8a623106e38f18b7c",
-    "title": "ko-F-5"
+    "title": "ko-F-5",
+    "provider_title": "ko-F-5",
+    "provider_description": "20대 초반 한국인 여성의 목소리. 중간보다 조금 높은 음역에 살짝 허스키한 결이 섞인 젊은 음색, 발음이 또렷하다. 감정을 싣지 않은 자연스러운 일상 대화 말투. 깨끗한 녹음, 배경 소음 없음."
   },
   "publication": {
     "id": "9e198fb5-279d-4f0c-ad39-e1133be250fb",

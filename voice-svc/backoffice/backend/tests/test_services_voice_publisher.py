@@ -686,3 +686,74 @@ async def test_without_an_object_store_every_prefix_is_reported_as_failed() -> N
     result = await service.delete(VOICE_ID)
     assert result["objects"]["failed"] == result["objects"]["prefixes"]
     assert result["objects"]["listed"] == 0
+
+
+# ── human-readable labels ────────────────────────────────────────────────────
+
+BASELINE_ROW = {"id": "b-1", "voice_id": VOICE_ID, "provider_reference_id": "fish-base"}
+
+
+def label_voice(status: str) -> dict[str, Any]:
+    return {"id": VOICE_ID, "publication_status": status, "display_name": "맑은 여성",
+            "description": "맑은 음색"}
+
+
+async def test_labels_of_a_published_voice_are_patched_in_the_product_without_a_version() -> None:
+    log = CallLog()
+    ledger = ledger_stub(log, update_voice_labels=label_voice("active"))
+    service = publisher(log, ledger=ledger, update_labels={"id": VOICE_ID})
+    result = await service.update_labels(VOICE_ID, {"display_name": "맑은 여성"})
+    assert result["product"] == "updated"
+    assert log.names == ["ledger.update_voice_labels", "voice_svc.update_labels"]
+    assert log.args("voice_svc.update_labels") == (
+        VOICE_ID, {"display_name": "맑은 여성", "description": "맑은 음색"}
+    )
+
+
+async def test_labels_of_an_unpublished_voice_stay_in_the_ledger() -> None:
+    log = CallLog()
+    ledger = ledger_stub(log, update_voice_labels=label_voice("created"))
+    result = await publisher(log, ledger=ledger).update_labels(VOICE_ID, {})
+    assert result["product"] == "not_published"
+    assert not log.called("voice_svc.update_labels")
+
+
+async def test_a_product_failure_on_labels_is_502_after_the_ledger_changed() -> None:
+    log = CallLog()
+    ledger = ledger_stub(log, update_voice_labels=label_voice("inactive"))
+    service = publisher(log, ledger=ledger, update_labels=upstream_error(None))
+    with pytest.raises(PublishError) as raised:
+        await service.update_labels(VOICE_ID, {})
+    assert raised.value.status == 502 and "다시 저장" in raised.value.message
+    assert log.called("ledger.update_voice_labels")
+
+
+async def test_provider_labels_are_read_from_fish_trimmed_and_kept_on_the_baseline() -> None:
+    log = CallLog()
+    ledger = ledger_stub(
+        log, get_baseline=BASELINE_ROW,
+        set_baseline_provider_labels=lambda _v, _b, labels: {**BASELINE_ROW, **labels},
+    )
+    read = Stub(log, "fish", get_voice_model={"title": " ko-F-1 ", "description": "가" * 2100})
+    service = VoicePublisher(ledger, Stub(log, "voice_svc"), fish_api_key="k",
+                             read_model=read.get_voice_model)
+    result = await service.refresh_provider_labels(VOICE_ID, "b-1")
+    assert result["baseline"]["provider_title"] == "ko-F-1"
+    assert len(result["baseline"]["provider_description"]) == 2000
+    assert log.calls[1].kwargs == {"api_key": "k", "reference_id": "fish-base"}
+
+
+async def test_provider_labels_need_a_key_and_report_a_fish_failure() -> None:
+    log = CallLog()
+    ledger = ledger_stub(log, get_baseline=BASELINE_ROW)
+    no_key = VoicePublisher(ledger, Stub(log, "voice_svc"), fish_api_key=None)
+    with pytest.raises(ApiError) as missing:
+        await no_key.refresh_provider_labels(VOICE_ID, "b-1")
+    assert missing.value.status == 503
+    denied = Stub(log, "fish", get_voice_model=RuntimeError("403 Permission denied"))
+    failing = VoicePublisher(ledger, Stub(log, "voice_svc"), fish_api_key="k",
+                             read_model=denied.get_voice_model)
+    with pytest.raises(ApiError) as failed:
+        await failing.refresh_provider_labels(VOICE_ID, "b-1")
+    assert failed.value.status == 502
+    assert not log.called("ledger.set_baseline_provider_labels")

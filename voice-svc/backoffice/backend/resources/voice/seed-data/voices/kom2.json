@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "123317ec-b985-4f91-af39-47e493fa9333",
   "name": "ko-M-2",
+  "display_name": "미성의 남성",
+  "description": "앳되고 맑은 미성. 중간보다 높은 음역의 곱고 부드러운 음색.",
   "language": "ko",
   "baseline": {
     "id": "b8d2b287-ee04-4e3e-9ec8-0a32ae46bb4d",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "fb7cdd3886ae42c996842b9470693322",
-    "title": "ko-M-2"
+    "title": "ko-M-2",
+    "provider_title": "ko-M-2",
+    "provider_description": "스무 살 한국인 대학 신입생 남성의 목소리. 앱되고 맑은 미성으로, 중간보다 높은 음역의 곱고 부드러운 음색. 감정을 싣지 않은 자연스러운 일상 대화 말투. 깨끗한 녹음, 배경 소음 없음."
   },
   "publication": {
     "id": "b5872ea9-bde8-469e-9fba-df90637a08d0",

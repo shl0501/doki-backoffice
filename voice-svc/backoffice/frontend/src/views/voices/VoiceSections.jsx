@@ -44,6 +44,35 @@ function deleteSummary(result) {
   return parts.join(" ");
 }
 
+/** 우리 서비스가 부르는 이름·묘사 — Voice 단위. name(ko-F-1)은 고유한 운영용 이름으로 따로 남는다. */
+function VoiceLabels({ voice, voiceId, act }) {
+  const [displayName, setDisplayName] = useState(voice.display_name ?? "");
+  const [description, setDescription] = useState(voice.description ?? "");
+  const changed = displayName !== (voice.display_name ?? "") || description !== (voice.description ?? "");
+  return (
+    <section className="page-section">
+      <h2>이름·묘사</h2>
+      <p className="assist">
+        우리 서비스가 이 목소리를 부르는 이름과 묘사입니다. 운영용 이름 <code>{voice.name}</code> 과 따로입니다.
+        발행된 Voice 면 저장하는 즉시 제품 API 에도 반영됩니다(새 버전 없음).
+      </p>
+      <form className="form-grid" onSubmit={(event) => {
+        event.preventDefault();
+        act(async () => {
+          const result = await runCatalog.updateVoiceLabels(voiceId, { displayName, description });
+          return result;
+        }, "이름·묘사를 저장했습니다.");
+      }}>
+        <label className="field"><span className="field-label">서비스 이름 (64자)</span>
+          <input value={displayName} maxLength={64} onChange={(e) => setDisplayName(e.target.value)} placeholder="예: 따뜻한 여성" /></label>
+        <label className="field"><span className="field-label">서비스 묘사 (1000자)</span>
+          <textarea value={description} maxLength={1000} rows={2} onChange={(e) => setDescription(e.target.value)} placeholder="예: 중간 높이의 따뜻하고 둥근 음색." /></label>
+        <div><button className="primary-button small" disabled={!changed}>저장</button></div>
+      </form>
+    </section>
+  );
+}
+
 export function VoiceOverview({ voice, voiceId, act, remove, listen, evaluationText, setEvaluationText }) {
   const [reference, setReference] = useState("");
   const [title, setTitle] = useState("");
@@ -70,20 +99,32 @@ export function VoiceOverview({ voice, voiceId, act, remove, listen, evaluationT
         </dl>
       </section>
 
+      <VoiceLabels key={`${voice.display_name}|${voice.description}`} voice={voice} voiceId={voiceId} act={act} />
+
       <section className="page-section">
         <h2>Baseline</h2>
         <p className="assist">
-          원본 목소리 모델의 버전입니다. 생성 잡은 baseline 하나를 base 로 감정 모델을 만들고, 한 Voice 버전에는
-          같은 baseline 에서 파생된 모델만 담깁니다. 듣기는 Fish 1회 과금입니다.
+          원본 목소리 모델의 버전입니다. "후보 만들기" 가 baseline 을 그대로 발행 후보로 올립니다. Fish 이름·묘사는
+          등록할 때 Fish 에서 읽어 두고(비어 있으면 "Fish 에서 읽기"), 다음 발행 때 제품 버전에 실립니다.
+          듣기는 Fish 1회 과금입니다.
         </p>
         <EvaluationSentence evaluationText={evaluationText} setEvaluationText={setEvaluationText} />
         <table className="table">
-          <thead><tr><th>이름</th><th>버전</th><th>Fish ID</th><th>출처</th><th>지시문</th><th>등록</th><th /></tr></thead>
+          <thead><tr><th>이름</th><th>버전</th><th>Fish ID</th><th>Fish 이름·묘사</th><th>출처</th><th>지시문</th><th>등록</th><th /></tr></thead>
           <tbody>{voice.baselines.map((baseline) => (
             <tr key={baseline.id}>
               <td>{baseline.title || "이름 없음"}</td>
               <td>v{baseline.version}{draft?.baseline_id === baseline.id ? " · 초안" : ""}</td>
               <td><code>{baseline.provider_reference_id}</code></td>
+              <td className="cell-text">
+                {baseline.provider_title || baseline.provider_description
+                  ? <><strong>{baseline.provider_title ?? "—"}</strong> {baseline.provider_description ?? ""}</>
+                  : "—"}
+                {" "}<button type="button" className="link-button" onClick={() => act(
+                  () => runCatalog.refreshProviderLabels(voiceId, baseline.id),
+                  "Fish 이름·묘사를 다시 읽었습니다.",
+                )}>Fish 에서 읽기</button>
+              </td>
               <td>{provenanceLabel(baseline.provenance)}</td>
               <td className="cell-text">{baseline.provenance?.instruction ?? "—"}</td>
               <td>{fmtDate(baseline.created_at)}</td>

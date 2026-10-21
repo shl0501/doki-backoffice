@@ -46,8 +46,8 @@ from typing import Any
 
 from app.api.errors import ApiError
 from app.clients.api_svc import NOT_CONFIGURED, ApiSvcClient, VoiceCharacter, VoiceUsageUnavailable
-from app.clients.fish import MISSING_KEY_PURGE, delete_voice_model
-from app.db.voice_ledger_rules import REMOTE_PUBLICATION_STATUSES
+from app.clients.fish import MISSING_KEY_PURGE, delete_voice_model, get_voice_model
+from app.db.voice_ledger_rules import PROVIDER_LABEL_LIMITS, REMOTE_PUBLICATION_STATUSES
 from app.domain.js_values import coalesce, is_js_integer, js_string, js_truthy, obj_get
 from app.storage.keys import GENERATION_JOB_PREFIX, VOICE_DESIGN_PREFIX
 
@@ -61,6 +61,7 @@ UNKNOWN_STATUS = "제품 API 가 알 수 없는 발행 상태를 반환했습니
 VOICE_IN_USE = "이 Voice 를 쓰는 캐릭터가 있습니다"
 CHANGE_IN_API_SVC = "api-svc 어드민에서 먼저 바꾸세요."
 REMOTE_DELETE_FAILED = "제품 API delete 실패"
+MISSING_KEY_READ = "FISH_AUDIO_API_KEY 가 없어 Fish 모델 정보를 읽을 수 없습니다."
 
 
 class PublishError(ApiError):
@@ -112,6 +113,7 @@ class VoicePublisher:
         objects: Any = None,
         fish_api_key: str | None = None,
         delete_model: Any = delete_voice_model,
+        read_model: Any = get_voice_model,
     ) -> None:
         if ledger is None or voice_svc is None:
             raise ValueError("VoicePublisher requires ledger and voice_svc")
@@ -122,6 +124,7 @@ class VoicePublisher:
         self._objects = objects
         self._fish_api_key = fish_api_key
         self._delete_model = delete_model
+        self._read_model = read_model
 
     # ── phase 3 ──────────────────────────────────────────────────────────────
 
@@ -279,6 +282,58 @@ class VoicePublisher:
             return {"voice": await ledger.mark_retired(voice_id)}
 
         return await self._with_lock(voice_id, work)
+
+    # ── human-readable labels ────────────────────────────────────────────────
+
+    async def update_labels(self, voice_id: Any, body: Any) -> dict[str, Any]:
+        """Service name and description: the ledger first, then — if the product holds the Voice —
+        the product's PATCH (no new version). A product failure leaves the ledger changed and says
+        so; saving again re-sends (the PATCH replaces both fields)."""
+
+        voice = await self._ledger.update_voice_labels(voice_id, body)
+        if voice.get("publication_status") not in REMOTE_PUBLICATION_STATUSES:
+            return {"voice": voice, "product": "not_published"}
+        labels = {key: voice.get(key) for key in ("display_name", "description")}
+        try:
+            await self._voice_svc.update_labels(voice["id"], labels)
+        except Exception as error:
+            upstream = upstream_status_of(error)
+            raise PublishError(
+                502,
+                "원장은 고쳤지만 제품 API 반영에 실패했습니다 — 다시 저장하세요: "
+                f"{error_message(error)}",
+                upstream_status=upstream if is_js_integer(upstream) else None,
+            ) from error
+        return {"voice": voice, "product": "updated"}
+
+    async def refresh_provider_labels(self, voice_id: Any, baseline_id: Any) -> dict[str, Any]:
+        """Read the baseline's Fish model name and description from Fish and keep them on the
+        baseline. They reach the product with the next publish (fixed per version)."""
+
+        baseline = await self._ledger.get_baseline(voice_id, baseline_id)
+        if baseline is None:
+            raise ApiError(404, "baseline not found")
+        if not js_truthy(self._fish_api_key):
+            raise ApiError(503, MISSING_KEY_READ)
+        try:
+            model = await self._read_model(
+                api_key=self._fish_api_key, reference_id=baseline["provider_reference_id"]
+            )
+        except Exception as error:
+            upstream = upstream_status_of(error) or getattr(error, "status", None)
+            raise ApiError(
+                502, f"Fish 모델 정보를 읽지 못했습니다 ({upstream}): {error_message(error)}"
+            ) from error
+        labels = {
+            key: (js_string(model.get(source)).strip()[:limit] or None)
+            if model.get(source) is not None
+            else None
+            for (key, limit), source in zip(
+                PROVIDER_LABEL_LIMITS.items(), ("title", "description"), strict=True
+            )
+        }
+        saved = await self._ledger.set_baseline_provider_labels(voice_id, baseline_id, labels)
+        return {"baseline": saved}
 
     async def assert_unused(self, voice_id: Any) -> None:
         """Fail closed unless api-svc confirms, with a 200, that no character uses this Voice.

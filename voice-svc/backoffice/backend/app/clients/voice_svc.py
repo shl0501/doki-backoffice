@@ -355,6 +355,13 @@ class VoiceSvcClient:
         quoted = quote(js_str(voice_id), safe=_URI_COMPONENT_SAFE)
         return await self._send_json("DELETE", self._backoffice(f"/voices/{quoted}"))
 
+    async def update_labels(self, voice_id: Any, labels: Any) -> Any:
+        """``PATCH …/voices/:id`` ``{display_name, description}`` — the service name and description
+        only, without a new version. 404 when the product does not hold the Voice."""
+
+        quoted = quote(js_str(voice_id), safe=_URI_COMPONENT_SAFE)
+        return await self._send_json("PATCH", self._backoffice(f"/voices/{quoted}"), body=labels)
+
     async def published(self, voice_id: Any) -> Any:
         """Publication history. Publish retry matches ``versions[].source.publication_id``."""
 

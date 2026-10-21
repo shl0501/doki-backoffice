@@ -91,6 +91,20 @@ def validate_voice_seed(config: Any) -> Any:
     _positive(obj_get(baseline, "version"), "baseline.version")
     if not _pattern_ok(_REFERENCE_ID, obj_get(baseline, "provider_reference_id")):
         raise VoiceSeedError("baseline.provider_reference_id는 Fish 모델 ID 형식이어야 합니다.")
+    # 사람이 알아보는 말 — 선택. 있으면 원장 컬럼의 상한 안이어야 한다.
+    for source, key, limit in (
+        (config, "display_name", 64),
+        (config, "description", 1000),
+        (baseline, "provider_title", 200),
+        (baseline, "provider_description", 2000),
+    ):
+        value = obj_get(source, key)
+        if value is not None and (
+            not isinstance(value, str) or not value.strip() or len(value.strip()) > limit
+        ):
+            raise VoiceSeedError(
+                f"{key}는 비어 있지 않은 {limit}자 이하 문자열이어야 합니다(선택)."
+            )
 
     publication = obj_get(config, "publication")
     if not is_js_object(publication):

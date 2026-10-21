@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "0b2ffbe4-4eb5-45a4-8c91-6468df1e886d",
   "name": "ko-F-4",
+  "display_name": "단정한 여성",
+  "description": "중간보다 조금 높은 음역의 차분하고 단정한 음색. 결이 곱고 매끈하다.",
   "language": "ko",
   "baseline": {
     "id": "7be5cab4-ef99-4d05-9a53-a418ebb167ff",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "7565ae4f7beb42598c09fe92b624fea8",
-    "title": "ko-F-4"
+    "title": "ko-F-4",
+    "provider_title": "ko-F-4",
+    "provider_description": "20대 초반 한국인 여성의 목소리. 중간보다 조금 높은 음역의 차분하고 단정한 음색, 결이 곱고 매끈하다. 감정을 싣지 않은 자연스러운 일상 대화 말투. 깨끗한 녹음, 배경 소음 없음."
   },
   "publication": {
     "id": "bda6e197-b916-4aee-a6b8-3268cd346b10",

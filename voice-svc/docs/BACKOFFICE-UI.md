@@ -206,7 +206,8 @@ Voice 상세의 하위 영역 순서가 곧 제작 순서다. 영역을 넘나�
 
 0. **새 Voice** — 두 갈래다. **목소리 디자인으로**(아래 §목소리 디자인) 또는 **이미 있는 Fish 모델로**(reference ID).
    UUID 는 백오피스 API 가 채번한다. 제품 API 에는 발행 전까지 없다.
-1. **개요** — 요약과 **baseline 표**(버전·출처·reference·제목). 출처는 `provenance.source` 로, 디자인이면 "목소리 디자인",
+1. **개요** — 요약, **이름·묘사**(우리 서비스가 부르는 이름·묘사 — 저장하면 발행된 Voice 는 제품에도 바로 반영),
+   **baseline 표**(버전·출처·reference·제목·Fish 이름·묘사와 "Fish 에서 읽기"). 출처는 `provenance.source` 로, 디자인이면 "목소리 디자인",
    ID 로 넣었으면 "Fish 모델 ID" 다. baseline 추가도 두 갈래이고 듣기(과금)가 여기 있다. 서비스 중지(retire)는
    맨 아래 위험 영역이다.
 2. **감정 정의** — 후보가 생기면(base 후보·옛 러너 등록) Voice 언어의 기본 정의(ko·en·ja, `emotion_defaults.py`)로 생기고,

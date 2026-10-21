@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "9e0e0540-5619-46a9-b24f-10b3d4a682c9",
   "name": "ko-F-9",
+  "display_name": "여린 여성",
+  "description": "숨이 섞인 부드럽고 여린 음색. 소리가 가깝고 작다.",
   "language": "ko",
   "baseline": {
     "id": "5ac79de7-007b-4f5a-ac6f-240a115b6468",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "d9d2dfd794fe418eb254bd720f35f698",
-    "title": "ko-F-9"
+    "title": "ko-F-9",
+    "provider_title": "ko-F-9",
+    "provider_description": "20대 초반 한국인 여성의 목소리. 중간 높이에 숨이 섞인 부드럽고 여린 젊은 음색. 소리가 가깝고 작다. 감정을 싣지 않은 자연스러운 일상 대화 말투. 깨끗한 녹음, 배경 소음 없음."
   },
   "publication": {
     "id": "608716c6-f8be-41fa-9557-6eddae13b32d",

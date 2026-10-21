@@ -50,10 +50,11 @@ function VoiceList({ go, note }) {
       {!voices ? <p className="assist">불러오는 중…</p> : (
         <>
           <table className="table">
-            <thead><tr><th>이름</th><th>언어</th><th>발행 상태</th><th>현재 버전</th><th>초안</th><th>Baseline</th><th>후보</th></tr></thead>
+            <thead><tr><th>이름</th><th>서비스 이름</th><th>언어</th><th>발행 상태</th><th>현재 버전</th><th>초안</th><th>Baseline</th><th>후보</th></tr></thead>
             <tbody>{voices.map((voice) => (
               <tr key={voice.id} className="row-link" onClick={() => open(voice.id)}>
                 <td>{voice.name}</td>
+                <td>{voice.display_name ?? "—"}</td>
                 <td>{languageLabel(voice.language)}</td>
                 <td>{publicationLabel[voice.publication_status] ?? voice.publication_status}{voice.pending_publication_id ? " · 발행 전송 대기" : ""}</td>
                 <td>{voice.published_version ? `v${voice.published_version}` : "—"}</td>
@@ -81,6 +82,8 @@ function VoiceCreate({ go }) {
   const [language, setLanguage] = useState("ko");
   const [referenceId, setReferenceId] = useState("");
   const [title, setTitle] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [description, setDescription] = useState("");
   const [error, setError] = useState(null);
 
   async function create(event) {
@@ -88,6 +91,7 @@ function VoiceCreate({ go }) {
     try {
       const made = await runCatalog.createVoice({
         name: name.trim(), language, providerReferenceId: referenceId.trim(), title: title.trim() || null,
+        displayName: displayName.trim() || null, description: description.trim() || null,
       });
       go({ tab: "voices", voiceId: made.voice.id, section: "overview" });
     } catch (err) { setError(err.message); }
@@ -120,6 +124,10 @@ function VoiceCreate({ go }) {
             </select></label>
           <label className="field"><span className="field-label">Fish reference ID</span>
             <input value={referenceId} onChange={(e) => setReferenceId(e.target.value)} placeholder="32자 모델 ID" /></label>
+          <label className="field"><span className="field-label">서비스 이름 (선택)</span>
+            <input value={displayName} maxLength={64} onChange={(e) => setDisplayName(e.target.value)} placeholder="예: 따뜻한 여성" /></label>
+          <label className="field"><span className="field-label">서비스 묘사 (선택)</span>
+            <input value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} placeholder="예: 중간 높이의 따뜻하고 둥근 음색." /></label>
           <label className="field"><span className="field-label">baseline 이름 (선택)</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="baseline 메모" /></label>
           <div><button className="primary-button small" disabled={!name.trim() || !referenceId.trim()}>Baseline v1 로 등록</button></div>

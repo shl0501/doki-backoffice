@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "4c42b901-b1fb-4504-b906-236082883893",
   "name": "ko-M-1",
+  "display_name": "맑은 남자아이",
+  "description": "밝고 맑은 얇은 음색. 발음이 또렷하다.",
   "language": "ko",
   "baseline": {
     "id": "983602b3-6f1c-49b1-9b90-63e8698ae58d",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "96a64ca0238c491c9cbd88d66244d251",
-    "title": "ko-M-1"
+    "title": "ko-M-1",
+    "provider_title": "ko-M-1",
+    "provider_description": "한국인 남자아이의 목소리. 밝은 음색에 결이 맑고 얇다. 발음이 또렷하다."
   },
   "publication": {
     "id": "8e0ead16-9ad4-43a8-99b8-afedde2f46ef",

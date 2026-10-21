@@ -43,8 +43,10 @@ LEGACY_SCHEMA_SHA256 = {
     "runs.sql": "d0fc320f18b372cf062508d888617d6f76247deebfdd88d8769c2f93d9f3dd00",
     # 2026-09-22: + voice_designs (목소리 디자인 세션); 2026-09-25: + voices.language
     # (한 Voice 는 언어 하나, create 블록 + 파일 끝 이행 절); 2026-10-06: + 이행 절 —
-    # wistful(아쉬움) 축 은퇴, 정의를 sad 에 합치고 지운다 — the deliberate edits since the copy.
-    "voice-ledger.sql": "a72a473da3c3775f8f984b6bad69a473a761f32f758aad17cbdc9dcedd264112",
+    # wistful(아쉬움) 축 은퇴, 정의를 sad 에 합치고 지운다; 2026-10-22: + 사람이 알아보는 말
+    # (voices.display_name·description, voice_baselines.provider_title·provider_description)
+    # — the deliberate edits since the copy.
+    "voice-ledger.sql": "3499ca6892320ac3a8216c2bca154889df520e191e28cd60c02e205332cfad68",
 }
 LEGACY_SEED_SHA256 = {
     # 2026-10-06: 다섯 파일 전부 — wistful(아쉬움) 축 은퇴. 그 정의의 labels·best_for 를 sad 뒤에
@@ -59,21 +61,22 @@ LEGACY_SEED_SHA256 = {
     # 2026-09-29: 1-ja — 첫 일본어 Voice(디자인 base + 일본어 기본 감정 정의, 발행 v1).
     "1ja.json": "2390eb92adbd9af89382b6e813e5065598b8dd782b170d098370ea46cb68a95d",
     # 2026-10-21: ko base 15개 — 생성 잡 없이 baseline 이 곧 neutral 하나(발행 v1).
-    "kof1.json": "8abcd2fff6a5b2ab9d3e8673f0098e2adc48015be7f310ad76c7476da8791c4b",
-    "kof2.json": "736e612493314207b9f7bbb6d3970ff5d316f6c350474183dcfb4f10ad5b2f84",
-    "kof3.json": "6b3ecf6fa6c535ff5d79c74d2b9e9fbe4fec527a5796e0114fa9787e53da493d",
-    "kof4.json": "bb9c6258a84821512987c6353d2c4174242f69a53f4d061ca7b372b47bcf94de",
-    "kof5.json": "5b4f81c37ed09ba95f7d78db76e0ef4c342ed7ae4cc0855188c159412db09885",
-    "kof6.json": "d77a8f2efd55824a15774b6fa031330fd0d139e61ab9e1b885a6eeb398e6a63c",
-    "kof7.json": "860b9d04f85055d63910b1ee6dd110140dbfa5f3d04eaeb8969f34d2042bdc7d",
-    "kof8.json": "0a0c57b13d89a38b086127588cc687e87eeddbb90940d7d5baf341ba2d8502ae",
-    "kof9.json": "d14278072d93ebd613b5a1bbc2beb7d1b02013c1581e70586416cbbf33345062",
-    "kof10.json": "461aaaeee5a761b47377472157ec748545e9e9a8d2fcd8ce2792016c6df5bcd5",
-    "kom1.json": "fe030077fe3e38f2e2593d1753057d08cbaf869e68aab763555eb4d20a87401e",
-    "kom2.json": "dfc026ab6e650328d9a34471eb921497d922c7d0ea8ea599a883204140ffaeb9",
-    "kom3.json": "e94d23d1b2820f56e878b2e3bbca4e167a3b068405aac934e1b4a92f8fb8fa12",
-    "kom4.json": "77e2b3baae3cae80b04726fc35dcac1aad120a31f5857d871c12bffb1032af74",
-    "kom5.json": "6f4a1c79f919f255a78ebf9babbd77bd9ebbcd8f20f66b2e581fbede75242f51",
+    # 2026-10-22: + 서비스 이름·묘사, baseline 의 Fish 이름·묘사.
+    "kof1.json": "f736c33257aedcaf21b1d4eab76cd7571703782eb6132170c6c6a539840ca39a",
+    "kof2.json": "01361d3ea9b064bd77c4f9a7098f49e60e92f08215271c20d7c93e4c6c26e7af",
+    "kof3.json": "e2130a152129be3dfd00ca4e21b230cd0238f7dc7c608c1ecc03554010b64267",
+    "kof4.json": "f32d730dc1dfd1f847fbf1fdf4bc5d43fe3cb3f41e876487822b4222f2fbd195",
+    "kof5.json": "c03ae9af4899cb8b7d09a606ca1c97eec24735cac44dfe851aea98d5afd76de4",
+    "kof6.json": "ff0910c945e2bfc3f06fc92de57f3eb8ab9f9796ddfd7bf46be558ca55f982c9",
+    "kof7.json": "1c853270c5a261a97662170f0ca1f6733d002825f8aeb23a73504905871b5e0d",
+    "kof8.json": "9568d2c387b8b763ffaf7a68d092eec947e1fb79a1887210b45137fc56726898",
+    "kof9.json": "efb7d5328f9013469caddb5476c341dee8ee809054d602ac4ba025cd338df708",
+    "kof10.json": "cf0118126f63d56b003ce74eaf1821d30c00b2af6622e9f75f8d512d89a92570",
+    "kom1.json": "02951c37387b54d5eed7480d62c2e5b97dfa721a0ac912e32dc9a4c52d03e811",
+    "kom2.json": "e0236b20465dffec782742be6b5332f11b09d22cf0fdc2e83e94606cded0f177",
+    "kom3.json": "82f574367974cf682b103f0597ade5134108b372d2d4fcc996b0f79868a310e5",
+    "kom4.json": "a5a7357662fdb1a06dfea6b9cb09f032782416b00e8328dd13ad093cc66663b3",
+    "kom5.json": "66ec0342c939e03f2637dba7f7a42985f6983103f866a80ea9d8d76db586ee80",
 }
 
 # Order produced by the legacy apply-database.mjs (priority list, then localeCompare).

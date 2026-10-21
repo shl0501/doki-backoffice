@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "c8b24c15-a249-4264-b8d8-fd225c6bf383",
   "name": "ko-F-6",
+  "display_name": "선명한 여성",
+  "description": "중간 높이의 선명하고 단단한 음색. 소리가 또렷하고 결이 깨끗하다.",
   "language": "ko",
   "baseline": {
     "id": "bf29ea27-71e4-4a5d-bf64-d797d83debf8",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "0fc4f83e28064f35bf7710262715f082",
-    "title": "ko-F-6"
+    "title": "ko-F-6",
+    "provider_title": "ko-F-6",
+    "provider_description": "20대 중반 한국인 여성의 목소리. 중간 높이의 선명하고 단단한 음색, 소리가 또렷하고 결이 깨끗하다. 감정을 싣지 않은 자연스러운 일상 대화 말투. 깨끗한 녹음, 배경 소음 없음."
   },
   "publication": {
     "id": "5074b12d-5ce2-43a0-80cd-2bba7ccf686f",

@@ -43,12 +43,25 @@ export const runCatalog = {
 
   listVoices: () => getJson("/api/v1/voices"),
   /** 이미 있는 Fish 모델로 새 Voice(baseline v1). language 는 이 Voice 가 읽는 대본 언어(생성 뒤 못 바꿈). 출처는 provenance.source 로 남긴다. */
-  createVoice: ({ name, language, providerReferenceId, title = null }) => postJson("/api/v1/voices", {
+  createVoice: ({ name, language, providerReferenceId, title = null, displayName = null, description = null }) => postJson("/api/v1/voices", {
     name,
     language,
+    display_name: displayName,
+    description,
     baseline: { provider: "fish", provider_reference_id: providerReferenceId, title, provenance: { source: "fish_reference" } },
   }),
   getVoice: (id) => getJson(`/api/v1/voices/${id}`),
+  /**
+   * 우리 서비스가 부르는 이름·묘사. 발행된 Voice 면 제품 API 에도 바로 반영된다(버전 그대로, `product: "updated"`).
+   * 빈 값은 비움.
+   */
+  updateVoiceLabels: (id, { displayName, description }) => sendJson(
+    "PATCH", `/api/v1/voices/${id}`, { display_name: displayName, description },
+  ),
+  /** baseline Fish 모델의 이름·묘사를 Fish 에서 다시 읽는다(과금 없음). 제품에는 다음 발행 때 실린다. */
+  refreshProviderLabels: (id, baselineId) => postJson(
+    `/api/v1/voices/${id}/baselines/${baselineId}/provider-labels`, {},
+  ),
   addVoiceBaseline: (id, providerReferenceId, title = null) => postJson(
     `/api/v1/voices/${id}/baselines`,
     { provider: "fish", provider_reference_id: providerReferenceId, title, provenance: { source: "fish_reference" } },

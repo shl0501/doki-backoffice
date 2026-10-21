@@ -14,6 +14,8 @@ create table if not exists voices (
   published_voice_version_id  uuid,
   published_at                timestamptz,
   language                    text not null check (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$'), -- 이 Voice 가 읽는 대본 언어. 한 Voice 는 언어 하나 — 생성 때 정하고 바꾸지 않는다(docs/VOICE-LANGUAGES.md)
+  display_name                text check (display_name is null or length(trim(display_name)) between 1 and 64), -- 우리 서비스가 부르는 이름(겹쳐도 됨). name 은 고유한 운영용 이름
+  description                 text check (description is null or length(description) <= 1000),                  -- 우리 서비스의 묘사
   provenance                  jsonb,
   created_by                  text,
   created_at                  timestamptz not null default now(),
@@ -27,6 +29,8 @@ create table if not exists voice_baselines (
   provider              text not null default 'fish',
   provider_reference_id text not null,
   title                 text,
+  provider_title        text check (provider_title is null or length(provider_title) <= 200),             -- Fish 모델의 이름(등록 때 Fish 에서 읽은 값)
+  provider_description  text check (provider_description is null or length(provider_description) <= 2000), -- Fish 모델의 묘사
   provenance            jsonb not null default '{}'::jsonb,
   status                text not null default 'validated' check (status in ('registered', 'validated', 'retired')),
   registered_by         text,
@@ -208,3 +212,16 @@ update voice_emotions sad
 delete from voice_draft_emotions
  where voice_emotion_id in (select id from voice_emotions where emotion = 'wistful');
 delete from voice_emotions where emotion = 'wistful';
+
+-- 이행 절 — 2026-10-22 사람이 알아보는 말(제품 voice-svc 0017 과 짝). 매번 실행되므로 멱등이다.
+-- voices.display_name·description: 우리 서비스가 부르는 이름·묘사(Voice 단위, 발행이 싣고 PATCH 가 제품에 바로 반영).
+-- voice_baselines.provider_title·provider_description: 그 baseline Fish 모델이 Fish 에서 갖는 이름·묘사. 백필 없음 —
+-- 비어 있는 행은 화면의 "Fish 에서 다시 읽기" 가 채운다.
+alter table voices add column if not exists display_name text
+  check (display_name is null or length(trim(display_name)) between 1 and 64);
+alter table voices add column if not exists description text
+  check (description is null or length(description) <= 1000);
+alter table voice_baselines add column if not exists provider_title text
+  check (provider_title is null or length(provider_title) <= 200);
+alter table voice_baselines add column if not exists provider_description text
+  check (provider_description is null or length(provider_description) <= 2000);

@@ -602,6 +602,29 @@ async def create_clone_model(
     }
 
 
+async def get_voice_model(
+    *,
+    api_key: Any,
+    reference_id: Any,
+    client: httpx.AsyncClient | None = None,
+    timeout: float = DEFAULT_SEARCH_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """``GET /model/{reference_id}`` → ``{title, description}`` — the model's own name and
+    description on Fish (a voice-design model's description is its design prompt). Another
+    account's private model is a ``FishError`` (403)."""
+
+    quoted = quote(js_str(reference_id), safe=_URI_COMPONENT_SAFE)
+    model = await _json_call(
+        "GET",
+        f"{MODEL_ENDPOINT}/{quoted}",
+        api_key=api_key,
+        client=client,
+        timeout=timeout,
+        error_prefix="Fish Audio 모델 조회 오류",
+    )
+    return {"title": prop(model, "title"), "description": prop(model, "description")}
+
+
 async def delete_voice_model(
     *,
     api_key: Any,

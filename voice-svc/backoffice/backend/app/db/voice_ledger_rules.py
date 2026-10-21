@@ -42,6 +42,43 @@ def string_array(value: Any, field: str) -> list[str]:
     return value
 
 
+def optional_text(value: Any, field: str, max_length: int) -> str | None:
+    """Text that may be absent: missing, null or blank → None; else trimmed and length-checked."""
+
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ApiError(400, f"{field} must be a string up to {max_length} characters")
+    trimmed = js_trim(value)
+    if not trimmed:
+        return None
+    if js_length(trimmed) > max_length:
+        raise ApiError(400, f"{field} must be a string up to {max_length} characters")
+    return trimmed
+
+
+# 사람이 알아보는 말 — 제품 voice-svc 0017 과 같은 상한.
+VOICE_LABEL_LIMITS = {"display_name": 64, "description": 1000}
+PROVIDER_LABEL_LIMITS = {"provider_title": 200, "provider_description": 2000}
+
+
+def voice_labels(body: Mapping[str, Any]) -> dict[str, str | None]:
+    """Service name and description of a Voice (both optional)."""
+
+    return {
+        key: optional_text(body.get(key), key, limit) for key, limit in VOICE_LABEL_LIMITS.items()
+    }
+
+
+def provider_labels(body: Mapping[str, Any], prefix: str = "") -> dict[str, str | None]:
+    """The Fish model's own name and description (both optional)."""
+
+    return {
+        key: optional_text(body.get(key), f"{prefix}{key}", limit)
+        for key, limit in PROVIDER_LABEL_LIMITS.items()
+    }
+
+
 def build_payload(
     *,
     voice: Mapping[str, Any],
@@ -59,14 +96,24 @@ def build_payload(
     # 입력뿐이라 그때만 키를 뺀다.
     if voice.get("language") is not None:
         payload["language"] = voice["language"]
+    # 우리 서비스가 부르는 이름·묘사 — 원장이 정본이라 발행마다 둘 다 싣는다(없으면 null 로 비운다).
+    # 행에 컬럼이 없는 것은 parity golden 입력뿐이라 그때만 키를 뺀다.
+    for key in VOICE_LABEL_LIMITS:
+        if key in voice:
+            payload[key] = voice[key]
+    baseline_body: dict[str, Any] = {
+        "id": baseline.get("id"),
+        "version": baseline.get("version"),
+        "provider": baseline.get("provider"),
+        "provider_reference_id": baseline.get("provider_reference_id"),
+    }
+    # baseline Fish 모델의 이름·묘사 — 제품이 새 버전에 고정한다.
+    for key in PROVIDER_LABEL_LIMITS:
+        if key in baseline:
+            baseline_body[key] = baseline[key]
     payload.update(
         {
-            "baseline": {
-                "id": baseline.get("id"),
-                "version": baseline.get("version"),
-                "provider": baseline.get("provider"),
-                "provider_reference_id": baseline.get("provider_reference_id"),
-            },
+            "baseline": baseline_body,
             "emotions": [],
             "source": {
                 "publication_id": publication_id,

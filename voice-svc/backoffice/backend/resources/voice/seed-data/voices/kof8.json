@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "1781c23f-22be-43bd-9738-d0161a7e845d",
   "name": "ko-F-8",
+  "display_name": "맑은 여성",
+  "description": "중간보다 높은 음역의 맑고 쨍한 음색. 소리가 앞으로 또렷하게 나온다.",
   "language": "ko",
   "baseline": {
     "id": "6dc937d2-1501-4018-806c-68b7d8bbca7b",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "865716f48c0144fc8e23925bb001e7ee",
-    "title": "ko-F-8"
+    "title": "ko-F-8",
+    "provider_title": "ko-F-8",
+    "provider_description": "10대 후반 한국인 여성의 목소리. 중간보다 높은 음역에 맑고 쨍한 음색, 소리가 앞으로 또렷하게 나온다. 감정을 싣지 않은 자연스러운 일상 대화 말투. 깨끗한 녹음, 배경 소음 없음."
   },
   "publication": {
     "id": "0ee811fb-6c97-4c23-a596-7cd50f382af3",

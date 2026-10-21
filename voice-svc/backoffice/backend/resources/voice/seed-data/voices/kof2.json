@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "fe81ff18-34a4-4628-8c41-f5bbd8650c94",
   "name": "ko-F-2",
+  "display_name": "차분한 여자아이",
+  "description": "높지만 날카롭지 않은 부드러운 음색. 또래보다 차분하고 정돈된, 공손한 말투.",
   "language": "ko",
   "baseline": {
     "id": "5a59941e-167c-49d4-8d9e-de2c4ff02996",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "949fe5a92ea54c61b3246250804b4b56",
-    "title": "ko-F-2"
+    "title": "ko-F-2",
+    "provider_title": "ko-F-2",
+    "provider_description": "한국인 여자아이의 목소리. 높지만 날카롭지 않은 부드러운 음색. 또래보다 차분하고 정돈된 말투로, 한 마디씩 생각하며 말한다. 억양 변화가 크지 않고 공손하다."
   },
   "publication": {
     "id": "217402d2-3ca2-4e15-a692-319e08697c41",

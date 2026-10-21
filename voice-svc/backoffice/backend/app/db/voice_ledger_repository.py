@@ -21,9 +21,11 @@ from app.db.voice_ledger_rules import (
     REVIEW_STATUSES,
     build_payload,
     is_uuid_text,
+    provider_labels,
     required_text,
     string_array,
     uuid_value,
+    voice_labels,
 )
 from app.domain.js_values import (
     coalesce,
@@ -148,31 +150,38 @@ class VoiceLedgerRepository:
         )
         # 한 Voice 는 언어 하나 — 생성 때 정하고 바꾸지 않는다. 없으면 ko(화면 ③ 전 생성 폼 호환).
         language = voice_language(body.get("language"))
+        labels = voice_labels(body)
+        baseline_labels = provider_labels(baseline, "baseline.")
         voice_id = str(uuidlib.uuid4())
         created_by = text_param(body.get("created_by"))
 
         async def work(tx: Query) -> dict[str, Row]:
             voices = await tx(
-                "insert into voices (id,name,language,publication_status,provenance,created_by) "
-                "values (:id,:name,:language,'created',:provenance,:created_by) returning *",
+                "insert into voices (id,name,language,display_name,description,"
+                "publication_status,provenance,created_by) "
+                "values (:id,:name,:language,:display_name,:description,'created',:provenance,"
+                ":created_by) returning *",
                 {
                     "id": voice_id,
                     "name": voice_name,
                     "language": language,
+                    **labels,
                     "provenance": json_param(body.get("provenance")),
                     "created_by": created_by,
                 },
             )
             baselines = await tx(
                 "insert into voice_baselines "
-                "(voice_id,version,provider,provider_reference_id,title,provenance,registered_by) "
-                "values (:voice_id,1,:provider,:provider_reference_id,:title,:provenance,"
-                ":registered_by) returning *",
+                "(voice_id,version,provider,provider_reference_id,title,provider_title,"
+                "provider_description,provenance,registered_by) "
+                "values (:voice_id,1,:provider,:provider_reference_id,:title,:provider_title,"
+                ":provider_description,:provenance,:registered_by) returning *",
                 {
                     "voice_id": voice_id,
                     "provider": text_param(coalesce(obj_get(baseline, "provider"), "fish")),
                     "provider_reference_id": reference_id,
                     "title": text_param(obj_get(baseline, "title")),
+                    **baseline_labels,
                     "provenance": json_param(coalesce(obj_get(baseline, "provenance"), {})),
                     "registered_by": created_by,
                 },
@@ -190,7 +199,8 @@ class VoiceLedgerRepository:
 
     async def list_voices(self) -> list[Row]:
         return await self._db.query(
-            """select v.id, v.name, v.language, v.publication_status, v.published_version,
+            """select v.id, v.name, v.display_name, v.language, v.publication_status,
+                      v.published_version,
                       v.published_voice_version_id, v.published_at, v.created_at, v.updated_at,
                       (select count(*)::int from voice_baselines b where b.voice_id=v.id)
                         baseline_count,
@@ -307,15 +317,18 @@ class VoiceLedgerRepository:
         reference_id = required_text(
             body.get("provider_reference_id"), "provider_reference_id", 128
         )
+        labels = provider_labels(body)
 
         async def work(tx: Query) -> Row:
             await _lock_voice(tx, voice_id)
             rows = await tx(
                 "insert into voice_baselines "
-                "(voice_id,version,provider,provider_reference_id,title,provenance,registered_by) "
+                "(voice_id,version,provider,provider_reference_id,title,provider_title,"
+                "provider_description,provenance,registered_by) "
                 "select "
                 ":voice_id,coalesce(max(version),0)+1,:provider,:provider_reference_id,:title,"
-                ":provenance,:registered_by from voice_baselines where voice_id=:voice_id "
+                ":provider_title,:provider_description,:provenance,:registered_by "
+                "from voice_baselines where voice_id=:voice_id "
                 "returning *",
                 {
                     "voice_id": voice_id,
@@ -323,6 +336,7 @@ class VoiceLedgerRepository:
                     "provider": text_param(body.get("provider", "fish")),
                     "provider_reference_id": reference_id,
                     "title": text_param(body.get("title")),
+                    **labels,
                     "provenance": json_param(coalesce(body.get("provenance"), {})),
                     "registered_by": text_param(body.get("registered_by")),
                 },
@@ -330,6 +344,37 @@ class VoiceLedgerRepository:
             return rows[0]
 
         return await self._db.transaction(work)
+
+    async def update_voice_labels(self, raw_voice_id: Any, body: Mapping[str, Any] | None) -> Row:
+        """Service name and description (both replaced; blank or null clears). 404 if no voice."""
+
+        voice_id = uuid_value(raw_voice_id, "voice_id")
+        labels = voice_labels(body or {})
+        rows = await self._db.query(
+            "update voices set display_name=:display_name, description=:description, "
+            "updated_at=now() where id=:voice_id returning *",
+            {"voice_id": voice_id, **labels},
+        )
+        if not rows:
+            raise ApiError(404, "voice not found")
+        return rows[0]
+
+    async def set_baseline_provider_labels(
+        self, raw_voice_id: Any, raw_baseline_id: Any, labels: Mapping[str, Any]
+    ) -> Row:
+        """The Fish model's name and description as read from Fish (both replaced)."""
+
+        voice_id = uuid_value(raw_voice_id, "voice_id")
+        baseline_id = uuid_value(raw_baseline_id, "baseline_id")
+        rows = await self._db.query(
+            "update voice_baselines set provider_title=:provider_title, "
+            "provider_description=:provider_description "
+            "where id=:baseline_id and voice_id=:voice_id returning *",
+            {"voice_id": voice_id, "baseline_id": baseline_id, **provider_labels(labels)},
+        )
+        if not rows:
+            raise ApiError(404, "baseline not found")
+        return rows[0]
 
     async def upsert_emotion(
         self, raw_voice_id: Any, raw_emotion: Any, body: Mapping[str, Any] | None

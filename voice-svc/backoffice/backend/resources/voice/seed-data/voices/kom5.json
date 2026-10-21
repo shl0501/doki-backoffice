@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "98f18bc9-4785-42da-acb0-5e49521f9dda",
   "name": "ko-M-5",
+  "display_name": "굵은 저음 남성",
+  "description": "굵고 어두운 저음에 약간 거친 결. 울림이 깊다.",
   "language": "ko",
   "baseline": {
     "id": "90b5341c-09f8-40c9-a44a-89798d7aa298",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "c46530c79f3e43b89483cc8e51d72759",
-    "title": "ko-M-5"
+    "title": "ko-M-5",
+    "provider_title": "ko-M-5",
+    "provider_description": "한국인 남성의 목소리. 굵고 어두운 저음에 약간 거친 결, 울림이 깊다."
   },
   "publication": {
     "id": "73997e7b-bfc9-4433-ba4c-54d343cc854d",

@@ -850,3 +850,73 @@ async def test_published_snapshot_and_sequence_helper() -> None:
     db = FakeExecutor().on(r"^select payload", sequence([{"payload": {"name": "1-ai"}}], []))
     assert await ledger(db).published_snapshot(VOICE) == {"name": "1-ai"}
     assert await ledger(db).published_snapshot(VOICE) is None
+
+
+# ── human-readable labels ─────────────────────────────────────────────────────
+
+
+async def test_create_voice_keeps_the_service_name_and_the_fish_labels() -> None:
+    db = (
+        FakeExecutor()
+        .on(r"^insert into voices", lambda _s, p: [{"id": p["id"], **p}])
+        .on(r"^insert into voice_baselines", lambda _s, p: [{"version": 1, **p}])
+    )
+    created = await ledger(db).create_voice({
+        "name": "ko-F-1", "display_name": " 따뜻한 여성 ", "description": "",
+        "baseline": {"provider_reference_id": "r", "provider_title": "ko-F-1"},
+    })
+    assert created["voice"]["display_name"] == "따뜻한 여성"
+    assert created["voice"]["description"] is None
+    assert created["baseline"]["provider_title"] == "ko-F-1"
+    assert created["baseline"]["provider_description"] is None
+
+
+async def test_labels_are_length_checked_before_any_write() -> None:
+    db = FakeExecutor()
+    await expect_error(
+        400,
+        ledger(db).create_voice(
+            {"name": "V", "display_name": "가" * 65, "baseline": {"provider_reference_id": "r"}}
+        ),
+        "display_name must be a string up to 64 characters",
+    )
+    assert db.calls == []
+
+
+async def test_update_voice_labels_replaces_both_and_404s_for_an_unknown_voice() -> None:
+    db = FakeExecutor().on(r"^update voices set display_name", sequence([{"id": VOICE}], []))
+    row = await ledger(db).update_voice_labels(VOICE, {"display_name": "맑은 여성"})
+    assert row == {"id": VOICE}
+    assert db.calls[0][1] == {"voice_id": VOICE, "display_name": "맑은 여성", "description": None}
+    await expect_error(404, ledger(db).update_voice_labels(VOICE, {}), "voice not found")
+
+
+async def test_set_baseline_provider_labels_targets_the_voice_baseline() -> None:
+    db = FakeExecutor().on(r"^update voice_baselines", sequence([{"id": BASELINE}], []))
+    await ledger(db).set_baseline_provider_labels(
+        VOICE, BASELINE, {"provider_title": "t", "provider_description": None}
+    )
+    assert db.calls[0][1]["baseline_id"] == BASELINE
+    await expect_error(
+        404, ledger(db).set_baseline_provider_labels(VOICE, BASELINE, {}), "baseline not found"
+    )
+
+
+def test_the_publish_payload_carries_the_labels_when_the_rows_have_them() -> None:
+    from app.db.voice_ledger_rules import build_payload
+
+    payload = build_payload(
+        voice={"name": "ko-F-1", "language": "ko", "display_name": "따뜻한 여성",
+               "description": None},
+        baseline={"id": BASELINE, "version": 1, "provider": "fish", "provider_reference_id": "r",
+                  "provider_title": "ko-F-1", "provider_description": "20대 초반"},
+        emotions=[], publication_id=PUBLICATION, draft={"id": DRAFT, "revision": 1},
+        published_by=None,
+    )
+    assert (payload["display_name"], payload["description"]) == ("따뜻한 여성", None)
+    assert payload["baseline"]["provider_title"] == "ko-F-1"
+    assert payload["baseline"]["provider_description"] == "20대 초반"
+    # 컬럼이 없는 입력(옛 parity golden)은 키를 싣지 않는다.
+    old = build_payload(voice={"name": "1-ai"}, baseline={}, emotions=[],
+                        publication_id=PUBLICATION, draft={}, published_by=None)
+    assert "display_name" not in old and "provider_title" not in old["baseline"]

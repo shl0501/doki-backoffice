@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "df9bedb1-ea7e-477c-bd8e-ec4f42a0f3e6",
   "name": "ko-M-4",
+  "display_name": "소년미 있는 남학생",
+  "description": "변성기가 갓 지나 가볍고 높은 음역. 소년미가 남은 살짝 허스키한 결.",
   "language": "ko",
   "baseline": {
     "id": "663eba7c-846a-4eb7-9c64-227f29ed00fc",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "689e2ffdcd0649dd82f5656affef4538",
-    "title": "ko-M-4"
+    "title": "ko-M-4",
+    "provider_title": "ko-M-4",
+    "provider_description": "18세 한국인 남학생의 목소리. 변성기가 갓 지나 아직 가볍고 높은 음역, 소년미가 남은 살짝 허스키한 결. 감정을 싣지 않은 자연스러운 일상 대화 말투. 깨끗한 녹음, 배경 소음 없음."
   },
   "publication": {
     "id": "4a433413-e3b5-48f4-ae1d-5b1fed080b65",

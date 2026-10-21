@@ -18,6 +18,7 @@ from app.api.deps import audition, publisher, voice_ledger
 from app.api.errors import ApiError, error_response
 from app.api.paths import API_PREFIX
 from app.api.wire import first_query, js_response, read_body
+from app.domain.js_values import obj_get
 from app.services.voice_production import BaseOnlyProduction
 from app.services.voice_publisher import VoiceInUseError
 
@@ -33,13 +34,44 @@ MODEL_NOT_FOUND = "emotion model not found"
 # ── voices ───────────────────────────────────────────────────────────────────
 
 
+async def _read_provider_labels(request: Request, voice_id: Any, baseline: Any) -> Any:
+    """Best effort: the new baseline's Fish model name and description, read from Fish right after
+    registration. A missing key, another account's private model or a Fish error leaves them empty —
+    "Fish 에서 다시 읽기" (``…/provider-labels``) retries — and never fails the registration."""
+
+    service = getattr(request.app.state, "publisher", None)
+    if service is None or not hasattr(service, "refresh_provider_labels"):
+        return baseline
+    try:
+        refreshed = await service.refresh_provider_labels(voice_id, baseline["id"])
+        return refreshed["baseline"]
+    except Exception:  # noqa: BLE001 - labels are optional; registration already succeeded
+        return baseline
+
+
 @router.post(VOICES, status_code=201)
 async def create_voice(request: Request) -> Response:
-    """The ledger mints ``voices.id`` and baseline v1 in one transaction."""
+    """The ledger mints ``voices.id`` and baseline v1 in one transaction, then the baseline's
+    Fish name and description are read (best effort)."""
 
     ledger = voice_ledger(request)
     body: Any = await read_body(request)
-    return js_response(await ledger.create_voice(body), 201)
+    created = await ledger.create_voice(body)
+    if not obj_get(obj_get(body, "baseline"), "provider_title"):
+        created["baseline"] = await _read_provider_labels(
+            request, created["voice"]["id"], created["baseline"]
+        )
+    return js_response(created, 201)
+
+
+@router.patch(f"{VOICES}/{{voice_id}}")
+async def update_voice_labels(request: Request, voice_id: str) -> Response:
+    """Service name and description (``{display_name, description}``). A published Voice is
+    patched in the product too, without a new version (``product: "updated"``)."""
+
+    service = publisher(request)
+    body: Any = await read_body(request)
+    return js_response(await service.update_labels(voice_id, body))
 
 
 @router.get(VOICES)
@@ -61,7 +93,18 @@ async def get_voice(request: Request, voice_id: str) -> Response:
 async def add_baseline(request: Request, voice_id: str) -> Response:
     ledger = voice_ledger(request)
     body: Any = await read_body(request)
-    return js_response(await ledger.add_baseline(voice_id, body), 201)
+    baseline = await ledger.add_baseline(voice_id, body)
+    if not obj_get(body, "provider_title"):
+        baseline = await _read_provider_labels(request, voice_id, baseline)
+    return js_response(baseline, 201)
+
+
+@router.post(f"{VOICES}/{{voice_id}}/baselines/{{baseline_id}}/provider-labels")
+async def refresh_provider_labels(request: Request, voice_id: str, baseline_id: str) -> Response:
+    """Read the baseline's Fish model name and description from Fish again (no charge)."""
+
+    service = publisher(request)
+    return js_response(await service.refresh_provider_labels(voice_id, baseline_id))
 
 
 @router.post(f"{VOICES}/{{voice_id}}/baselines/{{baseline_id}}/base-candidate")

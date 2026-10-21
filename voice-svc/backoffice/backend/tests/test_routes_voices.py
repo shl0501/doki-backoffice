@@ -207,6 +207,42 @@ def test_base_candidate_is_201_when_made_and_200_when_it_existed(
     assert log.args("ledger.ensure_base_candidate") == (VOICE_ID, BASELINE_ID, body)
 
 
+def test_labels_patch_goes_through_the_publisher() -> None:
+    result = {"voice": {**VOICE_ROW, "display_name": "맑은 여성"}, "product": "updated"}
+    client, log = voices_client(update_labels=result)
+    response = client.patch(
+        f"{VOICES}/{VOICE_ID}", json={"display_name": "맑은 여성"}, headers=AUTH_HEADER
+    )
+    assert response.status_code == 200
+    assert response.json()["product"] == "updated"
+    assert log.args("publisher.update_labels") == (VOICE_ID, {"display_name": "맑은 여성"})
+
+
+def test_provider_labels_are_read_again_on_request() -> None:
+    refreshed = {"baseline": {"id": BASELINE_ID, "provider_title": "ko-F-1"}}
+    client, log = voices_client(refresh_provider_labels=refreshed)
+    response = client.post(
+        f"{VOICES}/{VOICE_ID}/baselines/{BASELINE_ID}/provider-labels", headers=AUTH_HEADER
+    )
+    assert response.status_code == 200
+    assert response.json() == refreshed
+    assert log.args("publisher.refresh_provider_labels") == (VOICE_ID, BASELINE_ID)
+
+
+def test_a_new_voice_gets_its_fish_labels_best_effort() -> None:
+    refreshed = {"baseline": {"id": BASELINE_ID, "version": 1, "provider_title": "ko-F-1"}}
+    client, log = voices_client(refresh_provider_labels=refreshed)
+    body = {"name": "ko-F-1", "baseline": {"provider_reference_id": "r"}}
+    response = client.post(VOICES, json=body, headers=AUTH_HEADER)
+    assert response.status_code == 201
+    assert response.json()["baseline"]["provider_title"] == "ko-F-1"
+
+    failing, _ = voices_client(refresh_provider_labels=ApiError(502, "Fish 403"))
+    response = failing.post(VOICES, json=body, headers=AUTH_HEADER)
+    assert response.status_code == 201  # 등록은 이미 끝났다 — 이름·묘사는 비어 있을 뿐
+    assert "provider_title" not in response.json()["baseline"]
+
+
 def test_emotion_upsert_passes_the_decoded_name() -> None:
     client, log = voices_client()
     response = client.put(

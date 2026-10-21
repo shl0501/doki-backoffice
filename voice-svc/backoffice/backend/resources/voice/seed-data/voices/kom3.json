@@ -2,13 +2,17 @@
   "version": 1,
   "voice_id": "da96928d-529e-4155-b34b-73d1eb9970d9",
   "name": "ko-M-3",
+  "display_name": "청량한 남성",
+  "description": "중간 높이의 밝고 청량한 음색. 결이 가볍다.",
   "language": "ko",
   "baseline": {
     "id": "8bfe4442-d1be-4527-8985-664fb3831c21",
     "version": 1,
     "provider": "fish",
     "provider_reference_id": "d6f3495b8f8c4ceabc44a1bac143751c",
-    "title": "ko-M-3"
+    "title": "ko-M-3",
+    "provider_title": "ko-M-3",
+    "provider_description": "한국인 남성의 목소리. 중간 높이의 밝고 청량한 음색에 결이 가볍다."
   },
   "publication": {
     "id": "7e528e9f-d19a-4dd3-95b5-57af8f06e621",

@@ -66,6 +66,17 @@ def _provider(value: Any) -> Any:
     return coalesce(value, "fish")
 
 
+async def _fill_blank(tx: Query, table: str, row_id: Any, values: Mapping[str, Any]) -> None:
+    """``col = coalesce(col, :value)`` for the values the seed carries; none carried, no write."""
+
+    present = {key: value for key, value in values.items() if value is not None}
+    if not present:
+        return
+    sets = ",".join(f"{key}=coalesce({key},:{key})" for key in present)
+    blank = " or ".join(f"{key} is null" for key in present)
+    await tx(f"update {table} set {sets} where id=:id and ({blank})", {"id": row_id, **present})
+
+
 async def seed_voice(tx: Query, bundle: SeedBundle) -> dict[str, Any]:
     file, config = bundle.file, bundle.config
     voice_id = config["voice_id"]
@@ -127,6 +138,22 @@ async def seed_voice(tx: Query, bundle: SeedBundle) -> dict[str, Any]:
             "provider_reference_id": baseline["provider_reference_id"],
             "title": baseline.get("title"),
             "provenance": json_param({"source": "seed-bundle", "file": file}),
+        },
+    )
+
+    # 사람이 알아보는 말(서비스 이름·묘사, baseline 의 Fish 이름·묘사)은 검증하지 않고
+    # 비어 있을 때만
+    # 채운다 — 컬럼이 생기기 전에 적재된 원장도 채우고, 화면에서 고친 값은 덮지 않는다(제품 seed 와
+    # 같은 규칙). seed 가 값을 싣지 않으면 아무것도 쓰지 않는다.
+    await _fill_blank(
+        tx, "voices", voice_id,
+        {"display_name": config.get("display_name"), "description": config.get("description")},
+    )
+    await _fill_blank(
+        tx, "voice_baselines", baseline["id"],
+        {
+            "provider_title": baseline.get("provider_title"),
+            "provider_description": baseline.get("provider_description"),
         },
     )
 
