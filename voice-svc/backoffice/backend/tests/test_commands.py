@@ -58,6 +58,22 @@ LEGACY_SEED_SHA256 = {
     "1en.json": "a5a1091278af5f479ca2d58fd9100ba06066ebee181c2d43bb3b42b5e36e992b",
     # 2026-09-29: 1-ja — 첫 일본어 Voice(디자인 base + 일본어 기본 감정 정의, 발행 v1).
     "1ja.json": "2390eb92adbd9af89382b6e813e5065598b8dd782b170d098370ea46cb68a95d",
+    # 2026-10-21: ko base 15개 — 생성 잡 없이 baseline 이 곧 neutral 하나(발행 v1).
+    "kof1.json": "8abcd2fff6a5b2ab9d3e8673f0098e2adc48015be7f310ad76c7476da8791c4b",
+    "kof2.json": "736e612493314207b9f7bbb6d3970ff5d316f6c350474183dcfb4f10ad5b2f84",
+    "kof3.json": "6b3ecf6fa6c535ff5d79c74d2b9e9fbe4fec527a5796e0114fa9787e53da493d",
+    "kof4.json": "bb9c6258a84821512987c6353d2c4174242f69a53f4d061ca7b372b47bcf94de",
+    "kof5.json": "5b4f81c37ed09ba95f7d78db76e0ef4c342ed7ae4cc0855188c159412db09885",
+    "kof6.json": "d77a8f2efd55824a15774b6fa031330fd0d139e61ab9e1b885a6eeb398e6a63c",
+    "kof7.json": "860b9d04f85055d63910b1ee6dd110140dbfa5f3d04eaeb8969f34d2042bdc7d",
+    "kof8.json": "0a0c57b13d89a38b086127588cc687e87eeddbb90940d7d5baf341ba2d8502ae",
+    "kof9.json": "d14278072d93ebd613b5a1bbc2beb7d1b02013c1581e70586416cbbf33345062",
+    "kof10.json": "461aaaeee5a761b47377472157ec748545e9e9a8d2fcd8ce2792016c6df5bcd5",
+    "kom1.json": "fe030077fe3e38f2e2593d1753057d08cbaf869e68aab763555eb4d20a87401e",
+    "kom2.json": "dfc026ab6e650328d9a34471eb921497d922c7d0ea8ea599a883204140ffaeb9",
+    "kom3.json": "e94d23d1b2820f56e878b2e3bbca4e167a3b068405aac934e1b4a92f8fb8fa12",
+    "kom4.json": "77e2b3baae3cae80b04726fc35dcac1aad120a31f5857d871c12bffb1032af74",
+    "kom5.json": "6f4a1c79f919f255a78ebf9babbd77bd9ebbcd8f20f66b2e581fbede75242f51",
 }
 
 # Order produced by the legacy apply-database.mjs (priority list, then localeCompare).
@@ -170,7 +186,7 @@ def test_seed_dry_run_validates_without_a_database(
     assert "검증 완료 (dry-run — 아무것도 쓰지 않는다)" in out
     assert "61a12029-bc92-4753-97b5-1eb3c71b962c" in out
     assert "8c714355-5555-471e-a565-b09c7c2edb50" in out
-    assert "합계 Voice 5 · 감정 30" in out
+    assert "합계 Voice 20 · 감정 45" in out
     assert "  Voice 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (1ai.json)" in out
 
 

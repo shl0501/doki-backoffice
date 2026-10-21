@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "voice_id": "0b2ffbe4-4eb5-45a4-8c91-6468df1e886d",
+  "name": "ko-F-4",
+  "language": "ko",
+  "baseline": {
+    "id": "7be5cab4-ef99-4d05-9a53-a418ebb167ff",
+    "version": 1,
+    "provider": "fish",
+    "provider_reference_id": "7565ae4f7beb42598c09fe92b624fea8",
+    "title": "ko-F-4"
+  },
+  "publication": {
+    "id": "bda6e197-b916-4aee-a6b8-3268cd346b10",
+    "version": 1,
+    "voice_version_id": "c56241f6-a8da-423b-98c9-52fb60006624"
+  },
+  "emotions": [
+    {
+      "id": "18146078-a20a-45b1-9422-83c941bf3683",
+      "emotion": "neutral",
+      "display_name": "중립",
+      "voice_description": "캐릭터의 기준 음색. 일상 대화와 감정 변화가 크지 않은 문장에 사용한다. 화자 임베딩 검증을 통과한 동일 성우 프로필이다.",
+      "labels": [
+        "neutral",
+        "calm",
+        "relaxed"
+      ],
+      "best_for": [
+        "일상 대화",
+        "설명",
+        "차분한 독백"
+      ],
+      "avoid_for": [
+        "격한 분노",
+        "오열",
+        "비명"
+      ],
+      "default_cues": [
+        "calm"
+      ],
+      "model": {
+        "id": "b84baaf3-0b74-47cc-9b62-316c6a45d8da",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "7565ae4f7beb42598c09fe92b624fea8",
+        "title": "ko-F-4"
+      }
+    }
+  ]
+}

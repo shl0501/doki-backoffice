@@ -1,6 +1,7 @@
 """``seed-voices``: fixed-UUID seed → voice ledger (port of ``commands/seed-voices.mjs``).
 
-Creates the voices the product repository's seed v4 publishes (1-ai, 3-ai, 4-ai, 1-en, 1-ja) with the SAME
+Creates the voices the product repository's seed v4 publishes (1-ai, 3-ai, 4-ai, 1-en, 1-ja and
+the base-only ko-F-1…10 · ko-M-1…5) with the SAME
 UUIDs: voice, baseline, emotion definitions, approved emotion models and the version-1
 publication record. No external API calls. Existing rows that differ from the seed are never
 overwritten; the whole load rolls back instead. ``--dry-run`` validates and prints the plan

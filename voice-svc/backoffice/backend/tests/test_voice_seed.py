@@ -45,6 +45,82 @@ FILES = {
         "baseline_is_neutral": False,
         "language": "ja",
     },
+    # base 하나(2026-10-21): 생성 잡 없이 baseline 이 곧 neutral 하나 — 감정은 drama-3 지시문.
+    "kof1.json": {
+        "voice_id": "072c5537-e0de-4ca7-b808-1e8110ef98ed",
+        "voice_version_id": "966297c3-2731-4424-aad2-309b3c9743da",
+        "emotions": 1,
+    },
+    "kof2.json": {
+        "voice_id": "fe81ff18-34a4-4628-8c41-f5bbd8650c94",
+        "voice_version_id": "e2ca40e2-ef4f-455d-b80e-b7127047f106",
+        "emotions": 1,
+    },
+    "kof3.json": {
+        "voice_id": "8270c0b3-c1d9-4e09-9558-25761a2d68c8",
+        "voice_version_id": "caa05e73-6250-4181-affa-f471516d47dc",
+        "emotions": 1,
+    },
+    "kof4.json": {
+        "voice_id": "0b2ffbe4-4eb5-45a4-8c91-6468df1e886d",
+        "voice_version_id": "c56241f6-a8da-423b-98c9-52fb60006624",
+        "emotions": 1,
+    },
+    "kof5.json": {
+        "voice_id": "f313d247-851d-4ad0-b474-55096cd58f34",
+        "voice_version_id": "d11dafb8-07ef-4a16-a566-c7eddddd1de1",
+        "emotions": 1,
+    },
+    "kof6.json": {
+        "voice_id": "c8b24c15-a249-4264-b8d8-fd225c6bf383",
+        "voice_version_id": "649ccf6a-2ed5-455e-97e9-29bf24ec8595",
+        "emotions": 1,
+    },
+    "kof7.json": {
+        "voice_id": "277b81bc-59cd-42f9-a363-554be04a4035",
+        "voice_version_id": "fa160be3-dcd5-411e-bb85-e16afeed1363",
+        "emotions": 1,
+    },
+    "kof8.json": {
+        "voice_id": "1781c23f-22be-43bd-9738-d0161a7e845d",
+        "voice_version_id": "3cc9bea5-0a3a-4897-93b1-e41c86684aea",
+        "emotions": 1,
+    },
+    "kof9.json": {
+        "voice_id": "9e0e0540-5619-46a9-b24f-10b3d4a682c9",
+        "voice_version_id": "d32e1139-33af-4005-b114-9b448de9509b",
+        "emotions": 1,
+    },
+    "kof10.json": {
+        "voice_id": "3c084d4f-d510-4694-8a42-6fd356a8eb23",
+        "voice_version_id": "18fd4f90-a68e-4bbb-91be-a7449260bab9",
+        "emotions": 1,
+    },
+    "kom1.json": {
+        "voice_id": "4c42b901-b1fb-4504-b906-236082883893",
+        "voice_version_id": "674aa573-2984-4b15-a367-e0e9832ef147",
+        "emotions": 1,
+    },
+    "kom2.json": {
+        "voice_id": "123317ec-b985-4f91-af39-47e493fa9333",
+        "voice_version_id": "a0e73b86-3832-4167-bd6c-5e34f6c730d0",
+        "emotions": 1,
+    },
+    "kom3.json": {
+        "voice_id": "da96928d-529e-4155-b34b-73d1eb9970d9",
+        "voice_version_id": "56090ed5-fa7b-4c62-a71f-05e356860b3e",
+        "emotions": 1,
+    },
+    "kom4.json": {
+        "voice_id": "df9bedb1-ea7e-477c-bd8e-ec4f42a0f3e6",
+        "voice_version_id": "9d977470-1c22-434f-9320-1ac070590725",
+        "emotions": 1,
+    },
+    "kom5.json": {
+        "voice_id": "98f18bc9-4785-42da-acb0-5e49521f9dda",
+        "voice_version_id": "c0a16149-9b04-434e-8c31-8392e7b573d1",
+        "emotions": 1,
+    },
 }
 
 
@@ -66,7 +142,7 @@ def test_committed_seeds_share_uuids_with_product_seed_v4() -> None:
         assert seed["publication"]["voice_version_id"] == expected["voice_version_id"]
         assert seed["publication"]["version"] == 1
         assert seed["baseline"]["version"] == 1
-        assert len(seed["emotions"]) == 6
+        assert len(seed["emotions"]) == expected.get("emotions", 6)
         neutral = next(entry for entry in seed["emotions"] if entry["emotion"] == "neutral")
         # 1-ai·3-ai 는 클론된 neutral 이 곧 baseline 이고, 4-ai 는 목소리 디자인 base(0965c95a…)
         # 위에 neutral 축이 따로 승격됐다 — baseline 과 neutral 모델의 Fish 참조가 다른 첫 seed.
