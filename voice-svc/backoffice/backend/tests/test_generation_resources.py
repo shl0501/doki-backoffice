@@ -244,7 +244,8 @@ def test_the_standard_profile_is_a_valid_config_named_after_the_voice() -> None:
     config = load_config("standard")
     assert config["base"]["promotion"] == "neutral_clone"
     assert config["emotion_loop"]["human_review"] is True
-    assert config["emotion_loop"]["visibility"] == "private"
+    # 계정의 Fish 비공개 슬롯이 다 찼다(2026-10-21) — 감정 클론은 공개로 만든다.
+    assert config["emotion_loop"]["visibility"] == "public"
     named = {**config, "voice_actor_name": "테스트음성"}
     title = clone_title(named, {"id": "sad", "label_ko": "슬픔", "title_ko": "슬픔"}, 2)
     assert title == "테스트음성-슬픔-2"

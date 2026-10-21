@@ -26,7 +26,7 @@
 >
 > | 프로필 | 새 잡 | 무엇 |
 > |---|---|---|
-> | `standard` (표준) | ✅ | anyvoice 정책(neutral 승격 + 사람 클립 검토, 모델 private). 모델 이름은 `{voice}-{title_ko}-{version}` |
+> | `standard` (표준) | ✅ | anyvoice 정책(neutral 승격 + 사람 클립 검토), 모델 public — Fish 비공개 슬롯이 다 차서(2026-10-21). 모델 이름은 `{voice}-{title_ko}-{version}` |
 > | `smoke` (빠른 확인) | ✅ | 파이프라인이 도는지만 보는 초소형 |
 > | `anyvoice` · `1ai` · `3ai` | — | 예전 세트. 그 런을 **재개할 때만** 쓰인다(재개는 잡의 원래 세트를 그대로 쓴다) |
 >

@@ -57,7 +57,7 @@
   "emotion_loop": {
     "evidence_language_by_voice_language": { "hi": "hi" },
     "title_template": "{voice}-{title_ko}-{version}",
-    "visibility": "private",
+    "visibility": "public",
     "target_clips": 16,
     "target_seconds": 80,
     "min_clip_seconds": 2,
