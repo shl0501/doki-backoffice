@@ -78,6 +78,13 @@ async def test_japanese_project_validates_a_pack_that_declares_japanese():
 
 
 @pytest.mark.asyncio
+async def test_spanish_project_validates_a_pack_that_declares_spanish():
+    repository = await validate(localized_pack("es"), "es")
+
+    assert repository.saved is not None and repository.saved[1] == "VALIDATED"
+
+
+@pytest.mark.asyncio
 async def test_undeclared_documents_pass_when_the_quest_declares_the_locale():
     """옛 자산이나 언어 중립 자산은 언어를 적지 않는다(chat-svc 컴파일러와 같다)."""
 
@@ -238,5 +245,6 @@ def test_import_cli_takes_a_published_locale_and_defaults_to_korean():
 
     assert build_parser().parse_args(base).locale == "ko"
     assert build_parser().parse_args([*base, "--locale", "ja"]).locale == "ja"
+    assert build_parser().parse_args([*base, "--locale", "es"]).locale == "es"
     with pytest.raises(SystemExit):
         build_parser().parse_args([*base, "--locale", "fr"])

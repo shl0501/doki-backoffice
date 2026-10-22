@@ -17,7 +17,7 @@ STAGES = frozenset({"STRANGER", "ACQUAINTANCE", "FLIRTING", "DATING"})
 # 콘텐츠 언어. chat-svc `aggregates.SUPPORTED_CONTENT_LOCALES`와 같은 목록·문법이다. 발행 가능한
 # 언어는 이 목록이고, 토큰 문법은 DB check(`ck_content_release_*_locale`)와 같다.
 DEFAULT_CONTENT_LOCALE = "ko"
-SUPPORTED_CONTENT_LOCALES = frozenset({"ko", "en", "ja", "hi"})
+SUPPORTED_CONTENT_LOCALES = frozenset({"ko", "en", "ja", "hi", "es"})
 _LOCALE_TOKEN = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")
 MEETING_CONTEXTS = frozenset({"ARRANGED_INTRODUCTION", "CHANCE_ENCOUNTER"})
 # 관계 설정의 말투 값. `_KOREAN` 접미 값은 과거에 pin된 revision의 표기이고, 새 자산은

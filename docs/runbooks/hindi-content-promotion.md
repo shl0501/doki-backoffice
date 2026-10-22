@@ -10,7 +10,7 @@ closure를 immutable authoring revision으로 저장하고, validation·evidence
 기존 canonical validator는 root `locale`을 알 수 없는 field로 거절했다. 현행 콘텐츠의
 `character-persona-v6`, 비어 있는 `enabledLoopRefs`, frame의 `personaSectionsV6`도 기존
 Backoffice 계약과 달랐다. 이제 원문 body와 digest를 유지하면서 해당 구조를 검증한다.
-locale이 없으면 ko이며, ko/en/ja/hi만 허용한다. Quest, Persona, definition, profile,
+locale이 없으면 ko이며, ko/en/ja/hi/es만 허용한다(es는 2026-10-22 추가). Quest, Persona, definition, profile,
 asset, bundle, generation profile의 nested prompt frame이 서로 다른 locale이면 실패한다.
 publisher도 `VALIDATED` 상태만 믿지 않고 이 locale 일관성을 확인한다.
 
