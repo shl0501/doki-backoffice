@@ -500,9 +500,11 @@ def affinity_block() -> dict:
     }
 
 
-def test_affinity_gate_accepts_the_authored_score_table():
+@pytest.mark.parametrize("rules_version", ["affinity-rules-v1", "affinity-rules-v2"])
+def test_affinity_gate_accepts_the_authored_score_table(rules_version: str):
+    # v2는 chat-svc #28(JEV 공략도)의 규칙이다. 표 구조와 범위는 v1과 같다.
     body = chapter_body()
-    body["runtime"]["gate"]["affinity"] = affinity_block()
+    body["runtime"]["gate"]["affinity"] = affinity_block() | {"rulesVersion": rules_version}
 
     validate_chapter(body)
 
@@ -523,7 +525,7 @@ def test_affinity_gate_rejects_coexistence_with_a_required_reason_code():
         {"target": 101},
         {"target": "55"},
         {"target": True},
-        {"rulesVersion": "affinity-rules-v2"},
+        {"rulesVersion": "affinity-rules-v3"},
         {"unknownField": 1},
     ],
     ids=(

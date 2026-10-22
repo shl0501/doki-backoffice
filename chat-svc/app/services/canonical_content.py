@@ -96,7 +96,7 @@ ASSESSOR_VOCABULARIES = frozenset({"v2", "v3", "v4", "v5"})
 # 지난 대화 + 관계 맥락), "scene"는 장면 사실만 남긴다.
 ASSESSMENT_CONTEXT_MODES = frozenset({"character", "scene"})
 # 공략도 게이트는 4축을 대체한다. 값의 표는 코드가 소유하고 챕터 정의는 버전만 pin한다.
-AFFINITY_RULES_VERSIONS = frozenset({"affinity-rules-v1"})
+AFFINITY_RULES_VERSIONS = frozenset({"affinity-rules-v1", "affinity-rules-v2"})
 AFFINITY_CATEGORIES = ("INTEREST", "CARE", "CHARM", "SINCERITY", "CERTAINTY")
 # 목표 1~100, 카테고리 가중치는 basis points 5_000~15_000(=50%~150%).
 AFFINITY_TARGET_BOUNDS = (1, 100)
