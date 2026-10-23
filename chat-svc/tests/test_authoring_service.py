@@ -196,6 +196,16 @@ async def test_create_project_carries_the_requested_content_locale(
 
 
 @pytest.mark.asyncio
+async def test_create_project_accepts_spanish(
+    service: AuthoringService, repository: FakeRepository
+):
+    project = await service.create_project(platform_character_id=42, actor=AUTHOR, locale="es")
+
+    assert project.locale == "es"
+    assert repository.projects[project.id].locale == "es"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("locale", ["fr", "pt-BR", "KO"])
 async def test_create_project_rejects_a_locale_chat_svc_cannot_publish(
     service: AuthoringService, repository: FakeRepository, locale: str

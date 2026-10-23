@@ -4,7 +4,7 @@ This service owns the Admin authoring workspace and promotes validated Quest v4 
 packs into the immutable Content release store. The authoring web UI is deferred; Task 9
 provides a guarded command-line import for onboarding already-published git content.
 
-힌디어와 현행 다언어 v2 pointer tree는 `scripts/prepare_locale_authoring.py`로 전체 locale
+힌디어·스페인어(es)와 현행 다언어 v2 pointer tree는 `scripts/prepare_locale_authoring.py`로 전체 locale
 bundle을 준비한 뒤 기존 authoring·review·promotion API를 사용한다. 실제 migration 0027와
 기존 ko/en/ja membership 보존 검증 및 운영 순서는
 [힌디어 콘텐츠 발행 런북](../docs/runbooks/hindi-content-promotion.md)을 따른다.
