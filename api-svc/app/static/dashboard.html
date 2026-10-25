@@ -56,6 +56,8 @@
     <label>시작일 <input id="start" type="date" value="2026-10-23"></label>
     <label>종료일 <input id="end" type="date"></label>
     <button id="reload">조회</button>
+    <label>강제 새로고침 비밀번호 <input id="refreshPassword" type="password" autocomplete="off" maxlength="256" placeholder="관리자 비밀번호"></label>
+    <button class="secondary" id="forceRefresh">강제 새로고침</button>
     <span class="grow"></span>
     <span class="muted" id="updated">조회 버튼을 누르면 DB에서 집계합니다</span>
     <button class="secondary" id="logout">로그아웃</button>
@@ -77,9 +79,9 @@
   </section>
   <section class="panel" style="margin-top:16px">
     <h2>일별 기록</h2>
-    <div class="tablewrap"><table><thead><tr><th>날짜</th><th>일반 가입</th><th>게스트</th><th>통화</th><th>통화 클리어</th><th>메시지</th><th>PASS</th><th>FAIL</th><th>PAID 주문</th><th>충전</th><th>보너스</th><th>사용</th><th>앱 내 피드백</th></tr></thead><tbody id="daily"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>날짜</th><th>일반 가입</th><th>게스트</th><th>통화</th><th>통화 클리어</th><th>대화 이벤트</th><th>PASS</th><th>FAIL</th><th>PAID 주문</th><th>충전</th><th>보너스</th><th>사용</th><th>앱 내 피드백</th></tr></thead><tbody id="daily"></tbody></table></div>
   </section>
-  <p class="muted note">조회 버튼을 누를 때만 DB에서 집계합니다. 통화 클리어는 통화의 mission_cleared=true, PASS·FAIL은 API DB에 적용된 단계 정산 기준입니다. 앱 내 피드백은 Play 스토어 리뷰가 아닙니다.</p>
+  <p class="muted note">조회 결과는 2분간 캐시에 보관합니다. 통화 클리어는 통화의 mission_cleared=true, PASS·FAIL은 API DB에 적용된 단계 정산 기준입니다. 대화 이벤트는 원문이 없는 행도 포함합니다. 앱 내 피드백은 Play 스토어 리뷰가 아닙니다.</p>
 </main>
 <dialog id="login"><form id="loginForm"><h2>관리자 로그인</h2><label>비밀번호 <input type="password" id="password" required autocomplete="current-password"></label><button>로그인</button><span id="loginError" class="error"></span></form></dialog>
 <script>
@@ -88,6 +90,22 @@
   const number = n => Number(n || 0).toLocaleString('ko-KR');
   let token = localStorage.getItem(key);
   let busy = false;
+  const REFRESH_WAIT=120000, REFRESH_KEY='overviewRefreshUntil', CACHE_KEY='overviewCache';
+  function cacheId() { return `${$('start').value}:${$('end').value}`; }
+  function cachedResults() {
+    try { return JSON.parse(sessionStorage.getItem(CACHE_KEY)||'{}'); } catch { return {}; }
+  }
+  function showCached() {
+    const entry=cachedResults()[cacheId()];
+    if(entry && Date.now()-entry.saved<REFRESH_WAIT) { render(entry.data); return; }
+    $('metrics').replaceChildren(); $('chart').replaceChildren(); $('daily').replaceChildren(); $('payments').replaceChildren();
+    $('updated').textContent='이 기간의 저장된 조회 결과가 없습니다';
+  }
+  function refreshCountdown() {
+    const left=Math.max(0,Number(sessionStorage.getItem(REFRESH_KEY)||0)-Date.now());
+    $('reload').disabled=busy||left>0;
+    $('reload').textContent=busy?'조회 중…':left?`다시 조회 ${Math.ceil(left/1000)}초 후`:'조회';
+  }
 
   function metric(label, value, detail='') {
     const card = document.createElement('article'); card.className='panel metric';
@@ -102,7 +120,7 @@
       ['일반 가입',number(t.active_signups),'선택 기간'],
       ['게스트 생성',number(t.guest_signups),'선택 기간'],
       ['통화',number(t.calls),`클리어 ${number(t.cleared_calls)}`],
-      ['대화 메시지',number(t.messages),'API 채팅 기록'],
+      ['대화 이벤트',number(t.messages),'원문 없는 행 포함'],
       ['단계 정산',`${number(t.passes)} / ${number(t.fails)}`,'PASS / FAIL'],
       ['PAID 주문',number(t.paid_orders),'현재 상태 기준'],
       ['크레딧 충전',number(t.credit_topups),'내역 건수'],
@@ -132,21 +150,37 @@
     if(!data.paid_amounts.length) $('payments').textContent='이 기간 PAID 주문 없음';
     $('updated').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`;
   }
-  async function reload() {
-    if(busy || !token) return; busy=true; $('error').textContent='';
-    $('reload').disabled=true; $('reload').textContent='조회 중…';
+  async function reload(force=false) {
+    if(busy || !token || (!force && $('reload').disabled)) return; busy=true; $('error').textContent=''; refreshCountdown();
     try {
       const q=new URLSearchParams({start:$('start').value,end:$('end').value});
       const res=await fetch(`/api/v1/admin/dashboard/overview?${q}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
       if(res.status===401){token=null;localStorage.removeItem(key);$('login').showModal();return}
       if(!res.ok){const body=await res.json();throw new Error(body.detail||`HTTP ${res.status}`)}
-      render(await res.json());
+      const data=await res.json(); render(data);
+      const results=cachedResults(); results[cacheId()]={saved:Date.now(),data};
+      sessionStorage.setItem(CACHE_KEY,JSON.stringify(Object.fromEntries(Object.entries(results).slice(-5))));
+      sessionStorage.setItem(REFRESH_KEY,String(Date.now()+REFRESH_WAIT));
     } catch(e) { $('error').textContent=String(e.message||e); }
-    finally {busy=false;$('reload').disabled=false;$('reload').textContent='조회'}
+    finally {busy=false;refreshCountdown()}
   }
   $('end').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  $('reload').onclick=reload;
-  $('logout').onclick=()=>{token=null;localStorage.removeItem(key);$('login').showModal()};
+  $('reload').onclick=()=>reload();
+  $('forceRefresh').onclick=async()=>{
+    if(busy || !token) return;
+    const password=$('refreshPassword').value; $('refreshPassword').value='';
+    if(!password) { $('error').textContent='강제 새로고침 비밀번호를 입력하세요.'; return; }
+    $('forceRefresh').disabled=true; $('error').textContent='';
+    try {
+      const res=await fetch('/api/v1/admin/dashboard/force-refresh',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({password}),cache:'no-store'});
+      if(!res.ok) { const body=await res.json(); throw Error(body.detail||`HTTP ${res.status}`); }
+      sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem(REFRESH_KEY);
+      await reload(true);
+    } catch(e) { $('error').textContent=String(e.message||e); }
+    finally { $('forceRefresh').disabled=false; refreshCountdown(); }
+  };
+  $('start').onchange=showCached; $('end').onchange=showCached;
+  $('logout').onclick=()=>{token=null;localStorage.removeItem(key);sessionStorage.removeItem(CACHE_KEY);$('login').showModal()};
   $('loginForm').onsubmit=async e=>{
     e.preventDefault();$('loginError').textContent='';
     try {
@@ -156,6 +190,7 @@
     } catch(e) {$('loginError').textContent=e.message}
   };
   if(!token) $('login').showModal();
+  showCached(); refreshCountdown(); setInterval(refreshCountdown,1000);
 </script>
 </body>
 </html>

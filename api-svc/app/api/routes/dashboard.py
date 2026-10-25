@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_admin
 from app.db.reporting import get_reporting_db
+from app.services.dashboard_cache import dashboard_cache
+from app.config import get_settings
 
 router = APIRouter(
     prefix="/api/v1/admin/dashboard",
@@ -47,6 +49,12 @@ async def overview(
     """KST calendar days, inclusive. Every source is queried within one time window."""
     end = end or datetime.now(SEOUL).date()
     start_ts, end_ts = _window(start, end)
+    cache_key = ("overview", start.isoformat(), end.isoformat())
+    if not get_settings().debug:
+        cached = dashboard_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    generation = dashboard_cache.generation()
     params = {"start_ts": start_ts, "end_ts": end_ts}
     days = {
         (start + timedelta(days=offset)).isoformat(): {
@@ -152,7 +160,7 @@ async def overview(
 
     daily = list(days.values())
     totals = {key: sum(day[key] for day in daily) for key in daily[0] if key != "date"}
-    return {
+    result = {
         "start": start.isoformat(),
         "end": end.isoformat(),
         "timezone": "Asia/Seoul",
@@ -164,3 +172,6 @@ async def overview(
         ],
         "daily": daily,
     }
+    if not get_settings().debug:
+        dashboard_cache.put(cache_key, result, generation)
+    return result

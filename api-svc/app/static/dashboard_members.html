@@ -51,10 +51,13 @@
       <label>기록 시작일 <input id="start" type="date" value="2026-10-23"></label>
       <label>기록 종료일 <input id="end" type="date"></label>
       <label>회원 구분 <select id="status"><option value="">전체</option><option value="active">정식 회원</option><option value="guest">게스트</option></select></label>
-      <label><input id="hasMessages" type="checkbox" checked> 실제 대화 있는 회원만</label>
+      <label><input id="hasMessages" type="checkbox"> 원문 저장된 회원만</label>
+      <label><input id="hasFeedback" type="checkbox"> 앱 피드백 남긴 회원만</label>
       <button class="secondary" id="refresh">기록 다시 조회</button>
+      <label>강제 새로고침 비밀번호 <input id="refreshPassword" type="password" autocomplete="off" maxlength="256" placeholder="관리자 비밀번호"></label>
+      <button class="secondary" id="forceRefresh">강제 새로고침</button>
     </div>
-    <p class="muted">회원 ID로 직접 찾거나 최근 회원 목록에서 선택하세요. 날짜는 기록과 대화 있는 회원 필터에 적용됩니다. 조회할 때만 읽기 전용 DB를 사용합니다.</p>
+    <p class="muted">회원 ID로 직접 찾거나 최근 회원 목록에서 선택하세요. 날짜는 기록과 회원 필터에 적용됩니다. 조회 결과는 서버 메모리에 2분간 보관합니다. 통화 대화의 원문은 별도 chat DB에 저장되어 이 화면의 원문 필터에 포함되지 않습니다.</p>
     <p id="error" class="error" role="alert"></p>
   </section>
   <div class="layout">
@@ -84,7 +87,7 @@
     feedback: ['앱 내 피드백',['id','created_at','rating','comment','platform','locale','granted','reward_credit_id','reward_credit_amount','reward_credit_at']],
   };
   let currentId=null, currentKind='messages', memberCursor=null, recordCursor=null, busy=false;
-  const translationCache=new Map(), REFRESH_WAIT=120000;
+  const translationCache=new Map(), REFRESH_WAIT=120000, REFRESH_KEY='memberRefreshUntil';
   function showError(err) { $('error').textContent=String(err.message||err); }
   function value(v) {
     if (v===null || v===undefined) return '—';
@@ -113,7 +116,7 @@
   async function loadMembers(more=false) {
     if (busy) return; busy=true; $('error').textContent='';
     try {
-      const q=new URLSearchParams({limit:'50',start:$('start').value,end:$('end').value,has_messages:$('hasMessages').checked});
+      const q=new URLSearchParams({limit:'50',start:$('start').value,end:$('end').value,has_messages:$('hasMessages').checked,has_feedback:$('hasFeedback').checked});
       if ($('status').value) q.set('status',$('status').value);
       if (more && memberCursor) q.set('before_id',memberCursor);
       const data=await api(`/api/v1/admin/dashboard/members?${q}`);
@@ -241,16 +244,32 @@
   $('end').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   $('find').onclick=()=>{const id=Number($('memberId').value); if(Number.isSafeInteger(id)&&id>0) selectMember(id);else showError(Error('올바른 회원 ID를 입력하세요.'))};
   $('memberId').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
+  $('hasFeedback').onchange=()=>{if($('hasFeedback').checked) $('hasMessages').checked=false;loadMembers(false)};
+  $('hasMessages').onchange=()=>{if($('hasMessages').checked) $('hasFeedback').checked=false;loadMembers(false)};
+  $('status').onchange=()=>loadMembers(false);
   function refreshCountdown() {
-    const remaining=Math.max(0,Number(sessionStorage.getItem('memberRefreshUntil')||0)-Date.now());
+    const remaining=Math.max(0,Number(sessionStorage.getItem(REFRESH_KEY)||0)-Date.now());
     $('refresh').disabled=remaining>0;
     $('refresh').textContent=remaining ? `다시 조회 ${Math.ceil(remaining/1000)}초 후` : '기록 다시 조회';
   }
   $('refresh').onclick=async()=>{
     if ($('refresh').disabled) return;
-    sessionStorage.setItem('memberRefreshUntil',String(Date.now()+REFRESH_WAIT)); refreshCountdown();
+    sessionStorage.setItem(REFRESH_KEY,String(Date.now()+REFRESH_WAIT)); refreshCountdown();
     await loadMembers(false);
     await loadRecords(false).catch(showError);
+  };
+  $('forceRefresh').onclick=async()=>{
+    const password=$('refreshPassword').value; $('refreshPassword').value='';
+    if(!password) { showError(Error('강제 새로고침 비밀번호를 입력하세요.')); return; }
+    $('forceRefresh').disabled=true; $('error').textContent='';
+    try {
+      await api('/api/v1/admin/dashboard/force-refresh',{method:'POST',body:JSON.stringify({password})});
+      translationCache.clear();
+      sessionStorage.setItem(REFRESH_KEY,String(Date.now()+REFRESH_WAIT)); refreshCountdown();
+      await loadMembers(false);
+      await loadRecords(false);
+    } catch(e) { showError(e); }
+    finally { $('forceRefresh').disabled=false; }
   };
   $('moreMembers').onclick=()=>loadMembers(true);
   $('moreRecords').onclick=()=>loadRecords(true).catch(showError);
@@ -258,6 +277,7 @@
   refreshCountdown(); setInterval(refreshCountdown,1000);
   const initialId=Number(new URLSearchParams(location.search).get('member_id'));
   loadMembers().then(()=>{
+    if(!sessionStorage.getItem(REFRESH_KEY)) { sessionStorage.setItem(REFRESH_KEY,String(Date.now()+REFRESH_WAIT)); refreshCountdown(); }
     if(Number.isSafeInteger(initialId)&&initialId>0) selectMember(initialId);
   });
 </script>

@@ -107,6 +107,29 @@ async def test_member_filters_require_real_text_in_selected_window(admin_pw):
 
 
 @pytest.mark.asyncio
+async def test_feedback_author_filter_stays_within_selected_window(admin_pw):
+    db = ReadOnlyDb()
+
+    async def override_db():
+        yield db
+
+    app.dependency_overrides[get_reporting_db] = override_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+            token = (await client.post("/api/v1/admin/login", json={"password": admin_pw})).json()["access_token"]
+            response = await client.get(
+                "/api/v1/admin/dashboard/members?has_feedback=true&start=2026-10-23&end=2026-10-24",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert response.status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_reporting_db, None)
+    sql, params = next((sql, params) for sql, params in db.statements if "FROM member m LEFT JOIN user_credit" in sql)
+    assert "FROM member_feedback f" in sql and "f.member_id = m.id" in sql
+    assert params["end_ts"] == datetime(2026, 10, 24, 15, tzinfo=timezone.utc)
+
+
+@pytest.mark.asyncio
 async def test_translation_only_accepts_member_owned_message_ids(admin_pw, monkeypatch):
     class TranslationDb(ReadOnlyDb):
         async def execute(self, statement, params):

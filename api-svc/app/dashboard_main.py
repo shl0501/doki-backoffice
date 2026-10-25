@@ -3,7 +3,7 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -14,6 +14,8 @@ from app.logging_config import configure_logging
 from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.services.auth import create_admin_token, verify_admin_password
 from app.services.auth.login_rate_limit import LoginRateLimiter
+from app.api.deps import require_admin
+from app.services.dashboard_cache import dashboard_cache
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +85,21 @@ def create_dashboard_app() -> FastAPI:
             )
         limiter.succeeded(client)
         return {"access_token": create_admin_token(), "token_type": "bearer"}
+
+    @app.post("/api/v1/admin/dashboard/force-refresh")
+    def force_refresh(body: LoginRequest, request: Request, _: None = Depends(require_admin)):
+        forwarded = request.headers.get("x-forwarded-for", "")
+        client = forwarded.rsplit(",", 1)[-1].strip() if forwarded else request.client.host
+        limiter = request.app.state.login_limiter
+        retry_after = limiter.retry_after(client)
+        if retry_after:
+            raise HTTPException(status_code=429, detail="잠시 후 다시 시도하세요.", headers={"Retry-After": str(retry_after)})
+        if not verify_admin_password(body.password):
+            limiter.failed(client)
+            raise HTTPException(status_code=403, detail="비밀번호가 올바르지 않습니다.")
+        limiter.succeeded(client)
+        dashboard_cache.clear()
+        return {"ok": True}
 
     @app.get("/health", include_in_schema=False)
     def health():

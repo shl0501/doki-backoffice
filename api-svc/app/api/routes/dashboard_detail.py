@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import require_admin
 from app.db.reporting import get_reporting_db
 from app.api.routes.dashboard import DEFAULT_START, _window
+from app.config import get_settings
+from app.services.dashboard_cache import dashboard_cache
 
 router = APIRouter(
     prefix="/api/v1/admin/dashboard",
@@ -37,6 +39,7 @@ async def members(
     limit: int = Query(50, ge=1, le=100),
     status: str | None = Query(None, pattern="^(active|guest)$"),
     has_messages: bool = Query(False),
+    has_feedback: bool = Query(False),
     start: date = Query(DEFAULT_START),
     end: date | None = Query(None),
     db: AsyncSession = Depends(get_reporting_db),
@@ -50,17 +53,32 @@ async def members(
                AND h.message_type = 'text' AND h.content IS NOT NULL AND btrim(h.content) <> ''
         )
     """ if has_messages else ""
+    feedback_condition = """
+        AND EXISTS (
+            SELECT 1 FROM member_feedback f
+             WHERE f.member_id = m.id AND f.created_at >= :start_ts AND f.created_at < :end_ts
+        )
+    """ if has_feedback else ""
     start_ts, end_ts = _window(start, end or datetime.now(ZoneInfo("Asia/Seoul")).date())
+    cache_key = ("members", before_id, limit, status, has_messages, has_feedback, start_ts, end_ts)
+    if not get_settings().debug:
+        cached = dashboard_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    generation = dashboard_cache.generation()
     rows = (await db.execute(text(f"""
         SELECT m.id, m.status, m.nickname, m.created_at,
                coalesce(c.paid_credit, 0) AS paid_credit,
                coalesce(c.free_credit, 0) AS free_credit
           FROM member m LEFT JOIN user_credit c ON c.user_id = m.id
-         WHERE 1=1 {condition} {status_condition} {history_condition}
+         WHERE 1=1 {condition} {status_condition} {history_condition} {feedback_condition}
          ORDER BY m.id DESC LIMIT :limit
     """), {"before_id": before_id, "limit": limit + 1, "status": status,
            "start_ts": start_ts, "end_ts": end_ts})).mappings().all()
-    return _page(rows, limit)
+    result = _page(rows, limit)
+    if not get_settings().debug:
+        dashboard_cache.put(cache_key, result, generation)
+    return result
 
 
 class TranslationRequest(BaseModel):
@@ -97,6 +115,12 @@ async def translate_messages(
         raise HTTPException(status_code=404, detail="대화 기록을 찾을 수 없습니다.")
     if any(len(row["content"].encode("utf-8")) > 9000 for row in rows):
         raise HTTPException(status_code=422, detail="번역 가능한 메시지 길이를 초과했습니다.")
+    cache_key = ("translation", member_id, tuple(sorted(body.message_ids)))
+    if not get_settings().debug:
+        cached = dashboard_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    generation = dashboard_cache.generation()
     semaphore = asyncio.Semaphore(4)
 
     async def one(row):
@@ -107,7 +131,10 @@ async def translate_messages(
             except Exception:
                 return {"id": row["id"], "error": "번역 서비스를 사용할 수 없습니다."}
 
-    return {"items": await asyncio.gather(*(one(row) for row in rows))}
+    result = {"items": await asyncio.gather(*(one(row) for row in rows))}
+    if not get_settings().debug and all("error" not in item for item in result["items"]):
+        dashboard_cache.put(cache_key, result, generation)
+    return result
 
 
 @router.post("/members/{member_id}/translate-feedback")
@@ -126,8 +153,17 @@ async def translate_feedback(
         raise HTTPException(status_code=404, detail="번역할 피드백 댓글이 없습니다.")
     if len(row["comment"].encode("utf-8")) > 9000:
         raise HTTPException(status_code=422, detail="번역 가능한 댓글 길이를 초과했습니다.")
+    cache_key = ("feedback_translation", member_id, body.feedback_id)
+    if not get_settings().debug:
+        cached = dashboard_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    generation = dashboard_cache.generation()
     try:
-        return {"id": row["id"], **(await asyncio.to_thread(_translate, row["comment"]))}
+        result = {"id": row["id"], **(await asyncio.to_thread(_translate, row["comment"]))}
+        if not get_settings().debug:
+            dashboard_cache.put(cache_key, result, generation)
+        return result
     except Exception:
         raise HTTPException(status_code=503, detail="현재 번역 서비스를 사용할 수 없습니다.") from None
 
@@ -139,6 +175,12 @@ async def member_detail(
 ):
     if member_id < 1:
         raise HTTPException(status_code=404, detail="회원을 찾을 수 없습니다.")
+    cache_key = ("member", member_id)
+    if not get_settings().debug:
+        cached = dashboard_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    generation = dashboard_cache.generation()
     member = (await db.execute(text("""
         SELECT m.id, m.nickname, m.status, m.created_at, m.preferred_locale,
                coalesce(c.paid_credit, 0) AS paid_credit,
@@ -149,7 +191,10 @@ async def member_detail(
     """), {"member_id": member_id})).mappings().first()
     if member is None:
         raise HTTPException(status_code=404, detail="회원을 찾을 수 없습니다.")
-    return dict(member)
+    result = dict(member)
+    if not get_settings().debug:
+        dashboard_cache.put(cache_key, result, generation)
+    return result
 
 
 _EVENTS = {
@@ -241,8 +286,17 @@ async def member_events(
     cursor = f"AND {column} < :before_id" if before_id is not None else ""
     sql = _EVENTS[kind].format(cursor=cursor)
     start_ts, end_ts = _window(start, end or datetime.now(ZoneInfo("Asia/Seoul")).date())
+    cache_key = ("events", member_id, kind, before_id, limit, start_ts, end_ts)
+    if not get_settings().debug:
+        cached = dashboard_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    generation = dashboard_cache.generation()
     rows = (await db.execute(text(sql), {
         "member_id": member_id, "before_id": before_id, "limit": limit + 1,
         "start_ts": start_ts, "end_ts": end_ts,
     })).mappings().all()
-    return _page(rows, limit)
+    result = _page(rows, limit)
+    if not get_settings().debug:
+        dashboard_cache.put(cache_key, result, generation)
+    return result
