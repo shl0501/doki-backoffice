@@ -51,7 +51,7 @@
   </style>
 </head>
 <body>
-<header><h1>운영 대시보드</h1><small>dev · Asia/Seoul</small><a href="/admin/records">전체 기록 보기 →</a><a href="/admin/members">회원별 상세 보기 →</a></header>
+<header><h1>운영 대시보드</h1><small>dev · Asia/Seoul</small><a href="/admin/members?view=all">전체 기록 보기 →</a><a href="/admin/members">회원별 상세 보기 →</a></header>
 <main>
   <section class="panel filters">
     <label>시작일 <input id="start" type="date" value="2026-10-23"></label>
@@ -82,6 +82,16 @@
     <h2>일별 기록</h2>
     <div class="tablewrap"><table><thead><tr><th>날짜</th><th>일반 가입</th><th>게스트</th><th>통화</th><th>통화 클리어</th><th>대화 이벤트</th><th>PASS</th><th>FAIL</th><th>PAID 주문</th><th>충전</th><th>보너스</th><th>사용</th><th>앱 내 피드백</th></tr></thead><tbody id="daily"></tbody></table></div>
   </section>
+  <section class="panel" style="margin-top:16px">
+    <h2>가입 후 행동 인사이트</h2>
+    <p class="muted">선택 기간에 생성된 회원이 같은 기간에 한 번이라도 행동했는지 보여줍니다. 각 비율의 분모는 해당 그룹 가입 회원 수입니다. 상태는 현재 값이므로 게스트와 정식 회원이 다른 ID로 존재하면 각각 집계됩니다.</p>
+    <p id="insightsInfo" class="muted">조회하면 인사이트를 계산합니다.</p>
+    <div class="tablewrap"><table><thead><tr><th>회원 구분</th><th>가입</th><th>통화 시작</th><th>통화 클리어</th><th>단계 PASS</th><th>단계 FAIL</th><th>피드백</th><th>유료 결제</th><th>크레딧 사용</th></tr></thead><tbody id="insightCohorts"></tbody></table></div>
+    <h2 style="margin-top:20px">언어별 정식 회원</h2>
+    <div class="tablewrap"><table><thead><tr><th>설정 언어</th><th>가입</th><th>통화 시작</th><th>통화 클리어</th><th>피드백</th><th>유료 결제</th></tr></thead><tbody id="insightLocales"></tbody></table></div>
+    <h2 style="margin-top:20px">기간 내 크레딧 흐름</h2>
+    <div class="tablewrap"><table><thead><tr><th>종류</th><th>건수</th><th>회원 수</th><th>변동 합계</th><th>유상분</th><th>무상분</th></tr></thead><tbody id="insightCredits"></tbody></table></div>
+  </section>
   <p class="muted note">조회 결과는 2분간 캐시에 보관합니다. 통화 클리어는 통화의 mission_cleared=true, PASS·FAIL은 API DB에 적용된 단계 정산 기준입니다. 대화 이벤트는 원문이 없는 행도 포함합니다. 앱 내 피드백은 Play 스토어 리뷰가 아닙니다.</p>
 </main>
 <dialog id="login"><form id="loginForm"><h2>관리자 로그인</h2><label>비밀번호 <input type="password" id="password" required autocomplete="current-password"></label><button>로그인</button><span id="loginError" class="error"></span></form></dialog>
@@ -91,13 +101,19 @@
   const number = n => Number(n || 0).toLocaleString('ko-KR');
   let token = localStorage.getItem(key);
   let busy = false;
-  const REFRESH_WAIT=120000, REFRESH_KEY='overviewRefreshUntil', CACHE_KEY='overviewCache';
+  const REFRESH_WAIT=120000, REFRESH_KEY='overviewRefreshUntil', CACHE_KEY='overviewCache', INSIGHTS_KEY='insightsCache';
   function cacheId() { return `${$('start').value}:${$('end').value}`; }
   function cachedResults() {
     try { return JSON.parse(sessionStorage.getItem(CACHE_KEY)||'{}'); } catch { return {}; }
   }
+  function cachedInsights() {
+    try { return JSON.parse(sessionStorage.getItem(INSIGHTS_KEY)||'{}'); } catch { return {}; }
+  }
   function showCached() {
     const entry=cachedResults()[cacheId()];
+    const insights=cachedInsights()[cacheId()];
+    if(insights && Date.now()-insights.saved<REFRESH_WAIT) renderInsights(insights.data);
+    else clearInsights();
     if(entry && Date.now()-entry.saved<REFRESH_WAIT) { render(entry.data); return; }
     $('metrics').replaceChildren(); $('chart').replaceChildren(); $('daily').replaceChildren(); $('payments').replaceChildren();
     $('updated').textContent='이 기간의 저장된 조회 결과가 없습니다';
@@ -114,6 +130,29 @@
     const strong = document.createElement('strong'); strong.textContent=value;
     const small = document.createElement('small'); small.textContent=detail;
     card.append(title,strong,small); return card;
+  }
+  function clearInsights() {
+    for(const id of ['insightCohorts','insightLocales','insightCredits']) $(id).replaceChildren();
+    $('insightsInfo').textContent='이 기간의 저장된 인사이트가 없습니다';
+  }
+  function rate(n,base) { return base ? `${number(n)} (${(100*n/base).toFixed(1)}%)` : '0 (—)'; }
+  function cells(values) { const row=document.createElement('tr');for(const v of values){const cell=document.createElement('td');cell.textContent=String(v);row.append(cell)}return row; }
+  function renderInsights(data) {
+    const labels={active:'정식 회원',guest:'게스트',other:'기타'};
+    $('insightCohorts').replaceChildren(...data.cohorts.map(x=>cells([
+      labels[x.label]||x.label,number(x.members),rate(x.called,x.members),rate(x.cleared,x.members),
+      rate(x.passed,x.members),rate(x.failed,x.members),rate(x.feedback,x.members),
+      rate(x.payers,x.members),rate(x.credit_users,x.members)
+    ])));
+    $('insightLocales').replaceChildren(...data.locales.map(x=>cells([
+      x.label,number(x.members),rate(x.called,x.members),rate(x.cleared,x.members),
+      rate(x.feedback,x.members),rate(x.payers,x.members)
+    ])));
+    $('insightCredits').replaceChildren(...data.credit_flow.map(x=>cells([
+      x.transaction_type,number(x.events),number(x.members),number(x.amount),
+      number(x.paid_amount),number(x.free_amount)
+    ])));
+    $('insightsInfo').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST · 언어별 상위 12개`;
   }
   function render(data) {
     const t=data.totals;
@@ -162,6 +201,13 @@
       const results=cachedResults(); results[cacheId()]={saved:Date.now(),data};
       sessionStorage.setItem(CACHE_KEY,JSON.stringify(Object.fromEntries(Object.entries(results).slice(-5))));
       sessionStorage.setItem(REFRESH_KEY,String(Date.now()+REFRESH_WAIT));
+      try {
+        const insightRes=await fetch(`/api/v1/admin/dashboard/insights?${q}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+        if(!insightRes.ok){const body=await insightRes.json();throw Error(body.detail||`HTTP ${insightRes.status}`)}
+        const insightData=await insightRes.json();renderInsights(insightData);
+        const saved=cachedInsights();saved[cacheId()]={saved:Date.now(),data:insightData};
+        sessionStorage.setItem(INSIGHTS_KEY,JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-5))));
+      } catch(e) { clearInsights();$('insightsInfo').textContent=`인사이트 조회 실패: ${e.message||e}`; }
     } catch(e) { $('error').textContent=String(e.message||e); }
     finally {busy=false;refreshCountdown()}
   }
@@ -175,13 +221,13 @@
     try {
       const res=await fetch('/api/v1/admin/dashboard/force-refresh',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({password}),cache:'no-store'});
       if(!res.ok) { const body=await res.json(); throw Error(body.detail||`HTTP ${res.status}`); }
-      sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem(REFRESH_KEY);
+      sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem(INSIGHTS_KEY); sessionStorage.removeItem(REFRESH_KEY);
       await reload(true);
     } catch(e) { $('error').textContent=String(e.message||e); }
     finally { $('forceRefresh').disabled=false; refreshCountdown(); }
   };
   $('start').onchange=showCached; $('end').onchange=showCached;
-  $('logout').onclick=()=>{token=null;localStorage.removeItem(key);sessionStorage.removeItem(CACHE_KEY);$('login').showModal()};
+  $('logout').onclick=()=>{token=null;localStorage.removeItem(key);sessionStorage.removeItem(CACHE_KEY);sessionStorage.removeItem(INSIGHTS_KEY);$('login').showModal()};
   $('loginForm').onsubmit=async e=>{
     e.preventDefault();$('loginError').textContent='';
     try {

@@ -29,8 +29,9 @@ _PAGE = Path(__file__).resolve().parents[2] / "static" / "dashboard_members.html
 
 
 @page_router.get("/admin/members", response_class=HTMLResponse, include_in_schema=False)
-def members_page():
-    return HTMLResponse(_PAGE.read_text(encoding="utf-8"))
+def members_page(view: str | None = None):
+    page = _PAGE.with_name("dashboard_records.html") if view == "all" else _PAGE
+    return HTMLResponse(page.read_text(encoding="utf-8"))
 
 
 @router.get("/members")

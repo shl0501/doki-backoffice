@@ -37,7 +37,7 @@ async def test_global_records_require_login_and_bound_date_cursor(admin_pw):
     app.dependency_overrides[get_reporting_db] = override_db
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
-            page = await client.get("/admin/records")
+            page = await client.get("/admin/members?view=all")
             assert page.status_code == 200
             assert "전체 기록" in page.text
             url = "/api/v1/admin/dashboard/records/feedback?start=2026-10-23&end=2026-10-24&status=guest&before_id=10&limit=2"
