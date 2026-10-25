@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from collections import defaultdict
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse
@@ -97,6 +98,17 @@ def _empty_cohort(label: str) -> dict:
     }
 
 
+def _locale_region(locale: str | None) -> str:
+    """Return only an explicit BCP 47 region; language alone is not a country."""
+    if not locale:
+        return "미상"
+    parts = re.split(r"[-_]", locale)
+    for part in parts[1:]:
+        if re.fullmatch(r"[A-Za-z]{2}|[0-9]{3}", part):
+            return part.upper()
+    return "미상"
+
+
 @router.get("/insights")
 async def insights(
     start: date = Query(DEFAULT_START),
@@ -116,8 +128,13 @@ async def insights(
     rows = (await db.execute(text(_INSIGHT_COHORT), params)).mappings().all()
     cohorts = {key: _empty_cohort(key) for key in ("active", "guest", "other")}
     locales = defaultdict(lambda: _empty_cohort(""))
+    regions = defaultdict(lambda: {"region": "", "members": 0, "active": 0, "guest": 0, "other": 0})
     for row in rows:
         status = row["status"] if row["status"] in ("active", "guest") else "other"
+        region = _locale_region(row["preferred_locale"])
+        regions[region]["region"] = region
+        regions[region]["members"] += 1
+        regions[region][status] += 1
         groups = [cohorts[status]]
         if status == "active":
             locale = row["preferred_locale"] or "미설정"
@@ -147,6 +164,8 @@ async def insights(
         "as_of": datetime.now(timezone.utc).isoformat(),
         "cohorts": list(cohorts.values()),
         "locales": sorted(locales.values(), key=lambda item: item["members"], reverse=True)[:12],
+        "regions": sorted(regions.values(), key=lambda item: (-item["members"], item["region"])),
+        "region_source": "member.preferred_locale의 명시적 지역 코드 (실제 설치·거주 국가 아님)",
         "credit_flow": [
             {**dict(row), "amount": str(row["amount"]),
              "paid_amount": str(row["paid_amount"]), "free_amount": str(row["free_amount"])}

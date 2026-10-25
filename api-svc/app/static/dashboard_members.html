@@ -8,7 +8,7 @@
     :root { color-scheme:dark; font-family:system-ui,-apple-system,sans-serif; background:#0c111b; color:#e8edf7 }
     * { box-sizing:border-box }
     body { margin:0 }
-    header { padding:20px max(24px,calc((100vw - 1300px)/2)); border-bottom:1px solid #263043; display:flex; align-items:center; gap:20px }
+    header { padding:20px max(24px,calc((100vw - 1300px)/2)); border-bottom:1px solid #263043; display:flex; align-items:center; gap:20px; flex-wrap:wrap }
     h1 { font-size:21px; margin:0 } h2 { font-size:18px; margin:0 0 14px } h3 { font-size:15px; margin:0 }
     a { color:#9bb6ff; text-decoration:none } header a:first-of-type { margin-left:auto }
     main { max-width:1300px; margin:auto; padding:24px }
@@ -38,11 +38,27 @@
     .message .original,.message .translation { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6 }
     .message .translation { border-top:1px solid #394b64; margin-top:9px; padding-top:9px; color:#d9e6ff }
     .more { margin-top:14px }
+    .theme-toggle { white-space:nowrap }
+    html[data-theme="light"] { color-scheme:light; background:#f3f6fb; color:#17253b }
+    html[data-theme="light"] header { border-color:#d7e0ed }
+    html[data-theme="light"] .panel,html[data-theme="light"] th { background:#fff; border-color:#d7e0ed }
+    html[data-theme="light"] input,html[data-theme="light"] select { background:#fff; color:#17253b; border-color:#b6c4d7 }
+    html[data-theme="light"] button.secondary { background:#e7edf7; color:#17253b; border-color:#c5d0df }
+    html[data-theme="light"] button:not(.secondary) { color:#fff; background:#305bd3; border-color:#305bd3 }
+    html[data-theme="light"] .member.selected,html[data-theme="light"] nav button.selected { background:#305bd3; color:#fff }
+    html[data-theme="light"] .muted,html[data-theme="light"] label,html[data-theme="light"] th { color:#52647d }
+    html[data-theme="light"] a { color:#244bb5 }
+    html[data-theme="light"] th,html[data-theme="light"] td { border-color:#e1e7ef }
+    html[data-theme="light"] .message { background:#f6f9fe; color:#17253b; border-color:#c5d0df }
+    html[data-theme="light"] .message.user { background:#e6efff }
+    html[data-theme="light"] .message header,html[data-theme="light"] .message .translation { color:#34465f }
+    html[data-theme="light"] .message .translation { border-color:#c5d0df }
+    html[data-theme="light"] .error { color:#ad2440 }
     @media(max-width:850px) { .layout { grid-template-columns:1fr } .scroll { max-height:200px } }
   </style>
 </head>
 <body>
-<header><h1>회원별 기록</h1><span class="muted">dev · Asia/Seoul</span><a href="/admin/members?view=all">전체 기록</a><a href="/admin/dashboard">← 전체 현황</a></header>
+<header><h1>회원별 기록</h1><span class="muted">dev · Asia/Seoul</span><a href="/admin/members?view=all">전체 기록</a><a href="/admin/dashboard">← 전체 현황</a><button type="button" class="secondary theme-toggle" id="themeToggle" aria-label="화면 테마 변경"></button></header>
 <main>
   <section class="panel">
     <div class="row">
@@ -77,6 +93,14 @@
 </main>
 <script>
   const $ = id => document.getElementById(id);
+  const themeKey='dokilabs_admin_theme';
+  function setTheme(theme) {
+    document.documentElement.dataset.theme=theme;
+    $('themeToggle').textContent=theme==='dark'?'☀️ 라이트 모드':'🌙 다크 모드';
+    localStorage.setItem(themeKey,theme);
+  }
+  setTheme(localStorage.getItem(themeKey)|| (matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'));
+  $('themeToggle').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
   const token = localStorage.getItem('dokilabs_admin_token');
   const kinds = {
     credits: ['크레딧 내역',['id','created_at','transaction_type','change_amount','paid_amount','free_amount','paid_balance_after','free_balance_after','reason','reference_type','reference_id']],

@@ -47,11 +47,46 @@
     dialog { border:1px solid #3a4b63; border-radius:14px; background:#151e2c; color:#e8edf7; padding:25px; width:min(380px,90vw) }
     dialog::backdrop { background:#050913cc }
     dialog form { display:grid; gap:14px }
+    .theme-toggle { margin-left:8px; white-space:nowrap }
+    .section-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap }
+    .visual-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px }
+    .visual-grid .panel { min-width:0 }
+    .visual-grid .wide { grid-column:1/-1 }
+    .horizontal-bars { display:grid; gap:12px; margin-top:14px }
+    .visual-row { display:grid; grid-template-columns:minmax(78px,125px) 1fr auto; align-items:center; gap:12px; font-size:13px }
+    .visual-row .track { height:18px; border-radius:9px }
+    .visual-row output { min-width:65px; text-align:right; font-variant-numeric:tabular-nums }
+    .visual-row .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+    .accent { background:#f5b76c }
+    .violet { background:#b59af7 }
+    .spark { display:flex; align-items:end; gap:3px; height:125px; padding-top:15px; border-bottom:1px solid #3a4b63; overflow:auto }
+    .spark-col { flex:1; min-width:7px; display:flex; align-items:end; height:100% }
+    .spark-col span { display:block; width:100%; min-height:2px; border-radius:3px 3px 0 0; background:#7ba0ff }
+    .spark-col span.guest { background:#6ad6c2 }
+    .spark-col span.violet { background:#b59af7 }
+    .spark-labels { display:flex; justify-content:space-between; margin-top:7px }
+    .statline { display:flex; gap:14px; flex-wrap:wrap; margin:12px 0 }
+    .statline strong { font-size:24px; display:block }
+    .empty { color:#96a7bf; padding:14px 0 }
+    html[data-theme="light"] { color-scheme:light; background:#f3f6fb; color:#17253b }
+    html[data-theme="light"] header { border-color:#d7e0ed }
+    html[data-theme="light"] .panel,html[data-theme="light"] dialog,html[data-theme="light"] th,html[data-theme="light"] th:first-child,html[data-theme="light"] td:first-child { background:#fff; border-color:#d7e0ed; color:#17253b }
+    html[data-theme="light"] input,html[data-theme="light"] select { background:#fff; color:#17253b; border-color:#b6c4d7 }
+    html[data-theme="light"] button.secondary { background:#e7edf7; color:#17253b; border-color:#c5d0df }
+    html[data-theme="light"] button:not(.secondary) { color:#fff; background:#305bd3; border-color:#305bd3 }
+    html[data-theme="light"] .muted,html[data-theme="light"] label,html[data-theme="light"] th,html[data-theme="light"] header small,html[data-theme="light"] .metric .label,html[data-theme="light"] .metric small,html[data-theme="light"] .legend { color:#52647d }
+    html[data-theme="light"] a { color:#244bb5 }
+    html[data-theme="light"] .track { background:#e5ebf3 }
+    html[data-theme="light"] th,html[data-theme="light"] td { border-color:#e1e7ef }
+    html[data-theme="light"] .barrow output { color:#34465f }
+    html[data-theme="light"] .spark { border-color:#c5d0df }
+    html[data-theme="light"] .error { color:#ad2440 }
     @media(max-width:800px) { .two { grid-template-columns:1fr } header { padding:18px 24px } .barrow { grid-template-columns:75px 1fr 95px } }
+    @media(max-width:800px) { .visual-grid { grid-template-columns:1fr } .visual-grid .wide { grid-column:auto } }
   </style>
 </head>
 <body>
-<header><h1>운영 대시보드</h1><small>dev · Asia/Seoul</small><a href="/admin/members?view=all">전체 기록 보기 →</a><a href="/admin/members">회원별 상세 보기 →</a></header>
+<header><h1>운영 대시보드</h1><small>dev · Asia/Seoul</small><a href="/admin/members?view=all">전체 기록 보기 →</a><a href="/admin/members">회원별 상세 보기 →</a><button type="button" class="secondary theme-toggle" id="themeToggle" aria-label="화면 테마 변경"></button></header>
 <main>
   <section class="panel filters">
     <label>시작일 <input id="start" type="date" value="2026-10-23"></label>
@@ -78,6 +113,33 @@
       <p class="muted note">Firebase 첫 실행 수는 아직 연결 전입니다. 앱 첫 실행과 회원 가입은 서로 다른 지표입니다.</p>
     </div>
   </section>
+  <section class="visual-grid" aria-label="운영 지표 시각화">
+    <div class="panel">
+      <div class="section-head"><h2>가입 회원 지역 코드</h2><span class="muted" id="regionCount"></span></div>
+      <p class="muted">회원 언어 설정에 지역 코드가 포함된 경우만 분류합니다. 실제 설치·거주 국가는 알 수 없습니다.</p>
+      <div class="horizontal-bars" id="regions"></div>
+      <div class="tablewrap"><table><thead><tr><th>설정 지역</th><th>전체</th><th>정식</th><th>게스트</th><th>기타</th></tr></thead><tbody id="regionTable"></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>가입 회원 행동</h2>
+      <p class="muted">기간 내 가입자 중 같은 기간에 각 행동을 한 회원의 비율입니다. 단계 순서의 전환율은 아닙니다.</p>
+      <div class="horizontal-bars" id="behaviorBars"></div>
+    </div>
+    <div class="panel">
+      <h2>통화·정산 현황</h2>
+      <div class="statline" id="outcomeStats"></div>
+      <div class="horizontal-bars" id="outcomeBars"></div>
+    </div>
+    <div class="panel">
+      <h2>크레딧 변동</h2>
+      <p class="muted">건수 기준입니다. 충전·보너스·사용 금액은 아래 원장 표에서 확인하세요.</p>
+      <div class="horizontal-bars" id="creditBars"></div>
+    </div>
+    <div class="panel wide">
+      <div class="section-head"><h2>일별 활동 흐름</h2><span class="muted">가입 · 통화 · 대화 이벤트</span></div>
+      <div id="activityTrends"></div>
+    </div>
+  </section>
   <section class="panel" style="margin-top:16px">
     <h2>일별 기록</h2>
     <div class="tablewrap"><table><thead><tr><th>날짜</th><th>일반 가입</th><th>게스트</th><th>통화</th><th>통화 클리어</th><th>대화 이벤트</th><th>PASS</th><th>FAIL</th><th>PAID 주문</th><th>충전</th><th>보너스</th><th>사용</th><th>앱 내 피드백</th></tr></thead><tbody id="daily"></tbody></table></div>
@@ -101,6 +163,14 @@
   const number = n => Number(n || 0).toLocaleString('ko-KR');
   let token = localStorage.getItem(key);
   let busy = false;
+  const themeKey='dokilabs_admin_theme';
+  function setTheme(theme) {
+    document.documentElement.dataset.theme=theme;
+    $('themeToggle').textContent=theme==='dark'?'☀️ 라이트 모드':'🌙 다크 모드';
+    localStorage.setItem(themeKey,theme);
+  }
+  setTheme(localStorage.getItem(themeKey)|| (matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'));
+  $('themeToggle').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
   const REFRESH_WAIT=120000, REFRESH_KEY='overviewRefreshUntil', CACHE_KEY='overviewCache', INSIGHTS_KEY='insightsCache';
   function cacheId() { return `${$('start').value}:${$('end').value}`; }
   function cachedResults() {
@@ -116,6 +186,7 @@
     else clearInsights();
     if(entry && Date.now()-entry.saved<REFRESH_WAIT) { render(entry.data); return; }
     $('metrics').replaceChildren(); $('chart').replaceChildren(); $('daily').replaceChildren(); $('payments').replaceChildren();
+    for(const id of ['activityTrends','outcomeStats','outcomeBars','creditBars']) $(id).replaceChildren();
     $('updated').textContent='이 기간의 저장된 조회 결과가 없습니다';
   }
   function refreshCountdown() {
@@ -133,10 +204,44 @@
   }
   function clearInsights() {
     for(const id of ['insightCohorts','insightLocales','insightCredits']) $(id).replaceChildren();
+    for(const id of ['regions','regionTable','behaviorBars']) $(id).replaceChildren();
+    $('regionCount').textContent='';
     $('insightsInfo').textContent='이 기간의 저장된 인사이트가 없습니다';
   }
   function rate(n,base) { return base ? `${number(n)} (${(100*n/base).toFixed(1)}%)` : '0 (—)'; }
   function cells(values) { const row=document.createElement('tr');for(const v of values){const cell=document.createElement('td');cell.textContent=String(v);row.append(cell)}return row; }
+  function barRow(label,value,max,color,caption) {
+    const row=document.createElement('div');row.className='visual-row';
+    const name=document.createElement('span');name.className='name';name.textContent=label;
+    const track=document.createElement('div');track.className='track';track.setAttribute('role','img');
+    track.setAttribute('aria-label',`${label}: ${caption}`);
+    const fill=document.createElement('span');fill.className=color;fill.style.width=`${Math.min(100,100*value/Math.max(1,max))}%`;
+    const out=document.createElement('output');out.textContent=caption;
+    track.append(fill);row.append(name,track,out);return row;
+  }
+  function renderTrends(daily) {
+    const target=$('activityTrends');target.replaceChildren();
+    if(!daily.length) {target.textContent='선택 기간의 기록 없음';return;}
+    const series=[['가입',d=>d.active_signups+d.guest_signups+d.other_signups,'active'],['통화',d=>d.calls,'guest'],['대화 이벤트',d=>d.messages,'violet']];
+    for(const [label,pick,color] of series) {
+      const title=document.createElement('div');title.className='section-head';
+      const name=document.createElement('strong');name.textContent=label;
+      const total=document.createElement('span');total.className='muted';total.textContent=`기간 합계 ${number(daily.reduce((sum,d)=>sum+pick(d),0))}`;
+      title.append(name,total);
+      const chart=document.createElement('div');chart.className='spark';chart.setAttribute('role','img');
+      chart.setAttribute('aria-label',`${label} 날짜별 막대그래프`);
+      const max=Math.max(1,...daily.map(pick));
+      for(const day of daily) {
+        const col=document.createElement('div');col.className='spark-col';
+        const fill=document.createElement('span');fill.className=color;fill.style.height=`${100*pick(day)/max}%`;
+        col.title=`${day.date} · ${number(pick(day))}`;col.append(fill);chart.append(col);
+      }
+      const ends=document.createElement('div');ends.className='spark-labels muted';
+      const first=document.createElement('span');first.textContent=daily[0].date;
+      const last=document.createElement('span');last.textContent=daily.at(-1).date;
+      ends.append(first,last);target.append(title,chart,ends);
+    }
+  }
   function renderInsights(data) {
     const labels={active:'정식 회원',guest:'게스트',other:'기타'};
     $('insightCohorts').replaceChildren(...data.cohorts.map(x=>cells([
@@ -152,6 +257,21 @@
       x.transaction_type,number(x.events),number(x.members),number(x.amount),
       number(x.paid_amount),number(x.free_amount)
     ])));
+    const regionNames={KR:'대한민국',JP:'일본',IN:'인도',US:'미국',ES:'스페인',GB:'영국'};
+    const regions=data.regions||[];
+    $('regionCount').textContent=`${number(regions.reduce((sum,x)=>sum+x.members,0))}명 · 설정 지역 기준`;
+    $('regions').replaceChildren(...regions.slice(0,10).map(x=>barRow(
+      x.region==='미상'?'지역 미상':`${regionNames[x.region]||x.region} (${x.region})`,x.members,
+      Math.max(1,...regions.map(y=>y.members)),'active',number(x.members)
+    )));
+    $('regionTable').replaceChildren(...regions.map(x=>cells([
+      x.region==='미상'?'지역 미상':`${regionNames[x.region]||x.region} (${x.region})`,number(x.members),number(x.active),number(x.guest),number(x.other)
+    ])));
+    const active=data.cohorts.find(x=>x.label==='active')||{members:0};
+    const behaviors=[['통화 시작','called','active'],['통화 클리어','cleared','guest'],['단계 PASS','passed','violet'],['앱 피드백','feedback','accent'],['유료 결제','payers','active'],['크레딧 사용','credit_users','guest']];
+    $('behaviorBars').replaceChildren(...behaviors.map(([label,key,color])=>barRow(
+      label,active[key]||0,active.members,color,active.members?`${(100*(active[key]||0)/active.members).toFixed(1)}%`:'—'
+    )));
     $('insightsInfo').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST · 언어별 상위 12개`;
   }
   function render(data) {
@@ -188,6 +308,16 @@
     }));
     $('payments').replaceChildren(...data.paid_amounts.map(p=>metric(`${p.currency} · ${number(p.orders)}건`,new Intl.NumberFormat('ko-KR').format(Number(p.amount)))));
     if(!data.paid_amounts.length) $('payments').textContent='이 기간 PAID 주문 없음';
+    const stats=[['통화',t.calls],['클리어',t.cleared_calls],['PASS',t.passes],['FAIL',t.fails]];
+    $('outcomeStats').replaceChildren(...stats.map(([label,n])=>{
+      const box=document.createElement('div');const strong=document.createElement('strong');strong.textContent=number(n);
+      const name=document.createElement('span');name.className='muted';name.textContent=label;box.append(strong,name);return box;
+    }));
+    $('outcomeBars').replaceChildren(...stats.slice(1).map(([label,n],i)=>barRow(label,n,t.calls,['guest','active','accent'][i],number(n))));
+    const credit=[['충전',t.credit_topups,'active'],['보너스',t.credit_bonuses,'guest'],['사용',t.credit_uses,'accent']];
+    const creditMax=Math.max(1,...credit.map(x=>x[1]));
+    $('creditBars').replaceChildren(...credit.map(([label,n,color])=>barRow(label,n,creditMax,color,number(n))));
+    renderTrends(data.daily);
     $('updated').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`;
   }
   async function reload(force=false) {

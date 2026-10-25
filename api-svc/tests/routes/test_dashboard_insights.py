@@ -5,6 +5,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.dashboard_main import app
 from app.db.reporting import get_reporting_db
+from app.api.routes.dashboard import _locale_region
 
 
 class Rows:
@@ -61,6 +62,11 @@ async def test_insights_are_unique_member_rates_and_require_login(admin_pw):
             }
             assert data["cohorts"][1]["members"] == 1
             assert data["locales"][0]["label"] == "en-US"
+            assert data["regions"] == [
+                {"region": "US", "members": 2, "active": 2, "guest": 0, "other": 0},
+                {"region": "미상", "members": 1, "active": 0, "guest": 1, "other": 0},
+            ]
+            assert "실제 설치·거주 국가 아님" in data["region_source"]
             assert data["credit_flow"][0]["amount"] == "-90"
             assert (await client.get("/api/v1/admin/dashboard/insights?start=2026-10-25&end=2026-10-23", headers=auth)).status_code == 422
     finally:
@@ -70,3 +76,10 @@ async def test_insights_are_unique_member_rates_and_require_login(admin_pw):
     assert "JOIN cohort c" in sql and "p.status = 'PAID'" in sql
     assert params["start_ts"] == datetime(2026, 10, 22, 15, tzinfo=timezone.utc)
     assert params["end_ts"] == datetime(2026, 10, 24, 15, tzinfo=timezone.utc)
+
+
+def test_region_requires_explicit_locale_region():
+    assert _locale_region("ko-KR") == "KR"
+    assert _locale_region("hi-IN") == "IN"
+    assert _locale_region("en") == "미상"
+    assert _locale_region(None) == "미상"
