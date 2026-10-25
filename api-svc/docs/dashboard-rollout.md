@@ -1,0 +1,26 @@
+# 운영 대시보드 배포 준비
+
+## 현재 구현
+
+- `/admin/dashboard`: 기존 관리자 JWT로 집계 API를 읽는 화면. 기본 범위는 2026-10-23 KST부터 현재까지.
+- 자동 새로고침은 없다. 사용자가 조회를 누를 때만 DB 쿼리가 실행된다.
+- `/api/v1/admin/dashboard/overview`: API DB의 가입, 통화, 메시지, 단계 정산, PAID 주문, 크레딧 내역, 앱 안 피드백 집계.
+- 외부 배포 이미지는 `uvicorn app.dashboard_main:app`으로 실행한다. 기존 `app.main:app`은 DB 뷰어·수정 API가 있으므로 공개 관리자 주소에 연결하지 않는다.
+- 집계 쿼리는 별도 PostgreSQL 연결을 사용하고 서버 측에서 읽기 전용 트랜잭션 및 5초 문장 제한을 건다.
+- Firebase `first_open`, chat-svc 런타임 DB, 원문 상세 조회는 아직 연결하지 않았다.
+
+## dev 배포에 필요한 작업
+
+1. `infra` shared 스택에 `influencer/backoffice` ECR 저장소와 전용 GitHub 이미지 발행 역할을 적용한다. GitHub 저장소 ID는 `1341831044`다.
+2. `infra` dev platform 스택을 적용한다. 새 `influencer-dev-backoffice` 서비스는 처음에 태스크 0개로 생성된다. 기존 ALB에 관리자 호스트 규칙 50·51을 추가하고, 다른 관리자 호스트 경로는 404로 막는다. DNS는 `dashboard_dns_enabled=false`가 기본값이라 아직 공개되지 않는다.
+3. provisioning의 `provision-db --env dev --service api-svc`를 실행해 `dashboard_reader` 역할과 `backoffice` SSM 미러를 만든다. 그다음 `grant-dashboard-reader --env dev`를 실행해 7개 테이블의 집계에 필요한 열만 SELECT 허용한다. 적용 전 `--dry-run`으로 계획을 확인한다.
+4. deployments 저장소의 GitHub Environment `dev`에 `DASHBOARD_ADMIN_PASSWORD`(12자 이상, 영문·숫자·`_ . ! -` 허용)와 별도의 `DASHBOARD_JWT_SECRET`(32자 이상 URL-safe)을 등록한다. 관리자는 대시보드 화면에서 비밀번호 하나로 로그인한다. 실패한 로그인은 접속 IP별로 15분에 5회까지 허용한다. 배포 job이 임시 `backoffice` env 프로필을 만들고 `DEBUG=false`, `ALLOWED_HOSTS=admin.internal.example.com`을 넣는다. DB 호스트·DB명·읽기 계정은 provisioning의 SSM 미러가 주입하므로 중복하지 않는다. 비밀 값은 Git이나 Terraform state에 적지 않는다.
+5. `backoffice` 이미지 발행 CI와 `deployments` manifest로 배포한다. 배포 전 일회성 check 태스크가 보안 설정·DB 읽기 권한을 검사한다. 통과하면 새 서비스의 desired count만 1로 올린다. ARM64 이미지가 필요하다.
+6. 대상그룹 정상 상태와 관리자 비밀번호 로그인을 확인한 뒤 `dashboard_dns_enabled=true`로 DNS를 붙인다.
+7. 첫 조회에서 기존 CloudShell 가입 집계와 `/api/v1/admin/dashboard/overview?start=2026-10-23`의 수치를 대조한다. 결제는 현재 `payment.status = 'PAID'`이고 `approved_at`이 범위 안인 주문 기준이다.
+
+## 후속 데이터 연결
+
+- Firebase/GA4 서비스 계정에 Analytics Data API 조회 권한을 주고, 시간별 `first_open`과 최근 30분 실시간 수치를 별도 집계로 표시한다. 두 수치의 갱신 지연을 분리한다.
+- chat-svc 런타임 DB는 전용 읽기 계정을 두고 챕터 run, 턴, 정산 결과를 연결한다. API DB의 `member_stage_settlement`은 앱에 반영된 결과이므로 서로 대조한다.
+- 운영(prod)은 dev 검증 뒤 같은 배포 경로와 관리자 도메인 정책으로 별도 적용한다. 두 환경의 수치를 합치지 않는다.

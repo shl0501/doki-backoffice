@@ -1,0 +1,103 @@
+name: dashboard
+
+on:
+  pull_request:
+    paths:
+      - "api-svc/**"
+      - ".github/workflows/dashboard.yml"
+  push:
+    branches: [main]
+    paths:
+      - "api-svc/**"
+      - ".github/workflows/dashboard.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.9.18"
+          enable-cache: true
+      - run: uv sync --frozen
+        working-directory: api-svc
+      # This legacy cross-repo test requires a sibling api-svc checkout that CI does not have.
+      - run: uv run pytest -q --ignore=tests/test_platform_schema_alignment.py
+        working-directory: api-svc
+      - run: docker build -f api-svc/Dockerfile api-svc
+
+  publish:
+    if: github.event_name == 'push' && needs.test.result == 'success'
+    needs: [test]
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 30
+    env:
+      SERVICE: backoffice
+      ECR_PATH: influencer/backoffice
+      AWS_REGION: ap-northeast-2
+      AWS_ACCOUNT_ID: "000000000001"
+      DEPLOYMENT_REPO: deployments
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: AWS 자격증명 (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::000000000001:role/gha-publish-backoffice
+          aws-region: ap-northeast-2
+      - name: 이미지 주소 조립
+        run: echo "ECR_REPOSITORY=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_PATH" >> "$GITHUB_ENV"
+      - name: ECR 로그인
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | docker login --username AWS --password-stdin "${ECR_REPOSITORY%%/*}"
+      - name: 빌드 + push
+        id: image
+        run: |
+          set -euo pipefail
+          lookup() {
+            aws ecr describe-images --repository-name "$ECR_PATH" \
+              --image-ids imageTag="$GITHUB_SHA" \
+              --query 'imageDetails[0].imageDigest' --output text 2>/dev/null
+          }
+          if digest=$(lookup); then
+            echo "이미 push된 커밋이다: $digest"
+          else
+            docker build --platform linux/arm64 -f api-svc/Dockerfile \
+              -t "$ECR_REPOSITORY:$GITHUB_SHA" api-svc
+            docker push "$ECR_REPOSITORY:$GITHUB_SHA"
+            digest=$(lookup)
+          fi
+          test -n "$digest" && test "$digest" != None
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: 배포 레포 토큰
+        id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.DEPLOY_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: deployments
+      - name: 배포 후보 알림
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          ROLES_B64="$(base64 -w0 api-svc/deploy/roles.yaml)"
+          ECR_REPOSITORY="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_PATH"
+          gh api "repos/$OWNER/$DEPLOYMENT_REPO/dispatches" \
+            -f event_type=artifact-published \
+            -f "client_payload[service]=$SERVICE" \
+            -f "client_payload[revision]=$GITHUB_SHA" \
+            -f "client_payload[digest]=$DIGEST" \
+            -f "client_payload[repository]=$ECR_REPOSITORY" \
+            -f "client_payload[roles_b64]=$ROLES_B64" \
+            -f "client_payload[run_url]=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

@@ -18,6 +18,7 @@ uv run uvicorn app.main:app --port 8001   # api-svc(8000)와 포트 충돌 방�
 ```
 
 - 관리 화면: `http://localhost:8001/admin` (미디어·DB뷰어), `/admin/actions`, `/admin/photos`
+- 운영 대시보드: `uv run uvicorn app.dashboard_main:app --port 8002` → `http://localhost:8002/admin/dashboard`. KST 날짜별 가입·통화·정산·결제·크레딧·앱 내 피드백을 조회 버튼을 누를 때만 집계한다. 기존 DB 뷰어·수정 경로는 이 앱에 등록되지 않는다.
 - 관리 API: `/api/v1/admin/*` — `POST /api/v1/admin/login` (비밀번호는 `ADMIN_PASSWORD`)
 - `GET /api/v1/admin/voices/{voice_id}/characters` — 음성 묶음의 어느 언어 행이든 그 Voice
   UUID 를 쓰는 캐릭터 목록(활성 여부 무관, id 순, `{"items": [{id, name, handle}]}`). 백오피스
@@ -32,6 +33,18 @@ uv run uvicorn app.main:app --port 8001   # api-svc(8000)와 포트 충돌 방�
 
 `app/config.py` 참고. 핵심: `ADMIN_PASSWORD`, `JWT_SECRET`, `POSTGRES_*`,
 `AWS_*`/`CDN_BASE_URL`(S3), `CHAT_SVC_BASE_URL`(캐릭터 원장 저장 시 카탈로그 대조용).
+
+대시보드는 `REPORTING_POSTGRES_USER`와 `REPORTING_POSTGRES_PASSWORD`를 별도 DB 연결에 사용한다.
+운영 모드(`DEBUG=false`)에서는 두 값과 관리자 DB 계정과 다른 읽기 전용 역할이 없으면
+대시보드 API가 503을 반환한다. 다른 관리자 기능은 계속 실행된다.
+그 역할에는 API DB의 `member`, `video_chatting`, `chatting_history`, `member_stage_settlement`,
+`payment`, `credit_history`, `member_feedback`의 집계에 필요한 열만 `SELECT`로 부여한다.
+로컬 개발 모드에서는 값이 없으면 기존 `POSTGRES_*` 연결을 사용한다.
+
+이 화면은 아직 API DB 집계만 제공한다. Firebase `first_open`과 chat-svc 런타임 DB는
+연결 전이며, 화면에도 이를 표시한다. `payment`는 현재 상태가 `PAID`인 주문을
+`approved_at` 날짜로 집계한다. 취소액을 뺀 순매출이 아니다. `member_feedback`은
+앱 안 피드백이며 스토어 리뷰가 아니다.
 
 ## 테스트
 

@@ -1,0 +1,10 @@
+# Separate public dashboard process. No migration or content jobs: API DB owns its schema.
+schema: 1
+service: backoffice
+roles:
+  - name: dashboard
+    port: 8000
+    env_profile: backoffice
+    command: ["uvicorn", "app.dashboard_main:app", "--host", "0.0.0.0", "--port", "8000"]
+    check: ["python", "-m", "app.dashboard_check"]
+    replace: rolling
