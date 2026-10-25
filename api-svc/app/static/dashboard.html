@@ -151,7 +151,7 @@
     e.preventDefault();$('loginError').textContent='';
     try {
       const res=await fetch('/api/v1/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('password').value})});
-      if(!res.ok) throw new Error('로그인 실패');
+      if(!res.ok) throw new Error(res.status===429 ? '로그인 시도가 많습니다. 잠시 후 다시 시도하세요.' : '로그인 실패');
       token=(await res.json()).access_token;localStorage.setItem(key,token);$('password').value='';$('login').close();
     } catch(e) {$('loginError').textContent=e.message}
   };

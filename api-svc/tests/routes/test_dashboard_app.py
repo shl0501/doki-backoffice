@@ -24,3 +24,31 @@ async def test_health_accepts_alb_target_host_but_dashboard_rejects_it(monkeypat
         assert (await client.get("/admin/dashboard")).status_code == 400
     async with AsyncClient(transport=ASGITransport(app=secured_app), base_url="http://admin.internal.example.com") as client:
         assert (await client.get("/admin/dashboard")).status_code == 200
+
+
+async def test_password_only_login_limits_failures_per_client(monkeypatch):
+    monkeypatch.setattr(get_settings(), "admin_password", "samplepass11!", raising=False)
+    secured_app = create_dashboard_app()
+    async with AsyncClient(transport=ASGITransport(app=secured_app), base_url="http://localhost") as client:
+        headers = {"X-Forwarded-For": "untrusted-prefix, 192.0.2.1"}
+        for _ in range(5):
+            response = await client.post("/api/v1/admin/login", json={"password": "wrong"}, headers=headers)
+            assert response.status_code == 401
+        response = await client.post("/api/v1/admin/login", json={"password": "samplepass11!"}, headers=headers)
+        assert response.status_code == 429
+        assert int(response.headers["Retry-After"]) > 0
+
+        other = await client.post("/api/v1/admin/login", json={"password": "samplepass11!"}, headers={"X-Forwarded-For": "192.0.2.2"})
+        assert other.status_code == 200
+        assert other.json()["access_token"]
+
+
+async def test_password_only_login_clears_failures_after_success(monkeypatch):
+    monkeypatch.setattr(get_settings(), "admin_password", "samplepass11!", raising=False)
+    secured_app = create_dashboard_app()
+    async with AsyncClient(transport=ASGITransport(app=secured_app), base_url="http://localhost") as client:
+        for _ in range(4):
+            assert (await client.post("/api/v1/admin/login", json={"password": "wrong"})).status_code == 401
+        assert (await client.post("/api/v1/admin/login", json={"password": "samplepass11!"})).status_code == 200
+        for _ in range(4):
+            assert (await client.post("/api/v1/admin/login", json={"password": "wrong"})).status_code == 401

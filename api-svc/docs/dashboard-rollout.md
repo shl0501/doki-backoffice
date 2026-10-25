@@ -12,11 +12,11 @@
 ## dev 배포에 필요한 작업
 
 1. `infra` shared 스택에 `influencer/backoffice` ECR 저장소와 전용 GitHub 이미지 발행 역할을 적용한다. GitHub 저장소 ID는 `1341831044`다.
-2. `infra` dev platform 스택을 적용한다. 새 `influencer-dev-backoffice` 서비스는 처음에 태스크 0개로 생성된다. Cognito는 관리자 초대만 허용하고 MFA를 요구한다. 기존 ALB에 관리자 호스트 규칙 50·51을 추가하고, 다른 관리자 호스트 경로는 404로 막는다. DNS는 `dashboard_dns_enabled=false`가 기본값이라 아직 공개되지 않는다.
+2. `infra` dev platform 스택을 적용한다. 새 `influencer-dev-backoffice` 서비스는 처음에 태스크 0개로 생성된다. 기존 ALB에 관리자 호스트 규칙 50·51을 추가하고, 다른 관리자 호스트 경로는 404로 막는다. DNS는 `dashboard_dns_enabled=false`가 기본값이라 아직 공개되지 않는다.
 3. provisioning의 `provision-db --env dev --service api-svc`를 실행해 `dashboard_reader` 역할과 `backoffice` SSM 미러를 만든다. 그다음 `grant-dashboard-reader --env dev`를 실행해 7개 테이블의 집계에 필요한 열만 SELECT 허용한다. 적용 전 `--dry-run`으로 계획을 확인한다.
-4. deployments 저장소의 GitHub Environment `dev`에 `DASHBOARD_ADMIN_PASSWORD`, `DASHBOARD_JWT_SECRET`을 각각 32자 이상 URL-safe 문자열로 등록한다. 배포 job이 임시 `backoffice` env 프로필을 만들고 `DEBUG=false`, `ALLOWED_HOSTS=admin.internal.example.com`을 넣는다. DB 호스트·DB명·읽기 계정은 provisioning의 SSM 미러가 주입하므로 중복하지 않는다. 비밀 값은 Git이나 Terraform state에 적지 않는다.
+4. deployments 저장소의 GitHub Environment `dev`에 `DASHBOARD_ADMIN_PASSWORD`(12자 이상, 영문·숫자·`_ . ! -` 허용)와 별도의 `DASHBOARD_JWT_SECRET`(32자 이상 URL-safe)을 등록한다. 관리자는 대시보드 화면에서 비밀번호 하나로 로그인한다. 실패한 로그인은 접속 IP별로 15분에 5회까지 허용한다. 배포 job이 임시 `backoffice` env 프로필을 만들고 `DEBUG=false`, `ALLOWED_HOSTS=admin.internal.example.com`을 넣는다. DB 호스트·DB명·읽기 계정은 provisioning의 SSM 미러가 주입하므로 중복하지 않는다. 비밀 값은 Git이나 Terraform state에 적지 않는다.
 5. `backoffice` 이미지 발행 CI와 `deployments` manifest로 배포한다. 배포 전 일회성 check 태스크가 보안 설정·DB 읽기 권한을 검사한다. 통과하면 새 서비스의 desired count만 1로 올린다. ARM64 이미지가 필요하다.
-6. 대상그룹 정상 상태와 관리자 인증을 확인하고 Cognito 관리자 사용자를 초대한 뒤 `dashboard_dns_enabled=true`로 DNS를 붙인다. 인증 콜백은 `https://admin.internal.example.com/oauth2/idpresponse`다.
+6. 대상그룹 정상 상태와 관리자 비밀번호 로그인을 확인한 뒤 `dashboard_dns_enabled=true`로 DNS를 붙인다.
 7. 첫 조회에서 기존 CloudShell 가입 집계와 `/api/v1/admin/dashboard/overview?start=2026-10-23`의 수치를 대조한다. 결제는 현재 `payment.status = 'PAID'`이고 `approved_at`이 범위 안인 주문 기준이다.
 
 ## 후속 데이터 연결

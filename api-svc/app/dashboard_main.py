@@ -13,6 +13,7 @@ from app.db.reporting import reporting_engine
 from app.logging_config import configure_logging
 from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.services.auth import create_admin_token, verify_admin_password
+from app.services.auth.login_rate_limit import LoginRateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ def create_dashboard_app() -> FastAPI:
         openapi_url=None,
     )
     app.add_middleware(SecurityHeadersMiddleware)
+    app.state.login_limiter = LoginRateLimiter()
 
     @app.middleware("http")
     async def enforce_dashboard_host(request: Request, call_next):
@@ -56,14 +58,28 @@ def create_dashboard_app() -> FastAPI:
     app.include_router(dashboard.page_router)
 
     @app.post("/api/v1/admin/login")
-    def login(body: LoginRequest):
+    def login(body: LoginRequest, request: Request):
+        # ALB appends the actual client address to X-Forwarded-For. The task
+        # security group only admits traffic from the ALB.
+        forwarded = request.headers.get("x-forwarded-for", "")
+        client = forwarded.rsplit(",", 1)[-1].strip() if forwarded else request.client.host
+        limiter = request.app.state.login_limiter
+        retry_after = limiter.retry_after(client)
+        if retry_after:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="잠시 후 다시 시도하세요.",
+                headers={"Retry-After": str(retry_after)},
+            )
         if not verify_admin_password(body.password):
+            limiter.failed(client)
             logger.warning("dashboard login failed")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="비밀번호가 올바르지 않습니다.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        limiter.succeeded(client)
         return {"access_token": create_admin_token(), "token_type": "bearer"}
 
     @app.get("/health", include_in_schema=False)
