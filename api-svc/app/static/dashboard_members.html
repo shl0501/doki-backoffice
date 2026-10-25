@@ -15,7 +15,7 @@
     .panel { background:#151e2c; border:1px solid #29374b; border-radius:14px; padding:20px; margin-bottom:16px }
     .row { display:flex; align-items:end; gap:12px; flex-wrap:wrap }
     label { display:grid; gap:6px; color:#a7b6ca; font-size:13px }
-    input,button { font:inherit; border-radius:8px; padding:9px 12px; border:1px solid #3a4b63; background:#101827; color:#e8edf7 }
+    input,button,select { font:inherit; border-radius:8px; padding:9px 12px; border:1px solid #3a4b63; background:#101827; color:#e8edf7 }
     button { background:#5f83f4; border-color:#5f83f4; color:#07111f; cursor:pointer; font-weight:700 }
     button.secondary { background:#26344b; border-color:#3a4b63; color:#e8edf7 }
     button:disabled { opacity:.55; cursor:default }
@@ -31,6 +31,12 @@
     th,td { padding:9px 11px; border-bottom:1px solid #2c394e; text-align:left; vertical-align:top }
     th { color:#a7b6ca; position:sticky; top:0; background:#151e2c }
     td.content { white-space:pre-wrap; min-width:300px; max-width:650px; overflow-wrap:anywhere }
+    .conversation { display:grid; gap:12px; max-height:700px; overflow:auto }
+    .message { max-width:850px; border:1px solid #33435c; border-radius:12px; padding:13px; background:#1b293c }
+    .message.user { margin-left:auto; background:#283d61 }
+    .message header { padding:0; border:0; margin-bottom:9px; font-size:12px; color:#acbed9; display:flex; flex-wrap:wrap }
+    .message .original,.message .translation { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6 }
+    .message .translation { border-top:1px solid #394b64; margin-top:9px; padding-top:9px; color:#d9e6ff }
     .more { margin-top:14px }
     @media(max-width:850px) { .layout { grid-template-columns:1fr } .scroll { max-height:200px } }
   </style>
@@ -44,20 +50,23 @@
       <button id="find">회원 찾기</button>
       <label>기록 시작일 <input id="start" type="date" value="2026-10-23"></label>
       <label>기록 종료일 <input id="end" type="date"></label>
+      <label>회원 구분 <select id="status"><option value="">전체</option><option value="active">정식 회원</option><option value="guest">게스트</option></select></label>
+      <label><input id="hasMessages" type="checkbox" checked> 실제 대화 있는 회원만</label>
       <button class="secondary" id="refresh">기록 다시 조회</button>
     </div>
-    <p class="muted">회원 ID로 직접 찾거나 오른쪽의 최근 회원 목록에서 선택하세요. 날짜는 기록에만 적용됩니다. 조회할 때만 읽기 전용 DB를 사용합니다.</p>
+    <p class="muted">회원 ID로 직접 찾거나 최근 회원 목록에서 선택하세요. 날짜는 기록과 대화 있는 회원 필터에 적용됩니다. 조회할 때만 읽기 전용 DB를 사용합니다.</p>
     <p id="error" class="error" role="alert"></p>
   </section>
   <div class="layout">
-    <aside class="panel"><h2>최근 회원</h2><div id="members" class="scroll"></div><button id="moreMembers" class="secondary more" hidden>이전 회원 더 보기</button></aside>
+    <aside class="panel"><h2>회원 목록</h2><div id="members" class="scroll"></div><button id="moreMembers" class="secondary more" hidden>이전 회원 더 보기</button></aside>
     <section>
       <div class="panel"><h2 id="title">회원을 선택하세요</h2><div id="facts" class="facts muted"></div></div>
       <div id="records" class="panel" hidden>
         <nav id="tabs"></nav>
         <div id="recordInfo" class="muted"></div>
-        <p class="muted">실제 결제는 결제 내역의 PAID 상태와 승인 시각을 확인하세요. 크레딧의 보너스는 무상 지급이며 결제와 다릅니다. 대화 원문은 API DB 기록 기준입니다.</p>
-        <div class="tablewrap"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table></div>
+        <p class="muted">실제 결제는 결제 내역의 PAID 상태와 승인 시각을 확인하세요. 크레딧의 보너스는 무상 지급이며 결제와 다릅니다. 대화는 API DB의 저장 원문입니다. 번역은 조회 시 생성한 참고용 문장입니다.</p>
+        <div id="conversation" class="conversation" hidden></div>
+        <div id="tablewrap" class="tablewrap"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table></div>
         <button id="moreRecords" class="secondary more" hidden>이전 기록 더 보기</button>
       </div>
     </section>
@@ -70,11 +79,12 @@
     credits: ['크레딧 내역',['id','created_at','transaction_type','change_amount','paid_amount','free_amount','paid_balance_after','free_balance_after','reason','reference_type','reference_id']],
     payments: ['결제 내역',['id','created_at','approved_at','status','provider','order_no','currency','amount','cancelled_amount','cancelled_at','granted_paid_credit','granted_bonus_credit','store_environment','store_product_id','result_code','result_msg']],
     calls: ['통화 내역',['id','started_at','ended_at','status','character_id','mission_stage','mission_cleared']],
-    messages: ['대화 원문',['id','created_at','chatting_room_id','video_chatting_id','character_id','sender_type','message_type','content']],
+    messages: ['실제 대화',['id','created_at','chatting_room_id','video_chatting_id','character_id','sender_type','content']],
     settlements: ['단계 성공·실패',['id','applied_at','character_id','stage_uid','run_id','outcome','axes']],
     feedback: ['앱 내 피드백',['id','created_at','rating','comment','platform','locale','granted']],
   };
-  let currentId=null, currentKind='credits', memberCursor=null, recordCursor=null, busy=false;
+  let currentId=null, currentKind='messages', memberCursor=null, recordCursor=null, busy=false;
+  const translationCache=new Map(), REFRESH_WAIT=120000;
   function showError(err) { $('error').textContent=String(err.message||err); }
   function value(v) {
     if (v===null || v===undefined) return '—';
@@ -87,9 +97,9 @@
     const parsed=new Date(v);
     return Number.isNaN(parsed.valueOf()) ? value(v) : parsed.toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
   }
-  async function api(path) {
+  async function api(path, options={}) {
     if (!token) { location.href='/admin/dashboard'; throw Error('로그인이 필요합니다.'); }
-    const response=await fetch(path,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+    const response=await fetch(path,{...options,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},cache:'no-store'});
     if (response.status===401) { localStorage.removeItem('dokilabs_admin_token'); location.href='/admin/dashboard'; throw Error('다시 로그인하세요.'); }
     if (!response.ok) { const body=await response.json(); throw Error(body.detail||`HTTP ${response.status}`); }
     return response.json();
@@ -103,7 +113,8 @@
   async function loadMembers(more=false) {
     if (busy) return; busy=true; $('error').textContent='';
     try {
-      const q=new URLSearchParams({limit:'50'});
+      const q=new URLSearchParams({limit:'50',start:$('start').value,end:$('end').value,has_messages:$('hasMessages').checked});
+      if ($('status').value) q.set('status',$('status').value);
       if (more && memberCursor) q.set('before_id',memberCursor);
       const data=await api(`/api/v1/admin/dashboard/members?${q}`);
       if (!more) $('members').replaceChildren();
@@ -136,20 +147,53 @@
       $('tabs').append(button);
     }
   }
+  function renderMessage(item) {
+    const article=document.createElement('article'); article.className=`message ${item.sender_type==='user'?'user':''}`;
+    article.dataset.id=item.id;
+    const meta=document.createElement('header');
+    const session=item.video_chatting_id ? `통화 #${item.video_chatting_id}` : `채팅방 #${item.chatting_room_id}`;
+    meta.textContent=`${item.sender_type==='user'?'회원':item.sender_type==='character'?'캐릭터':'시스템'} · ${session} · 캐릭터 #${item.character_id} · ${time(item.occurred_at||item.created_at)}`;
+    const original=document.createElement('div'); original.className='original'; original.textContent=`원문: ${item.content}`;
+    const translated=document.createElement('div'); translated.className='translation';
+    translated.textContent=translationCache.has(item.id) ? `한국어 번역: ${translationCache.get(item.id)}` : '한국어 번역: 불러오는 중…';
+    article.append(meta,original,translated); return article;
+  }
+  async function translateVisible(memberId, items) {
+    const missing=items.filter(x=>!translationCache.has(x.id));
+    if (!missing.length) return;
+    try {
+      const result=await api(`/api/v1/admin/dashboard/members/${memberId}/translate`,{
+        method:'POST',body:JSON.stringify({message_ids:missing.map(x=>x.id)})
+      });
+      for(const translated of result.items) {
+        const value=translated.error||translated.text;
+        if (!translated.error) translationCache.set(translated.id,value);
+        const article=Array.from($('conversation').children).find(x=>Number(x.dataset.id)===translated.id);
+        if (currentId===memberId && article) article.querySelector('.translation').textContent=`한국어 번역: ${value}`;
+      }
+    } catch(e) {
+      for(const item of missing) {
+        const article=Array.from($('conversation').children).find(x=>Number(x.dataset.id)===item.id);
+        if (currentId===memberId && article) article.querySelector('.translation').textContent='한국어 번역: 현재 표시할 수 없습니다.';
+      }
+    }
+  }
   async function loadRecords(more=false) {
     if (!currentId) return;
     $('error').textContent='';
     const kind=currentKind, id=currentId;
     if (!more) { recordCursor=null; $('moreRecords').hidden=true; $('recordInfo').textContent='조회 중…'; }
-    const q=new URLSearchParams({start:$('start').value,end:$('end').value,limit:'50'});
+    const q=new URLSearchParams({start:$('start').value,end:$('end').value,limit:kind==='messages'?'20':'50'});
     if (more && recordCursor) q.set('before_id',recordCursor);
     const data=await api(`/api/v1/admin/dashboard/members/${id}/events/${kind}?${q}`);
     if (id!==currentId || kind!==currentKind) return;
     if (!more) {
       $('columns').replaceChildren(...kinds[kind][1].map(name=>{const th=document.createElement('th');th.textContent=name;return th}));
-      $('rows').replaceChildren();
+      $('rows').replaceChildren(); $('conversation').replaceChildren();
     }
-    for(const item of data.items) {
+    $('conversation').hidden=kind!=='messages'; $('tablewrap').hidden=kind==='messages';
+    if (kind==='messages') $('conversation').append(...data.items.map(renderMessage));
+    for(const item of kind==='messages'?[]:data.items) {
       const tr=document.createElement('tr');
       for(const name of kinds[kind][1]) {
         const td=document.createElement('td');
@@ -161,15 +205,28 @@
     }
     recordCursor=data.next_before_id;
     $('moreRecords').hidden=!recordCursor;
-    $('recordInfo').textContent=$('rows').children.length ? `${kinds[kind][0]} ${$('rows').children.length}건 표시 · 최신 ID부터` : '선택한 기간에 기록 없음';
+    const count=kind==='messages' ? $('conversation').children.length : $('rows').children.length;
+    $('recordInfo').textContent=count ? `${kinds[kind][0]} ${count}건 표시 · 최신 기록부터` : '선택한 기간에 기록 없음';
+    if (kind==='messages' && data.items.length) translateVisible(id,data.items);
   }
   $('end').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   $('find').onclick=()=>{const id=Number($('memberId').value); if(Number.isSafeInteger(id)&&id>0) selectMember(id);else showError(Error('올바른 회원 ID를 입력하세요.'))};
   $('memberId').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
-  $('refresh').onclick=()=>loadRecords(false).catch(showError);
+  function refreshCountdown() {
+    const remaining=Math.max(0,Number(sessionStorage.getItem('memberRefreshUntil')||0)-Date.now());
+    $('refresh').disabled=remaining>0;
+    $('refresh').textContent=remaining ? `다시 조회 ${Math.ceil(remaining/1000)}초 후` : '기록 다시 조회';
+  }
+  $('refresh').onclick=async()=>{
+    if ($('refresh').disabled) return;
+    sessionStorage.setItem('memberRefreshUntil',String(Date.now()+REFRESH_WAIT)); refreshCountdown();
+    await loadMembers(false);
+    await loadRecords(false).catch(showError);
+  };
   $('moreMembers').onclick=()=>loadMembers(true);
   $('moreRecords').onclick=()=>loadRecords(true).catch(showError);
   renderTabs();
+  refreshCountdown(); setInterval(refreshCountdown,1000);
   const initialId=Number(new URLSearchParams(location.search).get('member_id'));
   loadMembers().then(()=>{
     if(Number.isSafeInteger(initialId)&&initialId>0) selectMember(initialId);

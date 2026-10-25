@@ -5,6 +5,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.dashboard_main import app
 from app.db.reporting import get_reporting_db
+from app.api.routes import dashboard_detail
 
 
 class Result:
@@ -76,3 +77,63 @@ async def test_detail_page_contains_no_data_without_login():
         assert page.status_code == 200
         assert "회원별 기록" in page.text
         assert (await client.get("/api/v1/admin/dashboard/members")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_member_filters_require_real_text_in_selected_window(admin_pw):
+    db = ReadOnlyDb()
+
+    async def override_db():
+        yield db
+
+    app.dependency_overrides[get_reporting_db] = override_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+            token = (await client.post("/api/v1/admin/login", json={"password": admin_pw})).json()["access_token"]
+            response = await client.get(
+                "/api/v1/admin/dashboard/members?status=guest&has_messages=true&start=2026-10-23&end=2026-10-24",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert response.status_code == 200
+            assert (await client.get("/api/v1/admin/dashboard/members?status=other", headers={"Authorization": f"Bearer {token}"})).status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_reporting_db, None)
+
+    sql, params = next((sql, params) for sql, params in db.statements if "FROM member m LEFT JOIN user_credit" in sql)
+    assert "m.status = :status" in sql
+    assert "EXISTS" in sql and "h.message_type = 'text'" in sql
+    assert params["status"] == "guest"
+    assert params["start_ts"] == datetime(2026, 10, 22, 15, tzinfo=timezone.utc)
+
+
+@pytest.mark.asyncio
+async def test_translation_only_accepts_member_owned_message_ids(admin_pw, monkeypatch):
+    class TranslationDb(ReadOnlyDb):
+        async def execute(self, statement, params):
+            self.statements.append((str(statement), params))
+            if "FROM chatting_history h" in str(statement):
+                return Result([{"id": 10, "content": "Hello"}])
+            return Result([])
+
+    db = TranslationDb()
+
+    async def override_db():
+        yield db
+
+    monkeypatch.setattr(dashboard_detail, "_translate", lambda value: {"text": "안녕하세요", "source_language": "en"})
+    app.dependency_overrides[get_reporting_db] = override_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+            path = "/api/v1/admin/dashboard/members/42/translate"
+            assert (await client.post(path, json={"message_ids": [10]})).status_code == 401
+            token = (await client.post("/api/v1/admin/login", json={"password": admin_pw})).json()["access_token"]
+            auth = {"Authorization": f"Bearer {token}"}
+            response = await client.post(path, headers=auth, json={"message_ids": [10]})
+            assert response.json() == {"items": [{"id": 10, "text": "안녕하세요", "source_language": "en"}]}
+            assert (await client.post(path, headers=auth, json={"message_ids": [10, 11]})).status_code == 404
+            assert (await client.post(path, headers=auth, json={"message_ids": [10, 10]})).status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_reporting_db, None)
+    sql, params = next((sql, params) for sql, params in db.statements if "FROM chatting_history h" in sql)
+    assert "r.member_id = :member_id" in sql
+    assert params["member_id"] == 42

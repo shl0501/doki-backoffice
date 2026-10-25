@@ -1,10 +1,14 @@
 """Bounded, read-only member investigation endpoints for the dev dashboard."""
 
+import asyncio
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+import boto3
+from botocore.config import Config
 from fastapi.responses import HTMLResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,18 +35,75 @@ def members_page():
 async def members(
     before_id: int | None = Query(None, ge=1),
     limit: int = Query(50, ge=1, le=100),
+    status: str | None = Query(None, pattern="^(active|guest)$"),
+    has_messages: bool = Query(False),
+    start: date = Query(DEFAULT_START),
+    end: date | None = Query(None),
     db: AsyncSession = Depends(get_reporting_db),
 ):
     condition = "AND m.id < :before_id" if before_id is not None else ""
+    status_condition = "AND m.status = :status" if status else ""
+    history_condition = """
+        AND EXISTS (
+            SELECT 1 FROM chatting_room r JOIN chatting_history h ON h.chatting_room_id = r.id
+             WHERE r.member_id = m.id AND h.created_at >= :start_ts AND h.created_at < :end_ts
+               AND h.message_type = 'text' AND h.content IS NOT NULL AND btrim(h.content) <> ''
+        )
+    """ if has_messages else ""
+    start_ts, end_ts = _window(start, end or datetime.now(ZoneInfo("Asia/Seoul")).date())
     rows = (await db.execute(text(f"""
         SELECT m.id, m.status, m.nickname, m.created_at,
                coalesce(c.paid_credit, 0) AS paid_credit,
                coalesce(c.free_credit, 0) AS free_credit
           FROM member m LEFT JOIN user_credit c ON c.user_id = m.id
-         WHERE 1=1 {condition}
+         WHERE 1=1 {condition} {status_condition} {history_condition}
          ORDER BY m.id DESC LIMIT :limit
-    """), {"before_id": before_id, "limit": limit + 1})).mappings().all()
+    """), {"before_id": before_id, "limit": limit + 1, "status": status,
+           "start_ts": start_ts, "end_ts": end_ts})).mappings().all()
     return _page(rows, limit)
+
+
+class TranslationRequest(BaseModel):
+    message_ids: list[int] = Field(min_length=1, max_length=20)
+
+
+def _translate(text_value: str) -> dict:
+    client = boto3.client("translate", region_name="ap-northeast-2", config=Config(
+        connect_timeout=3, read_timeout=8, retries={"max_attempts": 1},
+    ))
+    result = client.translate_text(Text=text_value, SourceLanguageCode="auto", TargetLanguageCode="ko")
+    return {"text": result["TranslatedText"], "source_language": result["SourceLanguageCode"]}
+
+
+@router.post("/members/{member_id}/translate")
+async def translate_messages(
+    member_id: int,
+    body: TranslationRequest,
+    db: AsyncSession = Depends(get_reporting_db),
+):
+    if member_id < 1 or len(set(body.message_ids)) != len(body.message_ids) or any(i < 1 for i in body.message_ids):
+        raise HTTPException(status_code=422, detail="올바른 대화 ID를 입력하세요.")
+    rows = (await db.execute(text("""
+        SELECT h.id, h.content FROM chatting_history h
+          JOIN chatting_room r ON r.id = h.chatting_room_id
+         WHERE r.member_id = :member_id AND h.id = ANY(:message_ids)
+           AND h.message_type = 'text' AND h.content IS NOT NULL
+    """), {"member_id": member_id, "message_ids": body.message_ids})).mappings().all()
+    if len(rows) != len(body.message_ids):
+        raise HTTPException(status_code=404, detail="대화 기록을 찾을 수 없습니다.")
+    if any(len(row["content"].encode("utf-8")) > 9000 for row in rows):
+        raise HTTPException(status_code=422, detail="번역 가능한 메시지 길이를 초과했습니다.")
+    semaphore = asyncio.Semaphore(4)
+
+    async def one(row):
+        async with semaphore:
+            try:
+                translated = await asyncio.to_thread(_translate, row["content"])
+                return {"id": row["id"], **translated}
+            except Exception:
+                return {"id": row["id"], "error": "번역 서비스를 사용할 수 없습니다."}
+
+    return {"items": await asyncio.gather(*(one(row) for row in rows))}
 
 
 @router.get("/members/{member_id}")
@@ -102,7 +163,8 @@ _EVENTS = {
           FROM chatting_history h
           JOIN chatting_room r ON r.id = h.chatting_room_id
          WHERE r.member_id = :member_id AND h.created_at >= :start_ts
-           AND h.created_at < :end_ts {cursor}
+           AND h.created_at < :end_ts AND h.message_type = 'text'
+           AND h.content IS NOT NULL AND btrim(h.content) <> '' {cursor}
          ORDER BY h.id DESC LIMIT :limit
     """,
     "settlements": """
