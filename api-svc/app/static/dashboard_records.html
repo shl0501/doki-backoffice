@@ -76,7 +76,7 @@
     if(!token){location.href='/admin/dashboard';throw Error('로그인이 필요합니다.')}
     const res=await fetch(path,{...options,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},cache:'no-store'});
     if(res.status===401){localStorage.removeItem('dokilabs_admin_token');location.href='/admin/dashboard';throw Error('다시 로그인하세요.')}
-    if(!res.ok){const body=await res.json();throw Error(body.detail||`HTTP ${res.status}`)}
+    if(!res.ok){const body=await res.json();throw Error(typeof body.detail==='string'?body.detail:JSON.stringify(body.detail||body))}
     return res.json();
   }
   function memberLink(item){const a=document.createElement('a');a.href=`/admin/members?member_id=${item.member_id}`;a.textContent=`#${item.member_id} · ${item.nickname||'닉네임 없음'} · ${item.member_status||'-'}`;return a}
@@ -117,7 +117,8 @@
   async function load(more=false){
     if(more&&busy)return;busy=true;$('error').textContent='';const epoch=++requestId;const selected=kind;
     try{
-      const q=new URLSearchParams({start:$('start').value,end:$('end').value,status:$('status').value,limit:(selected==='feedback'||selected==='messages')?'20':'50'});
+      const q=new URLSearchParams({start:$('start').value,end:$('end').value,limit:(selected==='feedback'||selected==='messages')?'20':'50'});
+      if($('status').value)q.set('status',$('status').value);
       if(more&&cursor)q.set('before_id',cursor);
       const data=await api(`/api/v1/admin/dashboard/records/${selected}?${q}`);
       if(epoch!==requestId||selected!==kind)return;
