@@ -137,3 +137,39 @@ async def test_translation_only_accepts_member_owned_message_ids(admin_pw, monke
     sql, params = next((sql, params) for sql, params in db.statements if "FROM chatting_history h" in sql)
     assert "r.member_id = :member_id" in sql
     assert params["member_id"] == 42
+
+
+@pytest.mark.asyncio
+async def test_feedback_detail_and_translation_are_scoped_to_member(admin_pw, monkeypatch):
+    class FeedbackDb(ReadOnlyDb):
+        async def execute(self, statement, params):
+            sql = str(statement)
+            self.statements.append((sql, params))
+            if "SELECT id, comment FROM member_feedback" in sql:
+                return Result([{"id": 7, "comment": "Great app"}] if params["member_id"] == 42 else [])
+            if "FROM member_feedback f" in sql:
+                return Result([{"id": 7, "comment": "Great app", "rating": 5, "granted": 50,
+                                "reward_credit_id": 90, "reward_credit_amount": 50}])
+            return Result([])
+
+    db = FeedbackDb()
+
+    async def override_db():
+        yield db
+
+    monkeypatch.setattr(dashboard_detail, "_translate", lambda value: {"text": "좋은 앱", "source_language": "en"})
+    app.dependency_overrides[get_reporting_db] = override_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+            token = (await client.post("/api/v1/admin/login", json={"password": admin_pw})).json()["access_token"]
+            auth = {"Authorization": f"Bearer {token}"}
+            base = "/api/v1/admin/dashboard/members/42"
+            detail = await client.get(base + "/events/feedback", headers=auth)
+            assert detail.json()["items"][0]["reward_credit_id"] == 90
+            translation = await client.post(base + "/translate-feedback", headers=auth, json={"feedback_id": 7})
+            assert translation.json()["text"] == "좋은 앱"
+            assert (await client.post("/api/v1/admin/dashboard/members/43/translate-feedback", headers=auth,
+                                      json={"feedback_id": 7})).status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_reporting_db, None)
+    assert any("h.reference_type = 'member_feedback'" in sql for sql, _ in db.statements)

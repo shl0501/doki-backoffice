@@ -81,7 +81,7 @@
     calls: ['통화 내역',['id','started_at','ended_at','status','character_id','mission_stage','mission_cleared']],
     messages: ['실제 대화',['id','created_at','chatting_room_id','video_chatting_id','character_id','sender_type','content']],
     settlements: ['단계 성공·실패',['id','applied_at','character_id','stage_uid','run_id','outcome','axes']],
-    feedback: ['앱 내 피드백',['id','created_at','rating','comment','platform','locale','granted']],
+    feedback: ['앱 내 피드백',['id','created_at','rating','comment','platform','locale','granted','reward_credit_id','reward_credit_amount','reward_credit_at']],
   };
   let currentId=null, currentKind='messages', memberCursor=null, recordCursor=null, busy=false;
   const translationCache=new Map(), REFRESH_WAIT=120000;
@@ -158,6 +158,17 @@
     translated.textContent=translationCache.has(item.id) ? `한국어 번역: ${translationCache.get(item.id)}` : '한국어 번역: 불러오는 중…';
     article.append(meta,original,translated); return article;
   }
+  function renderFeedback(item) {
+    const article=document.createElement('article'); article.className='message'; article.dataset.id=item.id;
+    const meta=document.createElement('header'); meta.textContent=`피드백 #${item.id} · ${time(item.created_at)} · ${item.platform||'플랫폼 미기록'} · ${item.locale||'언어 미기록'}`;
+    const rating=document.createElement('div'); rating.textContent=`별점: ${item.rating} / 5`;
+    const original=document.createElement('div'); original.className='original'; original.textContent=`댓글 원문: ${item.comment||'댓글 없음'}`;
+    const translated=document.createElement('div'); translated.className='translation';
+    translated.textContent=item.comment ? `한국어 번역: ${translationCache.get(`feedback:${item.id}`)||'불러오는 중…'}` : '한국어 번역: 댓글 없음';
+    const reward=document.createElement('div'); reward.className='muted';
+    reward.textContent=`피드백 지급 기록: ${item.granted} 크레딧 · 원장 ${item.reward_credit_id ? `#${item.reward_credit_id} (${item.reward_credit_amount}, ${time(item.reward_credit_at)})` : '연결된 기록 없음'}`;
+    article.append(meta,rating,original,translated,reward); return article;
+  }
   async function translateVisible(memberId, items) {
     const missing=items.filter(x=>!translationCache.has(x.id));
     if (!missing.length) return;
@@ -178,6 +189,21 @@
       }
     }
   }
+  async function translateVisibleFeedback(memberId, items) {
+    for (const item of items.filter(x=>x.comment && !translationCache.has(`feedback:${x.id}`))) {
+      try {
+        const result=await api(`/api/v1/admin/dashboard/members/${memberId}/translate-feedback`,{
+          method:'POST',body:JSON.stringify({feedback_id:item.id})
+        });
+        translationCache.set(`feedback:${item.id}`,result.text);
+        const article=Array.from($('conversation').children).find(x=>Number(x.dataset.id)===item.id);
+        if (currentId===memberId && currentKind==='feedback' && article) article.querySelector('.translation').textContent=`한국어 번역: ${result.text}`;
+      } catch(e) {
+        const article=Array.from($('conversation').children).find(x=>Number(x.dataset.id)===item.id);
+        if (currentId===memberId && currentKind==='feedback' && article) article.querySelector('.translation').textContent='한국어 번역: 현재 표시할 수 없습니다.';
+      }
+    }
+  }
   async function loadRecords(more=false) {
     if (!currentId) return;
     $('error').textContent='';
@@ -191,9 +217,11 @@
       $('columns').replaceChildren(...kinds[kind][1].map(name=>{const th=document.createElement('th');th.textContent=name;return th}));
       $('rows').replaceChildren(); $('conversation').replaceChildren();
     }
-    $('conversation').hidden=kind!=='messages'; $('tablewrap').hidden=kind==='messages';
+    const cards=kind==='messages'||kind==='feedback';
+    $('conversation').hidden=!cards; $('tablewrap').hidden=cards;
     if (kind==='messages') $('conversation').append(...data.items.map(renderMessage));
-    for(const item of kind==='messages'?[]:data.items) {
+    if (kind==='feedback') $('conversation').append(...data.items.map(renderFeedback));
+    for(const item of cards?[]:data.items) {
       const tr=document.createElement('tr');
       for(const name of kinds[kind][1]) {
         const td=document.createElement('td');
@@ -205,9 +233,10 @@
     }
     recordCursor=data.next_before_id;
     $('moreRecords').hidden=!recordCursor;
-    const count=kind==='messages' ? $('conversation').children.length : $('rows').children.length;
+    const count=cards ? $('conversation').children.length : $('rows').children.length;
     $('recordInfo').textContent=count ? `${kinds[kind][0]} ${count}건 표시 · 최신 기록부터` : '선택한 기간에 기록 없음';
     if (kind==='messages' && data.items.length) translateVisible(id,data.items);
+    if (kind==='feedback' && data.items.length) translateVisibleFeedback(id,data.items);
   }
   $('end').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   $('find').onclick=()=>{const id=Number($('memberId').value); if(Number.isSafeInteger(id)&&id>0) selectMember(id);else showError(Error('올바른 회원 ID를 입력하세요.'))};

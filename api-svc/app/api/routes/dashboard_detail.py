@@ -67,6 +67,10 @@ class TranslationRequest(BaseModel):
     message_ids: list[int] = Field(min_length=1, max_length=20)
 
 
+class FeedbackTranslationRequest(BaseModel):
+    feedback_id: int = Field(ge=1)
+
+
 def _translate(text_value: str) -> dict:
     client = boto3.client("translate", region_name="ap-northeast-2", config=Config(
         connect_timeout=3, read_timeout=8, retries={"max_attempts": 1},
@@ -104,6 +108,28 @@ async def translate_messages(
                 return {"id": row["id"], "error": "번역 서비스를 사용할 수 없습니다."}
 
     return {"items": await asyncio.gather(*(one(row) for row in rows))}
+
+
+@router.post("/members/{member_id}/translate-feedback")
+async def translate_feedback(
+    member_id: int,
+    body: FeedbackTranslationRequest,
+    db: AsyncSession = Depends(get_reporting_db),
+):
+    if member_id < 1:
+        raise HTTPException(status_code=404, detail="회원을 찾을 수 없습니다.")
+    row = (await db.execute(text("""
+        SELECT id, comment FROM member_feedback
+         WHERE member_id = :member_id AND id = :feedback_id
+    """), {"member_id": member_id, "feedback_id": body.feedback_id})).mappings().first()
+    if row is None or not row["comment"] or not row["comment"].strip():
+        raise HTTPException(status_code=404, detail="번역할 피드백 댓글이 없습니다.")
+    if len(row["comment"].encode("utf-8")) > 9000:
+        raise HTTPException(status_code=422, detail="번역 가능한 댓글 길이를 초과했습니다.")
+    try:
+        return {"id": row["id"], **(await asyncio.to_thread(_translate, row["comment"]))}
+    except Exception:
+        raise HTTPException(status_code=503, detail="현재 번역 서비스를 사용할 수 없습니다.") from None
 
 
 @router.get("/members/{member_id}")
@@ -176,11 +202,20 @@ _EVENTS = {
          ORDER BY id DESC LIMIT :limit
     """,
     "feedback": """
-        SELECT id, created_at, rating, comment, platform, locale, granted
-          FROM member_feedback
-         WHERE member_id = :member_id AND created_at >= :start_ts
-           AND created_at < :end_ts {cursor}
-         ORDER BY id DESC LIMIT :limit
+        SELECT f.id, f.created_at, f.rating, f.comment, f.platform, f.locale, f.granted,
+               reward.id AS reward_credit_id, reward.change_amount AS reward_credit_amount,
+               reward.created_at AS reward_credit_at
+          FROM member_feedback f
+          LEFT JOIN LATERAL (
+              SELECT h.id, h.change_amount, h.created_at
+                FROM credit_history h
+               WHERE h.member_id = f.member_id AND h.reference_type = 'member_feedback'
+                 AND h.reference_id = f.id
+               ORDER BY h.id DESC LIMIT 1
+          ) reward ON true
+         WHERE f.member_id = :member_id AND f.created_at >= :start_ts
+           AND f.created_at < :end_ts {cursor}
+         ORDER BY f.id DESC LIMIT :limit
     """,
 }
 
@@ -202,7 +237,7 @@ async def member_events(
 ):
     if member_id < 1 or kind not in _EVENTS:
         raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
-    column = "h.id" if kind == "messages" else "id"
+    column = {"messages": "h.id", "feedback": "f.id"}.get(kind, "id")
     cursor = f"AND {column} < :before_id" if before_id is not None else ""
     sql = _EVENTS[kind].format(cursor=cursor)
     start_ts, end_ts = _window(start, end or datetime.now(ZoneInfo("Asia/Seoul")).date())
