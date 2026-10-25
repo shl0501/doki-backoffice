@@ -11,7 +11,8 @@
     header { padding:20px max(24px,calc((100vw - 1250px)/2)); border-bottom:1px solid #263043; display:flex; align-items:center; gap:20px }
     header h1 { font-size:21px; margin:0 }
     header small { color:#94a3b8 }
-    header a { margin-left:auto; color:#9bb6ff; text-decoration:none }
+    header a { color:#9bb6ff; text-decoration:none }
+    header a:first-of-type { margin-left:auto }
     main { max-width:1250px; margin:auto; padding:24px }
     .panel { background:#151e2c; border:1px solid #29374b; border-radius:14px; padding:20px }
     .filters { display:flex; align-items:end; gap:12px; flex-wrap:wrap }
@@ -50,7 +51,7 @@
   </style>
 </head>
 <body>
-<header><h1>운영 대시보드</h1><small>dev · Asia/Seoul</small><a href="/admin/members">회원별 상세 보기 →</a></header>
+<header><h1>운영 대시보드</h1><small>dev · Asia/Seoul</small><a href="/admin/records">전체 기록 보기 →</a><a href="/admin/members">회원별 상세 보기 →</a></header>
 <main>
   <section class="panel filters">
     <label>시작일 <input id="start" type="date" value="2026-10-23"></label>

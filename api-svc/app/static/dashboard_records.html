@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>도키랩스 · 전체 기록</title>
+  <style>
+    :root { color-scheme:dark; font-family:system-ui,-apple-system,sans-serif; background:#0c111b; color:#e8edf7 }
+    * { box-sizing:border-box } body { margin:0 }
+    header { padding:20px max(24px,calc((100vw - 1300px)/2)); border-bottom:1px solid #263043; display:flex; align-items:center; gap:20px; flex-wrap:wrap }
+    h1 { font-size:21px; margin:0 } h2 { font-size:18px; margin:0 0 14px }
+    a { color:#9bb6ff; text-decoration:none }
+    header nav { margin-left:auto; display:flex; gap:16px }
+    main { max-width:1300px; margin:auto; padding:24px }
+    .panel { background:#151e2c; border:1px solid #29374b; border-radius:14px; padding:20px; margin-bottom:16px }
+    .row { display:flex; align-items:end; gap:12px; flex-wrap:wrap }
+    label { display:grid; gap:6px; color:#a7b6ca; font-size:13px }
+    input,button,select { font:inherit; border-radius:8px; padding:9px 12px; border:1px solid #3a4b63; background:#101827; color:#e8edf7 }
+    button { background:#5f83f4; border-color:#5f83f4; color:#07111f; cursor:pointer; font-weight:700 }
+    button.secondary { background:#26344b; border-color:#3a4b63; color:#e8edf7 }
+    button.selected { background:#89a6ff } button:disabled { opacity:.55; cursor:default }
+    .muted { color:#96a7bf; font-size:13px; line-height:1.5 } .error { color:#ff9aaa }
+    #tabs { display:flex; gap:7px; flex-wrap:wrap; margin-bottom:16px }
+    .tablewrap { overflow:auto; max-height:700px }
+    table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap }
+    th,td { padding:9px 11px; border-bottom:1px solid #2c394e; text-align:left; vertical-align:top }
+    th { color:#a7b6ca; position:sticky; top:0; background:#151e2c }
+    td.long { white-space:pre-wrap; min-width:240px; max-width:520px; overflow-wrap:anywhere }
+    .cards { display:grid; gap:12px; max-height:720px; overflow:auto }
+    .card { border:1px solid #33435c; border-radius:12px; padding:13px; background:#1b293c; max-width:850px }
+    .card .meta { color:#acbed9; font-size:12px; margin-bottom:9px }
+    .card .body,.card .translation { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6 }
+    .card .translation { border-top:1px solid #394b64; margin-top:9px; padding-top:9px; color:#d9e6ff }
+    .more { margin-top:14px }
+  </style>
+</head>
+<body>
+<header><h1>전체 기록</h1><span class="muted">dev · Asia/Seoul</span><nav><a href="/admin/members">회원별 기록</a><a href="/admin/dashboard">전체 현황</a></nav></header>
+<main>
+  <section class="panel">
+    <div class="row">
+      <label>시작일 <input id="start" type="date" value="2026-10-23"></label>
+      <label>종료일 <input id="end" type="date"></label>
+      <label>회원 구분 <select id="status"><option value="">전체</option><option value="active">정식 회원</option><option value="guest">게스트</option></select></label>
+      <button class="secondary" id="refresh">기록 다시 조회</button>
+      <label>강제 새로고침 비밀번호 <input id="refreshPassword" type="password" autocomplete="off" maxlength="256" placeholder="관리자 비밀번호"></label>
+      <button class="secondary" id="forceRefresh">강제 새로고침</button>
+    </div>
+    <p class="muted">기간 내 전체 회원의 기록을 최신순으로 보여줍니다. 한 번에 최대 50건씩 불러오며 조회 결과는 서버 메모리에 2분간 보관합니다. 대화 원문은 API DB에 저장된 텍스트만 포함합니다. 통화의 실제 대화는 별도 chat DB에 있어 이 목록에는 아직 포함되지 않습니다.</p>
+    <p id="error" class="error" role="alert"></p>
+  </section>
+  <section class="panel">
+    <div id="tabs"></div><p id="info" class="muted">조회 중…</p>
+    <div id="cards" class="cards" hidden></div>
+    <div id="tablewrap" class="tablewrap"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table></div>
+    <button id="more" class="secondary more" hidden>이전 기록 더 보기</button>
+  </section>
+</main>
+<script>
+  const $=id=>document.getElementById(id);
+  const token=localStorage.getItem('dokilabs_admin_token');
+  const kinds={
+    feedback:['앱 피드백',['id','member_id','created_at','rating','comment','platform','locale','granted']],
+    payments:['결제',['id','member_id','created_at','approved_at','status','provider','order_no','currency','amount','cancelled_amount','cancelled_at','granted_paid_credit','granted_bonus_credit','store_environment','store_product_id','result_code','result_msg']],
+    credits:['크레딧',['id','member_id','created_at','transaction_type','change_amount','paid_amount','free_amount','paid_balance_after','free_balance_after','reason','reference_type','reference_id']],
+    calls:['통화',['id','member_id','started_at','ended_at','status','character_id','mission_stage','mission_cleared']],
+    messages:['API 대화 원문',['id','member_id','created_at','chatting_room_id','video_chatting_id','character_id','sender_type','content']],
+    settlements:['단계 성공·실패',['id','member_id','applied_at','character_id','stage_uid','run_id','outcome','axes']],
+  };
+  let kind='feedback', cursor=null, busy=false, requestId=0;
+  const translations=new Map(), WAIT=120000, KEY='globalRecordsRefreshUntil';
+  function showError(error){$('error').textContent=String(error.message||error)}
+  function value(v){if(v===null||v===undefined)return '—';if(typeof v==='object')return JSON.stringify(v);if(typeof v==='boolean')return v?'예':'아니요';return String(v)}
+  function time(v){if(!v)return '—';const d=new Date(v);return Number.isNaN(d.valueOf())?value(v):d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}
+  async function api(path,options={}){
+    if(!token){location.href='/admin/dashboard';throw Error('로그인이 필요합니다.')}
+    const res=await fetch(path,{...options,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},cache:'no-store'});
+    if(res.status===401){localStorage.removeItem('dokilabs_admin_token');location.href='/admin/dashboard';throw Error('다시 로그인하세요.')}
+    if(!res.ok){const body=await res.json();throw Error(body.detail||`HTTP ${res.status}`)}
+    return res.json();
+  }
+  function memberLink(item){const a=document.createElement('a');a.href=`/admin/members?member_id=${item.member_id}`;a.textContent=`#${item.member_id} · ${item.nickname||'닉네임 없음'} · ${item.member_status||'-'}`;return a}
+  function card(item){
+    const article=document.createElement('article');article.className='card';article.dataset.id=item.id;
+    const meta=document.createElement('div');meta.className='meta';meta.append(memberLink(item),document.createTextNode(` · #${item.id} · ${time(item.created_at)}`));
+    const body=document.createElement('div');body.className='body';
+    if(kind==='feedback') body.textContent=`별점 ${item.rating}/5 · ${item.platform||'-'} · ${item.locale||'-'} · 지급 ${value(item.granted)} 크레딧\n댓글 원문: ${item.comment||'댓글 없음'}`;
+    else body.textContent=`${item.sender_type||'-'} · 채팅방 #${item.chatting_room_id} · 통화 #${item.video_chatting_id||'-'} · 캐릭터 #${item.character_id}\n원문: ${item.content}`;
+    const tr=document.createElement('div');tr.className='translation';tr.textContent=(kind==='feedback'&&!item.comment)?'한국어 번역: 댓글 없음':'한국어 번역: 불러오는 중…';
+    article.append(meta,body,tr);return article;
+  }
+  async function translate(item,cardKind,epoch){
+    const key=`${cardKind}:${item.member_id}:${item.id}`;
+    if(cardKind==='feedback'&&!item.comment)return;
+    let result=translations.get(key);
+    if(!result){
+      try{
+        if(cardKind==='feedback') result=(await api(`/api/v1/admin/dashboard/members/${item.member_id}/translate-feedback`,{method:'POST',body:JSON.stringify({feedback_id:item.id})})).text;
+        else result=(await api(`/api/v1/admin/dashboard/members/${item.member_id}/translate`,{method:'POST',body:JSON.stringify({message_ids:[item.id]})})).items[0].text;
+        if(result)translations.set(key,result);
+      }catch(_){result='현재 표시할 수 없습니다.'}
+    }
+    if(epoch!==requestId||cardKind!==kind)return;
+    const target=Array.from($('cards').children).find(x=>Number(x.dataset.id)===item.id);
+    if(target)target.querySelector('.translation').textContent=`한국어 번역: ${result||'현재 표시할 수 없습니다.'}`;
+  }
+  async function translatePage(items,cardKind,epoch){
+    const queue=[...items];
+    await Promise.all(Array.from({length:Math.min(4,queue.length)},async()=>{while(queue.length)await translate(queue.shift(),cardKind,epoch)}));
+  }
+  function renderTabs(){
+    $('tabs').replaceChildren();for(const [key,[label]] of Object.entries(kinds)){
+      const b=document.createElement('button');b.className=key===kind?'selected':'secondary';b.textContent=label;
+      b.onclick=()=>{kind=key;renderTabs();load(false).catch(showError)};$('tabs').append(b);
+    }
+  }
+  async function load(more=false){
+    if(more&&busy)return;busy=true;$('error').textContent='';const epoch=++requestId;const selected=kind;
+    try{
+      const q=new URLSearchParams({start:$('start').value,end:$('end').value,status:$('status').value,limit:(selected==='feedback'||selected==='messages')?'20':'50'});
+      if(more&&cursor)q.set('before_id',cursor);
+      const data=await api(`/api/v1/admin/dashboard/records/${selected}?${q}`);
+      if(epoch!==requestId||selected!==kind)return;
+      if(!more){cursor=null;$('cards').replaceChildren();$('rows').replaceChildren();$('columns').replaceChildren(...kinds[selected][1].map(name=>{const th=document.createElement('th');th.textContent=name;return th}))}
+      const cards=selected==='feedback'||selected==='messages';$('cards').hidden=!cards;$('tablewrap').hidden=cards;
+      if(cards){$('cards').append(...data.items.map(card));translatePage(data.items,selected,epoch)}
+      else for(const item of data.items){const row=document.createElement('tr');for(const name of kinds[selected][1]){
+        const cell=document.createElement('td');if(name==='member_id')cell.append(memberLink(item));else{cell.textContent=name.endsWith('_at')?time(item[name]):value(item[name]);if(name==='comment'||name==='content')cell.className='long'}row.append(cell)
+      }$('rows').append(row)}
+      cursor=data.next_before_id;$('more').hidden=!cursor;
+      const count=cards?$('cards').children.length:$('rows').children.length;
+      $('info').textContent=count?`${kinds[selected][0]} ${count}건 표시 · 최신 기록부터`:'선택한 기간에 기록 없음';
+    }catch(e){if(epoch===requestId){showError(e);$('info').textContent='조회 실패'}}finally{if(epoch===requestId)busy=false}
+  }
+  function countdown(){const left=Math.max(0,Number(sessionStorage.getItem(KEY)||0)-Date.now());$('refresh').disabled=left>0;$('refresh').textContent=left?`다시 조회 ${Math.ceil(left/1000)}초 후`:'기록 다시 조회'}
+  $('refresh').onclick=async()=>{if($('refresh').disabled)return;sessionStorage.setItem(KEY,String(Date.now()+WAIT));countdown();await load(false)};
+  $('forceRefresh').onclick=async()=>{const password=$('refreshPassword').value;$('refreshPassword').value='';if(!password){showError(Error('관리자 비밀번호를 입력하세요.'));return}$('forceRefresh').disabled=true;try{await api('/api/v1/admin/dashboard/force-refresh',{method:'POST',body:JSON.stringify({password})});translations.clear();sessionStorage.setItem(KEY,String(Date.now()+WAIT));countdown();await load(false)}catch(e){showError(e)}finally{$('forceRefresh').disabled=false}};
+  $('status').onchange=()=>load(false);$('start').onchange=()=>load(false);$('end').onchange=()=>load(false);$('more').onclick=()=>load(true);
+  $('end').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  renderTabs();countdown();setInterval(countdown,1000);load(false).then(()=>{if(!sessionStorage.getItem(KEY)){sessionStorage.setItem(KEY,String(Date.now()+WAIT));countdown()}});
+</script>
+</body>
+</html>
