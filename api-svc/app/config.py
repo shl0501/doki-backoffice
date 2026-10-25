@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     postgres_password: str = "password"
     postgres_db: str = "dokilabs"
 
+    # Dashboard uses a separate PostgreSQL role with SELECT only. Host and DB
+    # default to the platform database; credentials must differ in production.
+    reporting_postgres_user: str = ""
+    reporting_postgres_password: str = ""
+
     jwt_secret: str = DEV_JWT_SECRET
     cors_origins: str = ""
     allowed_hosts: str = ""
@@ -65,6 +70,17 @@ class Settings(BaseSettings):
         ).render_as_string(hide_password=False)
 
     @property
+    def reporting_database_url(self) -> str:
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.reporting_postgres_user or self.postgres_user,
+            password=self.reporting_postgres_password or self.postgres_password,
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        ).render_as_string(hide_password=False)
+
+    @property
     def cors_origin_list(self) -> list[str]:
         if not self.cors_origins.strip():
             return []
@@ -88,6 +104,9 @@ class Settings(BaseSettings):
 
         if not self.allowed_host_list:
             raise ValueError("ALLOWED_HOSTS must be set in production")
+
+        if self.reporting_postgres_user and self.reporting_postgres_user == self.postgres_user:
+            raise ValueError("REPORTING_POSTGRES_USER must be a separate read-only database role")
 
         return self
 

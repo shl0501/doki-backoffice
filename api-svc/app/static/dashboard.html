@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>도키랩스 · 운영 대시보드</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui,-apple-system,sans-serif; background:#0c111b; color:#e8edf7 }
+    * { box-sizing:border-box }
+    body { margin:0 }
+    header { padding:20px max(24px,calc((100vw - 1250px)/2)); border-bottom:1px solid #263043; display:flex; align-items:center; gap:20px }
+    header h1 { font-size:21px; margin:0 }
+    header small { color:#94a3b8 }
+    header a { margin-left:auto; color:#9bb6ff; text-decoration:none }
+    main { max-width:1250px; margin:auto; padding:24px }
+    .panel { background:#151e2c; border:1px solid #29374b; border-radius:14px; padding:20px }
+    .filters { display:flex; align-items:end; gap:12px; flex-wrap:wrap }
+    label { display:grid; gap:6px; color:#a7b6ca; font-size:13px }
+    input,button { font:inherit; border-radius:8px; padding:9px 12px; border:1px solid #3a4b63; background:#101827; color:#e8edf7 }
+    button { background:#5f83f4; border-color:#5f83f4; color:#07111f; cursor:pointer; font-weight:700 }
+    button.secondary { background:#26344b; border-color:#3a4b63; color:#e8edf7 }
+    .grow { flex:1 }
+    .muted { color:#96a7bf; font-size:13px }
+    .error { color:#ff9aaa }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:18px 0 }
+    .metric { min-height:118px }
+    .metric .label { font-size:13px; color:#a7b6ca }
+    .metric strong { display:block; margin:12px 0 4px; font-size:31px; line-height:1 }
+    .metric small { color:#91a3bb }
+    .two { display:grid; grid-template-columns:2fr 1fr; gap:16px }
+    h2 { margin:0 0 14px; font-size:17px }
+    .chart { display:grid; gap:9px; max-height:370px; overflow:auto }
+    .barrow { display:grid; grid-template-columns:85px 1fr 120px; gap:10px; align-items:center; font-size:12px }
+    .track { height:14px; border-radius:5px; background:#253348; overflow:hidden; display:flex }
+    .active { background:#7ba0ff }
+    .guest { background:#6ad6c2 }
+    .barrow output { text-align:right; color:#b9c9df }
+    .legend { display:flex; gap:18px; color:#a7b6ca; font-size:12px; margin-bottom:14px }
+    .dot { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px }
+    .tablewrap { overflow:auto; max-height:440px }
+    table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap }
+    th,td { padding:9px 11px; border-bottom:1px solid #2c394e; text-align:right }
+    th:first-child,td:first-child { text-align:left; position:sticky; left:0; background:#151e2c }
+    th { color:#a7b6ca; position:sticky; top:0; background:#151e2c }
+    .note { margin:18px 0 0; line-height:1.55 }
+    dialog { border:1px solid #3a4b63; border-radius:14px; background:#151e2c; color:#e8edf7; padding:25px; width:min(380px,90vw) }
+    dialog::backdrop { background:#050913cc }
+    dialog form { display:grid; gap:14px }
+    @media(max-width:800px) { .two { grid-template-columns:1fr } header { padding:18px 24px } .barrow { grid-template-columns:75px 1fr 95px } }
+  </style>
+</head>
+<body>
+<header><h1>운영 대시보드</h1><small>dev · Asia/Seoul</small></header>
+<main>
+  <section class="panel filters">
+    <label>시작일 <input id="start" type="date" value="2026-10-23"></label>
+    <label>종료일 <input id="end" type="date"></label>
+    <button id="reload">조회</button>
+    <span class="grow"></span>
+    <span class="muted" id="updated">조회 버튼을 누르면 DB에서 집계합니다</span>
+    <button class="secondary" id="logout">로그아웃</button>
+  </section>
+  <p id="error" class="error" role="alert"></p>
+  <section class="grid" id="metrics"></section>
+  <section class="two">
+    <div class="panel">
+      <h2>날짜별 가입</h2>
+      <div class="legend"><span><i class="dot active"></i>일반</span><span><i class="dot guest"></i>게스트</span></div>
+      <div class="chart" id="chart"></div>
+    </div>
+    <div class="panel">
+      <h2>실제 결제</h2>
+      <p class="muted">현재 상태가 PAID인 주문을 승인일 기준으로 집계합니다. 통화별 금액은 합치지 않습니다.</p>
+      <div id="payments"></div>
+      <p class="muted note">Firebase 첫 실행 수는 아직 연결 전입니다. 앱 첫 실행과 회원 가입은 서로 다른 지표입니다.</p>
+    </div>
+  </section>
+  <section class="panel" style="margin-top:16px">
+    <h2>일별 기록</h2>
+    <div class="tablewrap"><table><thead><tr><th>날짜</th><th>일반 가입</th><th>게스트</th><th>통화</th><th>통화 클리어</th><th>메시지</th><th>PASS</th><th>FAIL</th><th>PAID 주문</th><th>충전</th><th>보너스</th><th>사용</th><th>앱 내 피드백</th></tr></thead><tbody id="daily"></tbody></table></div>
+  </section>
+  <p class="muted note">조회 버튼을 누를 때만 DB에서 집계합니다. 통화 클리어는 통화의 mission_cleared=true, PASS·FAIL은 API DB에 적용된 단계 정산 기준입니다. 앱 내 피드백은 Play 스토어 리뷰가 아닙니다.</p>
+</main>
+<dialog id="login"><form id="loginForm"><h2>관리자 로그인</h2><label>비밀번호 <input type="password" id="password" required autocomplete="current-password"></label><button>로그인</button><span id="loginError" class="error"></span></form></dialog>
+<script>
+  const key = 'dokilabs_admin_token';
+  const $ = id => document.getElementById(id);
+  const number = n => Number(n || 0).toLocaleString('ko-KR');
+  let token = localStorage.getItem(key);
+  let busy = false;
+
+  function metric(label, value, detail='') {
+    const card = document.createElement('article'); card.className='panel metric';
+    const title = document.createElement('div'); title.className='label'; title.textContent=label;
+    const strong = document.createElement('strong'); strong.textContent=value;
+    const small = document.createElement('small'); small.textContent=detail;
+    card.append(title,strong,small); return card;
+  }
+  function render(data) {
+    const t=data.totals;
+    const cards=[
+      ['일반 가입',number(t.active_signups),'선택 기간'],
+      ['게스트 생성',number(t.guest_signups),'선택 기간'],
+      ['통화',number(t.calls),`클리어 ${number(t.cleared_calls)}`],
+      ['대화 메시지',number(t.messages),'API 채팅 기록'],
+      ['단계 정산',`${number(t.passes)} / ${number(t.fails)}`,'PASS / FAIL'],
+      ['PAID 주문',number(t.paid_orders),'현재 상태 기준'],
+      ['크레딧 충전',number(t.credit_topups),'내역 건수'],
+      ['크레딧 사용',number(t.credit_uses),'내역 건수'],
+      ['앱 내 피드백',number(t.feedback),'스토어 리뷰와 별개'],
+    ];
+    $('metrics').replaceChildren(...cards.map(c=>metric(...c)));
+    const max=Math.max(1,...data.daily.map(d=>d.active_signups+d.guest_signups));
+    $('chart').replaceChildren(...data.daily.map(d=>{
+      const row=document.createElement('div'); row.className='barrow';
+      const date=document.createElement('span'); date.textContent=d.date.slice(5);
+      const track=document.createElement('div'); track.className='track';
+      const active=document.createElement('span'); active.className='active'; active.style.width=`${100*d.active_signups/max}%`;
+      const guest=document.createElement('span'); guest.className='guest'; guest.style.width=`${100*d.guest_signups/max}%`;
+      track.append(active,guest);
+      const total=document.createElement('output'); total.textContent=`${number(d.active_signups)} / ${number(d.guest_signups)}`;
+      row.append(date,track,total); return row;
+    }));
+    $('daily').replaceChildren(...data.daily.map(d=>{
+      const row=document.createElement('tr');
+      for(const k of ['date','active_signups','guest_signups','calls','cleared_calls','messages','passes','fails','paid_orders','credit_topups','credit_bonuses','credit_uses','feedback']) {
+        const cell=document.createElement('td'); cell.textContent=k==='date'?d[k]:number(d[k]); row.append(cell);
+      }
+      return row;
+    }));
+    $('payments').replaceChildren(...data.paid_amounts.map(p=>metric(`${p.currency} · ${number(p.orders)}건`,new Intl.NumberFormat('ko-KR').format(Number(p.amount)))));
+    if(!data.paid_amounts.length) $('payments').textContent='이 기간 PAID 주문 없음';
+    $('updated').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`;
+  }
+  async function reload() {
+    if(busy || !token) return; busy=true; $('error').textContent='';
+    $('reload').disabled=true; $('reload').textContent='조회 중…';
+    try {
+      const q=new URLSearchParams({start:$('start').value,end:$('end').value});
+      const res=await fetch(`/api/v1/admin/dashboard/overview?${q}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+      if(res.status===401){token=null;localStorage.removeItem(key);$('login').showModal();return}
+      if(!res.ok){const body=await res.json();throw new Error(body.detail||`HTTP ${res.status}`)}
+      render(await res.json());
+    } catch(e) { $('error').textContent=String(e.message||e); }
+    finally {busy=false;$('reload').disabled=false;$('reload').textContent='조회'}
+  }
+  $('end').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  $('reload').onclick=reload;
+  $('logout').onclick=()=>{token=null;localStorage.removeItem(key);$('login').showModal()};
+  $('loginForm').onsubmit=async e=>{
+    e.preventDefault();$('loginError').textContent='';
+    try {
+      const res=await fetch('/api/v1/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('password').value})});
+      if(!res.ok) throw new Error('로그인 실패');
+      token=(await res.json()).access_token;localStorage.setItem(key,token);$('password').value='';$('login').close();
+    } catch(e) {$('loginError').textContent=e.message}
+  };
+  if(!token) $('login').showModal();
+</script>
+</body>
+</html>
