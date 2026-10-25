@@ -7,7 +7,8 @@
 - `/api/v1/admin/dashboard/overview`: API DB의 가입, 통화, 메시지, 단계 정산, PAID 주문, 크레딧 내역, 앱 안 피드백 집계.
 - 외부 배포 이미지는 `uvicorn app.dashboard_main:app`으로 실행한다. 기존 `app.main:app`은 DB 뷰어·수정 API가 있으므로 공개 관리자 주소에 연결하지 않는다.
 - 집계 쿼리는 별도 PostgreSQL 연결을 사용하고 서버 측에서 읽기 전용 트랜잭션 및 5초 문장 제한을 건다.
-- Firebase `first_open`, chat-svc 런타임 DB, 원문 상세 조회는 아직 연결하지 않았다.
+- `/admin/members`: 회원 ID 검색, 최근 회원 목록, 현재 지갑 잔액, 기간별 크레딧·결제·통화·API 대화 원문·단계 정산·앱 내 피드백 상세 조회. 각 목록은 50건씩 이어 읽는다.
+- Firebase `first_open`과 chat-svc 런타임 DB는 아직 연결하지 않았다. 대화 원문은 API DB `chatting_history` 기준이다.
 
 ## dev 배포에 필요한 작업
 

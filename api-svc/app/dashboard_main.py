@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from app.api.routes import dashboard
+from app.api.routes import dashboard, dashboard_detail
 from app.config import get_settings
 from app.db.reporting import reporting_engine
 from app.logging_config import configure_logging
@@ -56,6 +56,8 @@ def create_dashboard_app() -> FastAPI:
 
     app.include_router(dashboard.router)
     app.include_router(dashboard.page_router)
+    app.include_router(dashboard_detail.router)
+    app.include_router(dashboard_detail.page_router)
 
     @app.post("/api/v1/admin/login")
     def login(body: LoginRequest, request: Request):

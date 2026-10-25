@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>도키랩스 · 회원별 기록</title>
+  <style>
+    :root { color-scheme:dark; font-family:system-ui,-apple-system,sans-serif; background:#0c111b; color:#e8edf7 }
+    * { box-sizing:border-box }
+    body { margin:0 }
+    header { padding:20px max(24px,calc((100vw - 1300px)/2)); border-bottom:1px solid #263043; display:flex; align-items:center; gap:20px }
+    h1 { font-size:21px; margin:0 } h2 { font-size:18px; margin:0 0 14px } h3 { font-size:15px; margin:0 }
+    a { color:#9bb6ff; text-decoration:none } header a { margin-left:auto }
+    main { max-width:1300px; margin:auto; padding:24px }
+    .panel { background:#151e2c; border:1px solid #29374b; border-radius:14px; padding:20px; margin-bottom:16px }
+    .row { display:flex; align-items:end; gap:12px; flex-wrap:wrap }
+    label { display:grid; gap:6px; color:#a7b6ca; font-size:13px }
+    input,button { font:inherit; border-radius:8px; padding:9px 12px; border:1px solid #3a4b63; background:#101827; color:#e8edf7 }
+    button { background:#5f83f4; border-color:#5f83f4; color:#07111f; cursor:pointer; font-weight:700 }
+    button.secondary { background:#26344b; border-color:#3a4b63; color:#e8edf7 }
+    button:disabled { opacity:.55; cursor:default }
+    .muted { color:#96a7bf; font-size:13px; line-height:1.5 } .error { color:#ff9aaa }
+    .layout { display:grid; grid-template-columns:290px minmax(0,1fr); gap:16px }
+    .scroll { max-height:600px; overflow:auto } .member { display:block; width:100%; text-align:left; margin-bottom:6px }
+    .member.selected { border-color:#8faeff; background:#34466a }
+    .facts { display:flex; gap:20px; flex-wrap:wrap; margin:8px 0 0 } .facts span { min-width:125px }
+    nav { display:flex; gap:6px; flex-wrap:wrap; margin:18px 0 } nav button { font-size:13px }
+    nav button.selected { background:#89a6ff }
+    .tablewrap { overflow:auto; max-height:650px }
+    table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap }
+    th,td { padding:9px 11px; border-bottom:1px solid #2c394e; text-align:left; vertical-align:top }
+    th { color:#a7b6ca; position:sticky; top:0; background:#151e2c }
+    td.content { white-space:pre-wrap; min-width:300px; max-width:650px; overflow-wrap:anywhere }
+    .more { margin-top:14px }
+    @media(max-width:850px) { .layout { grid-template-columns:1fr } .scroll { max-height:200px } }
+  </style>
+</head>
+<body>
+<header><h1>회원별 기록</h1><span class="muted">dev · Asia/Seoul</span><a href="/admin/dashboard">← 전체 현황</a></header>
+<main>
+  <section class="panel">
+    <div class="row">
+      <label>회원 ID <input id="memberId" type="number" min="1" placeholder="정확한 ID"></label>
+      <button id="find">회원 찾기</button>
+      <label>기록 시작일 <input id="start" type="date" value="2026-10-23"></label>
+      <label>기록 종료일 <input id="end" type="date"></label>
+      <button class="secondary" id="refresh">기록 다시 조회</button>
+    </div>
+    <p class="muted">회원 ID로 직접 찾거나 오른쪽의 최근 회원 목록에서 선택하세요. 날짜는 기록에만 적용됩니다. 조회할 때만 읽기 전용 DB를 사용합니다.</p>
+    <p id="error" class="error" role="alert"></p>
+  </section>
+  <div class="layout">
+    <aside class="panel"><h2>최근 회원</h2><div id="members" class="scroll"></div><button id="moreMembers" class="secondary more" hidden>이전 회원 더 보기</button></aside>
+    <section>
+      <div class="panel"><h2 id="title">회원을 선택하세요</h2><div id="facts" class="facts muted"></div></div>
+      <div id="records" class="panel" hidden>
+        <nav id="tabs"></nav>
+        <div id="recordInfo" class="muted"></div>
+        <p class="muted">실제 결제는 결제 내역의 PAID 상태와 승인 시각을 확인하세요. 크레딧의 보너스는 무상 지급이며 결제와 다릅니다. 대화 원문은 API DB 기록 기준입니다.</p>
+        <div class="tablewrap"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table></div>
+        <button id="moreRecords" class="secondary more" hidden>이전 기록 더 보기</button>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const token = localStorage.getItem('dokilabs_admin_token');
+  const kinds = {
+    credits: ['크레딧 내역',['id','created_at','transaction_type','change_amount','paid_amount','free_amount','paid_balance_after','free_balance_after','reason','reference_type','reference_id']],
+    payments: ['결제 내역',['id','created_at','approved_at','status','provider','order_no','currency','amount','cancelled_amount','cancelled_at','granted_paid_credit','granted_bonus_credit','store_environment','store_product_id','result_code','result_msg']],
+    calls: ['통화 내역',['id','started_at','ended_at','status','character_id','mission_stage','mission_cleared']],
+    messages: ['대화 원문',['id','created_at','chatting_room_id','video_chatting_id','character_id','sender_type','message_type','content']],
+    settlements: ['단계 성공·실패',['id','applied_at','character_id','stage_uid','run_id','outcome','axes']],
+    feedback: ['앱 내 피드백',['id','created_at','rating','comment','platform','locale','granted']],
+  };
+  let currentId=null, currentKind='credits', memberCursor=null, recordCursor=null, busy=false;
+  function showError(err) { $('error').textContent=String(err.message||err); }
+  function value(v) {
+    if (v===null || v===undefined) return '—';
+    if (typeof v==='object') return JSON.stringify(v);
+    if (typeof v==='boolean') return v ? '예' : '아니요';
+    return String(v);
+  }
+  function time(v) {
+    if (!v) return '—';
+    const parsed=new Date(v);
+    return Number.isNaN(parsed.valueOf()) ? value(v) : parsed.toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
+  }
+  async function api(path) {
+    if (!token) { location.href='/admin/dashboard'; throw Error('로그인이 필요합니다.'); }
+    const response=await fetch(path,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+    if (response.status===401) { localStorage.removeItem('dokilabs_admin_token'); location.href='/admin/dashboard'; throw Error('다시 로그인하세요.'); }
+    if (!response.ok) { const body=await response.json(); throw Error(body.detail||`HTTP ${response.status}`); }
+    return response.json();
+  }
+  function memberButton(m) {
+    const button=document.createElement('button'); button.className='member secondary';
+    if (m.id===currentId) button.classList.add('selected');
+    button.textContent=`#${m.id} · ${m.nickname||'닉네임 없음'} · ${m.status||'-'}`;
+    button.onclick=()=>selectMember(m.id); return button;
+  }
+  async function loadMembers(more=false) {
+    if (busy) return; busy=true; $('error').textContent='';
+    try {
+      const q=new URLSearchParams({limit:'50'});
+      if (more && memberCursor) q.set('before_id',memberCursor);
+      const data=await api(`/api/v1/admin/dashboard/members?${q}`);
+      if (!more) $('members').replaceChildren();
+      $('members').append(...data.items.map(memberButton));
+      memberCursor=data.next_before_id; $('moreMembers').hidden=!memberCursor;
+    } catch(e) { showError(e); } finally { busy=false; }
+  }
+  function renderFacts(m) {
+    $('title').textContent=`#${m.id} · ${m.nickname||'닉네임 없음'}`;
+    $('facts').replaceChildren();
+    const facts=[['상태',m.status],['언어',m.preferred_locale],['가입',time(m.created_at)],['유상 크레딧',m.paid_credit],['무상 크레딧',m.free_credit],['합계',m.total_credit]];
+    for(const [label,v] of facts) { const el=document.createElement('span'); el.textContent=`${label}: ${value(v)}`; $('facts').append(el); }
+  }
+  async function selectMember(id) {
+    if (busy) return; busy=true; $('error').textContent='';
+    try {
+      const member=await api(`/api/v1/admin/dashboard/members/${id}`);
+      currentId=id; renderFacts(member); $('memberId').value=id;
+      history.replaceState(null,'',`?member_id=${id}`);
+      for(const button of $('members').children) button.classList.toggle('selected',button.textContent.startsWith(`#${id} ·`));
+      $('records').hidden=false;
+      await loadRecords(false);
+    } catch(e) { showError(e); } finally { busy=false; }
+  }
+  function renderTabs() {
+    $('tabs').replaceChildren();
+    for(const [kind,[label]] of Object.entries(kinds)) {
+      const button=document.createElement('button'); button.className=kind===currentKind?'selected':'secondary';
+      button.textContent=label; button.onclick=()=>{currentKind=kind;renderTabs();loadRecords(false).catch(showError)};
+      $('tabs').append(button);
+    }
+  }
+  async function loadRecords(more=false) {
+    if (!currentId) return;
+    $('error').textContent='';
+    const kind=currentKind, id=currentId;
+    if (!more) { recordCursor=null; $('moreRecords').hidden=true; $('recordInfo').textContent='조회 중…'; }
+    const q=new URLSearchParams({start:$('start').value,end:$('end').value,limit:'50'});
+    if (more && recordCursor) q.set('before_id',recordCursor);
+    const data=await api(`/api/v1/admin/dashboard/members/${id}/events/${kind}?${q}`);
+    if (id!==currentId || kind!==currentKind) return;
+    if (!more) {
+      $('columns').replaceChildren(...kinds[kind][1].map(name=>{const th=document.createElement('th');th.textContent=name;return th}));
+      $('rows').replaceChildren();
+    }
+    for(const item of data.items) {
+      const tr=document.createElement('tr');
+      for(const name of kinds[kind][1]) {
+        const td=document.createElement('td');
+        if(name==='content'||name==='comment') td.className='content';
+        td.textContent=name.endsWith('_at') ? time(item[name]) : value(item[name]);
+        tr.append(td);
+      }
+      $('rows').append(tr);
+    }
+    recordCursor=data.next_before_id;
+    $('moreRecords').hidden=!recordCursor;
+    $('recordInfo').textContent=$('rows').children.length ? `${kinds[kind][0]} ${$('rows').children.length}건 표시 · 최신 ID부터` : '선택한 기간에 기록 없음';
+  }
+  $('end').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  $('find').onclick=()=>{const id=Number($('memberId').value); if(Number.isSafeInteger(id)&&id>0) selectMember(id);else showError(Error('올바른 회원 ID를 입력하세요.'))};
+  $('memberId').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
+  $('refresh').onclick=()=>loadRecords(false).catch(showError);
+  $('moreMembers').onclick=()=>loadMembers(true);
+  $('moreRecords').onclick=()=>loadRecords(true).catch(showError);
+  renderTabs();
+  const initialId=Number(new URLSearchParams(location.search).get('member_id'));
+  loadMembers().then(()=>{
+    if(Number.isSafeInteger(initialId)&&initialId>0) selectMember(initialId);
+  });
+</script>
+</body>
+</html>

@@ -37,12 +37,14 @@ uv run uvicorn app.main:app --port 8001   # api-svc(8000)와 포트 충돌 방�
 대시보드는 `REPORTING_POSTGRES_USER`와 `REPORTING_POSTGRES_PASSWORD`를 별도 DB 연결에 사용한다.
 운영 모드(`DEBUG=false`)에서는 두 값과 관리자 DB 계정과 다른 읽기 전용 역할이 없으면
 대시보드 API가 503을 반환한다. 다른 관리자 기능은 계속 실행된다.
-그 역할에는 API DB의 `member`, `video_chatting`, `chatting_history`, `member_stage_settlement`,
-`payment`, `credit_history`, `member_feedback`의 집계에 필요한 열만 `SELECT`로 부여한다.
+그 역할에는 API DB의 `member`, `user_credit`, `video_chatting`, `chatting_room`,
+`chatting_history`, `member_stage_settlement`, `payment`, `credit_history`,
+`member_feedback`의 집계와 회원별 상세 조회에 필요한 열만 `SELECT`로 부여한다.
 로컬 개발 모드에서는 값이 없으면 기존 `POSTGRES_*` 연결을 사용한다.
 
-이 화면은 아직 API DB 집계만 제공한다. Firebase `first_open`과 chat-svc 런타임 DB는
-연결 전이며, 화면에도 이를 표시한다. `payment`는 현재 상태가 `PAID`인 주문을
+이 화면은 API DB 집계와 회원별 크레딧·결제·통화·대화·정산·앱 내 피드백을 제공한다.
+Firebase `first_open`과 chat-svc 런타임 DB는 연결 전이며, 화면에도 이를 표시한다.
+`payment`는 현재 상태가 `PAID`인 주문을
 `approved_at` 날짜로 집계한다. 취소액을 뺀 순매출이 아니다. `member_feedback`은
 앱 안 피드백이며 스토어 리뷰가 아니다.
 
