@@ -110,7 +110,7 @@
     settlements: ['단계 성공·실패',['id','applied_at','character_id','stage_uid','run_id','outcome','axes']],
     feedback: ['앱 내 피드백',['id','created_at','rating','comment','platform','locale','granted','reward_credit_id','reward_credit_amount','reward_credit_at']],
   };
-  let currentId=null, currentKind='messages', memberCursor=null, recordCursor=null, busy=false;
+  let currentId=null, currentKind='messages', memberCursor=null, recordCursor=null, recordTimeCursor=null, busy=false;
   const translationCache=new Map(), REFRESH_WAIT=120000, REFRESH_KEY='memberRefreshUntil';
   function showError(err) { $('error').textContent=String(err.message||err); }
   function value(v) {
@@ -235,9 +235,10 @@
     if (!currentId) return;
     $('error').textContent='';
     const kind=currentKind, id=currentId;
-    if (!more) { recordCursor=null; $('moreRecords').hidden=true; $('recordInfo').textContent='조회 중…'; }
+    if (!more) { recordCursor=null; recordTimeCursor=null; $('moreRecords').hidden=true; $('recordInfo').textContent='조회 중…'; }
     const q=new URLSearchParams({start:$('start').value,end:$('end').value,limit:kind==='messages'?'20':'50'});
     if (more && recordCursor) q.set('before_id',recordCursor);
+    if (more && kind==='messages' && recordTimeCursor) q.set('before_created_at',recordTimeCursor);
     const data=await api(`/api/v1/admin/dashboard/members/${id}/events/${kind}?${q}`);
     if (id!==currentId || kind!==currentKind) return;
     if (!more) {
@@ -259,6 +260,7 @@
       $('rows').append(tr);
     }
     recordCursor=data.next_before_id;
+    recordTimeCursor=data.next_before_created_at||null;
     $('moreRecords').hidden=!recordCursor;
     const count=cards ? $('conversation').children.length : $('rows').children.length;
     $('recordInfo').textContent=count ? `${kinds[kind][0]} ${count}건 표시 · 최신 기록부터` : '선택한 기간에 기록 없음';

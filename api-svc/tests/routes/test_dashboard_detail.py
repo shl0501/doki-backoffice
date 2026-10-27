@@ -33,6 +33,12 @@ class ReadOnlyDb:
             return Result([{"id": 42, "nickname": "tester", "status": "active"}])
         if "FROM credit_history" in sql:
             return Result([{"id": 20}, {"id": 19}, {"id": 18}])
+        if "WITH recent AS MATERIALIZED" in sql:
+            return Result([
+                {"id": 30, "created_at": datetime(2026, 10, 24, 1, tzinfo=timezone.utc)},
+                {"id": 29, "created_at": datetime(2026, 10, 24, 0, tzinfo=timezone.utc)},
+                {"id": 28, "created_at": datetime(2026, 10, 23, 23, tzinfo=timezone.utc)},
+            ])
         return Result([])
 
 
@@ -77,6 +83,37 @@ async def test_detail_page_contains_no_data_without_login():
         assert page.status_code == 200
         assert "회원별 기록" in page.text
         assert (await client.get("/api/v1/admin/dashboard/members")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_messages_use_bounded_room_reads_and_timestamp_cursor(admin_pw):
+    db = ReadOnlyDb()
+
+    async def override_db():
+        yield db
+
+    app.dependency_overrides[get_reporting_db] = override_db
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+            token = (await client.post("/api/v1/admin/login", json={"password": admin_pw})).json()["access_token"]
+            auth = {"Authorization": f"Bearer {token}"}
+            url = "/api/v1/admin/dashboard/members/42/events/messages?start=2026-10-23&end=2026-10-24&limit=2"
+            first = await client.get(url, headers=auth)
+            assert first.status_code == 200
+            assert first.json()["next_before_id"] == 29
+            assert first.json()["next_before_created_at"] == "2026-10-24T00:00:00+00:00"
+            assert (await client.get(url + "&before_id=29", headers=auth)).status_code == 422
+            second = await client.get(url + "&before_id=29&before_created_at=2026-10-24T00:00:00Z", headers=auth)
+            assert second.status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_reporting_db, None)
+
+    sql, params = next((sql, params) for sql, params in reversed(db.statements) if "WITH recent AS MATERIALIZED" in sql)
+    assert "CROSS JOIN LATERAL" in sql
+    assert "h.chatting_room_id = r.id" in sql
+    assert "(h.created_at, h.id) < (:before_created_at, :before_id)" in sql
+    assert "FROM recent JOIN chatting_history h ON h.id = recent.id" in sql
+    assert params["limit"] == 3
 
 
 @pytest.mark.asyncio

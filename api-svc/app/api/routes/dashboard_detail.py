@@ -229,15 +229,27 @@ _EVENTS = {
          ORDER BY id DESC LIMIT :limit
     """,
     "messages": """
+        WITH recent AS MATERIALIZED (
+            SELECT h.id, h.created_at, r.character_id
+              FROM chatting_room r
+              CROSS JOIN LATERAL (
+                  SELECT h.id, h.created_at
+                    FROM chatting_history h
+                   WHERE h.chatting_room_id = r.id
+                     AND h.created_at >= :start_ts AND h.created_at < :end_ts
+                     AND h.message_type = 'text' AND h.content IS NOT NULL
+                     AND btrim(h.content) <> '' {cursor}
+                   ORDER BY h.created_at DESC, h.id DESC
+                   LIMIT :limit
+              ) h
+             WHERE r.member_id = :member_id
+             ORDER BY h.created_at DESC, h.id DESC LIMIT :limit
+        )
         SELECT h.id, h.created_at, h.occurred_at, h.chatting_room_id,
-               h.video_chatting_id, r.character_id, h.sender_type,
+               h.video_chatting_id, recent.character_id, h.sender_type,
                h.message_type, h.content
-          FROM chatting_history h
-          JOIN chatting_room r ON r.id = h.chatting_room_id
-         WHERE r.member_id = :member_id AND h.created_at >= :start_ts
-           AND h.created_at < :end_ts AND h.message_type = 'text'
-           AND h.content IS NOT NULL AND btrim(h.content) <> '' {cursor}
-         ORDER BY h.id DESC LIMIT :limit
+          FROM recent JOIN chatting_history h ON h.id = recent.id
+         ORDER BY h.created_at DESC, h.id DESC LIMIT :limit
     """,
     "settlements": """
         SELECT id, applied_at, character_id, stage_uid::text AS stage_uid,
@@ -276,6 +288,7 @@ async def member_events(
     member_id: int,
     kind: str,
     before_id: int | None = Query(None, ge=1),
+    before_created_at: datetime | None = Query(None),
     limit: int = Query(50, ge=1, le=100),
     start: date = Query(DEFAULT_START),
     end: date | None = Query(None),
@@ -283,11 +296,16 @@ async def member_events(
 ):
     if member_id < 1 or kind not in _EVENTS:
         raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
-    column = {"messages": "h.id", "feedback": "f.id"}.get(kind, "id")
-    cursor = f"AND {column} < :before_id" if before_id is not None else ""
+    if kind == "messages" and (before_id is None) != (before_created_at is None):
+        raise HTTPException(status_code=422, detail="대화 페이지 커서가 올바르지 않습니다.")
+    if kind == "messages":
+        cursor = "AND (h.created_at, h.id) < (:before_created_at, :before_id)" if before_id is not None else ""
+    else:
+        column = "f.id" if kind == "feedback" else "id"
+        cursor = f"AND {column} < :before_id" if before_id is not None else ""
     sql = _EVENTS[kind].format(cursor=cursor)
     start_ts, end_ts = _window(start, end or datetime.now(ZoneInfo("Asia/Seoul")).date())
-    cache_key = ("events", member_id, kind, before_id, limit, start_ts, end_ts)
+    cache_key = ("events", member_id, kind, before_id, before_created_at, limit, start_ts, end_ts)
     if not get_settings().debug:
         cached = dashboard_cache.get(cache_key)
         if cached is not None:
@@ -295,9 +313,14 @@ async def member_events(
     generation = dashboard_cache.generation()
     rows = (await db.execute(text(sql), {
         "member_id": member_id, "before_id": before_id, "limit": limit + 1,
+        "before_created_at": before_created_at,
         "start_ts": start_ts, "end_ts": end_ts,
     })).mappings().all()
     result = _page(rows, limit)
+    if kind == "messages":
+        result["next_before_created_at"] = (
+            result["items"][-1]["created_at"] if result["next_before_id"] is not None else None
+        )
     if not get_settings().debug:
         dashboard_cache.put(cache_key, result, generation)
     return result

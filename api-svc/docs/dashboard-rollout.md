@@ -10,6 +10,7 @@
 - 외부 배포 이미지는 `uvicorn app.dashboard_main:app`으로 실행한다. 기존 `app.main:app`은 DB 뷰어·수정 API가 있으므로 공개 관리자 주소에 연결하지 않는다.
 - 집계 쿼리는 별도 PostgreSQL 연결을 사용하고 서버 측에서 읽기 전용 트랜잭션 및 5초 문장 제한을 건다.
 - `/admin/members`: 회원 ID 검색, 최근 회원 목록, 현재 지갑 잔액, 기간별 크레딧·결제·통화·API 대화 원문·단계 정산·앱 내 피드백 상세 조회. 각 목록은 50건씩 이어 읽는다.
+- 대화 원문은 한 번에 20건을 표시한다. `chatting_room.member_id`와 기존 `ix_chatting_history_room_created` 인덱스를 사용해 해당 회원의 채팅방마다 최대 21건의 ID와 시각을 먼저 찾고, 최종 페이지에 들어가는 메시지만 원문을 가져온다. 다음 페이지는 `(created_at, id)` 커서로 읽으며 조회 결과는 서버 메모리에 2분간 보관한다.
 - Firebase `first_open`과 chat-svc 런타임 DB는 아직 연결하지 않았다. 대화 원문은 API DB `chatting_history` 기준이다.
 
 ## dev 배포에 필요한 작업
