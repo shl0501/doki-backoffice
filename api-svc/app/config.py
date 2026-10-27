@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     # default to the platform database; credentials must differ in production.
     reporting_postgres_user: str = ""
     reporting_postgres_password: str = ""
+    # Separate, SELECT-only account for chat-svc runtime transcripts.
+    chat_db_host: str = ""
+    chat_db_port: int = 5432
+    chat_db_name: str = "chat"
+    chat_db_reader_user: str = ""
+    chat_db_reader_password: str = ""
 
     jwt_secret: str = DEV_JWT_SECRET
     cors_origins: str = ""
@@ -81,6 +87,17 @@ class Settings(BaseSettings):
         ).render_as_string(hide_password=False)
 
     @property
+    def chat_reporting_database_url(self) -> str:
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.chat_db_reader_user,
+            password=self.chat_db_reader_password,
+            host=self.chat_db_host,
+            port=self.chat_db_port,
+            database=self.chat_db_name,
+        ).render_as_string(hide_password=False)
+
+    @property
     def cors_origin_list(self) -> list[str]:
         if not self.cors_origins.strip():
             return []
@@ -107,6 +124,8 @@ class Settings(BaseSettings):
 
         if self.reporting_postgres_user and self.reporting_postgres_user == self.postgres_user:
             raise ValueError("REPORTING_POSTGRES_USER must be a separate read-only database role")
+        if self.chat_db_reader_user in {"chat_runtime", "chat_admin", "chat_migrator", "chat_content"}:
+            raise ValueError("CHAT_DB_READER_USER must be a separate read-only database role")
 
         return self
 

@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db.reporting import reporting_engine
+from app.db.chat_reporting import chat_reporting_engine
 
 
 CHECKS = (
@@ -36,6 +37,10 @@ async def check() -> None:
         raise RuntimeError("Dashboard read-only DB credentials are missing")
     if reporting_engine is None:
         raise RuntimeError("Dashboard reporting engine is unavailable")
+    if not (settings.chat_db_host and settings.chat_db_reader_user and settings.chat_db_reader_password):
+        raise RuntimeError("Dashboard chat read-only DB credentials are missing")
+    if chat_reporting_engine is None:
+        raise RuntimeError("Dashboard chat reporting engine is unavailable")
     try:
         async with reporting_engine.connect() as connection:
             read_only = (await connection.execute(text("SHOW default_transaction_read_only"))).scalar_one()
@@ -45,6 +50,22 @@ async def check() -> None:
                 await connection.execute(text(sql))
     finally:
         await reporting_engine.dispose()
+    try:
+        async with chat_reporting_engine.connect() as connection:
+            read_only = (await connection.execute(text("SHOW default_transaction_read_only"))).scalar_one()
+            if read_only != "on":
+                raise RuntimeError("Dashboard chat DB session is not read-only")
+            await connection.execute(text(
+                "SELECT id, user_id, character_uid, chapter_uid, locale, status, started_at, "
+                "completed_at, opening_dialogue, current_turn_no "
+                "FROM runtime.chapter_runs LIMIT 0"
+            ))
+            await connection.execute(text(
+                "SELECT run_id, turn_no, created_at, route, user_message, character_dialogue "
+                "FROM runtime.dialogue_turns LIMIT 0"
+            ))
+    finally:
+        await chat_reporting_engine.dispose()
     print("dashboard check passed")
 
 

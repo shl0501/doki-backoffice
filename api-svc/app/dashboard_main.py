@@ -7,9 +7,10 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from app.api.routes import dashboard, dashboard_detail, dashboard_global
+from app.api.routes import dashboard, dashboard_calls, dashboard_detail, dashboard_global
 from app.config import get_settings
 from app.db.reporting import reporting_engine
+from app.db.chat_reporting import chat_reporting_engine
 from app.logging_config import configure_logging
 from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.services.auth import create_admin_token, verify_admin_password
@@ -32,6 +33,8 @@ async def lifespan(app: FastAPI):
     finally:
         if reporting_engine is not None:
             await reporting_engine.dispose()
+        if chat_reporting_engine is not None:
+            await chat_reporting_engine.dispose()
 
 
 def create_dashboard_app() -> FastAPI:
@@ -60,6 +63,7 @@ def create_dashboard_app() -> FastAPI:
     app.include_router(dashboard.page_router)
     app.include_router(dashboard_detail.router)
     app.include_router(dashboard_detail.page_router)
+    app.include_router(dashboard_calls.router)
     app.include_router(dashboard_global.router)
     app.include_router(dashboard_global.page_router)
 

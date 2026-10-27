@@ -11,7 +11,7 @@
 - 집계 쿼리는 별도 PostgreSQL 연결을 사용하고 서버 측에서 읽기 전용 트랜잭션 및 5초 문장 제한을 건다.
 - `/admin/members`: 회원 ID 검색, 최근 회원 목록, 현재 지갑 잔액, 기간별 크레딧·결제·통화·API 대화 원문·단계 정산·앱 내 피드백 상세 조회. 각 목록은 50건씩 이어 읽는다.
 - 대화 원문은 한 번에 20건을 표시한다. `chatting_room.member_id`와 기존 `ix_chatting_history_room_created` 인덱스를 사용해 해당 회원의 채팅방마다 최대 21건의 ID와 시각을 먼저 찾고, 최종 페이지에 들어가는 메시지만 원문을 가져온다. 다음 페이지는 `(created_at, id)` 커서로 읽으며 조회 결과는 서버 메모리에 2분간 보관한다.
-- Firebase `first_open`과 chat-svc 런타임 DB는 아직 연결하지 않았다. 대화 원문은 API DB `chatting_history` 기준이다.
+- 문자 대화는 API DB `chatting_history`, 통화 대화는 chat DB `runtime.chapter_runs`와 `runtime.dialogue_turns`에서 회원별로 읽는다. 통화 세션은 20건, 턴은 30건씩 커서로 이어 읽으며 chat DB 연결은 별도 읽기 전용 계정·최대 2개 연결·3초 문장 제한을 사용한다.
 
 ## dev 배포에 필요한 작업
 
@@ -23,8 +23,15 @@
 6. 대상그룹 정상 상태와 관리자 비밀번호 로그인을 확인한 뒤 `dashboard_dns_enabled=true`로 DNS를 붙인다.
 7. 첫 조회에서 기존 CloudShell 가입 집계와 `/api/v1/admin/dashboard/overview?start=2026-10-23`의 수치를 대조한다. 결제는 현재 `payment.status = 'PAID'`이고 `approved_at`이 범위 안인 주문 기준이다.
 
+## 통화 대화 연결 배포 순서
+
+1. infra dev platform에 대시보드 태스크에서 chat DB로 향하는 SG 규칙을 적용한다.
+2. provisioning `provision-db --env dev --service chat-svc --dry-run`을 확인한 뒤 적용한다. 새 `chat_dashboard_reader` 계정과 `backoffice` SSM 미러의 `_provisioned-chat` 표식이 생성된다. 기존 API DB 자격은 `_provisioned` 표식이 계속 소유한다.
+3. `grant-dashboard-reader --env dev --service chat-svc --dry-run` 확인 뒤 적용해 runtime 스키마와 두 테이블의 필요한 열만 SELECT 허용한다.
+4. 백오피스 이미지를 배포한다. 일회성 `dashboard_check`가 두 DB의 읽기 전용 연결과 열 권한을 확인하며, 실패하면 서비스 교체가 중단된다.
+
 ## 후속 데이터 연결
 
 - Firebase/GA4 서비스 계정에 Analytics Data API 조회 권한을 주고, 시간별 `first_open`과 최근 30분 실시간 수치를 별도 집계로 표시한다. 두 수치의 갱신 지연을 분리한다.
-- chat-svc 런타임 DB는 전용 읽기 계정을 두고 챕터 run, 턴, 정산 결과를 연결한다. API DB의 `member_stage_settlement`은 앱에 반영된 결과이므로 서로 대조한다.
+- chat-svc의 정산 결과를 API DB `member_stage_settlement`과 대조한다.
 - 운영(prod)은 dev 검증 뒤 같은 배포 경로와 관리자 도메인 정책으로 별도 적용한다. 두 환경의 수치를 합치지 않는다.

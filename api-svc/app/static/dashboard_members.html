@@ -67,13 +67,13 @@
       <label>기록 시작일 <input id="start" type="date" value="2026-10-23"></label>
       <label>기록 종료일 <input id="end" type="date"></label>
       <label>회원 구분 <select id="status"><option value="">전체</option><option value="active">정식 회원</option><option value="guest">게스트</option></select></label>
-      <label><input id="hasMessages" type="checkbox"> 원문 저장된 회원만</label>
+      <label><input id="hasMessages" type="checkbox"> 문자 원문 저장된 회원만</label>
       <label><input id="hasFeedback" type="checkbox"> 앱 피드백 남긴 회원만</label>
       <button class="secondary" id="refresh">기록 다시 조회</button>
       <label>강제 새로고침 비밀번호 <input id="refreshPassword" type="password" autocomplete="off" maxlength="256" placeholder="관리자 비밀번호"></label>
       <button class="secondary" id="forceRefresh">강제 새로고침</button>
     </div>
-    <p class="muted">회원 ID로 직접 찾거나 최근 회원 목록에서 선택하세요. 날짜는 기록과 회원 필터에 적용됩니다. 조회 결과는 서버 메모리에 2분간 보관합니다. 통화 대화의 원문은 별도 chat DB에 저장되어 이 화면의 원문 필터에 포함되지 않습니다.</p>
+    <p class="muted">회원 ID로 직접 찾거나 최근 회원 목록에서 선택하세요. 날짜는 기록과 회원 필터에 적용됩니다. 조회 결과는 서버 메모리에 2분간 보관합니다. 문자 원문 필터는 통화 대화를 포함하지 않습니다.</p>
     <p id="error" class="error" role="alert"></p>
   </section>
   <div class="layout">
@@ -83,7 +83,8 @@
       <div id="records" class="panel" hidden>
         <nav id="tabs"></nav>
         <div id="recordInfo" class="muted"></div>
-        <p class="muted">실제 결제는 결제 내역의 PAID 상태와 승인 시각을 확인하세요. 크레딧의 보너스는 무상 지급이며 결제와 다릅니다. 대화는 API DB의 저장 원문입니다. 번역은 조회 시 생성한 참고용 문장입니다.</p>
+        <p class="muted">실제 결제는 결제 내역의 PAID 상태와 승인 시각을 확인하세요. 크레딧의 보너스는 무상 지급이며 결제와 다릅니다. 문자 대화는 API DB, 통화 대화는 chat DB의 저장 원문입니다. 번역은 조회 시 생성한 참고용 문장입니다.</p>
+        <div id="callView" hidden><h3>통화 세션</h3><div id="callRuns" class="conversation"></div><button id="moreCallRuns" class="secondary more" hidden>이전 통화 더 보기</button><h3 id="callTitle"></h3><div id="callTurns" class="conversation"></div><button id="moreCallTurns" class="secondary more" hidden>다음 대화 더 보기</button></div>
         <div id="conversation" class="conversation" hidden></div>
         <div id="tablewrap" class="tablewrap"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table></div>
         <button id="moreRecords" class="secondary more" hidden>이전 기록 더 보기</button>
@@ -106,11 +107,13 @@
     credits: ['크레딧 내역',['id','created_at','transaction_type','change_amount','paid_amount','free_amount','paid_balance_after','free_balance_after','reason','reference_type','reference_id']],
     payments: ['결제 내역',['id','created_at','approved_at','status','provider','order_no','currency','amount','cancelled_amount','cancelled_at','granted_paid_credit','granted_bonus_credit','store_environment','store_product_id','result_code','result_msg']],
     calls: ['통화 내역',['id','started_at','ended_at','status','character_id','mission_stage','mission_cleared']],
-    messages: ['실제 대화',['id','created_at','chatting_room_id','video_chatting_id','character_id','sender_type','content']],
+    call_dialogue: ['통화 대화',[]],
+    messages: ['문자 대화',['id','created_at','chatting_room_id','video_chatting_id','character_id','sender_type','content']],
     settlements: ['단계 성공·실패',['id','applied_at','character_id','stage_uid','run_id','outcome','axes']],
     feedback: ['앱 내 피드백',['id','created_at','rating','comment','platform','locale','granted','reward_credit_id','reward_credit_amount','reward_credit_at']],
   };
   let currentId=null, currentKind='messages', memberCursor=null, recordCursor=null, recordTimeCursor=null, busy=false;
+  let callRunCursor=null, callRunTimeCursor=null, selectedRun=null, turnCursor=null;
   const translationCache=new Map(), REFRESH_WAIT=120000, REFRESH_KEY='memberRefreshUntil';
   function showError(err) { $('error').textContent=String(err.message||err); }
   function value(v) {
@@ -235,6 +238,8 @@
     if (!currentId) return;
     $('error').textContent='';
     const kind=currentKind, id=currentId;
+    if (kind==='call_dialogue') { await loadCallRuns(more); return; }
+    $('callView').hidden=true;
     if (!more) { recordCursor=null; recordTimeCursor=null; $('moreRecords').hidden=true; $('recordInfo').textContent='조회 중…'; }
     const q=new URLSearchParams({start:$('start').value,end:$('end').value,limit:kind==='messages'?'20':'50'});
     if (more && recordCursor) q.set('before_id',recordCursor);
@@ -266,6 +271,60 @@
     $('recordInfo').textContent=count ? `${kinds[kind][0]} ${count}건 표시 · 최신 기록부터` : '선택한 기간에 기록 없음';
     if (kind==='messages' && data.items.length) translateVisible(id,data.items);
     if (kind==='feedback' && data.items.length) translateVisibleFeedback(id,data.items);
+  }
+  function renderCallRun(run) {
+    const button=document.createElement('button'); button.className='member secondary';
+    button.textContent=`${time(run.started_at)} · 캐릭터 ${String(run.character_uid).slice(0,8)} · ${run.locale} · ${run.current_turn_no}턴 · ${run.status}`;
+    button.onclick=()=>selectCallRun(run.run_id);
+    button.dataset.runId=run.run_id;
+    return button;
+  }
+  async function loadCallRuns(more=false) {
+    const id=currentId;
+    $('callView').hidden=false; $('conversation').hidden=true; $('tablewrap').hidden=true; $('moreRecords').hidden=true;
+    if (!more) {
+      callRunCursor=null; callRunTimeCursor=null; selectedRun=null; turnCursor=null;
+      $('callRuns').replaceChildren(); $('callTurns').replaceChildren(); $('callTitle').textContent='';
+      $('recordInfo').textContent='통화 대화 조회 중…';
+    }
+    const q=new URLSearchParams({start:$('start').value,end:$('end').value,limit:'20'});
+    if (more && callRunCursor) { q.set('before_run_id',callRunCursor); q.set('before_started_at',callRunTimeCursor); }
+    const data=await api(`/api/v1/admin/dashboard/members/${id}/call-runs?${q}`);
+    if (id!==currentId || currentKind!=='call_dialogue') return;
+    $('callRuns').append(...data.items.map(renderCallRun));
+    callRunCursor=data.next_before_run_id; callRunTimeCursor=data.next_before_started_at;
+    $('moreCallRuns').hidden=!callRunCursor;
+    $('recordInfo').textContent=$('callRuns').children.length ? `통화 세션 ${$('callRuns').children.length}건 표시` : '선택한 기간에 통화 대화 없음';
+    if (!more && data.items.length) await selectCallRun(data.items[0].run_id);
+  }
+  async function selectCallRun(runId) {
+    const id=currentId;
+    selectedRun=runId; turnCursor=null;
+    $('callTurns').replaceChildren(); $('moreCallTurns').hidden=true;
+    for (const button of $('callRuns').children) button.classList.toggle('selected',button.dataset.runId===runId);
+    await loadCallTurns(false,id,runId);
+  }
+  function renderCallLine(label,content,meta,isUser) {
+    const article=document.createElement('article'); article.className=`message ${isUser?'user':''}`;
+    const header=document.createElement('header'); header.textContent=`${label} · ${meta}`;
+    const original=document.createElement('div'); original.className='original'; original.textContent=content;
+    article.append(header,original); return article;
+  }
+  async function loadCallTurns(more=false,id=currentId,runId=selectedRun) {
+    const q=new URLSearchParams({limit:'30'});
+    if (more && turnCursor) q.set('after_turn_no',turnCursor);
+    const data=await api(`/api/v1/admin/dashboard/members/${id}/call-runs/${encodeURIComponent(runId)}/turns?${q}`);
+    if (id!==currentId || runId!==selectedRun || currentKind!=='call_dialogue') return;
+    if (!more) {
+      $('callTitle').textContent=`통화 대화 · ${time(data.run.started_at)} · ${data.run.locale}`;
+      if (data.run.opening_dialogue) $('callTurns').append(renderCallLine('캐릭터',data.run.opening_dialogue,'시작 인사',false));
+    }
+    for (const turn of data.items) {
+      $('callTurns').append(renderCallLine('회원',turn.user_message,`${turn.turn_no}턴 · ${time(turn.created_at)}`,true));
+      $('callTurns').append(renderCallLine('캐릭터',turn.character_dialogue,`${turn.turn_no}턴 · ${time(turn.created_at)}`,false));
+    }
+    turnCursor=data.next_after_turn_no;
+    $('moreCallTurns').hidden=!turnCursor;
   }
   $('end').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   $('find').onclick=()=>{const id=Number($('memberId').value); if(Number.isSafeInteger(id)&&id>0) selectMember(id);else showError(Error('올바른 회원 ID를 입력하세요.'))};
@@ -299,6 +358,8 @@
   };
   $('moreMembers').onclick=()=>loadMembers(true);
   $('moreRecords').onclick=()=>loadRecords(true).catch(showError);
+  $('moreCallRuns').onclick=()=>loadCallRuns(true).catch(showError);
+  $('moreCallTurns').onclick=()=>loadCallTurns(true).catch(showError);
   renderTabs();
   refreshCountdown(); setInterval(refreshCountdown,1000);
   const initialId=Number(new URLSearchParams(location.search).get('member_id'));
