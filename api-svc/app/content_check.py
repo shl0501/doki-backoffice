@@ -9,13 +9,13 @@ from app.db.session import engine
 
 
 TABLE_PRIVILEGES = {
-    "character": ("SELECT",),
     "shorts": ("SELECT", "INSERT", "DELETE"),
     "gallery": ("SELECT", "INSERT", "DELETE"),
     "gallery_media": ("SELECT", "INSERT"),
     "media": ("SELECT", "INSERT"),
     "file_store": ("SELECT", "INSERT"),
 }
+READ_COLUMN_PRIVILEGES = {"character": ("id", "name", "is_active")}
 COLUMN_PRIVILEGES = {
     "shorts": ("caption", "sound"),
     "gallery": ("caption",),
@@ -42,6 +42,14 @@ async def check() -> None:
                     )).scalar_one()
                     if not allowed:
                         raise RuntimeError(f"Missing {privilege} on {table}")
+            for table, columns in READ_COLUMN_PRIVILEGES.items():
+                for column in columns:
+                    allowed = (await connection.execute(
+                        text("SELECT has_column_privilege(current_user, :table, :column, 'SELECT')"),
+                        {"table": f"public.{table}", "column": column},
+                    )).scalar_one()
+                    if not allowed:
+                        raise RuntimeError(f"Missing SELECT on {table}.{column}")
             for table, columns in COLUMN_PRIVILEGES.items():
                 for column in columns:
                     allowed = (await connection.execute(
