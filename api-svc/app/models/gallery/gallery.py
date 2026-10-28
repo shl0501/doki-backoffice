@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -25,6 +25,10 @@ class Gallery(Base):
         nullable=False,
         index=True,
     )
+    access_tier: Mapped[str] = mapped_column(String(20), nullable=False, default="free", server_default="free")
+    audience_rating: Mapped[str] = mapped_column(String(10), nullable=False, default="ALL", server_default="ALL")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    unlock_cost: Mapped[Optional[int]] = mapped_column(Integer)
     caption: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

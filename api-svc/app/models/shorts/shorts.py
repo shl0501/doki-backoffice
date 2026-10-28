@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -31,6 +31,11 @@ class Shorts(Base):
         nullable=False,
         index=True,
     )
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    access_tier: Mapped[str] = mapped_column(String(20), nullable=False, default="free", server_default="free")
+    audience_rating: Mapped[str] = mapped_column(String(10), nullable=False, default="ALL", server_default="ALL")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    unlock_cost: Mapped[Optional[int]] = mapped_column(Integer)
     caption: Mapped[Optional[str]] = mapped_column(Text)
     sound: Mapped[Optional[str]] = mapped_column(String(255))
     like_count: Mapped[int] = mapped_column(

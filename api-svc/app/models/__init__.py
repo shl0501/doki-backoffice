@@ -15,6 +15,7 @@ from app.models.chatting.chat_stream_turn import ChatStreamTurn
 from app.models.credit.credit_history import CreditHistory
 from app.models.credit.credit_lot import CreditLot
 from app.models.credit.credit_package import CreditPackage
+from app.models.credit.product import Product, ProductShorts
 from app.models.gallery.gallery import Gallery
 from app.models.gallery.gallery_like import GalleryLike
 from app.models.gallery.gallery_media import GalleryMedia

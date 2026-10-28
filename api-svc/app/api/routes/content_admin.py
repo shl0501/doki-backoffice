@@ -7,7 +7,7 @@ import boto3
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -17,9 +17,12 @@ from app.config import get_settings
 from app.db.session import get_db
 from app.models.character.character import Character
 from app.models.gallery.gallery import Gallery
+from app.models.gallery.gallery_media import GalleryMedia
 from app.models.media.file_store import FileStore
+from app.models.credit.product import Product, ProductShorts
 from app.models.shorts.shorts import Shorts
 from app.services import shorts as shorts_service
+from app.services import content_editor as editor_service
 from app.services import storage
 from app.services.auth import verify_admin_password
 
@@ -84,9 +87,17 @@ async def list_shorts(character_id: int, before_id: int | None = None, limit: in
     rows = rows[:limit]
     ids = [row.media_id for row in rows]
     videos, thumbs = await _preview_urls(db, ids)
+    offer_rows = (await db.execute(
+        select(ProductShorts.shorts_id, Product.credit_price)
+        .join(Product, Product.id == ProductShorts.product_id)
+        .where(ProductShorts.shorts_id.in_([row.id for row in rows]), ProductShorts.is_primary_offer.is_(True))
+    )).all() if rows else []
+    prices = dict(offer_rows)
     return {"items": [
         {"id": row.id, "character_id": row.character_id, "media_id": row.media_id,
          "caption": row.caption, "sound": row.sound, "created_at": row.created_at,
+         "audience_rating": row.audience_rating, "is_paid": row.access_tier == "paid",
+         "credit_price": prices.get(row.id, row.unlock_cost), "is_active": row.is_active,
          "video_url": videos.get(row.media_id), "thumbnail_url": thumbs.get(row.media_id)}
         for row in rows
     ], "next_before_id": rows[-1].id if more else None}
@@ -104,9 +115,29 @@ async def list_posts(character_id: int, before_id: int | None = None, limit: int
     media_ids = [link.media_id for row in rows for link in row.media_links]
     urls, _ = await _preview_urls(db, media_ids)
     types = await shorts_service.shorts_media_types(db, media_ids)
+    twin_rows = (await db.scalars(select(Shorts).where(
+        Shorts.character_id == character_id, Shorts.media_id.in_(media_ids)
+    ).order_by(Shorts.id))).all() if media_ids else []
+    twins = {short.media_id: short for short in twin_rows}
+    offer_rows = (await db.execute(
+        select(ProductShorts.shorts_id, Product.credit_price)
+        .join(Product, Product.id == ProductShorts.product_id)
+        .where(ProductShorts.shorts_id.in_([short.id for short in twin_rows]), ProductShorts.is_primary_offer.is_(True))
+    )).all() if twin_rows else []
+    prices = dict(offer_rows)
+    def paid_twin(post):
+        return next((twins.get(link.media_id) for link in post.media_links
+                     if twins.get(link.media_id) is not None and twins[link.media_id].access_tier == "paid"), None)
     return {"items": [
         {"id": row.id, "character_id": row.character_id, "caption": row.caption,
          "created_at": row.created_at,
+         "audience_rating": "ADULT" if row.audience_rating == "ADULT" or any(
+             twins.get(link.media_id) is not None and twins[link.media_id].audience_rating == "ADULT"
+             for link in row.media_links) else "ALL",
+         "is_paid": paid_twin(row) is not None or row.access_tier == "paid",
+         "credit_price": (prices.get(paid_twin(row).id, paid_twin(row).unlock_cost)
+                          if paid_twin(row) is not None else row.unlock_cost),
+         "is_active": row.is_active,
          "media": [{"id": link.media_id, "url": urls.get(link.media_id), "type": types.get(link.media_id)}
                    for link in sorted(row.media_links, key=lambda m: (m.content_order or 0, m.id))]}
         for row in rows
@@ -116,6 +147,10 @@ async def list_posts(character_id: int, before_id: int | None = None, limit: int
 class TextEdit(BaseModel):
     caption: str | None = Field(default=None, max_length=5000)
     sound: str | None = Field(default=None, max_length=255)
+    audience_rating: str | None = None
+    is_paid: bool | None = None
+    credit_price: int | None = None
+    is_active: bool | None = None
 
 
 @router.patch("/characters/{character_id}/shorts/{shorts_id}", dependencies=[Depends(require_write_password)])
@@ -127,8 +162,19 @@ async def edit_shorts(character_id: int, shorts_id: int, body: TextEdit, db: Asy
         row.caption = body.caption
     if "sound" in body.model_fields_set:
         row.sound = body.sound
+    if body.model_fields_set & {"caption", "audience_rating", "is_paid", "credit_price", "is_active"}:
+        paid = body.is_paid if body.is_paid is not None else row.access_tier == "paid"
+        price = body.credit_price if body.credit_price is not None else row.unlock_cost
+        await editor_service.apply_flags(
+            db, row, audience_rating=body.audience_rating or row.audience_rating,
+            is_paid=paid, credit_price=price,
+            is_active=body.is_active if body.is_active is not None else row.is_active,
+            caption=body.caption if "caption" in body.model_fields_set else None,
+        )
     await db.commit()
-    return {"id": row.id, "caption": row.caption, "sound": row.sound}
+    return {"id": row.id, "caption": row.caption, "sound": row.sound,
+            "audience_rating": row.audience_rating, "is_paid": row.access_tier == "paid",
+            "credit_price": row.unlock_cost, "is_active": row.is_active}
 
 
 @router.patch("/characters/{character_id}/posts/{post_id}", dependencies=[Depends(require_write_password)])
@@ -140,27 +186,56 @@ async def edit_post(character_id: int, post_id: int, body: TextEdit, db: AsyncSe
         raise HTTPException(404, "게시물을 찾을 수 없습니다.")
     if "caption" in body.model_fields_set:
         row.caption = body.caption
+    if body.model_fields_set & {"caption", "audience_rating", "is_paid", "credit_price", "is_active"}:
+        shorts = await editor_service.twin_shorts(db, row)
+        if not shorts:
+            media_ids = (await db.scalars(select(GalleryMedia.media_id).where(
+                GalleryMedia.gallery_id == row.id
+            ))).all()
+            for media_id in media_ids:
+                shorts.append(await shorts_service.create_shorts(
+                    db, character_id=character_id, media_id=media_id, caption=row.caption
+                ))
+        for short in shorts:
+            await editor_service.apply_flags(
+                db, short, audience_rating=body.audience_rating or row.audience_rating,
+                is_paid=body.is_paid if body.is_paid is not None else short.access_tier == "paid",
+                credit_price=body.credit_price if body.credit_price is not None else short.unlock_cost,
+                is_active=body.is_active if body.is_active is not None else row.is_active,
+                caption=row.caption if "caption" in body.model_fields_set else None,
+            )
+        if not shorts:
+            row.audience_rating = body.audience_rating or row.audience_rating
+            row.is_active = body.is_active if body.is_active is not None else row.is_active
     await db.commit()
-    return {"id": row.id, "caption": row.caption}
+    return {"id": row.id, "caption": row.caption, "audience_rating": row.audience_rating,
+            "is_paid": row.access_tier == "paid", "credit_price": row.unlock_cost, "is_active": row.is_active}
 
 
 @router.delete("/characters/{character_id}/shorts/{shorts_id}", dependencies=[Depends(require_write_password)])
 async def delete_shorts(character_id: int, shorts_id: int, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(delete(Shorts).where(Shorts.id == shorts_id, Shorts.character_id == character_id))
-    if not result.rowcount:
+    row = await db.scalar(select(Shorts).where(Shorts.id == shorts_id, Shorts.character_id == character_id))
+    if row is None:
         raise HTTPException(404, "쇼츠를 찾을 수 없습니다.")
+    await editor_service.apply_flags(db, row, audience_rating=row.audience_rating,
+                                     is_paid=row.access_tier == "paid", credit_price=row.unlock_cost,
+                                     is_active=False)
     await db.commit()
-    return {"deleted": True}
+    return {"hidden": True}
 
 
 @router.delete("/characters/{character_id}/posts/{post_id}", dependencies=[Depends(require_write_password)])
 async def delete_post(character_id: int, post_id: int, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(delete(Gallery).where(Gallery.id == post_id, Gallery.character_id == character_id))
-    if not result.rowcount:
+    row = await db.scalar(select(Gallery).where(Gallery.id == post_id, Gallery.character_id == character_id))
+    if row is None:
         raise HTTPException(404, "게시물을 찾을 수 없습니다.")
-    # Unlink the post only. Its media may also be referenced by Shorts or chat.
+    row.is_active = False
+    for short in await editor_service.twin_shorts(db, row):
+        await editor_service.apply_flags(db, short, audience_rating=short.audience_rating,
+                                         is_paid=short.access_tier == "paid", credit_price=short.unlock_cost,
+                                         is_active=False)
     await db.commit()
-    return {"deleted": True}
+    return {"hidden": True}
 
 
 # Reuse the established upload paths, with this app's restricted route set.

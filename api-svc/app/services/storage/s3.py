@@ -157,6 +157,34 @@ def upload(
     }
 
 
+def upload_content(
+    *, character_id: int, content: bytes, filename: str,
+    content_type: str | None = None,
+) -> dict:
+    """Store a new feed/post asset where the live API's signed media URLs can read it.
+
+    The access class is about storage, not the current price: even free feed media
+    lives under protected so changing a post to paid never exposes its original.
+    """
+    if not s3_enabled():
+        raise StorageError("S3가 설정되지 않았습니다(.env의 AWS_* 값 확인).")
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    asset_id = uuid4().hex
+    ext = os.path.splitext(filename)[1].lower() or (mimetypes.guess_extension(content_type or "") or "")
+    if not ext or not ext[1:].isalnum():
+        raise StorageError("파일 확장자를 확인할 수 없습니다.")
+    key = service_key("protected", "characters", str(character_id), asset_id, f"original{ext}")
+    try:
+        _client().put_object(
+            Bucket=get_settings().aws_s3_bucket, Key=key, Body=content,
+            ContentType=_guess_type(filename, content_type), CacheControl=CACHE_CONTROL,
+        )
+    except (ClientError, BotoCoreError) as exc:
+        raise StorageError(str(exc)) from exc
+    return {"character_id": character_id, "asset_id": asset_id, "key": key, "url": public_url(key)}
+
+
 def exists(key: str) -> bool:
     """키가 이미 있는지. 캐시 적중 확인용이라 실패는 '없음'으로 본다."""
     if not s3_enabled():

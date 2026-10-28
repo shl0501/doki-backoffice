@@ -58,6 +58,15 @@ def s3_on(monkeypatch):
         return 1 if store.pop(asset_id, None) else 0
 
     monkeypatch.setattr("app.services.storage.upload", _upload)
+    def _upload_content(*, character_id, content, filename, content_type=None):
+        asset_id = f"{len(store) + 1:032x}"
+        ext = "." + filename.rsplit(".", 1)[-1].lower()
+        key = f"api-svc/protected/characters/{character_id}/{asset_id}/original{ext}"
+        store[asset_id] = {"character_id": character_id, "key": key, "content": content}
+        return {"character_id": character_id, "asset_id": asset_id, "key": key,
+                "url": f"https://cdn.test/{key}"}
+    monkeypatch.setattr("app.services.storage.upload_content", _upload_content)
+    monkeypatch.setattr("app.services.storage.put_bytes", lambda **kwargs: kwargs["key"])
     monkeypatch.setattr("app.services.storage.list_assets", _list)
     monkeypatch.setattr("app.services.storage.delete_asset", _delete)
     return store

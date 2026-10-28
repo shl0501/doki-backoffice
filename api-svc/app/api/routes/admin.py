@@ -54,6 +54,7 @@ from app.models.character.character_media import ProfileUsage
 from app.models.character.character_photo import PhotoAccessTier, PhotoStatus
 from app.models.media.file_store import FileStore
 from app.models.media.media import Media
+from app.models.gallery.gallery_media import GalleryMedia
 from app.models.character.character_video import CallVideoType
 from app.services import storage
 from app.services.auth import create_admin_token, verify_admin_password
@@ -68,6 +69,7 @@ from app.services.character import photo as photo_service
 from app.services.character import video as video_service
 from app.services import gallery as gallery_service
 from app.services import shorts as shorts_service
+from app.services import content_editor as content_editor_service
 from app.api.schemas.shorts import ShortsCreateResponse
 from app.services.media import tags as tag_service
 from app.api.schemas.action import (
@@ -1433,6 +1435,9 @@ async def upload_gallery_post(
     character_id: int,
     files: list[UploadFile] = File(...),
     caption: str | None = Form(None),
+    audience_rating: str = Form("ALL"),
+    is_paid: bool = Form(False),
+    credit_price: int | None = Form(None),
     db: AsyncSession = Depends(get_db),
 ):
     """캐릭터 게시글(갤러리) 1개 업로드. S3 저장 + gallery/gallery_media/media 기록.
@@ -1440,6 +1445,9 @@ async def upload_gallery_post(
     기존에는 S3에만 올라가고 DB에 남지 않아 프로필 게시글에 뜨지 않았다.
     """
     _storage_guard()
+    content_editor_service.validate_flags(audience_rating, is_paid, credit_price)
+    if is_paid and len(files) != 1:
+        raise HTTPException(422, "유료 게시물은 미디어 한 개로 등록해 주세요.")
     if not await video_service.character_exists(db, character_id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -1461,9 +1469,8 @@ async def upload_gallery_post(
             )
         try:
             result = await run_in_threadpool(
-                storage.upload,
+                storage.upload_content,
                 character_id=character_id,
-                category="gallery",
                 content=content,
                 filename=file.filename or "upload",
                 content_type=file.content_type,
@@ -1481,6 +1488,19 @@ async def upload_gallery_post(
         files=uploaded,
         caption=(caption or "").strip() or None,
     )
+    media_ids = (await db.scalars(select(GalleryMedia.media_id).where(
+        GalleryMedia.gallery_id == gallery.id
+    ).order_by(GalleryMedia.content_order, GalleryMedia.id))).all()
+    shorts_ids = []
+    for media_id in media_ids:
+        short = await shorts_service.create_shorts(
+            db, character_id=character_id, media_id=media_id, caption=gallery.caption
+        )
+        await content_editor_service.apply_flags(
+            db, short, audience_rating=audience_rating, is_paid=is_paid,
+            credit_price=credit_price, caption=gallery.caption,
+        )
+        shorts_ids.append(short.id)
     await db.commit()
     logger.info(
         "admin gallery post created | character=%s gallery_id=%s media=%s",
@@ -1491,6 +1511,7 @@ async def upload_gallery_post(
         "character_id": character_id,
         "caption": gallery.caption,
         "urls": urls,
+        "shorts_ids": shorts_ids,
     }
 
 
@@ -1931,6 +1952,9 @@ async def create_shorts_admin(
     media_id: int | None = Form(None),
     caption: str | None = Form(None),
     sound: str | None = Form(None),
+    audience_rating: str = Form("ALL"),
+    is_paid: bool = Form(False),
+    credit_price: int | None = Form(None),
     file: UploadFile | None = File(None),
     thumbnail: UploadFile | None = File(None),
     db: AsyncSession = Depends(get_db),
@@ -1952,6 +1976,7 @@ async def create_shorts_admin(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="media_id 와 file 중 정확히 하나를 주어야 합니다.",
         )
+    content_editor_service.validate_flags(audience_rating, is_paid, credit_price)
     if not await video_service.character_exists(db, character_id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -1972,9 +1997,8 @@ async def create_shorts_admin(
                 detail="파일이 너무 큽니다(최대 50MB).",
             )
         result = await run_in_threadpool(
-            storage.upload,
+            storage.upload_content,
             character_id=character_id,
-            category="shorts",
             content=content,
             filename=file.filename or "original.mp4",
             content_type=file.content_type,
@@ -1989,6 +2013,11 @@ async def create_shorts_admin(
         await db.flush()
         media_id = media.id
 
+    original_key = await db.scalar(select(FileStore.key).where(
+        FileStore.media_id == media_id, FileStore.variant_type == "original"
+    ))
+    if not original_key or f"/characters/{character_id}/" not in original_key:
+        raise HTTPException(status_code=422, detail="캐릭터의 원본 미디어를 찾을 수 없습니다.")
     urls = await shorts_service.shorts_video_urls(db, [media_id])
     if media_id not in urls:
         raise HTTPException(
@@ -2000,7 +2029,7 @@ async def create_shorts_admin(
     # (백엔드 이미지에 ffmpeg 이 없어 여기서 프레임을 뽑지는 않는다.)
     if thumbnail is not None:
         _storage_guard()
-        if thumbnail.content_type not in ALLOWED_UPLOAD_TYPES:
+        if thumbnail.content_type not in ALLOWED_IMAGE_TYPES:
             raise HTTPException(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
                 detail=f"지원하지 않는 형식입니다: {thumbnail.content_type}",
@@ -2011,22 +2040,28 @@ async def create_shorts_admin(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 detail="파일이 너무 큽니다(최대 50MB).",
             )
-        thumb_result = await run_in_threadpool(
-            storage.upload,
-            character_id=character_id,
-            category="shorts",
-            content=thumb_bytes,
-            filename=thumbnail.filename or "thumb.jpg",
+        thumb_ext = Path(thumbnail.filename or "thumb.jpg").suffix.lower()
+        thumb_key = f"{original_key.rsplit('/', 1)[0]}/thumb{thumb_ext}"
+        await run_in_threadpool(
+            storage.put_bytes, key=thumb_key, content=thumb_bytes,
             content_type=thumbnail.content_type,
-            asset_id=urls[media_id].split("/")[-2],   # 영상과 같은 asset 폴더에 둔다
-            variant="thumb",
         )
         await shorts_service.set_thumbnail(
-            db, media_id=media_id, key=thumb_result["key"], size=len(thumb_bytes)
+            db, media_id=media_id, key=thumb_key, size=len(thumb_bytes)
         )
 
     row = await shorts_service.create_shorts(
         db, character_id=character_id, media_id=media_id, caption=caption, sound=sound
+    )
+    existing_posts = await content_editor_service.twin_posts(db, row)
+    if (row.access_tier == "paid" or any(post.access_tier == "paid" for post in existing_posts)) and not is_paid:
+        raise HTTPException(422, "기존 유료 미디어는 새 등록으로 무료로 바꿀 수 없습니다. 수정에서 변경해 주세요.")
+    if (row.audience_rating == "ADULT" or any(post.audience_rating == "ADULT" for post in existing_posts)) and audience_rating != "ADULT":
+        raise HTTPException(422, "기존 성인 미디어는 새 등록으로 전체 이용가로 바꿀 수 없습니다. 수정에서 변경해 주세요.")
+    await content_editor_service.ensure_post(db, row)
+    await content_editor_service.apply_flags(
+        db, row, audience_rating=audience_rating, is_paid=is_paid,
+        credit_price=credit_price, caption=caption,
     )
     await db.commit()
     thumbs = await shorts_service.shorts_thumbnail_urls(db, [media_id])

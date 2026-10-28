@@ -6,8 +6,10 @@ from app.services.storage.s3 import (
     delete_asset,
     list_assets,
     public_url,
+    put_bytes,
     s3_enabled,
     upload,
+    upload_content,
 )
 
 __all__ = [
@@ -18,6 +20,8 @@ __all__ = [
     "delete_asset",
     "list_assets",
     "public_url",
+    "put_bytes",
     "s3_enabled",
     "upload",
+    "upload_content",
 ]
