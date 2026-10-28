@@ -26,6 +26,7 @@ CHECKS = (
     "SELECT id, member_id, created_at, cancelled_at, provider, order_no, cancelled_amount, granted_paid_credit, granted_bonus_credit, store_environment, store_product_id, result_code, result_msg FROM payment LIMIT 0",
     "SELECT id, member_id, change_amount, paid_amount, free_amount, paid_balance_after, free_balance_after, reason, reference_type, reference_id FROM credit_history LIMIT 0",
     "SELECT id, member_id, rating, comment, platform, locale, granted FROM member_feedback LIMIT 0",
+    "SELECT member_id, platform, permission_status, last_reported_at FROM member_notification_permission LIMIT 0",
 )
 
 

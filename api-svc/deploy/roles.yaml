@@ -8,3 +8,9 @@ roles:
     command: ["uvicorn", "app.dashboard_main:app", "--host", "0.0.0.0", "--port", "8000"]
     check: ["python", "-m", "app.dashboard_check"]
     replace: rolling
+  - name: content
+    port: 8000
+    env_profile: content-admin
+    command: ["sh", "-c", "export POSTGRES_USER=\"$CONTENT_POSTGRES_USER\" POSTGRES_PASSWORD=\"$CONTENT_POSTGRES_PASSWORD\"; exec uvicorn app.content_main:app --host 0.0.0.0 --port 8000"]
+    check: ["sh", "-c", "export POSTGRES_USER=\"$CONTENT_POSTGRES_USER\" POSTGRES_PASSWORD=\"$CONTENT_POSTGRES_PASSWORD\"; exec python -m app.content_check"]
+    replace: rolling

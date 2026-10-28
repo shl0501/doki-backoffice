@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>캐릭터 콘텐츠 관리</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,sans-serif;color:#17233a;background:#f4f6fb}
+    *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}header{background:#fff;border-bottom:1px solid #dbe2ed;padding:18px max(24px,calc((100vw - 1160px)/2));display:flex;align-items:center;gap:16px}
+    h1{font-size:20px;margin:0}header span{color:#63738a;font-size:13px}header button{margin-left:auto}
+    main{max-width:1160px;margin:auto;padding:24px;display:grid;gap:18px}.card{background:#fff;border:1px solid #dbe2ed;border-radius:14px;padding:20px}
+    h2{font-size:17px;margin:0 0 15px}label{display:grid;gap:6px;color:#475569;font-size:13px}input,select,textarea,button{font:inherit;border-radius:8px;padding:10px;border:1px solid #b9c5d6}input,select,textarea{background:#fff;color:#17233a}textarea{min-height:82px;resize:vertical}button{background:#325bd1;color:#fff;border-color:#325bd1;cursor:pointer;font-weight:650}button.secondary{background:#fff;color:#2449ad}button.danger{background:#fff;color:#bd3045;border-color:#efbac3}button:disabled{opacity:.55;cursor:default}
+    .row{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.row>*{flex:1}.row>button{flex:0 0 auto}.tabs{display:flex;gap:8px}.tabs button[aria-selected="false"]{background:#fff;color:#38506d;border-color:#c5cfdb}.items{display:grid;gap:12px}.item{border:1px solid #dce3ec;border-radius:11px;padding:14px;display:grid;grid-template-columns:125px 1fr;gap:15px}.item img,.item video{width:125px;height:145px;object-fit:cover;border-radius:8px;background:#e9edf4}.item .body{display:grid;gap:9px;min-width:0}.item small{color:#64748b}.item .actions{display:flex;gap:8px;flex-wrap:wrap}.muted{color:#64748b}.error{color:#b42338}dialog{border:1px solid #c6d0df;border-radius:14px;padding:25px;width:min(380px,90vw)}dialog::backdrop{background:#0b1428a8}dialog form{display:grid;gap:14px}@media(max-width:650px){.item{grid-template-columns:1fr}.item img,.item video{width:100%;height:190px}}
+  </style>
+</head>
+<body>
+<header><h1>캐릭터 콘텐츠 관리</h1><span>쇼츠 · 게시물</span><button class="secondary" id="logout">로그아웃</button></header>
+<main>
+  <section class="card row"><label>캐릭터<select id="character"></select></label><button class="secondary" id="reload">목록 새로고침</button></section>
+  <div class="tabs"><button id="shortsTab" aria-selected="true">쇼츠</button><button id="postsTab" aria-selected="false">게시물</button></div>
+  <section class="card"><h2 id="createTitle">쇼츠 만들기</h2><form id="createForm">
+    <div class="row"><label id="mediaIdLabel">기존 미디어 ID <input id="mediaId" type="number" min="1" placeholder="파일 대신 기존 미디어 연결"></label><label>파일 <input id="file" type="file" accept="video/*"></label><label id="thumbnailLabel">썸네일 (선택) <input id="thumbnail" type="file" accept="image/*"></label></div>
+    <p class="muted" id="createHint">쇼츠는 기존 미디어 ID 또는 새 파일 중 하나만 입력하세요. 게시물은 파일을 한 개 이상 선택하세요.</p>
+    <label>설명<textarea id="caption" maxlength="5000"></textarea></label>
+    <div class="row"><label id="soundLabel">사운드 이름<input id="sound" maxlength="255"></label><button id="createButton">등록</button></div>
+  </form></section>
+  <section class="card"><h2 id="listTitle">쇼츠 목록</h2><p id="message" role="status"></p><div id="items" class="items"></div><button class="secondary" id="more" hidden>더 보기</button></section>
+</main>
+<dialog id="login"><form id="loginForm"><h2>관리자 로그인</h2><label>비밀번호<input id="password" type="password" autocomplete="current-password" required></label><button>로그인</button><span id="loginError" class="error"></span></form></dialog>
+<dialog id="reauth"><form id="reauthForm" method="dialog"><h2 id="reauthTitle">변경 확인</h2><label>비밀번호 다시 입력<input id="reauthPassword" type="password" autocomplete="off" required></label><div class="row"><button class="secondary" type="submit" value="cancel" formnovalidate>취소</button><button type="submit" value="confirm">실행</button></div></form></dialog>
+<script>
+const $=id=>document.getElementById(id), storeKey='content_admin_token';
+let token=sessionStorage.getItem(storeKey), mode='shorts', before=null, loading=false;
+function say(message,error=false){$('message').textContent=message;$('message').className=error?'error':'muted'}
+function passwordForChange(action){
+  if(!confirm(`${action} 하시겠습니까?`))return Promise.resolve(null);
+  return new Promise(resolve=>{
+    const dialog=$('reauth'),input=$('reauthPassword');
+    $('reauthTitle').textContent=action;
+    input.value='';dialog.returnValue='cancel';
+    const done=()=>{dialog.removeEventListener('close',done);const password=dialog.returnValue==='confirm'?input.value:null;input.value='';resolve(password)};
+    dialog.addEventListener('close',done,{once:true});dialog.showModal();input.focus();
+  });
+}
+async function api(path,options={}){
+  const headers={Authorization:`Bearer ${token}`,...(options.headers||{})};
+  const res=await fetch(path,{...options,headers,cache:'no-store'});
+  if(res.status===401){token=null;sessionStorage.removeItem(storeKey);$('login').showModal();throw Error('다시 로그인해 주세요.')}
+  const body=await res.json().catch(()=>({}));
+  if(!res.ok)throw Error(body.detail||`요청 실패 (${res.status})`);
+  return body;
+}
+function setMode(next){mode=next;before=null;$('items').replaceChildren();$('shortsTab').setAttribute('aria-selected',String(mode==='shorts'));$('postsTab').setAttribute('aria-selected',String(mode==='posts'));
+  $('createTitle').textContent=mode==='shorts'?'쇼츠 만들기':'게시물 만들기';$('listTitle').textContent=mode==='shorts'?'쇼츠 목록':'게시물 목록';
+  for(const id of ['mediaIdLabel','thumbnailLabel','soundLabel'])$(id).hidden=mode==='posts';$('file').multiple=mode==='posts';$('file').accept=mode==='posts'?'image/*,video/*':'video/*';load(false);
+}
+function makeItem(x){const root=document.createElement('article');root.className='item';
+  const preview=document.createElement('div');const media=mode==='shorts'?[{url:x.thumbnail_url||x.video_url,type:x.thumbnail_url?'image':'video'}]:x.media;
+  for(const entry of media.slice(0,3)){if(!entry.url)continue;const el=document.createElement(entry.type==='video'?'video':'img');el.src=entry.url;if(el.tagName==='VIDEO')el.controls=true;else el.alt='게시물 미디어';preview.append(el)}
+  const body=document.createElement('div');body.className='body';const meta=document.createElement('small');meta.textContent=`#${x.id} · 미디어 ${mode==='shorts'?x.media_id:(x.media||[]).map(m=>m.id).join(', ')} · ${new Date(x.created_at).toLocaleString('ko-KR')}`;
+  const caption=document.createElement('textarea');caption.value=x.caption||'';caption.maxLength=5000;caption.setAttribute('aria-label','설명 수정');body.append(meta,caption);
+  let sound;if(mode==='shorts'){sound=document.createElement('input');sound.value=x.sound||'';sound.maxLength=255;sound.placeholder='사운드 이름';body.append(sound)}
+  const actions=document.createElement('div');actions.className='actions';const save=document.createElement('button');save.textContent='수정 저장';const remove=document.createElement('button');remove.textContent='삭제';remove.className='danger';
+  save.onclick=async()=>{const password=await passwordForChange(`#${x.id} ${mode==='shorts'?'쇼츠':'게시물'} 내용을 수정 저장`);if(!password)return;save.disabled=true;try{await api(`/api/v1/content/characters/${$('character').value}/${mode}/${x.id}`,{method:'PATCH',headers:{'Content-Type':'application/json','X-Content-Admin-Password':password},body:JSON.stringify(mode==='shorts'?{caption:caption.value,sound:sound.value}:{caption:caption.value})});say(`#${x.id} 수정 완료`)}catch(e){say(e.message,true)}finally{save.disabled=false}};
+  remove.onclick=async()=>{const password=await passwordForChange(`#${x.id} ${mode==='shorts'?'쇼츠':'게시물'}을 목록에서 삭제`);if(!password)return;remove.disabled=true;try{await api(`/api/v1/content/characters/${$('character').value}/${mode}/${x.id}`,{method:'DELETE',headers:{'X-Content-Admin-Password':password}});root.remove();say(`#${x.id} 삭제 완료. 공유 미디어 파일은 보존됩니다.`)}catch(e){say(e.message,true);remove.disabled=false}};
+  actions.append(save,remove);body.append(actions);root.append(preview,body);return root;
+}
+async function load(append=false){if(!token||!$('character').value||loading)return;loading=true;$('reload').disabled=true;say('목록 조회 중…');try{const q=new URLSearchParams({limit:'50'});if(append&&before)q.set('before_id',before);const data=await api(`/api/v1/content/characters/${$('character').value}/${mode}?${q}`);if(!append)$('items').replaceChildren();for(const x of data.items)$('items').append(makeItem(x));before=data.next_before_id;$('more').hidden=!before;say(`${$('items').children.length}개 표시`)}catch(e){say(e.message,true)}finally{loading=false;$('reload').disabled=false}}
+async function loadCharacters(){try{const data=await api('/api/v1/content/characters');$('character').replaceChildren(...data.items.map(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=`${x.name||'이름 없음'} (#${x.id}${x.active?'':' · 비활성'})`;return o}));load(false)}catch(e){say(e.message,true)}}
+$('createForm').onsubmit=async e=>{e.preventDefault();const id=$('character').value;if(!id)return;try{const form=new FormData();const files=Array.from($('file').files);if(mode==='shorts'){const mediaId=$('mediaId').value.trim();if((!!mediaId)===(files.length>0))throw Error('기존 미디어 ID 또는 새 영상 하나를 선택하세요.');if(files.length>1||files.some(file=>!file.type.startsWith('video/')))throw Error('쇼츠에는 영상 하나만 선택하세요.');if(mediaId)form.set('media_id',mediaId);else form.set('file',files[0]);if($('thumbnail').files[0])form.set('thumbnail',$('thumbnail').files[0]);form.set('sound',$('sound').value)}else{if(!files.length)throw Error('게시물 파일을 선택하세요.');for(const file of files)form.append('files',file)}form.set('caption',$('caption').value);const password=await passwordForChange(`${mode==='shorts'?'쇼츠':'게시물'}을 등록`);if(!password)return;say('업로드 중…');$('createButton').disabled=true;await api(`/api/v1/content/characters/${id}/${mode}`,{method:'POST',headers:{'X-Content-Admin-Password':password},body:form});$('createForm').reset();say('등록 완료');before=null;load(false)}catch(err){say(err.message,true)}finally{$('createButton').disabled=false}};
+$('shortsTab').onclick=()=>setMode('shorts');$('postsTab').onclick=()=>setMode('posts');$('character').onchange=()=>{before=null;load(false)};$('reload').onclick=()=>{before=null;load(false)};$('more').onclick=()=>load(true);
+$('logout').onclick=()=>{token=null;sessionStorage.removeItem(storeKey);$('login').showModal()};
+$('loginForm').onsubmit=async e=>{e.preventDefault();try{const res=await fetch('/api/v1/content/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('password').value})});const data=await res.json();if(!res.ok)throw Error(data.detail||'로그인 실패');token=data.access_token;sessionStorage.setItem(storeKey,token);$('password').value='';$('login').close();loadCharacters()}catch(err){$('loginError').textContent=err.message}};
+if(token)loadCharacters();else $('login').showModal();
+</script>
+</body>
+</html>

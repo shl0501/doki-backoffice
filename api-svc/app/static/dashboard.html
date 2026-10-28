@@ -100,6 +100,13 @@
   </section>
   <p id="error" class="error" role="alert"></p>
   <section class="grid" id="metrics"></section>
+  <section class="panel" style="margin-bottom:16px">
+    <h2>푸시 알림 허용 현황</h2>
+    <p class="muted">최근 30일 이내 앱이 권한 상태를 보고한 설치 기준입니다. 새 앱 버전으로 접속하지 않은 기존 사용자는 집계에서 빠집니다.</p>
+    <div class="grid" id="pushMetrics"></div>
+    <div class="tablewrap"><table><thead><tr><th>플랫폼</th><th>권한</th><th>회원 유형</th><th>설치</th><th>회원</th></tr></thead><tbody id="pushRows"></tbody></table></div>
+    <p id="pushUpdated" class="muted"></p>
+  </section>
   <section class="two">
     <div class="panel">
       <h2>날짜별 가입</h2>
@@ -320,6 +327,20 @@
     renderTrends(data.daily);
     $('updated').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`;
   }
+  function renderPush(data) {
+    const t=data.totals;
+    $('pushMetrics').replaceChildren(
+      metric('알림 허용 회원',number(t.allowed_members),'허용 또는 임시 허용 · 회원 ID 중복 제거'),
+      metric('상태 보고 회원',number(t.reported_members),'최근 30일'),
+      metric('알림 허용 설치',number(t.allowed_installations),`보고 설치 ${number(t.reported_installations)}`)
+    );
+    const labels={authorized:'허용',provisional:'임시 허용',denied:'거부',not_determined:'미결정',active:'정식',guest:'게스트'};
+    $('pushRows').replaceChildren(...data.rows.map(x=>cells([
+      x.platform,labels[x.permission_status]||x.permission_status,labels[x.member_status]||x.member_status,
+      number(x.installations),number(x.members)
+    ])));
+    $('pushUpdated').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`;
+  }
   async function reload(force=false) {
     if(busy || !token || (!force && $('reload').disabled)) return; busy=true; $('error').textContent=''; refreshCountdown();
     try {
@@ -331,6 +352,11 @@
       const results=cachedResults(); results[cacheId()]={saved:Date.now(),data};
       sessionStorage.setItem(CACHE_KEY,JSON.stringify(Object.fromEntries(Object.entries(results).slice(-5))));
       sessionStorage.setItem(REFRESH_KEY,String(Date.now()+REFRESH_WAIT));
+      try {
+        const pushRes=await fetch('/api/v1/admin/dashboard/notification-permissions',{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+        if(!pushRes.ok) throw new Error(`HTTP ${pushRes.status}`);
+        renderPush(await pushRes.json());
+      } catch(e) { $('pushUpdated').textContent=`푸시 집계 조회 실패: ${e.message||e}`; }
       try {
         const insightRes=await fetch(`/api/v1/admin/dashboard/insights?${q}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
         if(!insightRes.ok){const body=await insightRes.json();throw Error(body.detail||`HTTP ${insightRes.status}`)}

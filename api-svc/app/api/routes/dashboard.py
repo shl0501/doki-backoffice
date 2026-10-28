@@ -177,6 +177,45 @@ async def insights(
     return result
 
 
+@router.get("/notification-permissions")
+async def notification_permissions(db: AsyncSession = Depends(get_reporting_db)):
+    """Count recently reported install permissions; unknown older installs are excluded."""
+    cache_key = ("notification_permissions",)
+    cached = dashboard_cache.get(cache_key)
+    if cached is not None:
+        return cached
+    generation = dashboard_cache.generation()
+    rows = (await db.execute(text("""
+        SELECT p.platform, p.permission_status, m.status AS member_status,
+               count(*) AS installations, count(DISTINCT p.member_id) AS members
+          FROM member_notification_permission p
+          JOIN member m ON m.id = p.member_id
+         WHERE p.last_reported_at >= now() - interval '30 days'
+         GROUP BY p.platform, p.permission_status, m.status
+         ORDER BY p.platform, p.permission_status, m.status
+    """))).mappings().all()
+    totals = (await db.execute(text("""
+        SELECT count(DISTINCT member_id) AS reported_members,
+               count(DISTINCT member_id) FILTER (
+                   WHERE permission_status IN ('authorized', 'provisional')
+               ) AS allowed_members,
+               count(*) AS reported_installations,
+               count(*) FILTER (
+                   WHERE permission_status IN ('authorized', 'provisional')
+               ) AS allowed_installations
+          FROM member_notification_permission
+         WHERE last_reported_at >= now() - interval '30 days'
+    """))).mappings().one()
+    result = {
+        "as_of": datetime.now(timezone.utc).isoformat(),
+        "window_days": 30,
+        "totals": dict(totals),
+        "rows": [dict(row) for row in rows],
+    }
+    dashboard_cache.put(cache_key, result, generation)
+    return result
+
+
 @router.get("/overview")
 async def overview(
     start: date = Query(DEFAULT_START),
