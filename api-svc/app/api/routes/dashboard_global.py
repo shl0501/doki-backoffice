@@ -42,12 +42,12 @@ _RECORDS = {
          ORDER BY f.id DESC LIMIT :limit
     """),
     "payments": ("p", """
-        SELECT p.id, p.member_id, m.nickname, m.status AS member_status,
+        SELECT p.id, p.party_id AS member_id, m.nickname, m.status AS member_status,
                p.created_at, p.approved_at, p.cancelled_at, p.status, p.provider,
                p.order_no, p.currency, p.amount::text AS amount, p.cancelled_amount,
                p.granted_paid_credit, p.granted_bonus_credit, p.store_environment,
                p.store_product_id, p.result_code, p.result_msg
-          FROM payment p JOIN member m ON m.id = p.member_id
+          FROM payment p JOIN member m ON m.id = p.party_id
          WHERE ((p.created_at >= :start_ts AND p.created_at < :end_ts)
              OR (p.approved_at >= :start_ts AND p.approved_at < :end_ts)
              OR (p.cancelled_at >= :start_ts AND p.cancelled_at < :end_ts))
@@ -55,11 +55,11 @@ _RECORDS = {
          ORDER BY p.id DESC LIMIT :limit
     """),
     "credits": ("h", """
-        SELECT h.id, h.member_id, m.nickname, m.status AS member_status,
+        SELECT h.id, h.party_id AS member_id, m.nickname, m.status AS member_status,
                h.created_at, h.transaction_type, h.change_amount, h.paid_amount,
                h.free_amount, h.paid_balance_after, h.free_balance_after,
                h.reason, h.reference_type, h.reference_id
-          FROM credit_history h JOIN member m ON m.id = h.member_id
+          FROM credit_history h JOIN member m ON m.id = h.party_id
          WHERE h.created_at >= :start_ts AND h.created_at < :end_ts
            {status} {cursor}
          ORDER BY h.id DESC LIMIT :limit

@@ -16,9 +16,9 @@ class CreditHistory(Base):
     __tablename__ = "credit_history"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    member_id: Mapped[int] = mapped_column(
+    party_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("member.id", ondelete="CASCADE"),
+        ForeignKey("party.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -35,5 +35,4 @@ class CreditHistory(Base):
     paid_balance_after: Mapped[Optional[int]] = mapped_column(Integer)
     free_balance_after: Mapped[Optional[int]] = mapped_column(Integer)
 
-    member: Mapped["Member"] = relationship(back_populates="credit_histories")
     user_credit: Mapped["UserCredit"] = relationship(back_populates="histories")

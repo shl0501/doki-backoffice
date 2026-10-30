@@ -17,10 +17,10 @@ class Payment(Base):
     __tablename__ = "payment"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    member_id: Mapped[Optional[int]] = mapped_column(
+    party_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("member.id", ondelete="SET NULL"),
-        nullable=True,
+        ForeignKey("party.id", ondelete="CASCADE"),
+        nullable=False,
         index=True,
     )
     credit_package_id: Mapped[int] = mapped_column(
@@ -39,5 +39,4 @@ class Payment(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
-    member: Mapped[Optional["Member"]] = relationship(back_populates="payments")
     credit_package: Mapped["CreditPackage"] = relationship(back_populates="payments")

@@ -16,13 +16,13 @@ if TYPE_CHECKING:
 class UserCredit(Base):
     __tablename__ = "user_credit"
     __table_args__ = (
-        UniqueConstraint("user_id", name="uq_user_credit_user"),
+        UniqueConstraint("party_id", name="uq_user_credit_user"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(
+    party_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("member.id", ondelete="CASCADE"),
+        ForeignKey("party.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -30,7 +30,6 @@ class UserCredit(Base):
     free_credit: Mapped[Optional[int]] = mapped_column(Integer)
     total_credit: Mapped[Optional[int]] = mapped_column(Integer)
 
-    member: Mapped["Member"] = relationship(back_populates="user_credits")
     credit_lots: Mapped[list["CreditLot"]] = relationship(
         back_populates="user_credit",
         cascade="all, delete-orphan",

@@ -65,16 +65,16 @@ WITH cohort AS MATERIALIZED (
      WHERE f.created_at >= :start_ts AND f.created_at < :end_ts
      GROUP BY f.member_id
 ), payments AS (
-    SELECT p.member_id, count(*) AS n
-      FROM payment p JOIN cohort c ON c.id = p.member_id
+    SELECT p.party_id AS member_id, count(*) AS n
+      FROM payment p JOIN cohort c ON c.id = p.party_id
      WHERE p.status = 'PAID' AND p.approved_at >= :start_ts AND p.approved_at < :end_ts
-     GROUP BY p.member_id
+     GROUP BY p.party_id
 ), credit_use AS (
-    SELECT h.member_id, count(*) AS n
-      FROM credit_history h JOIN cohort c ON c.id = h.member_id
+    SELECT h.party_id AS member_id, count(*) AS n
+      FROM credit_history h JOIN cohort c ON c.id = h.party_id
      WHERE h.transaction_type = '사용'
        AND h.created_at >= :start_ts AND h.created_at < :end_ts
-     GROUP BY h.member_id
+     GROUP BY h.party_id
 )
 SELECT c.status, c.preferred_locale,
        coalesce(v.n, 0) AS calls, coalesce(v.clears, 0) AS clears,

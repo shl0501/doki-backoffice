@@ -135,7 +135,7 @@ async def unlocked_photo_ids(db: AsyncSession, member_id: int | None) -> set[int
         return set()
     rows = await db.scalars(
         select(MemberPhotoUnlock.character_photo_id).where(
-            MemberPhotoUnlock.member_id == member_id
+            MemberPhotoUnlock.party_id == member_id
         )
     )
     return set(rows)
@@ -194,7 +194,7 @@ async def photo_url(db: AsyncSession, photo: CharacterPhoto) -> str | None:
 async def already_unlocked(db: AsyncSession, member_id: int, photo_id: int) -> bool:
     row = await db.scalar(
         select(MemberPhotoUnlock).where(
-            MemberPhotoUnlock.member_id == member_id,
+            MemberPhotoUnlock.party_id == member_id,
             MemberPhotoUnlock.character_photo_id == photo_id,
         )
     )
@@ -212,14 +212,14 @@ async def record_unlock(
     """해금을 기록한다. 이미 있으면 그대로 돌려준다(이중 결제 방지)."""
     row = await db.scalar(
         select(MemberPhotoUnlock).where(
-            MemberPhotoUnlock.member_id == member_id,
+            MemberPhotoUnlock.party_id == member_id,
             MemberPhotoUnlock.character_photo_id == photo_id,
         )
     )
     if row is not None:
         return row
     row = MemberPhotoUnlock(
-        member_id=member_id,
+        party_id=member_id,
         character_photo_id=photo_id,
         spent_credit=spent_credit,
         credit_history_id=credit_history_id,

@@ -3,10 +3,11 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import BigInteger, Date, DateTime, String, func
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.member.party import Party  # noqa: F401 — member.id 가 가리키는 표
 
 if TYPE_CHECKING:
     from app.models.character.character_follow import CharacterFollow
@@ -29,7 +30,10 @@ if TYPE_CHECKING:
 class Member(Base):
     __tablename__ = "member"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    #: 회원 번호는 거래 당사자 번호다(api-svc ADR-0034). 거래 기록은 회원이 아니라 당사자를 가리킨다.
+    id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("party.id", ondelete="CASCADE"), primary_key=True
+    )
     nickname: Mapped[Optional[str]] = mapped_column(String(255))
     status: Mapped[Optional[str]] = mapped_column(String(50))
     email: Mapped[Optional[str]] = mapped_column(String(255))
@@ -58,22 +62,6 @@ class Member(Base):
         cascade="all, delete-orphan",
     )
     devices: Mapped[list["MemberDevice"]] = relationship(
-        back_populates="member",
-        cascade="all, delete-orphan",
-    )
-    photo_unlocks: Mapped[list["MemberPhotoUnlock"]] = relationship(
-        back_populates="member",
-        cascade="all, delete-orphan",
-    )
-    payments: Mapped[list["Payment"]] = relationship(
-        back_populates="member",
-        passive_deletes=True,
-    )
-    user_credits: Mapped[list["UserCredit"]] = relationship(
-        back_populates="member",
-        cascade="all, delete-orphan",
-    )
-    credit_histories: Mapped[list["CreditHistory"]] = relationship(
         back_populates="member",
         cascade="all, delete-orphan",
     )

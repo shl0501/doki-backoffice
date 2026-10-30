@@ -19,8 +19,9 @@ def test_shared_platform_columns_follow_remote_schema():
     }
 
     payment = inspect(Payment).local_table
-    assert payment.c.member_id.nullable is True
-    assert next(iter(payment.c.member_id.foreign_keys)).ondelete == "SET NULL"
+    assert payment.c.party_id.nullable is False
+    party_fk = next(iter(payment.c.party_id.foreign_keys))
+    assert (party_fk.column.table.name, party_fk.ondelete) == ("party", "CASCADE")
     assert payment.c.created_at.nullable is False
 
 
@@ -34,11 +35,11 @@ def test_shared_character_stage_retires_legacy_opening_columns():
     }.isdisjoint(stage_columns)
 
 
-def test_member_payment_deletes_are_delegated_to_the_database():
-    payments = inspect(Member).relationships.payments
-
-    assert payments.passive_deletes is True
-    assert "delete-orphan" not in payments.cascade
+def test_member_number_is_the_trade_party_number():
+    """api-svc ADR-0034: 거래 기록은 회원이 아니라 거래 당사자를 가리킨다."""
+    (fk,) = inspect(Member).local_table.c.id.foreign_keys
+    assert fk.column.table.name == "party"
+    assert "payments" not in inspect(Member).relationships
 
 
 def test_consolidated_stage_models_match_api_service():

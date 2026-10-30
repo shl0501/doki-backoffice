@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class MemberPhotoUnlock(Base):
     """누가 어떤 유료 사진을 풀었는지.
 
-    이 기록이 없으면 크레딧을 쓰고도 다음 접속에 다시 잠긴다. (member_id, character_photo_id)
+    이 기록이 없으면 크레딧을 쓰고도 다음 접속에 다시 잠긴다. (party_id, character_photo_id)
     유일 제약이 이중 결제를 막는다 — 이미 푼 사진을 다시 요청하면 크레딧을 더 쓰지 않고
     그대로 돌려준다.
 
@@ -28,14 +28,14 @@ class MemberPhotoUnlock(Base):
     __tablename__ = "member_photo_unlock"
     __table_args__ = (
         UniqueConstraint(
-            "member_id", "character_photo_id", name="uq_member_photo_unlock"
+            "party_id", "character_photo_id", name="uq_member_photo_unlock"
         ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    member_id: Mapped[int] = mapped_column(
+    party_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("member.id", ondelete="CASCADE"),
+        ForeignKey("party.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -59,5 +59,4 @@ class MemberPhotoUnlock(Base):
         nullable=False,
     )
 
-    member: Mapped["Member"] = relationship(back_populates="photo_unlocks")
     photo: Mapped["CharacterPhoto"] = relationship(back_populates="unlocks")

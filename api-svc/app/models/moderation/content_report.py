@@ -42,8 +42,8 @@ class ContentReport(Base):
     __tablename__ = "content_report"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    member_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("member.id", ondelete="CASCADE"), nullable=False, index=True
+    party_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("party.id", ondelete="CASCADE"), nullable=False, index=True
     )
     target_type: Mapped[str] = mapped_column(String(20), nullable=False)
     target_id: Mapped[int] = mapped_column(BigInteger, nullable=False)

@@ -71,7 +71,7 @@ async def members(
         SELECT m.id, m.status, m.nickname, m.created_at,
                coalesce(c.paid_credit, 0) AS paid_credit,
                coalesce(c.free_credit, 0) AS free_credit
-          FROM member m LEFT JOIN user_credit c ON c.user_id = m.id
+          FROM member m LEFT JOIN user_credit c ON c.party_id = m.id
          WHERE 1=1 {condition} {status_condition} {history_condition} {feedback_condition}
          ORDER BY m.id DESC LIMIT :limit
     """), {"before_id": before_id, "limit": limit + 1, "status": status,
@@ -187,7 +187,7 @@ async def member_detail(
                coalesce(c.paid_credit, 0) AS paid_credit,
                coalesce(c.free_credit, 0) AS free_credit,
                coalesce(c.total_credit, 0) AS total_credit
-          FROM member m LEFT JOIN user_credit c ON c.user_id = m.id
+          FROM member m LEFT JOIN user_credit c ON c.party_id = m.id
          WHERE m.id = :member_id
     """), {"member_id": member_id})).mappings().first()
     if member is None:
@@ -267,7 +267,7 @@ _EVENTS = {
           LEFT JOIN LATERAL (
               SELECT h.id, h.change_amount, h.created_at
                 FROM credit_history h
-               WHERE h.member_id = f.member_id AND h.reference_type = 'member_feedback'
+               WHERE h.party_id = f.member_id AND h.reference_type = 'member_feedback'
                  AND h.reference_id = f.id
                ORDER BY h.id DESC LIMIT 1
           ) reward ON true
