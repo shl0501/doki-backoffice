@@ -7,10 +7,15 @@ roles:
     env_profile: backoffice
     command: ["uvicorn", "app.dashboard_main:app", "--host", "0.0.0.0", "--port", "8000"]
     check: ["python", "-m", "app.dashboard_check"]
+    # 준비 게이트(컨테이너 healthCheck): /health 는 정적 응답이라 의존성 장애가 재시작으로 번지지 않는다.
+    health:
+      command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
     replace: rolling
   - name: content
     port: 8000
     env_profile: content-admin
     command: ["sh", "-c", "export POSTGRES_USER=\"$CONTENT_POSTGRES_USER\" POSTGRES_PASSWORD=\"$CONTENT_POSTGRES_PASSWORD\"; exec uvicorn app.content_main:app --host 0.0.0.0 --port 8000"]
     check: ["sh", "-c", "export POSTGRES_USER=\"$CONTENT_POSTGRES_USER\" POSTGRES_PASSWORD=\"$CONTENT_POSTGRES_PASSWORD\"; exec python -m app.content_check"]
+    health:
+      command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
     replace: rolling
