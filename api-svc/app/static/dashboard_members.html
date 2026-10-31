@@ -131,7 +131,7 @@
     if (!token) { location.href='/admin/dashboard'; throw Error('로그인이 필요합니다.'); }
     const response=await fetch(path,{...options,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},cache:'no-store'});
     if (response.status===401) { localStorage.removeItem('dokilabs_admin_token'); location.href='/admin/dashboard'; throw Error('다시 로그인하세요.'); }
-    if (!response.ok) { const body=await response.json(); throw Error(body.detail||`HTTP ${response.status}`); }
+    if (!response.ok) { const body=await response.json().catch(()=>({})); throw Error(body.detail||`조회 실패 (HTTP ${response.status})`); }
     return response.json();
   }
   function memberButton(m) {

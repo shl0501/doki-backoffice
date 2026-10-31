@@ -204,7 +204,7 @@ _EVENTS = {
                free_amount, paid_balance_after, free_balance_after,
                reason, reference_type, reference_id
           FROM credit_history
-         WHERE member_id = :member_id AND created_at >= :start_ts
+         WHERE party_id = :member_id AND created_at >= :start_ts
            AND created_at < :end_ts {cursor}
          ORDER BY id DESC LIMIT :limit
     """,
@@ -214,7 +214,7 @@ _EVENTS = {
                granted_paid_credit, granted_bonus_credit, store_environment,
                store_product_id, result_code, result_msg
           FROM payment
-         WHERE member_id = :member_id
+         WHERE party_id = :member_id
            AND (created_at >= :start_ts AND created_at < :end_ts
                 OR approved_at >= :start_ts AND approved_at < :end_ts
                 OR cancelled_at >= :start_ts AND cancelled_at < :end_ts) {cursor}

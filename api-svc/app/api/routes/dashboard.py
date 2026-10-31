@@ -1,6 +1,7 @@
 """Read-only operational aggregates from the platform database."""
 
 from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from collections import defaultdict
@@ -26,6 +27,21 @@ _PAGE = Path(__file__).resolve().parents[2] / "static" / "dashboard.html"
 
 SEOUL = ZoneInfo("Asia/Seoul")
 DEFAULT_START = date(2026, 10, 23)
+
+# The platform stores PortOne/PayPal amounts in minor units, while Apple IAP
+# stores the signed transaction's price in major units. Unknown formats are
+# excluded from monetary totals rather than guessed.
+_MINOR_UNIT_EXPONENT = {"KRW": 0, "USD": 2, "JPY": 0, "EUR": 2, "GBP": 2, "AUD": 2, "CAD": 2}
+
+
+def _paid_amount(provider: str | None, currency: str | None, amount) -> Decimal | None:
+    if not currency or amount is None:
+        return None
+    if provider == "apple":
+        return Decimal(str(amount))
+    if provider in ("portone", "paypal") and currency in _MINOR_UNIT_EXPONENT:
+        return Decimal(str(amount)).scaleb(-_MINOR_UNIT_EXPONENT[currency])
+    return None
 
 
 @page_router.get("/admin/dashboard", response_class=HTMLResponse, include_in_schema=False)
@@ -151,7 +167,7 @@ async def insights(
                 group[key] += int(row[column] > 0)
     credit_rows = (await db.execute(text("""
         SELECT transaction_type, count(*) AS events,
-               count(DISTINCT member_id) AS members,
+               count(DISTINCT party_id) AS members,
                coalesce(sum(change_amount), 0) AS amount,
                coalesce(sum(paid_amount), 0) AS paid_amount,
                coalesce(sum(free_amount), 0) AS free_amount
@@ -327,12 +343,23 @@ async def overview(
                 day["feedback"] = row["feedback"]
 
     payment_rows = (await db.execute(text("""
-        SELECT coalesce(currency, 'UNKNOWN') AS currency, count(*) AS orders,
-               coalesce(sum(amount), 0) AS amount
+        SELECT provider, currency, count(amount) AS priced_orders, sum(amount) AS amount
           FROM payment
          WHERE status = 'PAID' AND approved_at >= :start_ts AND approved_at < :end_ts
-         GROUP BY 1 ORDER BY 1
+         GROUP BY provider, currency ORDER BY provider, currency
     """), params)).mappings().all()
+
+    paid_amounts = {}
+    known_paid_orders = 0
+    for row in payment_rows:
+        amount = _paid_amount(row["provider"], row["currency"], row["amount"])
+        if amount is None:
+            continue
+        currency = row["currency"]
+        summary = paid_amounts.setdefault(currency, {"currency": currency, "orders": 0, "amount": Decimal(0)})
+        summary["orders"] += row["priced_orders"]
+        summary["amount"] += amount
+        known_paid_orders += row["priced_orders"]
 
     daily = list(days.values())
     totals = {key: sum(day[key] for day in daily) for key in daily[0] if key != "date"}
@@ -343,9 +370,10 @@ async def overview(
         "as_of": datetime.now(timezone.utc).isoformat(),
         "totals": totals,
         "paid_amounts": [
-            {"currency": row["currency"], "orders": row["orders"], "amount": str(row["amount"])}
-            for row in payment_rows
+            {**summary, "amount": str(summary["amount"])}
+            for _, summary in sorted(paid_amounts.items())
         ],
+        "unpriced_paid_orders": totals["paid_orders"] - known_paid_orders,
         "daily": daily,
     }
     if not get_settings().debug:

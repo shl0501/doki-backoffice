@@ -62,13 +62,19 @@ async def test_member_detail_requires_auth_and_bounds_event_pages(admin_pw):
             )
             assert response.status_code == 200
             assert response.json() == {"items": [{"id": 20}, {"id": 19}], "next_before_id": 19}
+            assert (await client.get(
+                "/api/v1/admin/dashboard/members/42/events/payments?start=2026-10-23&end=2026-10-24",
+                headers=auth,
+            )).status_code == 200
             assert (await client.get("/api/v1/admin/dashboard/members/42/events/unknown", headers=auth)).status_code == 404
             assert (await client.get("/api/v1/admin/dashboard/members/42/events/credits?limit=101", headers=auth)).status_code == 422
     finally:
         app.dependency_overrides.pop(get_reporting_db, None)
 
     sql, params = next((sql, params) for sql, params in db.statements if "FROM credit_history" in sql)
-    assert "member_id = :member_id" in sql
+    assert "party_id = :member_id" in sql
+    payment_sql = next(sql for sql, _ in db.statements if "FROM payment" in sql)
+    assert "party_id = :member_id" in payment_sql
     assert "LIMIT :limit" in sql
     assert params["member_id"] == 42
     assert params["limit"] == 3

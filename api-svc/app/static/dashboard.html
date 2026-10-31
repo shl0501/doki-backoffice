@@ -115,7 +115,7 @@
     </div>
     <div class="panel">
       <h2>실제 결제</h2>
-      <p class="muted">현재 상태가 PAID인 주문을 승인일 기준으로 집계합니다. 통화별 금액은 합치지 않습니다.</p>
+      <p class="muted">PAID 주문의 승인일 기준입니다. 실제 결제 금액이 기록된 주문만 통화별로 합산합니다.</p>
       <div id="payments"></div>
       <p class="muted note">Firebase 첫 실행 수는 아직 연결 전입니다. 앱 첫 실행과 회원 가입은 서로 다른 지표입니다.</p>
     </div>
@@ -313,8 +313,9 @@
       }
       return row;
     }));
-    $('payments').replaceChildren(...data.paid_amounts.map(p=>metric(`${p.currency} · ${number(p.orders)}건`,new Intl.NumberFormat('ko-KR').format(Number(p.amount)))));
-    if(!data.paid_amounts.length) $('payments').textContent='이 기간 PAID 주문 없음';
+    $('payments').replaceChildren(...data.paid_amounts.map(p=>metric(`${p.currency} · ${number(p.orders)}건`,new Intl.NumberFormat('ko-KR',{style:'currency',currency:p.currency}).format(Number(p.amount)))));
+    if(data.unpriced_paid_orders) $('payments').append(metric(`금액 미기록 · ${number(data.unpriced_paid_orders)}건`,'확인 불가','결제 건수에는 포함, 금액 합계에서는 제외'));
+    if(!data.paid_amounts.length && !data.unpriced_paid_orders) $('payments').textContent='이 기간 PAID 주문 없음';
     const stats=[['통화',t.calls],['클리어',t.cleared_calls],['PASS',t.passes],['FAIL',t.fails]];
     $('outcomeStats').replaceChildren(...stats.map(([label,n])=>{
       const box=document.createElement('div');const strong=document.createElement('strong');strong.textContent=number(n);
@@ -347,7 +348,7 @@
       const q=new URLSearchParams({start:$('start').value,end:$('end').value});
       const res=await fetch(`/api/v1/admin/dashboard/overview?${q}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
       if(res.status===401){token=null;localStorage.removeItem(key);$('login').showModal();return}
-      if(!res.ok){const body=await res.json();throw new Error(body.detail||`HTTP ${res.status}`)}
+      if(!res.ok){const body=await res.json().catch(()=>({}));throw new Error(body.detail||`조회 실패 (HTTP ${res.status})`)}
       const data=await res.json(); render(data);
       const results=cachedResults(); results[cacheId()]={saved:Date.now(),data};
       sessionStorage.setItem(CACHE_KEY,JSON.stringify(Object.fromEntries(Object.entries(results).slice(-5))));
@@ -359,7 +360,7 @@
       } catch(e) { $('pushUpdated').textContent=`푸시 집계 조회 실패: ${e.message||e}`; }
       try {
         const insightRes=await fetch(`/api/v1/admin/dashboard/insights?${q}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
-        if(!insightRes.ok){const body=await insightRes.json();throw Error(body.detail||`HTTP ${insightRes.status}`)}
+        if(!insightRes.ok){const body=await insightRes.json().catch(()=>({}));throw Error(body.detail||`조회 실패 (HTTP ${insightRes.status})`)}
         const insightData=await insightRes.json();renderInsights(insightData);
         const saved=cachedInsights();saved[cacheId()]={saved:Date.now(),data:insightData};
         sessionStorage.setItem(INSIGHTS_KEY,JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-5))));
@@ -376,7 +377,7 @@
     $('forceRefresh').disabled=true; $('error').textContent='';
     try {
       const res=await fetch('/api/v1/admin/dashboard/force-refresh',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({password}),cache:'no-store'});
-      if(!res.ok) { const body=await res.json(); throw Error(body.detail||`HTTP ${res.status}`); }
+      if(!res.ok) { const body=await res.json().catch(()=>({})); throw Error(body.detail||`조회 실패 (HTTP ${res.status})`); }
       sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem(INSIGHTS_KEY); sessionStorage.removeItem(REFRESH_KEY);
       await reload(true);
     } catch(e) { $('error').textContent=String(e.message||e); }

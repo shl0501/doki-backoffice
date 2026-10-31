@@ -76,7 +76,7 @@
     if(!token){location.href='/admin/dashboard';throw Error('로그인이 필요합니다.')}
     const res=await fetch(path,{...options,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},cache:'no-store'});
     if(res.status===401){localStorage.removeItem('dokilabs_admin_token');location.href='/admin/dashboard';throw Error('다시 로그인하세요.')}
-    if(!res.ok){const body=await res.json();throw Error(typeof body.detail==='string'?body.detail:JSON.stringify(body.detail||body))}
+    if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(typeof body.detail==='string'?body.detail:`조회 실패 (HTTP ${res.status})`)}
     return res.json();
   }
   function memberLink(item){const a=document.createElement('a');a.href=`/admin/members?member_id=${item.member_id}`;a.textContent=`#${item.member_id} · ${item.nickname||'닉네임 없음'} · ${item.member_status||'-'}`;return a}

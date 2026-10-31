@@ -74,6 +74,8 @@ async def test_insights_are_unique_member_rates_and_require_login(admin_pw):
 
     sql, params = db.statements[0]
     assert "JOIN cohort c" in sql and "p.status = 'PAID'" in sql
+    assert "p.party_id" in sql and "h.party_id" in sql
+    assert "count(DISTINCT party_id) AS members" in db.statements[1][0]
     assert params["start_ts"] == datetime(2026, 10, 22, 15, tzinfo=timezone.utc)
     assert params["end_ts"] == datetime(2026, 10, 24, 15, tzinfo=timezone.utc)
 
