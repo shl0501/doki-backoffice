@@ -78,8 +78,10 @@ async def characters(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/characters/{character_id}/shorts")
-async def list_shorts(character_id: int, before_id: int | None = None, limit: int = Query(50, ge=1, le=100), db: AsyncSession = Depends(get_db)):
+async def list_shorts(character_id: int, before_id: int | None = None, limit: int = Query(50, ge=1, le=100), include_hidden: bool = False, db: AsyncSession = Depends(get_db)):
     stmt = select(Shorts).where(Shorts.character_id == character_id).order_by(Shorts.id.desc()).limit(limit + 1)
+    if not include_hidden:
+        stmt = stmt.where(Shorts.is_active.is_(True))
     if before_id is not None:
         stmt = stmt.where(Shorts.id < before_id)
     rows = list((await db.scalars(stmt)).all())
@@ -104,9 +106,11 @@ async def list_shorts(character_id: int, before_id: int | None = None, limit: in
 
 
 @router.get("/characters/{character_id}/posts")
-async def list_posts(character_id: int, before_id: int | None = None, limit: int = Query(50, ge=1, le=100), db: AsyncSession = Depends(get_db)):
+async def list_posts(character_id: int, before_id: int | None = None, limit: int = Query(50, ge=1, le=100), include_hidden: bool = False, db: AsyncSession = Depends(get_db)):
     stmt = (select(Gallery).options(selectinload(Gallery.media_links))
             .where(Gallery.character_id == character_id).order_by(Gallery.id.desc()).limit(limit + 1))
+    if not include_hidden:
+        stmt = stmt.where(Gallery.is_active.is_(True))
     if before_id is not None:
         stmt = stmt.where(Gallery.id < before_id)
     rows = list((await db.scalars(stmt)).all())

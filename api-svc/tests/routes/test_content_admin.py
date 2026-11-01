@@ -65,7 +65,15 @@ async def test_content_crud_keeps_shared_media(db, admin_pw):
         await db.refresh(gallery)
         await db.refresh(shorts)
         assert gallery.is_active is False and shorts.is_active is False
+        assert (await client.get(base + "/posts", headers=headers)).json()["items"] == []
+        hidden_posts = (await client.get(base + "/posts?include_hidden=true", headers=headers)).json()["items"]
+        assert [item["id"] for item in hidden_posts] == [gallery.id]
+        assert hidden_posts[0]["is_active"] is False
         assert (await client.delete(base + f"/shorts/{shorts.id}", headers=write_headers)).status_code == 200
+        assert (await client.get(base + "/shorts", headers=headers)).json()["items"] == []
+        hidden_shorts = (await client.get(base + "/shorts?include_hidden=true", headers=headers)).json()["items"]
+        assert [item["id"] for item in hidden_shorts] == [shorts.id]
+        assert hidden_shorts[0]["is_active"] is False
         assert await db.get(Media, media.id) is not None
         assert await db.scalar(select(FileStore).where(FileStore.media_id == media.id)) is not None
 
