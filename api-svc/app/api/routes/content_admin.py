@@ -89,6 +89,7 @@ async def list_shorts(character_id: int, before_id: int | None = None, limit: in
     rows = rows[:limit]
     ids = [row.media_id for row in rows]
     videos, thumbs = await _preview_urls(db, ids)
+    types = await shorts_service.shorts_media_types(db, ids)
     offer_rows = (await db.execute(
         select(ProductShorts.shorts_id, Product.credit_price)
         .join(Product, Product.id == ProductShorts.product_id)
@@ -100,6 +101,7 @@ async def list_shorts(character_id: int, before_id: int | None = None, limit: in
          "caption": row.caption, "sound": row.sound, "created_at": row.created_at,
          "audience_rating": row.audience_rating, "is_paid": row.access_tier == "paid",
          "credit_price": prices.get(row.id, row.unlock_cost), "is_active": row.is_active,
+         "media_type": types.get(row.media_id, "video"),
          "video_url": videos.get(row.media_id), "thumbnail_url": thumbs.get(row.media_id)}
         for row in rows
     ], "next_before_id": rows[-1].id if more else None}

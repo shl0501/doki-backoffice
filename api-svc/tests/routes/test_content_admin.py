@@ -52,7 +52,10 @@ async def test_content_crud_keeps_shared_media(db, admin_pw):
         write_headers = {**headers, "X-Content-Admin-Password": admin_pw}
         base = f"/api/v1/content/characters/{character.id}"
         assert (await client.get(base + "/posts", headers=headers)).json()["items"][0]["media"][0]["id"] == media.id
-        assert (await client.get(base + "/shorts", headers=headers)).json()["items"][0]["media_id"] == media.id
+        short_item = (await client.get(base + "/shorts", headers=headers)).json()["items"][0]
+        assert short_item["media_id"] == media.id
+        assert short_item["media_type"] == "video"
+        assert short_item["video_url"]
         assert (await client.patch(base + f"/posts/{gallery.id}", json={"caption": "수정"}, headers=headers)).status_code == 403
         assert (await client.patch(base + f"/posts/{gallery.id}", json={"caption": "수정"}, headers={**headers, "X-Content-Admin-Password": "wrong"})).status_code == 403
         assert (await db.get(Gallery, gallery.id)).caption == "게시물"

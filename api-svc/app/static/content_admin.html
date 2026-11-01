@@ -54,8 +54,8 @@ function setMode(next){mode=next;before=null;$('items').replaceChildren();$('sho
   for(const id of ['mediaIdLabel','thumbnailLabel','soundLabel'])$(id).hidden=mode==='posts';$('file').multiple=mode==='posts';$('file').accept=mode==='posts'?'image/*,video/*':'video/*';load(false);
 }
 function makeItem(x){const root=document.createElement('article');root.className='item';
-  const preview=document.createElement('div');const media=mode==='shorts'?[{url:x.thumbnail_url||x.video_url,type:x.thumbnail_url?'image':'video'}]:x.media;
-  for(const entry of media.slice(0,3)){if(!entry.url)continue;const el=document.createElement(entry.type==='video'?'video':'img');el.src=entry.url;if(el.tagName==='VIDEO')el.controls=true;else el.alt='게시물 미디어';preview.append(el)}
+  const preview=document.createElement('div');const media=mode==='shorts'?[{url:x.video_url,type:x.media_type||'video',poster:x.thumbnail_url}]:x.media;
+  for(const entry of media.slice(0,3)){if(!entry.url)continue;const el=document.createElement(entry.type==='video'?'video':'img');el.src=entry.url;if(el.tagName==='VIDEO'){el.controls=true;if(entry.poster)el.poster=entry.poster}else el.alt='게시물 미디어';preview.append(el)}
   const body=document.createElement('div');body.className='body';const meta=document.createElement('small');meta.textContent=`#${x.id} · ${x.is_active===false?'앱에서 내림 · ':''}미디어 ${mode==='shorts'?x.media_id:(x.media||[]).map(m=>m.id).join(', ')} · ${new Date(x.created_at).toLocaleString('ko-KR')}`;
   const caption=document.createElement('textarea');caption.value=x.caption||'';caption.maxLength=5000;caption.setAttribute('aria-label','설명 수정');body.append(meta,caption);
   const flags=document.createElement('div');flags.className='row';
