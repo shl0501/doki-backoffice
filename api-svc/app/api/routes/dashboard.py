@@ -81,9 +81,11 @@ WITH cohort AS MATERIALIZED (
      WHERE f.created_at >= :start_ts AND f.created_at < :end_ts
      GROUP BY f.member_id
 ), payments AS (
+    -- Play 라이선스 테스트 결제(store_environment='Test')는 매출·주문에서 뺀다(2026-11-04). 테스트 구독은 5분마다 갱신된다.
     SELECT p.party_id AS member_id, count(*) AS n
       FROM payment p JOIN cohort c ON c.id = p.party_id
      WHERE p.status = 'PAID' AND p.approved_at >= :start_ts AND p.approved_at < :end_ts
+       AND p.store_environment IS DISTINCT FROM 'Test'
      GROUP BY p.party_id
 ), credit_use AS (
     SELECT h.party_id AS member_id, count(*) AS n
@@ -304,6 +306,7 @@ async def overview(
             SELECT (approved_at AT TIME ZONE 'Asia/Seoul')::date AS day, count(*) AS orders
               FROM payment
              WHERE status = 'PAID' AND approved_at >= :start_ts AND approved_at < :end_ts
+               AND store_environment IS DISTINCT FROM 'Test'
              GROUP BY 1 ORDER BY 1
         """,
         "credits": """
@@ -311,8 +314,10 @@ async def overview(
                    count(*) FILTER (WHERE transaction_type = '충전') AS topups,
                    count(*) FILTER (WHERE transaction_type = '보너스') AS bonuses,
                    count(*) FILTER (WHERE transaction_type = '사용') AS uses
-              FROM credit_history
+              FROM credit_history h
              WHERE created_at >= :start_ts AND created_at < :end_ts
+               AND NOT EXISTS (SELECT 1 FROM payment tp WHERE h.reference_type = 'payment'
+                                  AND tp.id::text = h.reference_id::text AND tp.store_environment = 'Test')
              GROUP BY 1 ORDER BY 1
         """,
         "feedback": """
@@ -346,6 +351,7 @@ async def overview(
         SELECT provider, currency, count(amount) AS priced_orders, sum(amount) AS amount
           FROM payment
          WHERE status = 'PAID' AND approved_at >= :start_ts AND approved_at < :end_ts
+           AND store_environment IS DISTINCT FROM 'Test'
          GROUP BY provider, currency ORDER BY provider, currency
     """), params)).mappings().all()
 

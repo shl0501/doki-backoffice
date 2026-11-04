@@ -44,12 +44,15 @@ class _ReportingDb:
             return _Rows([{"day": day, "calls": 2, "cleared": 1}])
         if "FROM chatting_history" in sql:
             return _Rows([{"day": day, "messages": 12}])
+        if "FROM credit_history" in sql:
+            return _Rows([{"day": day, "topups": 1, "bonuses": 2, "uses": 3}])
+        if "FROM payment" in sql:
+            # Play 라이선스 테스트 결제는 매출·주문에 넣지 않는다.
+            assert "store_environment IS DISTINCT FROM 'Test'" in sql, sql
         if "FROM payment" in sql and "GROUP BY provider, currency" in sql:
             return _Rows([{"provider": "portone", "currency": "KRW", "priced_orders": 1, "amount": Decimal("3900")}])
         if "FROM payment" in sql:
             return _Rows([{"day": day, "orders": 1}])
-        if "FROM credit_history" in sql:
-            return _Rows([{"day": day, "topups": 1, "bonuses": 2, "uses": 3}])
         raise AssertionError(sql)
 
 
@@ -113,7 +116,7 @@ async def test_paid_order_without_store_amount_is_not_reported_as_zero_revenue(d
     class MixedPaymentsDb(_ReportingDb):
         async def execute(self, statement, params):
             sql = str(statement)
-            if "FROM payment" in sql and "GROUP BY 1 ORDER BY 1" in sql and "currency" not in sql:
+            if "FROM payment" in sql and "GROUP BY 1 ORDER BY 1" in sql and "currency" not in sql and "credit_history" not in sql:
                 self.bounds.append((params["start_ts"], params["end_ts"]))
                 return _Rows([{"day": date(2026, 10, 23), "orders": 2}])
             if "FROM payment" in sql and "GROUP BY provider, currency" in sql:

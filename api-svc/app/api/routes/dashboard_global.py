@@ -51,6 +51,7 @@ _RECORDS = {
          WHERE ((p.created_at >= :start_ts AND p.created_at < :end_ts)
              OR (p.approved_at >= :start_ts AND p.approved_at < :end_ts)
              OR (p.cancelled_at >= :start_ts AND p.cancelled_at < :end_ts))
+           AND p.store_environment IS DISTINCT FROM 'Test'
            {status} {cursor}
          ORDER BY p.id DESC LIMIT :limit
     """),
@@ -61,6 +62,8 @@ _RECORDS = {
                h.reason, h.reference_type, h.reference_id
           FROM credit_history h JOIN member m ON m.id = h.party_id
          WHERE h.created_at >= :start_ts AND h.created_at < :end_ts
+           AND NOT EXISTS (SELECT 1 FROM payment tp WHERE h.reference_type = 'payment'
+                              AND tp.id::text = h.reference_id::text AND tp.store_environment = 'Test')
            {status} {cursor}
          ORDER BY h.id DESC LIMIT :limit
     """),
