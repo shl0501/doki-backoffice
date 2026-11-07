@@ -47,8 +47,8 @@ class _ReportingDb:
         if "FROM credit_history" in sql:
             return _Rows([{"day": day, "topups": 1, "bonuses": 2, "uses": 3}])
         if "FROM payment" in sql:
-            # Play 라이선스 테스트 결제는 매출·주문에 넣지 않는다.
-            assert "store_environment IS DISTINCT FROM 'Test'" in sql, sql
+            # Play 라이선스 테스트·App Store 샌드박스 결제는 매출·주문에 넣지 않는다.
+            assert "coalesce(store_environment, '') NOT IN ('Test', 'Sandbox')" in sql, sql
         if "FROM payment" in sql and "GROUP BY provider, currency" in sql:
             return _Rows([{"provider": "portone", "currency": "KRW", "priced_orders": 1, "amount": Decimal("3900")}])
         if "FROM payment" in sql:
@@ -149,5 +149,7 @@ def test_payment_amounts_use_provider_storage_units():
     assert _paid_amount("portone", "USD", Decimal("499")) == Decimal("4.99")
     assert _paid_amount("paypal", "EUR", Decimal("350")) == Decimal("3.50")
     assert _paid_amount("apple", "USD", Decimal("4.99")) == Decimal("4.99")
+    assert _paid_amount("google_play", "KRW", Decimal("1000.00")) == Decimal("1000.00")
+    assert _paid_amount("google_play", "INR", Decimal("19.00")) == Decimal("19.00")
     assert _paid_amount("google_play", None, None) is None
     assert _paid_amount("unknown", "USD", Decimal("499")) is None

@@ -28,16 +28,17 @@ _PAGE = Path(__file__).resolve().parents[2] / "static" / "dashboard.html"
 SEOUL = ZoneInfo("Asia/Seoul")
 DEFAULT_START = date(2026, 10, 23)
 
-# The platform stores PortOne/PayPal amounts in minor units, while Apple IAP
-# stores the signed transaction's price in major units. Unknown formats are
-# excluded from monetary totals rather than guessed.
+# The platform stores PortOne/PayPal amounts in minor units, while Apple IAP and
+# Google Play store the store's price in major units (Play: orders.get `total`,
+# e.g. KRW 1000.00, INR 19.00). Unknown formats are excluded from monetary
+# totals rather than guessed.
 _MINOR_UNIT_EXPONENT = {"KRW": 0, "USD": 2, "JPY": 0, "EUR": 2, "GBP": 2, "AUD": 2, "CAD": 2}
 
 
 def _paid_amount(provider: str | None, currency: str | None, amount) -> Decimal | None:
     if not currency or amount is None:
         return None
-    if provider == "apple":
+    if provider in ("apple", "google_play"):
         return Decimal(str(amount))
     if provider in ("portone", "paypal") and currency in _MINOR_UNIT_EXPONENT:
         return Decimal(str(amount)).scaleb(-_MINOR_UNIT_EXPONENT[currency])
@@ -81,11 +82,12 @@ WITH cohort AS MATERIALIZED (
      WHERE f.created_at >= :start_ts AND f.created_at < :end_ts
      GROUP BY f.member_id
 ), payments AS (
-    -- Play 라이선스 테스트 결제(store_environment='Test')는 매출·주문에서 뺀다(2026-11-04). 테스트 구독은 5분마다 갱신된다.
+    -- 돈이 들지 않는 결제는 매출·주문에서 뺀다: Play 라이선스 테스트(store_environment='Test', 2026-11-04 — 테스트 구독은
+    -- 5분마다 갱신된다)와 App Store 샌드박스(store_environment='Sandbox', 심사관·내부 테스트, 2026-11-07).
     SELECT p.party_id AS member_id, count(*) AS n
       FROM payment p JOIN cohort c ON c.id = p.party_id
      WHERE p.status = 'PAID' AND p.approved_at >= :start_ts AND p.approved_at < :end_ts
-       AND p.store_environment IS DISTINCT FROM 'Test'
+       AND coalesce(p.store_environment, '') NOT IN ('Test', 'Sandbox')
      GROUP BY p.party_id
 ), credit_use AS (
     SELECT h.party_id AS member_id, count(*) AS n
@@ -306,7 +308,7 @@ async def overview(
             SELECT (approved_at AT TIME ZONE 'Asia/Seoul')::date AS day, count(*) AS orders
               FROM payment
              WHERE status = 'PAID' AND approved_at >= :start_ts AND approved_at < :end_ts
-               AND store_environment IS DISTINCT FROM 'Test'
+               AND coalesce(store_environment, '') NOT IN ('Test', 'Sandbox')
              GROUP BY 1 ORDER BY 1
         """,
         "credits": """
@@ -317,7 +319,7 @@ async def overview(
               FROM credit_history h
              WHERE created_at >= :start_ts AND created_at < :end_ts
                AND NOT EXISTS (SELECT 1 FROM payment tp WHERE h.reference_type = 'payment'
-                                  AND tp.id::text = h.reference_id::text AND tp.store_environment = 'Test')
+                                  AND tp.id::text = h.reference_id::text AND tp.store_environment IN ('Test', 'Sandbox'))
              GROUP BY 1 ORDER BY 1
         """,
         "feedback": """
@@ -351,7 +353,7 @@ async def overview(
         SELECT provider, currency, count(amount) AS priced_orders, sum(amount) AS amount
           FROM payment
          WHERE status = 'PAID' AND approved_at >= :start_ts AND approved_at < :end_ts
-           AND store_environment IS DISTINCT FROM 'Test'
+           AND coalesce(store_environment, '') NOT IN ('Test', 'Sandbox')
          GROUP BY provider, currency ORDER BY provider, currency
     """), params)).mappings().all()
 
