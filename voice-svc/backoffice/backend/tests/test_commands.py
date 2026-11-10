@@ -72,6 +72,11 @@ LEGACY_SEED_SHA256 = {
     "kof8.json": "9568d2c387b8b763ffaf7a68d092eec947e1fb79a1887210b45137fc56726898",
     "kof9.json": "efb7d5328f9013469caddb5476c341dee8ee809054d602ac4ba025cd338df708",
     "kof10.json": "cf0118126f63d56b003ce74eaf1821d30c00b2af6622e9f75f8d512d89a92570",
+    # 2026-11-09: ko-F-11~14 — Fish 웹 voice-design base(발행 v1).
+    "kof11.json": "e043b23f5158fad539cdd29329840cc6951067609faa3a63877d8dc8ba59a933",
+    "kof12.json": "d3938e9523f089d03f718e446d33096644c100d43a2d33dcba51c62d5b8cb96c",
+    "kof13.json": "de2d10924e3aa8442e2e5801b89e9e24512a8fb141e8ff17af8bf22838e7cede",
+    "kof14.json": "ca9b1c4f60c9ba946aa4c36a6f546ca1a00bc7ef95cea76c0f8a0e064b393b0f",
     "kom1.json": "02951c37387b54d5eed7480d62c2e5b97dfa721a0ac912e32dc9a4c52d03e811",
     "kom2.json": "e0236b20465dffec782742be6b5332f11b09d22cf0fdc2e83e94606cded0f177",
     "kom3.json": "82f574367974cf682b103f0597ade5134108b372d2d4fcc996b0f79868a310e5",
@@ -189,7 +194,7 @@ def test_seed_dry_run_validates_without_a_database(
     assert "검증 완료 (dry-run — 아무것도 쓰지 않는다)" in out
     assert "61a12029-bc92-4753-97b5-1eb3c71b962c" in out
     assert "8c714355-5555-471e-a565-b09c7c2edb50" in out
-    assert "합계 Voice 20 · 감정 45" in out
+    assert "합계 Voice 24 · 감정 49" in out
     assert "  Voice 1-ai → 61a12029-bc92-4753-97b5-1eb3c71b962c (1ai.json)" in out
 
 

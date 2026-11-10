@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "voice_id": "92b2ee5c-0991-413e-90cc-7632e636e86b",
+  "name": "ko-F-11",
+  "display_name": "담백한 여성",
+  "description": "중간보다 높은 음역의 맑고 매끈한 음색. 담백하고 차분하게 말한다.",
+  "language": "ko",
+  "baseline": {
+    "id": "39c19c6a-475f-4594-adcf-a311b023fa52",
+    "version": 1,
+    "provider": "fish",
+    "provider_reference_id": "7290a3a362554fa5bdd952ed5c01af32",
+    "title": "ko-F-11",
+    "provider_title": "ko-F-11",
+    "provider_description": "표준 한국어를 쓰는 20대 초반 여성. 말할 때의 기본 음높이는 여성 목소리 평균보다 살짝 높고, 음색은 맑고 매끈하다. 가까이 앉은 사람 한 명에게 일상 이야기를 건네듯 담백하고 차분하게 말한다. 평소 대화 속도로 말하며, 질문과 문장 끝에 가벼운 높낮이 변화가 있다. 발음은 또렷하고 어미는 짧고 자연스럽게 맺는다. 배경 소음과 잔향 없이 목소리가 깨끗하게 들린다."
+  },
+  "publication": {
+    "id": "ca25ff97-c0d9-4055-9b16-28862f972ac4",
+    "version": 1,
+    "voice_version_id": "b5bf323d-940a-4de2-a7d5-852ec4785223"
+  },
+  "emotions": [
+    {
+      "id": "0da8892c-76cf-433d-8a44-a26bdad8f592",
+      "emotion": "neutral",
+      "display_name": "중립",
+      "voice_description": "캐릭터의 기준 음색. 일상 대화와 감정 변화가 크지 않은 문장에 사용한다. 화자 임베딩 검증을 통과한 동일 성우 프로필이다.",
+      "labels": [
+        "neutral",
+        "calm",
+        "relaxed"
+      ],
+      "best_for": [
+        "일상 대화",
+        "설명",
+        "차분한 독백"
+      ],
+      "avoid_for": [
+        "격한 분노",
+        "오열",
+        "비명"
+      ],
+      "default_cues": [
+        "calm"
+      ],
+      "model": {
+        "id": "9e1b2dc6-41b5-4232-80f3-1517c2fe3dd6",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "7290a3a362554fa5bdd952ed5c01af32",
+        "title": "ko-F-11"
+      }
+    }
+  ]
+}

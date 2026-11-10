@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "voice_id": "0fb5100a-8ad6-43a8-81c5-236e5e750846",
+  "name": "ko-F-14",
+  "display_name": "명랑한 여성",
+  "description": "중간보다 조금 높은 음역의 맑고 밝은 음색. 강조하는 말에서 음이 가볍게 올라간다.",
+  "language": "ko",
+  "baseline": {
+    "id": "9b72b481-9ace-4877-8192-4a38429993fd",
+    "version": 1,
+    "provider": "fish",
+    "provider_reference_id": "a3f5d9b0ff3b4f55a4664c087c97cc37",
+    "title": "ko-F-14",
+    "provider_title": "ko-F-14",
+    "provider_description": "표준 한국어를 쓰는 20대 초반 여성. 기본 음높이는 중간보다 조금 높고, 음색은 맑고 밝다. 친구에게 방금 떠오른 생각을 보통 속도로 신나게 건네듯 말한다. 첫마디가 가볍게 튀어나오고, 강조하는 단어에서 음이 잠깐 올라왔다가 편하게 돌아온다. 입가에 옅은 미소가 느껴지고, 짧은 질문에도 생기가 있다. 대화하는 볼륨을 유지하며 문장 끝은 가볍게 맺는다. 배경 소음과 잔향이 없는 깨끗한 녹음."
+  },
+  "publication": {
+    "id": "f39e2c3e-ca9e-4740-b02f-77aa8e6c0ade",
+    "version": 1,
+    "voice_version_id": "d5021b55-a0c8-4754-a0d6-722c832d1910"
+  },
+  "emotions": [
+    {
+      "id": "60f453bc-0201-42b8-8283-7d85302c4a4a",
+      "emotion": "neutral",
+      "display_name": "중립",
+      "voice_description": "캐릭터의 기준 음색. 일상 대화와 감정 변화가 크지 않은 문장에 사용한다. 화자 임베딩 검증을 통과한 동일 성우 프로필이다.",
+      "labels": [
+        "neutral",
+        "calm",
+        "relaxed"
+      ],
+      "best_for": [
+        "일상 대화",
+        "설명",
+        "차분한 독백"
+      ],
+      "avoid_for": [
+        "격한 분노",
+        "오열",
+        "비명"
+      ],
+      "default_cues": [
+        "calm"
+      ],
+      "model": {
+        "id": "a34e775f-d2a0-44bf-896f-8b1fddb10fe2",
+        "version": 1,
+        "provider": "fish",
+        "provider_reference_id": "a3f5d9b0ff3b4f55a4664c087c97cc37",
+        "title": "ko-F-14"
+      }
+    }
+  ]
+}

@@ -96,6 +96,26 @@ FILES = {
         "voice_version_id": "18fd4f90-a68e-4bbb-91be-a7449260bab9",
         "emotions": 1,
     },
+    "kof11.json": {
+        "voice_id": "92b2ee5c-0991-413e-90cc-7632e636e86b",
+        "voice_version_id": "b5bf323d-940a-4de2-a7d5-852ec4785223",
+        "emotions": 1,
+    },
+    "kof12.json": {
+        "voice_id": "105badef-01c2-43d8-a840-65682b91c911",
+        "voice_version_id": "c3d75754-0f8f-4563-a424-78abf1010d91",
+        "emotions": 1,
+    },
+    "kof13.json": {
+        "voice_id": "8f30205f-b813-4031-9008-cdbb82cf5daf",
+        "voice_version_id": "c9669179-0086-4374-9d99-05d477e0f202",
+        "emotions": 1,
+    },
+    "kof14.json": {
+        "voice_id": "0fb5100a-8ad6-43a8-81c5-236e5e750846",
+        "voice_version_id": "d5021b55-a0c8-4754-a0d6-722c832d1910",
+        "emotions": 1,
+    },
     "kom1.json": {
         "voice_id": "4c42b901-b1fb-4504-b906-236082883893",
         "voice_version_id": "674aa573-2984-4b15-a367-e0e9832ef147",
