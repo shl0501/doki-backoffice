@@ -161,6 +161,37 @@
     <h2 style="margin-top:20px">기간 내 크레딧 흐름</h2>
     <div class="tablewrap"><table><thead><tr><th>종류</th><th>건수</th><th>회원 수</th><th>변동 합계</th><th>유상분</th><th>무상분</th></tr></thead><tbody id="insightCredits"></tbody></table></div>
   </section>
+  <section class="panel" style="margin-top:16px">
+    <h2>리텐션</h2>
+    <p class="muted">활동은 그날(KST) 통화를 시작했거나 채팅 메시지를 보낸 것입니다. 앱만 열고 아무것도 하지 않은 방문은 DB에 남지 않아 빠집니다. D<i>N</i>은 가입일로부터 정확히 N일째에 활동한 회원의 비율이며, 그날이 아직 다 지나지 않은 가입일은 분모에서 뺍니다.</p>
+    <p id="retentionInfo" class="muted">조회하면 리텐션을 계산합니다.</p>
+    <div class="grid" id="activeMetrics"></div>
+    <div class="tablewrap"><table><thead><tr><th>회원 구분</th><th>D1</th><th>D7</th><th>D30</th></tr></thead><tbody id="retentionSummary"></tbody></table></div>
+    <h2 style="margin-top:20px">일별 활동 회원</h2>
+    <div class="legend"><span><i class="dot active"></i>정식</span><span><i class="dot guest"></i>게스트</span></div>
+    <div class="chart" id="dailyActive"></div>
+    <h2 style="margin-top:20px">가입일별 잔존</h2>
+    <div class="tablewrap"><table><thead><tr><th>가입일</th><th>가입</th><th>정식</th><th>게스트</th><th>D1</th><th>D7</th><th>D30</th></tr></thead><tbody id="retentionCohorts"></tbody></table></div>
+  </section>
+  <section class="panel" style="margin-top:16px">
+    <h2>이용 깊이</h2>
+    <p class="muted">선택 기간에 시작한 통화 기준입니다. 통화 길이는 종료 시각 − 시작 시각이며, 종료 시각이 없거나 시작보다 이른 통화는 길이 통계에서 빼고 따로 셉니다. 분 과금은 분 단위로 미리 구매한 시간(billed_minutes)이고, 단계 통화는 0입니다.</p>
+    <p id="usageInfo" class="muted">조회하면 이용 깊이를 계산합니다.</p>
+    <div class="grid" id="usageMetrics"></div>
+    <div class="visual-grid">
+      <div class="panel"><h2>통화 길이 분포</h2><div class="horizontal-bars" id="durationBars"></div></div>
+      <div class="panel"><h2>회원별 통화 횟수</h2><div class="horizontal-bars" id="perCallerBars"></div></div>
+    </div>
+  </section>
+  <section class="panel" style="margin-top:16px">
+    <h2>캐릭터별 이용</h2>
+    <p class="muted">통화는 시작 시각, 채팅은 사용자가 보낸 메시지(통화 중 발화 제외), 정산은 적용 시각 기준입니다.</p>
+    <p id="contentInfo" class="muted">조회하면 캐릭터별 이용을 계산합니다.</p>
+    <div class="tablewrap"><table><thead><tr><th>캐릭터</th><th>통화</th><th>통화 회원</th><th>클리어</th><th>평균 통화 길이</th><th>분 과금</th><th>채팅 메시지</th><th>채팅 회원</th><th>PASS</th><th>FAIL</th></tr></thead><tbody id="contentCharacters"></tbody></table></div>
+    <h2 style="margin-top:20px">단계별 진행</h2>
+    <p class="muted">통화의 mission_stage 기준입니다. 「멈춤」은 기간 안에서 그 회원이 마지막으로 도전한 단계가 이 단계이고 아직 클리어하지 못한 경우입니다. 기간 끝 무렵 도전 중인 회원도 포함됩니다.</p>
+    <div class="tablewrap"><table><thead><tr><th>캐릭터</th><th>단계</th><th>도전 회원</th><th>통화</th><th>클리어 회원</th><th>멈춤</th></tr></thead><tbody id="contentStages"></tbody></table></div>
+  </section>
   <p class="muted note">조회 결과는 2분간 캐시에 보관합니다. 통화 클리어는 통화의 mission_cleared=true, PASS·FAIL은 API DB에 적용된 단계 정산 기준입니다. 대화 이벤트는 원문이 없는 행도 포함합니다. 앱 내 피드백은 Play 스토어 리뷰가 아닙니다.</p>
 </main>
 <dialog id="login"><form id="loginForm"><h2>관리자 로그인</h2><label>비밀번호 <input type="password" id="password" required autocomplete="current-password"></label><button>로그인</button><span id="loginError" class="error"></span></form></dialog>
@@ -178,7 +209,7 @@
   }
   setTheme(localStorage.getItem(themeKey)|| (matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'));
   $('themeToggle').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
-  const REFRESH_WAIT=120000, REFRESH_KEY='overviewRefreshUntil', CACHE_KEY='overviewCache', INSIGHTS_KEY='insightsCache';
+  const REFRESH_WAIT=120000, REFRESH_KEY='overviewRefreshUntil', CACHE_KEY='overviewCache', INSIGHTS_KEY='insightsCache', ENGAGEMENT_KEY='engagementCache';
   function cacheId() { return `${$('start').value}:${$('end').value}`; }
   function cachedResults() {
     try { return JSON.parse(sessionStorage.getItem(CACHE_KEY)||'{}'); } catch { return {}; }
@@ -186,11 +217,17 @@
   function cachedInsights() {
     try { return JSON.parse(sessionStorage.getItem(INSIGHTS_KEY)||'{}'); } catch { return {}; }
   }
+  function cachedEngagement() {
+    try { return JSON.parse(sessionStorage.getItem(ENGAGEMENT_KEY)||'{}'); } catch { return {}; }
+  }
   function showCached() {
     const entry=cachedResults()[cacheId()];
     const insights=cachedInsights()[cacheId()];
     if(insights && Date.now()-insights.saved<REFRESH_WAIT) renderInsights(insights.data);
     else clearInsights();
+    const engagement=cachedEngagement()[cacheId()];
+    if(engagement && Date.now()-engagement.saved<REFRESH_WAIT) renderEngagement(engagement.data);
+    else clearEngagement('이 기간의 저장된 결과가 없습니다');
     if(entry && Date.now()-entry.saved<REFRESH_WAIT) { render(entry.data); return; }
     $('metrics').replaceChildren(); $('chart').replaceChildren(); $('daily').replaceChildren(); $('payments').replaceChildren();
     for(const id of ['activityTrends','outcomeStats','outcomeBars','creditBars']) $(id).replaceChildren();
@@ -328,6 +365,96 @@
     renderTrends(data.daily);
     $('updated').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`;
   }
+  function duration(seconds) {
+    if(seconds===null||seconds===undefined) return '—';
+    const s=Math.round(Number(seconds)); return s<60?`${s}초`:`${Math.floor(s/60)}분 ${s%60}초`;
+  }
+  function observed(n,base) { return base ? rate(n,base) : '관측 전'; }
+  function asOf(data) { return `갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`; }
+  function clearEngagement(message) {
+    for(const id of ['activeMetrics','retentionSummary','dailyActive','retentionCohorts','usageMetrics','durationBars','perCallerBars','contentCharacters','contentStages']) $(id).replaceChildren();
+    for(const id of ['retentionInfo','usageInfo','contentInfo']) $(id).textContent=message;
+  }
+  function renderRetention(data) {
+    const w=data.active_windows;
+    $('activeMetrics').replaceChildren(
+      metric('DAU',number(w.dau),`${w.end} 하루`),
+      metric('WAU',number(w.wau),`${w.end}까지 7일`),
+      metric('MAU',number(w.mau),`${w.end}까지 30일`)
+    );
+    const labels={active:'정식 회원',guest:'게스트',other:'기타'};
+    $('retentionSummary').replaceChildren(...data.summary.filter(x=>x.d1.members||x.d7.members||x.d30.members).map(x=>cells([
+      labels[x.group]||x.group,
+      ...data.retention_days.map(n=>observed(x[`d${n}`].retained,x[`d${n}`].members))
+    ])));
+    const max=Math.max(1,...data.daily_active.map(d=>d.total));
+    $('dailyActive').replaceChildren(...data.daily_active.map(d=>{
+      const row=document.createElement('div'); row.className='barrow';
+      const date=document.createElement('span'); date.textContent=d.date.slice(5);
+      const track=document.createElement('div'); track.className='track';
+      const active=document.createElement('span'); active.className='active'; active.style.width=`${100*d.active/max}%`;
+      const guest=document.createElement('span'); guest.className='guest'; guest.style.width=`${100*d.guest/max}%`;
+      track.append(active,guest);
+      const total=document.createElement('output'); total.textContent=`${number(d.total)} (${number(d.active)} / ${number(d.guest)})`;
+      row.append(date,track,total); return row;
+    }));
+    $('retentionCohorts').replaceChildren(...data.cohorts.map(x=>cells([
+      x.date,number(x.members),number(x.groups.active),number(x.groups.guest),
+      ...data.retention_days.map(n=>x[`d${n}`]===null?'관측 전':rate(x[`d${n}`],x.members))
+    ])));
+    $('retentionInfo').textContent=asOf(data);
+  }
+  function renderUsage(data) {
+    const s=data.summary;
+    $('usageMetrics').replaceChildren(
+      metric('통화',number(s.calls),`통화한 회원 ${number(s.callers)}`),
+      metric('통화 길이 중앙값',duration(s.median_seconds),`p90 ${duration(s.p90_seconds)} · 평균 ${duration(s.avg_seconds)}`),
+      metric('1인당 통화',s.calls_per_caller===null?'—':String(s.calls_per_caller),'통화한 회원 기준'),
+      metric('1인당 통화 시간',s.minutes_per_caller===null?'—':`${s.minutes_per_caller}분`,'길이를 잴 수 있는 통화 기준'),
+      metric('분 과금 통화',number(s.billed_calls),`구매한 분 ${number(s.billed_minutes)}`),
+      metric('길이 제외 통화',number(s.missing_end+s.in_progress+s.invalid_end),`진행 중 ${number(s.in_progress)} · 종료 시각 없음 ${number(s.missing_end)} · 역전 ${number(s.invalid_end)}`)
+    );
+    const dmax=Math.max(1,...data.duration_buckets.map(b=>b.calls));
+    $('durationBars').replaceChildren(...data.duration_buckets.map(b=>barRow(b.label,b.calls,dmax,'active',number(b.calls))));
+    const cmax=Math.max(1,...data.calls_per_caller_buckets.map(b=>b.members));
+    $('perCallerBars').replaceChildren(...data.calls_per_caller_buckets.map(b=>barRow(b.label,b.members,cmax,'guest',`${number(b.members)}명`)));
+    $('usageInfo').textContent=asOf(data);
+  }
+  function characterName(x) { return x.name ? `${x.name} (#${x.character_id})` : `#${x.character_id}`; }
+  function renderContent(data) {
+    $('contentCharacters').replaceChildren(...data.characters.map(x=>cells([
+      characterName(x),number(x.calls),number(x.callers),rate(x.cleared_calls,x.calls),duration(x.avg_seconds),
+      `${number(x.billed_minutes)}분`,number(x.messages),number(x.chatters),number(x.passes),number(x.fails)
+    ])));
+    $('contentStages').replaceChildren(...data.stages.flatMap(c=>c.stages.map(x=>cells([
+      characterName(c),x.stage,number(x.members),number(x.calls),rate(x.cleared_members,x.members),rate(x.stopped_members,x.members)
+    ]))));
+    $('contentInfo').textContent=data.characters.length?asOf(data):'선택 기간의 캐릭터 이용 기록 없음';
+  }
+  function renderEngagement(data) {
+    if(data.retention) renderRetention(data.retention);
+    else $('retentionInfo').textContent=`리텐션 조회 실패: ${data.errors.retention}`;
+    if(data.usage) renderUsage(data.usage);
+    else $('usageInfo').textContent=`이용 깊이 조회 실패: ${data.errors.usage}`;
+    if(data.content) renderContent(data.content);
+    else $('contentInfo').textContent=`캐릭터별 이용 조회 실패: ${data.errors.content}`;
+  }
+  async function loadEngagement(q) {
+    clearEngagement('계산 중…');
+    const data={errors:{}};
+    for(const name of ['retention','usage','content']) {
+      try {
+        const res=await fetch(`/api/v1/admin/dashboard/${name}?${q}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+        if(!res.ok){const body=await res.json().catch(()=>({}));throw Error(body.detail||`HTTP ${res.status}`)}
+        data[name]=await res.json();
+      } catch(e) { data.errors[name]=String(e.message||e); }
+    }
+    renderEngagement(data);
+    if(!Object.keys(data.errors).length) {
+      const saved=cachedEngagement();saved[cacheId()]={saved:Date.now(),data};
+      sessionStorage.setItem(ENGAGEMENT_KEY,JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-5))));
+    }
+  }
   function renderPush(data) {
     const t=data.totals;
     $('pushMetrics').replaceChildren(
@@ -365,6 +492,7 @@
         const saved=cachedInsights();saved[cacheId()]={saved:Date.now(),data:insightData};
         sessionStorage.setItem(INSIGHTS_KEY,JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-5))));
       } catch(e) { clearInsights();$('insightsInfo').textContent=`인사이트 조회 실패: ${e.message||e}`; }
+      await loadEngagement(q);
     } catch(e) { $('error').textContent=String(e.message||e); }
     finally {busy=false;refreshCountdown()}
   }
@@ -378,13 +506,13 @@
     try {
       const res=await fetch('/api/v1/admin/dashboard/force-refresh',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({password}),cache:'no-store'});
       if(!res.ok) { const body=await res.json().catch(()=>({})); throw Error(body.detail||`조회 실패 (HTTP ${res.status})`); }
-      sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem(INSIGHTS_KEY); sessionStorage.removeItem(REFRESH_KEY);
+      sessionStorage.removeItem(CACHE_KEY); sessionStorage.removeItem(INSIGHTS_KEY); sessionStorage.removeItem(ENGAGEMENT_KEY); sessionStorage.removeItem(REFRESH_KEY);
       await reload(true);
     } catch(e) { $('error').textContent=String(e.message||e); }
     finally { $('forceRefresh').disabled=false; refreshCountdown(); }
   };
   $('start').onchange=showCached; $('end').onchange=showCached;
-  $('logout').onclick=()=>{token=null;localStorage.removeItem(key);sessionStorage.removeItem(CACHE_KEY);sessionStorage.removeItem(INSIGHTS_KEY);$('login').showModal()};
+  $('logout').onclick=()=>{token=null;localStorage.removeItem(key);sessionStorage.removeItem(CACHE_KEY);sessionStorage.removeItem(INSIGHTS_KEY);sessionStorage.removeItem(ENGAGEMENT_KEY);$('login').showModal()};
   $('loginForm').onsubmit=async e=>{
     e.preventDefault();$('loginError').textContent='';
     try {

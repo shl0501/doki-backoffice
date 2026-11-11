@@ -7,7 +7,13 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from app.api.routes import dashboard, dashboard_calls, dashboard_detail, dashboard_global
+from app.api.routes import (
+    dashboard,
+    dashboard_calls,
+    dashboard_detail,
+    dashboard_engagement,
+    dashboard_global,
+)
 from app.config import get_settings
 from app.db.reporting import reporting_engine
 from app.db.chat_reporting import chat_reporting_engine
@@ -64,6 +70,7 @@ def create_dashboard_app() -> FastAPI:
     app.include_router(dashboard_detail.router)
     app.include_router(dashboard_detail.page_router)
     app.include_router(dashboard_calls.router)
+    app.include_router(dashboard_engagement.router)
     app.include_router(dashboard_global.router)
     app.include_router(dashboard_global.page_router)
 

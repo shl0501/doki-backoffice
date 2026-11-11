@@ -7,6 +7,9 @@
 - `/api/v1/admin/dashboard/overview`: API DB의 가입, 통화, 메시지, 단계 정산, PAID 주문, 크레딧 내역, 앱 안 피드백 집계.
 - 날짜별 흐름, 가입 후 행동, 지역 코드, 정산·크레딧 분포를 차트와 표로 표시한다. 라이트·다크 모드는 두 관리자 화면에서 공유한다.
 - 지역 코드 분포는 `member.preferred_locale`에 명시된 지역 부분으로 계산한다. `en`처럼 언어만 저장된 값은 `미상`이며, 설치·거주 국가 통계로 해석하지 않는다. 실제 국가 통계는 Firebase/GA4의 country 차원 연동이 필요하다.
+- `/api/v1/admin/dashboard/retention`: 가입일(KST) 코호트의 D1·D7·D30 잔존율, 일별 활동 회원, 종료일 기준 DAU·WAU·MAU. 활동은 그날 통화를 시작했거나(`video_chatting.started_at`) 사용자 채팅 메시지를 보낸 것(`chatting_history.sender_type = 'user'`)이다. 앱만 열고 아무것도 하지 않은 방문은 DB에 없어 빠진다. D*N*은 가입일 + N일이 KST로 다 지난 코호트만 분모에 넣는다.
+- `/api/v1/admin/dashboard/usage`: 기간 안에 시작한 통화의 길이(`ended_at − started_at`) 중앙값·p90·평균과 길이 분포, 1인당 통화 수·통화 시간, 분 과금 통화(`billed_minutes`). 종료 시각이 없거나 시작보다 이른 통화는 길이 통계에서 빼고 따로 센다.
+- `/api/v1/admin/dashboard/content`: 캐릭터별 통화·클리어·평균 길이·분 과금·채팅 메시지(통화 중 발화 제외)·단계 정산, 캐릭터 × `mission_stage` 별 도전·클리어·멈춤 회원. 멈춤은 기간 안에서 그 회원의 마지막 도전 단계이고 클리어하지 못한 경우다.
 - 외부 배포 이미지는 `uvicorn app.dashboard_main:app`으로 실행한다. 기존 `app.main:app`은 DB 뷰어·수정 API가 있으므로 공개 관리자 주소에 연결하지 않는다.
 - 집계 쿼리는 별도 PostgreSQL 연결을 사용하고 서버 측에서 읽기 전용 트랜잭션 및 5초 문장 제한을 건다.
 - `/admin/members`: 회원 ID 검색, 최근 회원 목록, 현재 지갑 잔액, 기간별 크레딧·결제·통화·API 대화 원문·단계 정산·앱 내 피드백 상세 조회. 각 목록은 50건씩 이어 읽는다.
