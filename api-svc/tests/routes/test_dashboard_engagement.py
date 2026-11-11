@@ -100,29 +100,20 @@ async def test_retention_counts_only_fully_passed_days(admin_pw):
 
 
 @pytest.mark.asyncio
-async def test_usage_reports_length_buckets_and_unmeasured_calls(admin_pw):
+async def test_usage_reports_call_counts_without_call_length(admin_pw):
     db = ReportingDb([
-        ("percentile_cont", [{
-            "calls": 10, "callers": 4, "in_progress": 1, "missing_end": 1, "invalid_end": 0,
-            "measured": 8, "median_seconds": 150.0, "p90_seconds": 700.26, "avg_seconds": 240.04,
-            "total_seconds": 1920.0, "measured_callers": 4, "billed_calls": 2, "billed_minutes": 9,
-        }]),
         ("per_member AS", [{"bucket": 0, "members": 2}, {"bucket": 3, "members": 2}]),
-        ("FROM calls WHERE seconds IS NOT NULL", [{"bucket": 1, "calls": 5}, {"bucket": 5, "calls": 3}]),
+        ("billed_minutes", [{"calls": 10, "callers": 4, "billed_calls": 2, "billed_minutes": 9}]),
     ])
     data = await _get(db, "/api/v1/admin/dashboard/usage?start=2026-11-01&end=2026-11-11", admin_pw)
 
-    summary = data["summary"]
-    assert summary["calls_per_caller"] == 2.5
-    assert summary["minutes_per_caller"] == 8.0
-    assert summary["p90_seconds"] == 700.3
-    assert (summary["in_progress"], summary["missing_end"]) == (1, 1)
-    assert "measured_callers" not in summary
-    assert [b["calls"] for b in data["duration_buckets"]] == [0, 5, 0, 0, 0, 3]
-    assert data["duration_buckets"][-1]["label"] == "20분 이상"
+    assert data["summary"] == {
+        "calls": 10, "callers": 4, "billed_calls": 2, "billed_minutes": 9, "calls_per_caller": 2.5,
+    }
+    assert "duration_buckets" not in data
     assert [b["members"] for b in data["calls_per_caller_buckets"]] == [2, 0, 0, 2, 0]
-    duration_sql = next(sql for sql, _ in db.statements if "FROM calls WHERE seconds" in sql)
-    assert "WHEN seconds < 60 THEN 0" in duration_sql and "ELSE 5 END" in duration_sql
+    # A call row spans screen exits and re-entries, so its timestamps are not talk time.
+    assert all("ended_at" not in sql for sql, _ in db.statements)
     count_sql = next(sql for sql, _ in db.statements if "per_member AS" in sql)
     assert "WHEN n <= 1 THEN 0" in count_sql and "ELSE 4 END" in count_sql
 
@@ -132,10 +123,10 @@ async def test_content_names_characters_and_marks_stopped_stages(admin_pw):
     db = ReportingDb([
         ('LEFT JOIN "character" ch', [
             {"character_id": 7, "name": "하린", "calls": 12, "callers": 5, "cleared_calls": 4,
-             "avg_seconds": 201.56, "billed_minutes": 0, "messages": 30, "chatters": 3,
+             "billed_minutes": 0, "messages": 30, "chatters": 3,
              "passes": 3, "fails": 2},
             {"character_id": 9, "name": None, "calls": 0, "callers": 0, "cleared_calls": 0,
-             "avg_seconds": None, "billed_minutes": 0, "messages": 4, "chatters": 1,
+             "billed_minutes": 0, "messages": 4, "chatters": 1,
              "passes": 0, "fails": 0},
         ]),
         ("last_stage AS", [
@@ -146,8 +137,7 @@ async def test_content_names_characters_and_marks_stopped_stages(admin_pw):
     data = await _get(db, "/api/v1/admin/dashboard/content?start=2026-11-01&end=2026-11-11", admin_pw)
 
     assert data["characters"][0]["name"] == "하린"
-    assert data["characters"][0]["avg_seconds"] == 201.6
-    assert data["characters"][1]["avg_seconds"] is None
+    assert "avg_seconds" not in data["characters"][0]
     assert data["stages"] == [{
         "character_id": 7, "name": "하린",
         "stages": [

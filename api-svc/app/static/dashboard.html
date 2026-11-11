@@ -175,19 +175,16 @@
   </section>
   <section class="panel" style="margin-top:16px">
     <h2>이용 깊이</h2>
-    <p class="muted">선택 기간에 시작한 통화 기준입니다. 통화 길이는 종료 시각 − 시작 시각이며, 종료 시각이 없거나 시작보다 이른 통화는 길이 통계에서 빼고 따로 셉니다. 분 과금은 분 단위로 미리 구매한 시간(billed_minutes)이고, 단계 통화는 0입니다.</p>
+    <p class="muted">선택 기간에 시작한 통화 기준입니다. 통화는 화면을 나갔다 다시 들어와도 같은 통화로 이어지므로 통화 길이는 잴 수 없어 표시하지 않습니다. 분 과금은 분 단위로 미리 구매한 시간(billed_minutes)이고, 단계 통화는 0입니다.</p>
     <p id="usageInfo" class="muted">조회하면 이용 깊이를 계산합니다.</p>
     <div class="grid" id="usageMetrics"></div>
-    <div class="visual-grid">
-      <div class="panel"><h2>통화 길이 분포</h2><div class="horizontal-bars" id="durationBars"></div></div>
-      <div class="panel"><h2>회원별 통화 횟수</h2><div class="horizontal-bars" id="perCallerBars"></div></div>
-    </div>
+    <div class="panel"><h2>회원별 통화 횟수</h2><div class="horizontal-bars" id="perCallerBars"></div></div>
   </section>
   <section class="panel" style="margin-top:16px">
     <h2>캐릭터별 이용</h2>
     <p class="muted">통화는 시작 시각, 채팅은 사용자가 보낸 메시지(통화 중 발화 제외), 정산은 적용 시각 기준입니다.</p>
     <p id="contentInfo" class="muted">조회하면 캐릭터별 이용을 계산합니다.</p>
-    <div class="tablewrap"><table><thead><tr><th>캐릭터</th><th>통화</th><th>통화 회원</th><th>클리어</th><th>평균 통화 길이</th><th>분 과금</th><th>채팅 메시지</th><th>채팅 회원</th><th>PASS</th><th>FAIL</th></tr></thead><tbody id="contentCharacters"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>캐릭터</th><th>통화</th><th>통화 회원</th><th>클리어</th><th>분 과금</th><th>채팅 메시지</th><th>채팅 회원</th><th>PASS</th><th>FAIL</th></tr></thead><tbody id="contentCharacters"></tbody></table></div>
     <h2 style="margin-top:20px">단계별 진행</h2>
     <p class="muted">통화의 mission_stage 기준입니다. 「멈춤」은 기간 안에서 그 회원이 마지막으로 도전한 단계가 이 단계이고 아직 클리어하지 못한 경우입니다. 기간 끝 무렵 도전 중인 회원도 포함됩니다.</p>
     <div class="tablewrap"><table><thead><tr><th>캐릭터</th><th>단계</th><th>도전 회원</th><th>통화</th><th>클리어 회원</th><th>멈춤</th></tr></thead><tbody id="contentStages"></tbody></table></div>
@@ -365,14 +362,10 @@
     renderTrends(data.daily);
     $('updated').textContent=`갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`;
   }
-  function duration(seconds) {
-    if(seconds===null||seconds===undefined) return '—';
-    const s=Math.round(Number(seconds)); return s<60?`${s}초`:`${Math.floor(s/60)}분 ${s%60}초`;
-  }
   function observed(n,base) { return base ? rate(n,base) : '관측 전'; }
   function asOf(data) { return `갱신 ${new Date(data.as_of).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} KST`; }
   function clearEngagement(message) {
-    for(const id of ['activeMetrics','retentionSummary','dailyActive','retentionCohorts','usageMetrics','durationBars','perCallerBars','contentCharacters','contentStages']) $(id).replaceChildren();
+    for(const id of ['activeMetrics','retentionSummary','dailyActive','retentionCohorts','usageMetrics','perCallerBars','contentCharacters','contentStages']) $(id).replaceChildren();
     for(const id of ['retentionInfo','usageInfo','contentInfo']) $(id).textContent=message;
   }
   function renderRetention(data) {
@@ -408,14 +401,9 @@
     const s=data.summary;
     $('usageMetrics').replaceChildren(
       metric('통화',number(s.calls),`통화한 회원 ${number(s.callers)}`),
-      metric('통화 길이 중앙값',duration(s.median_seconds),`p90 ${duration(s.p90_seconds)} · 평균 ${duration(s.avg_seconds)}`),
       metric('1인당 통화',s.calls_per_caller===null?'—':String(s.calls_per_caller),'통화한 회원 기준'),
-      metric('1인당 통화 시간',s.minutes_per_caller===null?'—':`${s.minutes_per_caller}분`,'길이를 잴 수 있는 통화 기준'),
-      metric('분 과금 통화',number(s.billed_calls),`구매한 분 ${number(s.billed_minutes)}`),
-      metric('길이 제외 통화',number(s.missing_end+s.in_progress+s.invalid_end),`진행 중 ${number(s.in_progress)} · 종료 시각 없음 ${number(s.missing_end)} · 역전 ${number(s.invalid_end)}`)
+      metric('분 과금 통화',number(s.billed_calls),`구매한 분 ${number(s.billed_minutes)}`)
     );
-    const dmax=Math.max(1,...data.duration_buckets.map(b=>b.calls));
-    $('durationBars').replaceChildren(...data.duration_buckets.map(b=>barRow(b.label,b.calls,dmax,'active',number(b.calls))));
     const cmax=Math.max(1,...data.calls_per_caller_buckets.map(b=>b.members));
     $('perCallerBars').replaceChildren(...data.calls_per_caller_buckets.map(b=>barRow(b.label,b.members,cmax,'guest',`${number(b.members)}명`)));
     $('usageInfo').textContent=asOf(data);
@@ -423,7 +411,7 @@
   function characterName(x) { return x.name ? `${x.name} (#${x.character_id})` : `#${x.character_id}`; }
   function renderContent(data) {
     $('contentCharacters').replaceChildren(...data.characters.map(x=>cells([
-      characterName(x),number(x.calls),number(x.callers),rate(x.cleared_calls,x.calls),duration(x.avg_seconds),
+      characterName(x),number(x.calls),number(x.callers),rate(x.cleared_calls,x.calls),
       `${number(x.billed_minutes)}분`,number(x.messages),number(x.chatters),number(x.passes),number(x.fails)
     ])));
     $('contentStages').replaceChildren(...data.stages.flatMap(c=>c.stages.map(x=>cells([

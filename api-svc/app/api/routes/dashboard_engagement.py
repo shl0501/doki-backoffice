@@ -3,6 +3,10 @@
 Activity means a member started a call or sent a chat message (sender_type='user')
 on a KST calendar day. Opening the app without doing either is not recorded in the
 platform database, so it is not activity here.
+
+Call length is not reported. A call row stays open across screen exits and re-entries
+until /end or /abandon (resumable calls), so ended_at − started_at includes time away
+from the call and is not talk time.
 """
 
 from collections import defaultdict
@@ -87,10 +91,7 @@ SELECT count(DISTINCT member_id) FILTER (WHERE day = :end_day) AS dau,
 
 _CALLS = """
 calls AS MATERIALIZED (
-    SELECT member_id, character_id, mission_stage, mission_cleared, status,
-           started_at, ended_at, billed_minutes,
-           CASE WHEN ended_at IS NOT NULL AND ended_at >= started_at
-                THEN extract(epoch FROM ended_at - started_at) END AS seconds
+    SELECT member_id, character_id, mission_stage, mission_cleared, billed_minutes
       FROM video_chatting
      WHERE started_at >= :start_ts AND started_at < :end_ts
 )
@@ -100,49 +101,28 @@ _USAGE_SUMMARY = f"""
 WITH {_CALLS}
 SELECT count(*) AS calls,
        count(DISTINCT member_id) AS callers,
-       count(*) FILTER (WHERE ended_at IS NULL AND status = 'active') AS in_progress,
-       count(*) FILTER (WHERE ended_at IS NULL AND status <> 'active') AS missing_end,
-       count(*) FILTER (WHERE ended_at < started_at) AS invalid_end,
-       count(seconds) AS measured,
-       percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds) AS median_seconds,
-       percentile_cont(0.9) WITHIN GROUP (ORDER BY seconds) AS p90_seconds,
-       avg(seconds) AS avg_seconds,
-       coalesce(sum(seconds), 0) AS total_seconds,
-       count(DISTINCT member_id) FILTER (WHERE seconds IS NOT NULL) AS measured_callers,
        count(*) FILTER (WHERE billed_minutes > 0) AS billed_calls,
        coalesce(sum(billed_minutes), 0) AS billed_minutes
   FROM calls
 """
 
-# Duration buckets use exclusive upper bounds in seconds, call-count buckets inclusive
-# ones; the last bucket of each is open-ended.
-DURATION_BUCKETS = (
-    ("1분 미만", 60), ("1–3분", 180), ("3–5분", 300),
-    ("5–10분", 600), ("10–20분", 1200), ("20분 이상", None),
-)
+# Inclusive upper bounds; the last bucket is open-ended.
 CALL_COUNT_BUCKETS = (("1회", 1), ("2회", 2), ("3–5회", 5), ("6–10회", 10), ("11회 이상", None))
 
 
-def _bucket_case(column: str, operator: str, buckets) -> str:
+def _bucket_case(column: str, buckets) -> str:
     arms = " ".join(
-        f"WHEN {column} {operator} {limit} THEN {index}"
+        f"WHEN {column} <= {limit} THEN {index}"
         for index, (_, limit) in enumerate(buckets) if limit is not None
     )
     return f"CASE {arms} ELSE {len(buckets) - 1} END"
 
 
-_USAGE_DURATION = f"""
-WITH {_CALLS}
-SELECT {_bucket_case("seconds", "<", DURATION_BUCKETS)} AS bucket, count(*) AS calls
-  FROM calls WHERE seconds IS NOT NULL
- GROUP BY 1 ORDER BY 1
-"""
-
 _USAGE_PER_CALLER = f"""
 WITH {_CALLS}, per_member AS (
     SELECT member_id, count(*) AS n FROM calls GROUP BY member_id
 )
-SELECT {_bucket_case("n", "<=", CALL_COUNT_BUCKETS)} AS bucket, count(*) AS members
+SELECT {_bucket_case("n", CALL_COUNT_BUCKETS)} AS bucket, count(*) AS members
   FROM per_member
  GROUP BY 1 ORDER BY 1
 """
@@ -151,7 +131,6 @@ _CONTENT_CHARACTERS = f"""
 WITH {_CALLS}, call_agg AS (
     SELECT character_id, count(*) AS calls, count(DISTINCT member_id) AS callers,
            count(*) FILTER (WHERE mission_cleared IS TRUE) AS cleared_calls,
-           avg(seconds) AS avg_seconds,
            coalesce(sum(billed_minutes), 0) AS billed_minutes
       FROM calls GROUP BY character_id
 ), chat_agg AS (
@@ -174,7 +153,7 @@ WITH {_CALLS}, call_agg AS (
 )
 SELECT k.character_id, ch.name,
        coalesce(c.calls, 0) AS calls, coalesce(c.callers, 0) AS callers,
-       coalesce(c.cleared_calls, 0) AS cleared_calls, c.avg_seconds,
+       coalesce(c.cleared_calls, 0) AS cleared_calls,
        coalesce(c.billed_minutes, 0) AS billed_minutes,
        coalesce(m.messages, 0) AS messages, coalesce(m.chatters, 0) AS chatters,
        coalesce(s.passes, 0) AS passes, coalesce(s.fails, 0) AS fails
@@ -214,10 +193,6 @@ def _today() -> date:
 
 def _midnight(day: date) -> datetime:
     return datetime.combine(day, datetime.min.time(), SEOUL).astimezone(timezone.utc)
-
-
-def _number(value) -> float | None:
-    return None if value is None else round(float(value), 1)
 
 
 async def _cached(key: tuple, build):
@@ -310,33 +285,21 @@ async def usage(
     end: date | None = Query(None),
     db: AsyncSession = Depends(get_reporting_db),
 ):
-    """Call length (ended_at − started_at) and calls per caller for calls started in the window."""
+    """Calls, callers, calls per caller and billed minutes for calls started in the window."""
     end = end or _today()
     start_ts, end_ts = _window(start, end)
 
     async def build():
         params = {"start_ts": start_ts, "end_ts": end_ts}
         summary = dict((await db.execute(text(_USAGE_SUMMARY), params)).mappings().one())
-        durations = {row["bucket"]: row["calls"]
-                     for row in (await db.execute(text(_USAGE_DURATION), params)).mappings().all()}
         per_caller = {row["bucket"]: row["members"]
                       for row in (await db.execute(text(_USAGE_PER_CALLER), params)).mappings().all()}
-        for key in ("median_seconds", "p90_seconds", "avg_seconds", "total_seconds"):
-            summary[key] = _number(summary[key])
         callers = summary["callers"]
-        measured_callers = summary.pop("measured_callers")
         summary["calls_per_caller"] = round(summary["calls"] / callers, 2) if callers else None
-        summary["minutes_per_caller"] = (
-            round(summary["total_seconds"] / 60 / measured_callers, 1) if measured_callers else None
-        )
         return {
             "start": start.isoformat(), "end": end.isoformat(),
             "as_of": datetime.now(timezone.utc).isoformat(),
             "summary": summary,
-            "duration_buckets": [
-                {"label": label, "calls": durations.get(index, 0)}
-                for index, (label, _) in enumerate(DURATION_BUCKETS)
-            ],
             "calls_per_caller_buckets": [
                 {"label": label, "members": per_caller.get(index, 0)}
                 for index, (label, _) in enumerate(CALL_COUNT_BUCKETS)
@@ -359,8 +322,7 @@ async def content(
     async def build():
         params = {"start_ts": start_ts, "end_ts": end_ts}
         characters = [
-            {**dict(row), "avg_seconds": _number(row["avg_seconds"])}
-            for row in (await db.execute(text(_CONTENT_CHARACTERS), params)).mappings().all()
+            dict(row) for row in (await db.execute(text(_CONTENT_CHARACTERS), params)).mappings().all()
         ]
         names = {row["character_id"]: row["name"] for row in characters}
         stages = defaultdict(list)
