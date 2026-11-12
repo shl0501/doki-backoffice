@@ -296,3 +296,64 @@ async def test_chat_failure_rolls_back_api_rows_and_segment(engines, fake_s3):
 async def test_remove_refuses_characters_not_imported_here(engines, fake_s3):
     with pytest.raises(FactoryImportError, match="이 서비스가 넣은"):
         await service.remove_character(1)
+from tests.factory_import.test_factory_import_voice import FISH, fake  # noqa: E402,F401
+
+
+async def test_import_publishes_fish_voice_and_links_character(engines, fake_s3, fake):
+    api, _chat = engines
+    payload = await _payload("voice")
+    tables = payload["api"]["tables"]
+    tables.pop("character_voice")
+    tables.pop("character_voice_language")
+    ch = tables["character"]
+    ch["rows"][0][ch["columns"].index("voice_id")] = None
+    payload["voice"] = {"fishReferenceId": FISH, "displayName": "시험 목소리"}
+
+    result = await service.import_character(payload)
+    cid, voice = result["characterId"], result["voice"]
+    assert voice["created"] is True and voice["voiceId"] in fake.voices
+    async with api.connect() as conn:
+        row = (
+            await conn.execute(
+                sa.text(
+                    "SELECT l.language, l.voice_id::text FROM character c "
+                    "JOIN character_voice_language l ON l.character_voice_id = c.voice_id WHERE c.id = :id"
+                ),
+                {"id": cid},
+            )
+        ).one()
+    assert tuple(row) == ("ko", voice["voiceId"])
+    assert (await service.list_imported())[-1]["voice"]["voiceId"] == voice["voiceId"]
+
+    removed = await service.remove_character(cid)
+    assert removed["voice"]["removed"] is True and fake.voices == {}
+    async with api.connect() as conn:
+        left = (
+            await conn.execute(sa.text("SELECT count(*) FROM character_voice WHERE name = :h"), {"h": payload["handle"]})
+        ).scalar_one()
+    assert left == 0
+
+
+async def test_failed_import_unpublishes_new_voice(engines, fake_s3, fake):
+    payload = await _payload("voicefail")
+    payload["voice"] = {"fishReferenceId": FISH}
+    with pytest.raises(FactoryImportError, match="음성 묶음 행"):
+        await service.import_character(payload)
+    assert fake.voices == {}
+
+    payload = await _payload("voicerollback")
+    tables = payload["api"]["tables"]
+    tables.pop("character_voice")
+    tables.pop("character_voice_language")
+    ch = tables["character"]
+    ch["rows"][0][ch["columns"].index("voice_id")] = None
+    payload["voice"] = {"fishReferenceId": FISH}
+    payload["chat"]["chapterVersions"][0]["chapterUid"] = str(uuid.uuid4())
+    with pytest.raises(FactoryImportError):
+        await service.import_character(payload)
+    assert fake.voices == {}
+    async with engines[0].connect() as conn:
+        assert (
+            await conn.execute(sa.text("SELECT count(*) FROM character WHERE handle = :h"), {"h": payload["handle"]})
+        ).scalar_one() == 0
+

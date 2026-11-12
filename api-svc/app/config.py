@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     # provisioning 의 chat-svc 미러가 factory-import profile 에 그 이름 그대로 넣는다.
     chat_db_content_user: str = ""
     chat_db_content_password: str = ""
+    # voice-svc backoffice 면(공장 Voice 발행·확인). 주소는 배포가 ${infra.endpoints.voice} 로 준다.
+    voice_service_url: str = ""
+    voice_svc_backoffice_token: str = ""
 
     # S3 호환 오브젝트 스토리지 / CDN (미디어 저장)
     aws_access_key_id: str = ""

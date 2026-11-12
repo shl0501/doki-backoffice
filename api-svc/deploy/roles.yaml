@@ -24,6 +24,9 @@ roles:
   - name: factory-import
     port: 8000
     env_profile: factory-import
+    # voice-svc backoffice 면(공장 Voice 발행). 토큰 VOICE_SVC_BACKOFFICE_TOKEN 은 deployments 가 env profile 에 넣는다.
+    environment:
+      VOICE_SERVICE_URL: "${infra.endpoints.voice}"
     command: ["sh", "-c", "export POSTGRES_USER=\"$FACTORY_IMPORT_POSTGRES_USER\" POSTGRES_PASSWORD=\"$FACTORY_IMPORT_POSTGRES_PASSWORD\"; exec uvicorn app.factory_import_main:app --host 0.0.0.0 --port 8000"]
     check: ["sh", "-c", "export POSTGRES_USER=\"$FACTORY_IMPORT_POSTGRES_USER\" POSTGRES_PASSWORD=\"$FACTORY_IMPORT_POSTGRES_PASSWORD\"; exec python -m app.factory_import_check"]
     health:

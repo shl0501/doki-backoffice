@@ -23,7 +23,7 @@ import httpx
 import sqlalchemy as sa
 
 from app.config import get_settings
-from app.services.factory_import import api_rows, chat_overlay, segments, storage
+from app.services.factory_import import api_rows, chat_overlay, segments, storage, voice_svc
 from app.services.factory_import.db import api_engine, chat_engine
 from app.services.factory_import.errors import Conflict, FactoryImportError, NotFound
 
@@ -42,7 +42,7 @@ async def state(character_uid: str, handle: str, tables: list[str]) -> dict[str,
         api["imported"] = sorted(int(k) for k in await segments.registry(conn))
     async with chat_engine().connect() as conn:
         chat = await chat_overlay.inspect(conn)
-    return {"api": api, "chat": chat}
+    return {"api": api, "chat": chat, "voice": await voice_svc.summary()}
 
 
 async def reserve(counts: dict[str, int]) -> dict[str, list[int]]:
@@ -60,6 +60,9 @@ async def import_character(payload: dict[str, Any]) -> dict[str, Any]:
         raise FactoryImportError("characterUid·handle 이 필요해요")
     bundle = api_rows.parse_bundle(payload.get("api") or {}, character_uid=uid, handle=handle)
     content = chat_overlay.parse_content(payload.get("chat") or {}, character_uid=uid)
+    voice_request = voice_svc.parse_voice(payload.get("voice"))
+    if voice_request is not None and api_rows.uses_own_voice_rows(bundle):
+        raise FactoryImportError("voice 를 따로 보냈다면 api 묶음에는 음성 묶음 행·character.voice_id 를 넣지 않아요")
     enable = payload.get("enable") or {}
     cid = bundle.character_id
     steps: list[dict[str, Any]] = []
@@ -73,6 +76,11 @@ async def import_character(payload: dict[str, Any]) -> dict[str, Any]:
         if missing:
             raise FactoryImportError("S3 에 아직 없는 파일이 있어요: " + ", ".join(missing[:5]))
     step("파일 확인", f"{len(bundle.file_keys)}개")
+    if voice_request is not None and voice_request.voice_id:
+        voice = await voice_svc.check_existing(voice_request)
+        step("음성 확인", f"{voice['name']} · {voice['voiceId']}")
+    else:
+        voice = None
 
     async with api_engine().begin() as conn:
         await conn.execute(sa.text("SELECT pg_advisory_xact_lock(hashtext('factory-import'))"))
@@ -90,6 +98,7 @@ async def import_character(payload: dict[str, Any]) -> dict[str, Any]:
             "importedAt": _now(),
             "expiresAt": payload.get("expiresAt"),
             "source": payload.get("source"),
+            "voice": voice,
         }
         await segments.save_registry(conn, registry)
     wait = get_settings().factory_import_segments_wait_seconds
@@ -98,8 +107,21 @@ async def import_character(payload: dict[str, Any]) -> dict[str, Any]:
 
     api_done = chat_release = None
     try:
+        if voice_request is not None and voice is None:
+            voice = await voice_svc.publish(
+                voice_request, handle=handle, character_name=bundle.rows["character"][0].get("name")
+            )
+            async with api_engine().begin() as conn:
+                registry = await segments.registry(conn, lock=True)
+                registry[str(cid)]["voice"] = voice
+                await segments.save_registry(conn, registry)
+            step("음성 발행", f"{voice['name']} · {voice['voiceId']} · Fish {voice_request.fish_reference_id}")
         async with api_engine().begin() as conn:
-            inserted, dropped = await api_rows.insert_bundle(conn, bundle)
+            inserted, dropped = await api_rows.insert_bundle(
+                conn,
+                bundle,
+                voice=None if voice is None else (voice["voiceId"], voice_request.language),
+            )
         api_done = True
         step("api-svc 등록", ", ".join(f"{t} {n}" for t, n in inserted.items()))
 
@@ -118,7 +140,7 @@ async def import_character(payload: dict[str, Any]) -> dict[str, Any]:
         step("대화 켜기", f"대화 {bool(enable.get('chat', True))} · 통화 {bool(enable.get('call', False))}")
     except BaseException as exc:
         logger.warning("factory import failed; rolling back character %s: %s", cid, exc)
-        await _rollback(cid, uid, chat_release is not None, api_done is not None)
+        await _rollback(cid, uid, chat_release is not None, api_done is not None, voice)
         raise
 
     hidden = await _check_hidden(cid, bundle.rows["character"][0].get("name") or handle)
@@ -129,12 +151,13 @@ async def import_character(payload: dict[str, Any]) -> dict[str, Any]:
         "characterUid": uid,
         "handle": handle,
         "releaseId": chat_release["releaseId"],
+        "voice": voice,
         "warnings": [f"대상 DB 에 없어 뺀 열: {t}.{', '.join(c)}" for t, c in dropped.items()],
         "steps": steps,
     }
 
 
-async def _rollback(cid: int, uid: str, chat: bool, api: bool) -> None:
+async def _rollback(cid: int, uid: str, chat: bool, api: bool, voice: dict | None) -> None:
     try:
         if chat:
             async with chat_engine().begin() as conn:
@@ -146,6 +169,8 @@ async def _rollback(cid: int, uid: str, chat: bool, api: bool) -> None:
             registry = await segments.registry(conn, lock=True)
             registry.pop(str(cid), None)
             await segments.save_registry(conn, registry)
+        if voice and voice.get("created"):
+            await voice_svc.remove(voice["voiceId"])
     except Exception:  # 되돌리기 실패는 원래 오류를 가리지 않는다 — 기록에 남은 것으로 다시 지운다
         logger.exception("factory import rollback failed for character %s", cid)
 
@@ -182,6 +207,7 @@ async def remove_character(cid: int) -> dict[str, Any]:
         entry = (await segments.registry(conn)).get(str(cid))
     if entry is None:
         raise NotFound(f"캐릭터 {cid} 는 이 서비스가 넣은 캐릭터가 아니에요")
+    voice = entry.get("voice") or None
     async with chat_engine().begin() as conn:
         chat = await chat_overlay.remove(conn, character_uid=entry["characterUid"], actor=ACTOR)
     async with api_engine().begin() as conn:
@@ -195,6 +221,12 @@ async def remove_character(cid: int) -> dict[str, Any]:
         registry.pop(str(cid), None)
         await segments.save_registry(conn, registry)
     deleted_files = await asyncio.to_thread(storage.delete_objects, result["keys"]) if result["keys"] else 0
+    voice_removed = None
+    if voice and voice.get("created"):
+        try:
+            voice_removed = await voice_svc.remove(voice["voiceId"])
+        except FactoryImportError as exc:
+            voice_removed = f"실패 — voice-svc 에서 직접 지워 주세요({voice['voiceId']}): {exc.message}"
     return {
         "characterId": cid,
         "characterUid": entry["characterUid"],
@@ -202,4 +234,5 @@ async def remove_character(cid: int) -> dict[str, Any]:
         "deleted": result["deleted"],
         "segmentRemoved": unlisted,
         "filesDeleted": deleted_files,
+        "voice": None if voice is None else {**voice, "removed": voice_removed},
     }

@@ -70,6 +70,26 @@ UID: `character.character_uid` 와 chat Quest 의 `characterUid`, `character_sta
 컴파일러(`content_cli.publish._compile`)로 컴파일한 뒤, **그 캐릭터의 항목만** 보낸다. 프롬프트 틀·모델 설정은
 그 판의 것을 revision 으로 가리킨다.
 
+### 음성 (voice-svc)
+
+캐릭터 → 목소리는 api DB 가 잇고, 소리는 voice-svc 가 낸다.
+
+- api DB: `character.voice_id` → `character_voice`(묶음) → `character_voice_language`(언어별 **voice-svc Voice UUID**).
+  통화를 열 때 api-svc 가 계정 콘텐츠 언어로 UUID 를 고르고(없으면 409 `VOICE_LANGUAGE_NOT_AVAILABLE`), chat-svc 세션
+  `voiceId` 로 실어 보내면 chat-svc 가 발화마다 voice-svc 에 그 UUID 를 보낸다.
+- voice-svc DB: 발행된 Voice 원장. UUID 하나 아래에 Fish Audio 모델 id(`reference_id`, 32자 hex)를 기본 음색과
+  감정별로 묶어 둔다. 원장에 없는 UUID 면 발화가 400 이다. Fish id 를 api DB 에 바로 넣지 않는다.
+- Voice UUID 는 우리가 만든다(원래 backoffice Voice Lab 이 발급해 `PUT /api/v1/backoffice/voices/:id/publish` 로 넘긴다).
+
+넣기 API 는 `voice` 칸으로 둘 중 하나를 받는다. 이때 api 묶음에는 음성 묶음 행과 `character.voice_id` 를 넣지 않는다 —
+이 서비스가 만든다.
+
+- `{"voiceId": "<UUID>"}` — 이미 발행된 Voice. voice-svc 에서 active·같은 언어인지 확인하고 잇는다. 지울 때 Voice 는 남긴다.
+- `{"fishReferenceId": "<Fish 모델 id>", "displayName"?, "description"?, "language"?: "ko", "emotions"?: [...]}` — 새 Voice.
+  UUID 를 만들어 voice-svc 에 발행(감정 `neutral` 하나 + 선택 감정들)하고 잇는다. 지울 때 voice-svc 에서 내리고(retire) 지운다.
+  `emotions[]` 는 `{emotion, fishReferenceId, display_name, voice_description, labels, best_for, avoid_for, default_cues, prosody?}`
+  — voice-svc 분류기가 읽는 칸이라 비면 거절한다.
+
 ## 공장이 지금 만들지 않는 것
 
 공장 `stages/export/doki_app/api_svc.py` 는 `character`·`character_profile_card`·`character_stage`·
@@ -104,17 +124,20 @@ UID: `character.character_uid` 와 chat Quest 의 `characterUid`, `character_sta
      "api": {"tables": {"character": {"columns": [...], "rows": [[...]]}, "...": {}}},
      "chat": {"characterVersions": [], "chapterVersions": [], "generationProfiles": [],
               "releaseCharacters": [], "releaseChapters": []},
+     "voice": {"fishReferenceId": "fb7cdd3886ae42c996842b9470693322", "displayName": "…"},
      "enable": {"chat": true, "call": true},
      "expiresAt": "2026-11-12T15:00:00+09:00", "source": "PersonaFoundry cf-…"
    }
    ```
 
-   순서: 묶음 검사 → S3 에 파일이 다 있는지 확인 → `content.segments` preview 지정·기록 → 35초 대기(api-svc 설정
-   캐시 30초) → api 행 넣기(대화·통화 끔) → chat 발행본에 얹기 → 대화·통화 켜기 → 로그인 없는 목록·검색 확인.
-   실패하면 그때까지 넣은 것을 되돌린다. 대상 DB 에 없는 열은 빼고 `warnings` 로 알려 준다.
+   순서: 묶음 검사 → S3 에 파일이 다 있는지 확인 → (기존 Voice 면 확인) → `content.segments` preview 지정·기록 → 35초
+   대기(api-svc 설정 캐시 30초) → (Fish id 면 voice-svc 에 Voice 발행) → api 행·음성 묶음 넣기(대화·통화 끔) → chat
+   발행본에 얹기 → 대화·통화 켜기 → 로그인 없는 목록·검색 확인. 실패하면 그때까지 넣은 것을 되돌린다(새로 발행한
+   Voice 포함). 대상 DB 에 없는 열은 빼고 `warnings` 로 알려 준다.
 5. `GET /api/v1/factory-import/characters` — 이 서비스가 넣은 캐릭터 기록(`app_config[factory_import.registry]`).
 6. `DELETE /api/v1/factory-import/characters/{id}` — 기록에 있는 캐릭터만. chat 발행본에서 빼고, api 행
-   (단계를 가리키는 클립·이야기·단계 미디어 → 캐릭터 → 음성 묶음 → 미디어)·노출 지정·기록·S3 파일을 지운다.
+   (단계를 가리키는 클립·이야기·단계 미디어 → 캐릭터 → 음성 묶음 → 미디어)·노출 지정·기록·S3 파일, 그리고 넣을 때
+   새로 발행한 Voice 를 지운다.
    테스터의 대화·통화 기록도 캐릭터와 함께 지워진다(CASCADE).
 
 검사 규칙: 허용한 표만(`api_rows.INSERT_ORDER`), 모든 행은 이번 캐릭터·단계·미디어·클립을 가리켜야 하고,
@@ -127,6 +150,7 @@ UID: `character.character_uid` 와 chat Quest 의 `characterUid`, `character_sta
 - 실행: `uvicorn app.factory_import_main:app --host 0.0.0.0 --port 8000`, 점검 `python -m app.factory_import_check`.
 - 설정: `FACTORY_IMPORT_TOKEN`(32자 이상), `POSTGRES_*`(api DB 쓰기 역할), `CHAT_DB_HOST/PORT/NAME`·`CHAT_DB_CONTENT_USER/PASSWORD`(provisioning chat-svc 미러),
   `AWS_S3_BUCKET`·`AWS_S3_REGION`, `ALLOWED_HOSTS`, `DEBUG=false`, `JWT_SECRET`(설정 검사용),
+  `VOICE_SERVICE_URL`(배포가 `${infra.endpoints.voice}`)·`VOICE_SVC_BACKOFFICE_TOKEN`(voice-svc `BACKOFFICE_TOKEN` 과 같은 값),
   선택 `FACTORY_IMPORT_PUBLIC_API_BASE_URL`·`FACTORY_IMPORT_SEGMENTS_WAIT_SECONDS`.
 - api DB 역할: `INSERT`·`SELECT`·`DELETE` on `INSERT_ORDER` 표, `UPDATE (chat_enabled, call_enabled)` on `character`,
   `SELECT`·`INSERT`·`UPDATE` on `app_config`, 해당 표 id 시퀀스 `USAGE`·`UPDATE`(setval), 지우기에서 캐릭터를
@@ -135,6 +159,6 @@ UID: `character.character_uid` 와 chat Quest 의 `characterUid`, `character_sta
   `content_release_head` `SELECT`·`UPDATE`, 버전 id identity 시퀀스 `USAGE`. chat-svc `chat_content` 역할과 같은 범위다.
 - 작업 역할(IAM): `s3:PutObject`·`s3:GetObject`·`s3:DeleteObject` on `<media bucket>/api-svc/public/characters/*`,
   `api-svc/protected/characters/*`. (`head_object` 는 GetObject 권한으로 돈다.)
-- 네트워크: 사설 서브넷, RDS 보안 그룹 인바운드(api·chat 이 같은 인스턴스면 규칙 하나), 공개 ALB 호스트 규칙
-  `/api/v1/factory-import/*`.
+- 네트워크: 사설 서브넷, RDS 보안 그룹 인바운드(api·chat 이 같은 인스턴스면 규칙 하나), voice-svc 태스크 보안 그룹
+  인바운드(8787), 공개 ALB 호스트 규칙 `/api/v1/factory-import/*`.
 

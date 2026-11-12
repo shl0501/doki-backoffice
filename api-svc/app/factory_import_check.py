@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.services.factory_import import db
+from app.services.factory_import import voice_svc
 from app.services.factory_import.api_rows import INSERT_ORDER
 from app.services.factory_import.segments import SEGMENTS_KEY
 
@@ -18,6 +19,9 @@ async def check() -> None:
         raise RuntimeError("factory import security settings are incomplete")
     if not s.aws_s3_bucket or not s.aws_s3_region:
         raise RuntimeError("factory import media storage settings are incomplete")
+    voice = await voice_svc.summary()
+    if not voice["reachable"]:
+        raise RuntimeError(f"voice-svc backoffice API is not reachable: {voice.get('detail')}")
     try:
         async with db.api_engine().connect() as conn:
             for table in INSERT_ORDER:

@@ -278,12 +278,43 @@ async def reserve(conn: AsyncConnection, counts: dict[str, int]) -> dict[str, li
     return out
 
 
-async def insert_bundle(conn: AsyncConnection, bundle: Bundle) -> tuple[dict[str, int], dict[str, list[str]]]:
+def uses_own_voice_rows(bundle: Bundle) -> bool:
+    """묶음이 음성 묶음 행을 직접 싣는가(voiceId 를 공장이 이미 정해 행까지 만든 경우)."""
+    return bool(bundle.rows.get("character_voice") or bundle.rows.get("character_voice_language")) or (
+        bundle.rows["character"][0].get("voice_id") is not None
+    )
+
+
+async def insert_bundle(
+    conn: AsyncConnection, bundle: Bundle, *, voice: tuple[str, str] | None = None
+) -> tuple[dict[str, int], dict[str, list[str]]]:
+    """voice=(Voice UUID, 언어)면 음성 묶음(character_voice + character_voice_language)을 여기서 만들어
+    character.voice_id 에 잇는다. 그때 묶음에는 음성 행이 없어야 한다."""
     if await existing_character(conn, bundle.character_uid, bundle.handle) is not None:
         raise Conflict("같은 character_uid 또는 handle 이 이미 있어요")
     tables = await reflect(conn, bundle.rows)
     inserted: dict[str, int] = {}
     dropped: dict[str, list[str]] = {}
+    if voice is not None:
+        if uses_own_voice_rows(bundle):
+            raise FactoryImportError("voice 를 따로 보냈다면 api 묶음에는 음성 묶음 행·character.voice_id 를 넣지 않아요")
+        voice_uuid, language = voice
+        bundle_id = (
+            await conn.execute(
+                sa.text("INSERT INTO character_voice (name) VALUES (:name) RETURNING id"),
+                {"name": bundle.handle},
+            )
+        ).scalar_one()
+        await conn.execute(
+            sa.text(
+                "INSERT INTO character_voice_language (character_voice_id, language, voice_id) "
+                "VALUES (:b, :l, CAST(:v AS uuid))"
+            ),
+            {"b": bundle_id, "l": language, "v": voice_uuid},
+        )
+        bundle.rows["character"][0]["voice_id"] = int(bundle_id)
+        inserted["character_voice"] = 1
+        inserted["character_voice_language"] = 1
     for name in INSERT_ORDER:
         table_rows = bundle.rows.get(name)
         if not table_rows:
