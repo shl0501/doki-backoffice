@@ -54,6 +54,17 @@ class Settings(BaseSettings):
     chat_svc_internal_token: str = ""
     chat_svc_timeout_seconds: float = 3.0
 
+    # 공장 넣기 서비스(app.factory_import_main). 토큰이 비어 있거나 32자 미만이면 모든 요청을 거절한다.
+    factory_import_token: str = ""
+    # content.segments 를 바꾼 뒤 api-svc 설정 캐시(30초)가 지나도록 기다리는 시간.
+    factory_import_segments_wait_seconds: float = 35.0
+    # 비우면 "로그인 없는 목록에 안 보이는지" 확인을 건너뛴다. 예: https://dev.dokilabs.com
+    factory_import_public_api_base_url: str = ""
+    # chat-svc 콘텐츠 쓰기 역할(chat_content). 접속 대상은 CHAT_DB_HOST/PORT/NAME 을 같이 쓴다 —
+    # provisioning 의 chat-svc 미러가 factory-import profile 에 그 이름 그대로 넣는다.
+    chat_db_content_user: str = ""
+    chat_db_content_password: str = ""
+
     # S3 호환 오브젝트 스토리지 / CDN (미디어 저장)
     aws_access_key_id: str = ""
     aws_secret_access_key: str = ""
@@ -92,6 +103,17 @@ class Settings(BaseSettings):
             drivername="postgresql+asyncpg",
             username=self.chat_db_reader_user,
             password=self.chat_db_reader_password,
+            host=self.chat_db_host,
+            port=self.chat_db_port,
+            database=self.chat_db_name,
+        ).render_as_string(hide_password=False)
+
+    @property
+    def chat_content_database_url(self) -> str:
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.chat_db_content_user,
+            password=self.chat_db_content_password,
             host=self.chat_db_host,
             port=self.chat_db_port,
             database=self.chat_db_name,
