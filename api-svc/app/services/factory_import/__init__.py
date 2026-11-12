@@ -6,7 +6,7 @@
 - 쓰기는 허용 목록의 표만, 그리고 이번 캐릭터에 딸린 행만 받는다(`api_rows`).
 - chat-svc 콘텐츠는 현재 발행본 위에 이 캐릭터만 얹은 새 발행본을 만든다(`chat_overlay`).
   다른 캐릭터의 소속은 그대로 복사하고, 바뀌지 않았는지 확인한 뒤 head 를 옮긴다.
-- 넣기 전에 `content.segments` 에 preview 로 먼저 지정한다(`segments`). 테스터에게만 보인다.
+- 넣기 전에 `content.segments` 에 pilot 으로 먼저 지정한다(`segments`). 파일럿 테스터에게만 보인다.
 - 이 서비스가 넣은 캐릭터는 `app_config[factory_import.registry]` 에 남는다. 지우기는 여기 있는
   캐릭터만 한다.
 """

@@ -2,7 +2,7 @@
 
 넣기:
 1. 묶음 검사(표 허용 목록·이번 캐릭터 소속·키 규칙) → S3 에 파일이 다 올라왔는지 확인
-2. content.segments 에 preview 로 지정하고 넣기 기록을 남긴다 → 설정 캐시(30초)보다 오래 기다린다
+2. content.segments 에 pilot 으로 지정하고 넣기 기록을 남긴다 → 설정 캐시(30초)보다 오래 기다린다
    (그 전에 캐릭터 행이 생기면 일반 회원 목록에 잠깐 보일 수 있다)
 3. api-svc 행을 한 트랜잭션으로 넣는다(대화·통화는 꺼진 채)
 4. chat-svc 발행본에 이 캐릭터를 얹는다
@@ -89,7 +89,7 @@ async def import_character(payload: dict[str, Any]) -> dict[str, Any]:
         registry = await segments.registry(conn, lock=True)
         if str(cid) in registry:
             raise Conflict(f"캐릭터 {cid} 는 이미 넣기 기록에 있어요")
-        await segments.add_preview(conn, cid)
+        await segments.add_pilot(conn, cid)
         registry[str(cid)] = {
             "characterUid": uid,
             "handle": handle,
@@ -102,7 +102,7 @@ async def import_character(payload: dict[str, Any]) -> dict[str, Any]:
         }
         await segments.save_registry(conn, registry)
     wait = get_settings().factory_import_segments_wait_seconds
-    step("테스터 전용 지정", f"preview · {wait:.0f}초 대기")
+    step("파일럿 테스터 전용 지정", f"pilot · {wait:.0f}초 대기")
     await asyncio.sleep(wait)
 
     api_done = chat_release = None
@@ -165,7 +165,7 @@ async def _rollback(cid: int, uid: str, chat: bool, api: bool, voice: dict | Non
         async with api_engine().begin() as conn:
             if api:
                 await api_rows.delete_character(conn, cid)
-            await segments.remove_preview(conn, cid)
+            await segments.remove_listing(conn, cid)
             registry = await segments.registry(conn, lock=True)
             registry.pop(str(cid), None)
             await segments.save_registry(conn, registry)
@@ -216,7 +216,7 @@ async def remove_character(cid: int) -> dict[str, Any]:
         if row is not None and row["uid"] != entry["characterUid"]:
             raise Conflict(f"캐릭터 {cid} 의 UID 가 기록과 달라요. 지우지 않았어요")
         result = await api_rows.delete_character(conn, cid)
-        unlisted = await segments.remove_preview(conn, cid)
+        unlisted = await segments.remove_listing(conn, cid)
         registry = await segments.registry(conn, lock=True)
         registry.pop(str(cid), None)
         await segments.save_registry(conn, registry)

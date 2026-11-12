@@ -1,4 +1,8 @@
-"""`content.segments`(테스터 전용 노출)와 넣기 기록(`factory_import.registry`) — 둘 다 app_config 한 행."""
+"""`content.segments`(파일럿 테스터 전용 노출)와 넣기 기록(`factory_import.registry`) — 둘 다 app_config 한 행.
+
+시연 캐릭터는 `pilot` 으로 지정해 `pilot_member_ids` 회원에게만 띄운다. `preview_member_ids` 는 감춘 음지
+콘텐츠까지 여는 명단이라 쓰지 않는다(2026-11-13 팀 결정, api-svc `content_segments`).
+"""
 
 from __future__ import annotations
 
@@ -12,8 +16,9 @@ from app.services.factory_import.errors import Conflict, FactoryImportError
 
 SEGMENTS_KEY = "content.segments"
 REGISTRY_KEY = "factory_import.registry"
+AUDIENCE = "pilot"
 SEGMENT_KEYS = frozenset(
-    {"preview_member_ids", "new_member_ids", "new_member_since", "characters", "shorts"}
+    {"preview_member_ids", "pilot_member_ids", "new_member_ids", "new_member_since", "characters", "shorts"}
 )
 
 
@@ -36,26 +41,26 @@ def _segments(raw: str | None) -> dict[str, Any]:
 
 
 async def testers(conn: AsyncConnection) -> list[int]:
-    return list(_segments(await _read(conn, SEGMENTS_KEY, lock=False)).get("preview_member_ids") or [])
+    return list(_segments(await _read(conn, SEGMENTS_KEY, lock=False)).get("pilot_member_ids") or [])
 
 
-async def add_preview(conn: AsyncConnection, character_id: int) -> dict[str, Any]:
+async def add_pilot(conn: AsyncConnection, character_id: int) -> dict[str, Any]:
     value = _segments(await _read(conn, SEGMENTS_KEY, lock=True))
-    if not value.get("preview_member_ids"):
+    if not value.get("pilot_member_ids"):
         raise FactoryImportError(
-            "테스터 명단(content.segments 의 preview_member_ids)이 비어 있어요. 테스터 회원 id 를 먼저 넣어 주세요"
+            "파일럿 테스터 명단(content.segments 의 pilot_member_ids)이 비어 있어요. 회원 id 를 먼저 넣어 주세요"
         )
     characters = dict(value.get("characters") or {})
     current = characters.get(str(character_id))
-    if current not in (None, "preview"):
+    if current not in (None, AUDIENCE):
         raise Conflict(f"캐릭터 {character_id} 가 이미 {current} 로 지정돼 있어요")
-    characters[str(character_id)] = "preview"
+    characters[str(character_id)] = AUDIENCE
     value["characters"] = characters
     await _write(conn, SEGMENTS_KEY, value)
     return value
 
 
-async def remove_preview(conn: AsyncConnection, character_id: int) -> bool:
+async def remove_listing(conn: AsyncConnection, character_id: int) -> bool:
     raw = await _read(conn, SEGMENTS_KEY, lock=True)
     if raw is None:
         return False

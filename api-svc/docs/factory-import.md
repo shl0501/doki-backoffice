@@ -29,7 +29,7 @@ api-svc 의 공식 등록 경로(배포 잡 `characters`·`stage-intro-panels`·
 | `character_video`, `_trigger` | 옛 통화 영상 목록(`/call-videos`). 옛 앱용 | 선택 |
 | `character_action` | 옛 행동 버튼. 지금은 클립의 `action` 슬롯·특별행동 클립이 대신한다 | 선택 |
 | `character_photo`, `gallery`·`gallery_media`, `shorts` | 채팅 사진·갤러리·쇼츠 | 선택 |
-| `app_config[content.segments]` | `characters[id] = "preview"` 면 `preview_member_ids` 회원에게만 목록·탐색·검색·피드에 보인다 | 이 서비스가 쓴다 |
+| `app_config[content.segments]` | `characters[id] = "pilot"` 면 `pilot_member_ids` 회원(파일럿 테스터)에게만 목록·탐색·검색·피드에 보인다. `preview_member_ids` 는 음지 콘텐츠까지 여는 명단이라 쓰지 않는다 | 이 서비스가 쓴다 |
 
 UID: `character.character_uid` 와 chat Quest 의 `characterUid`, `character_stage.stage_uid` 와 chat
 `chapterUid` 가 같아야 한다. 숫자 id 는 chat 콘텐츠에 넣지 않는다.
@@ -130,7 +130,7 @@ UID: `character.character_uid` 와 chat Quest 의 `characterUid`, `character_sta
    }
    ```
 
-   순서: 묶음 검사 → S3 에 파일이 다 있는지 확인 → (기존 Voice 면 확인) → `content.segments` preview 지정·기록 → 35초
+   순서: 묶음 검사 → S3 에 파일이 다 있는지 확인 → (기존 Voice 면 확인) → `content.segments` pilot 지정·기록 → 35초
    대기(api-svc 설정 캐시 30초) → (Fish id 면 voice-svc 에 Voice 발행) → api 행·음성 묶음 넣기(대화·통화 끔) → chat
    발행본에 얹기 → 대화·통화 켜기 → 로그인 없는 목록·검색 확인. 실패하면 그때까지 넣은 것을 되돌린다(새로 발행한
    Voice 포함). 대상 DB 에 없는 열은 빼고 `warnings` 로 알려 준다.

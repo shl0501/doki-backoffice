@@ -43,7 +43,7 @@ async def engines(monkeypatch):
     async with api.begin() as conn:
         await conn.execute(
             sa.text("UPDATE app_config SET value = :v WHERE key = 'content.segments'"),
-            {"v": json.dumps({"preview_member_ids": [TESTER], "characters": {"1": "new"}})},
+            {"v": json.dumps({"preview_member_ids": [99], "pilot_member_ids": [TESTER], "characters": {"1": "new"}})},
         )
     yield api, chat
     await db.dispose()
@@ -233,7 +233,7 @@ async def test_import_then_remove_leaves_other_content_untouched(engines, fake_s
         ).scalar_one()
         assert triggers == 1
     seg = await _segments(api)
-    assert seg["characters"][str(cid)] == "preview" and seg["characters"]["1"] == "new"
+    assert seg["characters"][str(cid)] == "pilot" and seg["characters"]["1"] == "new"
 
     head1, chars1, chaps1 = await _membership(chat)
     assert head1 != head0 and head1 == result["releaseId"]
