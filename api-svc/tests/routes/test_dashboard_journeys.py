@@ -178,6 +178,8 @@ def test_google_query_has_cost_timeout_and_result_limits(monkeypatch, analytics_
     (Forbidden("private project and query"), "access_denied"),
     (Forbidden("bytes billed limit"), "query_budget"),
     (NotFound("private dataset"), "export_pending"),
+    (BadRequest("private-project:analytics_123.events_* does not match any table."), "export_pending"),
+    (BadRequest("private invalid schema"), "query_failed"),
     (BadRequest("Query exceeded limit for bytes billed"), "query_budget"),
 ])
 def test_cloud_errors_are_actionable_without_leaking_details(monkeypatch, exception, code):

@@ -68,7 +68,7 @@ async function api(path){
   if(!token){location.replace('/admin/dashboard');throw Error('로그인이 필요합니다.');}
   const response=await fetch('/api/v1/admin/dashboard/journeys/'+path,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
   if(response.status===401){localStorage.removeItem('dokilabs_admin_token');location.replace('/admin/dashboard');throw Error('다시 로그인하세요.');}
-  const data=await response.json();if(!response.ok)throw Error(data.detail||'행동 기록을 불러오지 못했습니다.');return data;
+  const data=await response.json();if(!response.ok){const error=Error(data.detail||'행동 기록을 불러오지 못했습니다.');error.code=data.code;throw error;}return data;
 }
 function title(e){return e.event_name==='ui_click'?(buttonNames[e.button_id]||e.button_id||'버튼 선택'):(eventNames[e.event_name]||e.event_name)}
 function problem(e){return /failed|denied|cancelled|exception|short|limit|locked|blocked|unavailable|fallback|empty|^fail$/.test((e.result||'')+' '+(e.reason||'')+' '+e.event_name)}
@@ -81,7 +81,7 @@ async function loadUsers(){
     for(const item of data.items){const button=node('button','', 'user');button.dataset.user=item.user_pseudo_id;button.append(node('strong','유저 '+item.user_pseudo_id.slice(0,6)+'…'+item.user_pseudo_id.slice(-4)),node('span',`행동 ${item.event_count}개 · 버튼 ${item.click_count}회`),node('span',fullTime(item.last_event_at)));const last=item.last_event||{};button.append(node('span','마지막: '+(buttonNames[last.button_id||last.last_action]||eventNames[last.event_name]||'기록 없음')));button.onclick=()=>loadTimeline(item.user_pseudo_id);$('users').append(button)}
     if(!data.items.length)$('users').append(node('p','선택한 기간·버전의 새 행동 기록이 없습니다. 업데이트 설치와 일별 데이터 반영 이후 다시 확인하세요.','empty'));
     $('listInfo').textContent=`${data.items.length}명 표시${data.truncated?' · 최근 50명입니다. 날짜를 좁히거나 ID로 검색하세요.':''} · ${data.cached?'저장된 조회 결과':'새로 조회함'}`;
-  }catch(e){$('error').textContent=e.message;$('users').replaceChildren(node('p','목록을 불러오지 못했습니다.','empty'))}finally{setBusy(false)}
+  }catch(e){const pending=e.code==='export_pending';$('error').textContent=pending?'':e.message;$('users').replaceChildren(node('p',pending?e.message:'목록을 불러오지 못했습니다.','empty'));if(pending)$('listInfo').textContent='첫 일별 데이터 생성 대기'}finally{setBusy(false)}
 }
 async function loadTimeline(id){
   if(busy)return;$('error').textContent='';
@@ -93,7 +93,7 @@ async function loadTimeline(id){
     $('facts').replaceChildren(node('span',`Android ${data.app_version}`,'badge'),node('span',`${data.start} ~ ${data.end}`,'badge'),node('span',`수신된 행동 ${events.length}개`,'badge'));
     $('timelineInfo').textContent=data.truncated?'기록이 많아 처음 500개까지만 표시합니다. 날짜를 좁혀 나머지 행동을 확인하세요.':'수신된 기록의 시간순입니다. 앱이 화면에서 벗어난 기록에는 외부 로그인 이동도 포함되며, 종료 확정을 뜻하지 않습니다.';
     renderTimeline();
-  }catch(e){$('error').textContent=e.message;$('timeline').replaceChildren(node('li','행동 기록을 불러오지 못했습니다.','empty'))}finally{setBusy(false)}
+  }catch(e){const pending=e.code==='export_pending';$('error').textContent=pending?'':e.message;$('timeline').replaceChildren(node('li',pending?e.message:'행동 기록을 불러오지 못했습니다.','empty'))}finally{setBusy(false)}
 }
 function renderTimeline(){
   $('timeline').replaceChildren();const filter=$('eventFilter').value,search=$('eventSearch').value.trim().toLowerCase();

@@ -137,6 +137,9 @@ def _execute(sql: str, params: list, row_limit: int) -> list[dict]:
             raise AnalyticsUnavailable("query_budget", "조회 용량 한도를 넘었습니다. 날짜 범위를 줄여 다시 조회하세요.", 422) from None
         raise AnalyticsUnavailable("access_denied", "행동 데이터 조회 권한을 확인해야 합니다.") from None
     except cloud_errors.BadRequest as error:
+        # An empty wildcard export is HTTP 400, unlike a missing dataset (404).
+        if "events_* does not match any table" in str(error).lower():
+            raise AnalyticsUnavailable("export_pending", "첫 일별 행동 데이터 생성을 기다리고 있습니다. 데이터가 도착한 뒤 다시 조회하세요.") from None
         budget = any(item.get("reason") in ("billingTierLimitExceeded", "quotaExceeded") for item in (error.errors or [])) or "bytes billed" in str(error).lower()
         if budget:
             raise AnalyticsUnavailable("query_budget", "조회 용량 한도를 넘었습니다. 날짜 범위를 줄여 다시 조회하세요.", 422) from None
