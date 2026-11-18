@@ -38,3 +38,100 @@
 - Firebase/GA4 서비스 계정에 Analytics Data API 조회 권한을 주고, 시간별 `first_open`과 최근 30분 실시간 수치를 별도 집계로 표시한다. 두 수치의 갱신 지연을 분리한다.
 - chat-svc의 정산 결과를 API DB `member_stage_settlement`과 대조한다.
 - 운영(prod)은 dev 검증 뒤 같은 배포 경로와 관리자 도메인 정책으로 별도 적용한다. 두 환경의 수치를 합치지 않는다.
+
+## User Activity
+
+- `/admin/members?view=journeys`: 최근 활동한 익명 설치 목록, 유저 한 명의 시간순 화면·버튼·결과,
+  버튼만 보기, 실패·취소·제한 보기. 기존 관리자 로그인과 테마를 사용한다.
+- `/api/v1/admin/dashboard/journeys/status`, `/users`, `/timeline`: 기존 관리자 JWT가
+  필요하다. 서비스 PostgreSQL 연결·쓰기·새 마이그레이션은 없다.
+- 기록의 정본은 Firebase 프로젝트 `example-gcp-project`의 GA4 속성 `551192403`에서
+  BigQuery로 내보낸 `analytics_551192403.events_YYYYMMDD`다. 집계 Data API로
+  유저별 원본 경로를 복원하려고 하지 않는다.
+- 원본 내보내기는 Android 앱만 서울 리전 일별 내보내기로 연결했다(2026-11-19). 앱 1.0.85 (86)는
+  심사 중이며, 새 버튼 기록은 해당 버전 설치 이후에 수집된다. 내보내기 연결만으로
+  과거에 수집하지 않은 버튼 기록이 생기지 않는다.
+- 익명 `user_pseudo_id`는 회원 번호가 아니다. 회원별 기록의 `member.id`와 직접
+  연결하지 않았다. 앱에서 별도 식별 연결을 넣기 전에는 이름이나 회원 번호로 찾을 수 없다.
+- 조회 화면은 `events_*`의 숫자 날짜 접미사만 읽는다. `events_intraday_*`를
+  포함하지 않아 일별·스트리밍 자료가 중복되지 않는다. 오늘 기록은 바로 보이지 않을 수 있다.
+
+### Configuration
+
+```dotenv
+ANALYTICS_BIGQUERY_ENABLED=true
+ANALYTICS_BIGQUERY_PROJECT=example-gcp-project
+ANALYTICS_BIGQUERY_DATASET=analytics_551192403
+# 내보내기를 만들 때 선택한 실제 위치와 일치시킨다.
+ANALYTICS_BIGQUERY_LOCATION=asia-northeast3
+ANALYTICS_BIGQUERY_MAX_BYTES=268435456
+```
+
+운영 인증은 실행 역할과 연결된 Workload Identity Federation을 사용한다.
+로컬 개발은 Google Application Default Credentials를 사용할 수 있다. 키·토큰을 코드, 이미지, 브라우저 응답에 넣지 않는다. 기존 FCM 발송용
+자격을 임의로 재사용하지 않는다.
+
+데이터가 생성된 뒤 관리자 실행 주체에는 해당 데이터셋의
+`roles/bigquery.dataViewer`와 쿼리를 실행하는 프로젝트의
+`roles/bigquery.jobUser`만 부여한다. 운영자 계정의 로그인 권한을 바꾸거나
+서비스 DB의 읽기 권한을 늘릴 필요가 없다.
+
+### Limits and Validation
+
+- 한 조회는 최대 7일, 최근 설치 50개, 타임라인 500개다. 잘렸을 때 화면에 표시하며,
+  날짜를 좁혀 조회한다. 앱 패키지·Android·명시한 버전으로 제한한다.
+- 최근 유저 목록에는 `analytics_schema=1` 이벤트가 있는 설치만 표시한다.
+  타임라인에는 허용한 행동 이벤트와 매개변수만 반환한다. 대화·이메일·프로필 입력값·
+  결제 토큰·원본 `event_params` 전체를 반환하지 않는다.
+- KST 시각으로 필터링하되 속성의 다른 시간대를 고려해 날짜 테이블은 앞뒤 하루를
+  더 읽는다. 사용자 입력은 쿼리 매개변수로 전달하며 테이블 식별자는 검증한다.
+- 쿼리마다 256 MiB의 청구 바이트 상한, 10초 결과 대기 및 서버 작업 제한을 둔다.
+  결과 대기 시간이 지나면 취소를 요청한다. BigQuery의 취소는 최선형 동작이다.
+- 프로세스당 동시 쿼리 최대 2개, 동일 조회 중복 실행 차단, 2분 메모리 캐시 최대
+  64개, 자동 새로고침 없음. 기존 현황 화면의 강제 새로고침은 이 별도 캐시를 비우지 않는다.
+- 미연결·첫 내보내기 대기·권한 부족·용량 제한을 구분해 안내한다. 미연결은 빈
+  이용자 수로 오해하지 않도록 상태와 오류로 표시한다.
+
+배포 전에는 관리자 화면과 API 테스트, 기존 dashboard 테스트를 실행한다. 실제
+연결 후에는 테스트 설치의 버튼·로그인·실패·복귀 기록을 GA4와 이 타임라인에서
+대조한다. BigQuery 데이터 생성과 읽기 권한 부여 전에는 실데이터 조회 검증이 불가능하다.
+
+### Enablement Order
+
+1. Firebase 프로젝트의 BigQuery 일별 내보내기를 연결한다. 대상은 같은 프로젝트의
+   Android 앱이다. 위치는 내보내기 생성 전 확정하며 요금제 전환은 별도 결정한다.
+2. 첫 `events_YYYYMMDD` 생성과 실제 데이터 위치를 확인한다. 무료 Sandbox는 제한이
+   있으므로 운영 보존 기간·조회량을 확인한다.
+3. 관리자 서버에 위 최소 읽기 권한을 가진 인증 주체를 연결한다. 새 데이터 접근
+   권한 부여는 승인 후 진행한다.
+4. 검증된 백오피스 소스를 기존 배포 경로로 반영하고 위 설정을 주입한다.
+5. 관리자 로그인 후 실제 테스트 설치 ID로 한 흐름을 대조하고 기존 현황·회원 기록이
+   정상인지 확인한다. 실패 시 `ANALYTICS_BIGQUERY_ENABLED=false`로 이 기능만 끈다.
+
+Sources: [Firebase export](https://firebase.google.com/docs/projects/bigquery-export),
+[GA4 schema](https://support.google.com/analytics/answer/7029846),
+[BigQuery export setup](https://support.google.com/analytics/answer/9823238),
+[Python client](https://docs.cloud.google.com/python/docs/reference/bigquery/latest/google.cloud.bigquery.client.Client).
+
+### Deployed authentication wiring (2026-11-19)
+
+- Canonical admin entry is `/admin/members?view=journeys`, using the existing ALB
+  allowlist. `/admin/journeys` remains a local/direct-service alias.
+- AWS account `000000000001`, ECS task role `influencer-dev-backoffice-task` is the
+  only identity accepted by `doki-admin-analytics/aws-backoffice` in GCP project
+  number `000000000000`. The provider checks both AWS account and exact assumed-role
+  prefix. No Google service account keys are generated or copied.
+- Service account `dashboard-analytics-reader@example-gcp-project.iam.gserviceaccount.com`
+  has BigQuery Job User on that project and Data Viewer on only
+  `analytics_551192403`. The workload identity binding is on that service account.
+- `ANALYTICS_WORKLOAD_PROVIDER=projects/000000000000/locations/global/workloadIdentityPools/doki-admin-analytics/providers/aws-backoffice`
+  and `ANALYTICS_SERVICE_ACCOUNT` select keyless authentication. Boto3 resolves and
+  refreshes ECS task credentials; each exchange uses one frozen credential snapshot.
+  Local development can still use ADC when both settings are absent.
+- Deployments' dev Environment variable `DASHBOARD_ANALYTICS_ENABLED=true` injects
+  the non-secret connection settings into the existing backoffice env profile.
+  Set it to `false` and redeploy backoffice to disable just this reader.
+- `dashboard_check` validates a bounded dataset metadata query before service
+  replacement. This proves federation, job permission and dataset access even when
+  the first daily event table has not arrived. It does not prove new app events have
+  arrived; that requires the reviewed Android release to reach users.

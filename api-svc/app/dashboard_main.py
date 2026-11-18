@@ -13,6 +13,7 @@ from app.api.routes import (
     dashboard_detail,
     dashboard_engagement,
     dashboard_global,
+    dashboard_journeys,
 )
 from app.config import get_settings
 from app.db.reporting import reporting_engine
@@ -73,6 +74,8 @@ def create_dashboard_app() -> FastAPI:
     app.include_router(dashboard_engagement.router)
     app.include_router(dashboard_global.router)
     app.include_router(dashboard_global.page_router)
+    app.include_router(dashboard_journeys.router)
+    app.include_router(dashboard_journeys.page_router)
 
     @app.post("/api/v1/admin/login")
     def login(body: LoginRequest, request: Request):

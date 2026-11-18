@@ -6,7 +6,7 @@ api-svc 와 같은 DB·S3 를 쓰지만 설정은 공유하지 않는다. 어드
 
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -40,6 +40,16 @@ class Settings(BaseSettings):
     chat_db_name: str = "chat"
     chat_db_reader_user: str = ""
     chat_db_reader_password: str = ""
+
+    # Optional GA4 raw-event reader. Uses Google Application Default Credentials;
+    # no credentials or analytics events are stored in the service database.
+    analytics_workload_provider: str = ""
+    analytics_service_account: str = ""
+    analytics_bigquery_enabled: bool = False
+    analytics_bigquery_project: str = "example-gcp-project"
+    analytics_bigquery_dataset: str = "analytics_551192403"
+    analytics_bigquery_location: str = ""
+    analytics_bigquery_max_bytes: int = Field(268435456, ge=10485760, le=1073741824)
 
     jwt_secret: str = DEV_JWT_SECRET
     cors_origins: str = ""

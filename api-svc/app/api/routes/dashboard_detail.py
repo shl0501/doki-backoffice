@@ -31,6 +31,8 @@ _PAGE = Path(__file__).resolve().parents[2] / "static" / "dashboard_members.html
 @page_router.get("/admin/members", response_class=HTMLResponse, include_in_schema=False)
 def members_page(view: str | None = None):
     page = _PAGE.with_name("dashboard_records.html") if view == "all" else _PAGE
+    if view == "journeys":
+        page = _PAGE.with_name("dashboard_journeys.html")
     return HTMLResponse(page.read_text(encoding="utf-8"))
 
 

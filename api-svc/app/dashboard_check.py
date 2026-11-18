@@ -67,6 +67,8 @@ async def check() -> None:
             ))
     finally:
         await chat_reporting_engine.dispose()
+    from app.services.user_journeys import check_connection
+    await asyncio.to_thread(check_connection)
     print("dashboard check passed")
 
 

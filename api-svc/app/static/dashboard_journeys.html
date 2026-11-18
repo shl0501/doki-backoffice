@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>도키랩스 · 사용자 행동</title>
+  <style>
+    :root{color-scheme:dark;font:15px/1.5 system-ui,-apple-system,sans-serif;background:#0c111b;color:#e8edf7;--panel:#151e2c;--line:#29374b;--muted:#9eafc6;--accent:#9bb6ff;--field:#101827;--selected:#263e68}
+    html[data-theme=light]{color-scheme:light;background:#f3f6fb;color:#17253b;--panel:#fff;--line:#d7e0ed;--muted:#52647d;--accent:#244bb5;--field:#fff;--selected:#e9f0ff}
+    *{box-sizing:border-box}body{margin:0}header{padding:20px max(24px,calc((100vw - 1300px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;gap:20px;flex-wrap:wrap}h1{font-size:21px;margin:0}h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:0}a{color:var(--accent);text-decoration:none}header nav{margin-left:auto;display:flex;gap:18px;flex-wrap:wrap}main{max-width:1300px;margin:auto;padding:24px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.row label{display:grid;gap:6px;font-size:13px;color:var(--muted)}input,select,button{font:inherit;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--field);color:inherit}button{cursor:pointer;font-weight:650}button.primary{background:#426fe5;color:white;border-color:#426fe5}button:disabled{opacity:.5;cursor:default}input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.muted{color:var(--muted);font-size:13px}.notice{background:var(--selected);border-left:3px solid #658bf2;padding:14px 16px;border-radius:6px;margin:0 0 18px}.error{color:#ef728b;white-space:pre-wrap}.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px}.users{max-height:720px;overflow:auto}.user{display:block;width:100%;text-align:left;margin-bottom:8px;background:var(--field)}.user.selected{border-color:#658bf2;background:var(--selected)}.user strong,.user span{display:block}.user span{font-size:12px;color:var(--muted);margin-top:5px}.empty{padding:35px 12px;text-align:center;color:var(--muted)}#selectedId{overflow-wrap:anywhere;font-size:14px}.facts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.badge{background:var(--selected);border:1px solid var(--line);padding:3px 9px;border-radius:20px;font-size:12px}.timeline{list-style:none;padding:0;margin:20px 0 0;max-height:800px;overflow:auto}.event{display:grid;grid-template-columns:90px minmax(0,1fr);gap:15px;padding:15px 0;border-top:1px solid var(--line)}.event time{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}.event strong{font-size:15px}.event p{margin:5px 0;overflow-wrap:anywhere}.event details{font-size:12px;color:var(--muted);margin-top:8px}.event pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.visit{padding:16px 0 5px;font-weight:700;color:var(--accent)}.failure{border-left:3px solid #e97486;padding-left:12px}.success{color:#70bf9c}.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.toolbar label{font-size:13px}.toolbar input{max-width:260px}#userId{width:280px}#appVersion{width:130px}[hidden]{display:none!important}@media(max-width:850px){.layout{grid-template-columns:1fr}.users{max-height:270px}main{padding:16px}.event{grid-template-columns:74px minmax(0,1fr)}header{padding:16px}header nav{margin-left:0}}
+  </style>
+</head>
+<body>
+<header><h1>사용자 행동</h1><span class="muted">Android · Asia/Seoul</span><nav><a href="/admin/dashboard">전체 현황</a><a href="/admin/members">회원별 기록</a></nav><button id="themeToggle" aria-label="화면 테마 변경">테마</button></header>
+<main>
+  <p class="notice" id="connection" role="status">행동 데이터 연결 상태를 확인하고 있습니다.</p>
+  <section class="panel">
+    <div class="row">
+      <label>시작일<input id="start" type="date" required></label>
+      <label>종료일<input id="end" type="date" required></label>
+      <label>앱 버전<input id="appVersion" value="1.0.85" maxlength="50" required></label>
+      <button id="loadUsers" class="primary" disabled>방문 유저 조회</button>
+      <label>익명 설치 ID<input id="userId" maxlength="128" placeholder="GA4의 유효 사용자 ID"></label>
+      <button id="findUser" disabled>이 유저의 행동 보기</button>
+    </div>
+    <p class="muted">기간은 최대 7일입니다. 운영에 배포한 앱 버전을 지정해 테스트 이용을 분리하세요. 일별 데이터라 오늘 기록은 바로 나타나지 않을 수 있습니다. 조회 결과는 2분간 재사용합니다.</p>
+    <p class="muted">유저는 앱 설치 단위의 익명 ID입니다. 로그인 전 행동도 볼 수 있지만, 회원별 기록의 회원 번호와는 아직 연결되지 않습니다. 재설치하거나 기기를 바꾸면 다른 ID가 될 수 있습니다.</p>
+    <p id="error" class="error" role="alert"></p>
+  </section>
+  <div class="layout">
+    <aside class="panel"><h2>최근 방문 유저</h2><p id="listInfo" class="muted">조회하면 최근 활동순으로 최대 50명이 표시됩니다.</p><div id="users" class="users"><p class="empty">날짜와 앱 버전을 선택해 조회하세요.</p></div></aside>
+    <section class="panel">
+      <h2 id="timelineTitle">한 유저의 행동 흐름</h2><p id="selectedId" class="muted">왼쪽 유저를 선택하거나 익명 설치 ID를 입력하세요.</p><div id="facts" class="facts"></div>
+      <div class="toolbar"><label>표시 <select id="eventFilter"><option value="all">전체 행동</option><option value="clicks">버튼·선택 동작</option><option value="problems">실패·취소·제한</option></select></label><input id="eventSearch" aria-label="행동 내 검색" placeholder="행동·화면 검색"><span id="eventCount" class="muted"></span></div>
+      <p id="timelineInfo" class="muted">수신된 기록을 오래된 순서부터 보여줍니다. 마지막 행동 이후 기록이 없다는 사실만으로 종료 이유를 확정할 수는 없습니다.</p>
+      <ol id="timeline" class="timeline"><li class="empty">선택한 유저의 화면 이동, 버튼과 결과가 여기에 표시됩니다.</li></ol>
+    </section>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const themeKey='dokilabs_admin_theme';
+function theme(t){document.documentElement.dataset.theme=t;localStorage.setItem(themeKey,t);$('themeToggle').textContent=t==='dark'?'☀️ 라이트 모드':'🌙 다크 모드'}
+theme(localStorage.getItem(themeKey)||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'));
+$('themeToggle').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+const eventNames={first_open:'앱 첫 실행',session_start:'세션 시작',screen_view:'화면 방문',ui_click:'버튼·선택',character_view:'캐릭터 카드 확인',auth_attempt:'로그인 시도',auth_result:'로그인 결과',sign_up:'신규 가입 완료',login:'기존 회원 로그인',guest_entry:'게스트 둘러보기',onboarding_check:'가입 절차 확인',profile_setup_result:'프로필 저장 결과',consent_result:'약관 저장 결과',onboarding_ready:'가입 절차 통과',explore_load_result:'캐릭터 목록 로딩',permission_notice_view:'권한 안내 확인',microphone_permission:'마이크 권한',story_view:'이야기 단계 확인',call_entry_blocked:'통화 진입 제한',call_connect_attempt:'통화 연결 시도',call_connect_result:'통화 연결 결과',call_start_result:'통화 시작 결과',call_start:'서버 통화 생성',call_turn_submit:'사용자 발화 전송',call_turn_result:'발화 응답 결과',call_engaged:'첫 발화 응답 수신',call_result:'통화 정산 결과',paywall_view:'결제 안내 열기',checkout_result:'결제창 반환 결과',plans_open:'요금 안내 열기',app_foreground:'앱 시작·복귀',app_background:'앱이 화면에서 벗어남'};
+const buttonNames={character_swipe:'캐릭터 넘기기',character_profile:'캐릭터 프로필 열기',character_chat:'캐릭터 채팅 열기',character_follow:'팔로우 변경',video_call:'영상통화 버튼',stage_start:'스테이지 시작',login_entry:'로그인 화면 열기',login_google:'Google 로그인 선택',login_kakao:'카카오 로그인 선택',browse_guest:'가입 없이 둘러보기',profile_submit:'프로필 제출',terms_accept:'약관 확인',story_next:'이야기 다음',story_back:'이야기 이전',story_skip:'이야기 건너뛰기',story_choice:'이야기 선택지',call_connect_cancel:'통화 연결 취소',call_leave:'통화 나가기',buy_credits:'크레딧 구매 버튼',buy_subscription:'구독 구매 버튼',system_back:'뒤로 가기',permission_notice_close:'권한 안내 닫기',home_swipe:'스와이프 화면 열기',explore_retry:'캐릭터 목록 다시 불러오기',shorts_play:'쇼츠 재생'};
+const screenNames={launch:'앱 시작',login:'로그인',terms_consent:'약관 동의',profile_setup:'프로필 설정',login_policies:'로그인 정책',explore:'캐릭터 탐색',home:'홈',shorts:'쇼츠',calls:'통화 목록',my:'MY',payment_history:'결제 내역',offerwall:'무료 크레딧',following:'팔로잉',shorts_player:'쇼츠 재생',settings:'설정',account_settings:'계정 설정',notification_settings:'알림 설정',blocked_list:'차단 목록',notices:'공지',notice_detail:'공지 상세',app_info:'앱 정보',terms_policies:'약관',support:'고객 지원',plans:'요금 안내',morning_call:'모닝콜',character_profile:'캐릭터 프로필',character_chat:'캐릭터 채팅',call_stage:'통화 단계 선택',call_connecting:'통화 연결',video_call:'영상통화'};
+Object.assign(buttonNames,{tab_home:'홈 탭',tab_explore:'탐색 탭',tab_shorts:'쇼츠 탭',tab_chat:'통화 탭',tab_profile:'MY 탭'});
+const results={success:'성공',failed:'실패',fail:'실패',cancelled:'취소',provider_failed:'로그인 제공 단계 실패',server_failed:'서버 인증 실패',started:'시작',resumed:'이어하기',requested:'권한 요청',granted:'허용',denied:'거절',voice_connected:'음성 연결됨',text_fallback:'자막 통화로 전환',empty:'목록 비어 있음',exception:'처리 오류',credit_short:'크레딧 부족',store_returned:'결제창 반환 — 결제 확정은 별도',launch_failed:'결제창 열기 실패'};
+let available=false,busy=false,selected=null,events=[];
+const token=localStorage.getItem('dokilabs_admin_token');
+function kstDate(d){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}
+const today=kstDate(new Date()),yesterday=kstDate(new Date(Date.now()-86400000));
+$('start').value=yesterday;$('end').value=yesterday;$('start').max=today;$('end').max=today;
+function fullTime(us){return new Date(Number(us)/1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})}
+function shortTime(us){return new Date(Number(us)/1000).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})}
+function node(tag,text,cls){const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}
+function setBusy(value){busy=value;for(const id of ['loadUsers','findUser'])$(id).disabled=value||!available;for(const id of ['start','end','appVersion','userId'])$(id).disabled=value}
+function params(){
+  const start=$('start').value,end=$('end').value,version=$('appVersion').value.trim();
+  const days=(new Date(end)-new Date(start))/86400000;
+  if(!start||!end||days<0||days>=7||end>today)throw Error('오늘까지의 날짜에서 최대 7일을 선택하세요.');
+  if(!/^[A-Za-z0-9._+-]{1,50}$/.test(version))throw Error('조회할 앱 버전을 입력하세요.');
+  return new URLSearchParams({start,end,app_version:version});
+}
+async function api(path){
+  if(!token){location.replace('/admin/dashboard');throw Error('로그인이 필요합니다.');}
+  const response=await fetch('/api/v1/admin/dashboard/journeys/'+path,{headers:{Authorization:`Bearer ${token}`},cache:'no-store'});
+  if(response.status===401){localStorage.removeItem('dokilabs_admin_token');location.replace('/admin/dashboard');throw Error('다시 로그인하세요.');}
+  const data=await response.json();if(!response.ok)throw Error(data.detail||'행동 기록을 불러오지 못했습니다.');return data;
+}
+function title(e){return e.event_name==='ui_click'?(buttonNames[e.button_id]||e.button_id||'버튼 선택'):(eventNames[e.event_name]||e.event_name)}
+function problem(e){return /failed|denied|cancelled|exception|short|limit|locked|blocked|unavailable|fallback|empty|^fail$/.test((e.result||'')+' '+(e.reason||'')+' '+e.event_name)}
+function clearTimeline(){selected=null;events=[];$('selectedId').textContent='유저를 선택하거나 익명 설치 ID를 입력하세요.';$('facts').replaceChildren();renderTimeline()}
+async function loadUsers(){
+  if(busy)return;$('error').textContent='';
+  try{
+    const q=params();setBusy(true);clearTimeline();$('users').replaceChildren(node('p','방문 기록을 불러오고 있습니다.','empty'));
+    const data=await api('users?'+q);$('users').replaceChildren();
+    for(const item of data.items){const button=node('button','', 'user');button.dataset.user=item.user_pseudo_id;button.append(node('strong','유저 '+item.user_pseudo_id.slice(0,6)+'…'+item.user_pseudo_id.slice(-4)),node('span',`행동 ${item.event_count}개 · 버튼 ${item.click_count}회`),node('span',fullTime(item.last_event_at)));const last=item.last_event||{};button.append(node('span','마지막: '+(buttonNames[last.button_id||last.last_action]||eventNames[last.event_name]||'기록 없음')));button.onclick=()=>loadTimeline(item.user_pseudo_id);$('users').append(button)}
+    if(!data.items.length)$('users').append(node('p','선택한 기간·버전의 새 행동 기록이 없습니다. 업데이트 설치와 일별 데이터 반영 이후 다시 확인하세요.','empty'));
+    $('listInfo').textContent=`${data.items.length}명 표시${data.truncated?' · 최근 50명입니다. 날짜를 좁히거나 ID로 검색하세요.':''} · ${data.cached?'저장된 조회 결과':'새로 조회함'}`;
+  }catch(e){$('error').textContent=e.message;$('users').replaceChildren(node('p','목록을 불러오지 못했습니다.','empty'))}finally{setBusy(false)}
+}
+async function loadTimeline(id){
+  if(busy)return;$('error').textContent='';
+  try{
+    if(!/^[A-Za-z0-9_.:-]{1,128}$/.test(id))throw Error('올바른 익명 설치 ID를 입력하세요.');
+    const q=params();q.set('user_id',id);setBusy(true);clearTimeline();$('timeline').replaceChildren(node('li','행동 기록을 불러오고 있습니다.','empty'));
+    const data=await api('timeline?'+q);selected=id;events=data.items;$('userId').value=id;$('selectedId').textContent='익명 설치 ID · '+id;
+    for(const button of $('users').children)button.classList.toggle('selected',button.dataset.user===id);
+    $('facts').replaceChildren(node('span',`Android ${data.app_version}`,'badge'),node('span',`${data.start} ~ ${data.end}`,'badge'),node('span',`수신된 행동 ${events.length}개`,'badge'));
+    $('timelineInfo').textContent=data.truncated?'기록이 많아 처음 500개까지만 표시합니다. 날짜를 좁혀 나머지 행동을 확인하세요.':'수신된 기록의 시간순입니다. 앱이 화면에서 벗어난 기록에는 외부 로그인 이동도 포함되며, 종료 확정을 뜻하지 않습니다.';
+    renderTimeline();
+  }catch(e){$('error').textContent=e.message;$('timeline').replaceChildren(node('li','행동 기록을 불러오지 못했습니다.','empty'))}finally{setBusy(false)}
+}
+function renderTimeline(){
+  $('timeline').replaceChildren();const filter=$('eventFilter').value,search=$('eventSearch').value.trim().toLowerCase();
+  const visible=events.filter(e=>(filter==='all'||filter==='clicks'&&e.event_name==='ui_click'||filter==='problems'&&problem(e))&&(!search||[title(e),e.event_name,e.button_id,e.screen,e.result,e.reason].join(' ').toLowerCase().includes(search)));
+  $('eventCount').textContent=selected?`${visible.length} / ${events.length}개`:'';
+  if(!visible.length){$('timeline').append(node('li',selected?'조건에 맞는 수신 기록이 없습니다.':'유저를 선택하면 행동이 시간순으로 표시됩니다.','empty'));return}
+  let group=null,groupIndex=0;
+  for(const e of visible){const next=e.ga_session_id?('session_'+e.ga_session_id):(e.journey_id||('unknown_'+kstDate(new Date(Number(e.event_timestamp)/1000))));if(next!==group){group=next;groupIndex++;const label=e.ga_session_id?'세션':e.journey_id?'행동 흐름':'세션 정보 없는 기록';$('timeline').append(node('li',`${label} ${groupIndex} · ${kstDate(new Date(Number(e.event_timestamp)/1000))}`,'visit'))}
+    const item=node('li','', 'event'+(problem(e)?' failure':'')),stamp=node('time',shortTime(e.event_timestamp));stamp.dateTime=new Date(Number(e.event_timestamp)/1000).toISOString();item.append(stamp);const body=node('div','');body.append(node('strong',title(e)));
+    const context=[];if(screenNames[e.screen||e.screen_name]||e.screen||e.screen_name)context.push('화면: '+(screenNames[e.screen||e.screen_name]||e.screen||e.screen_name));if(e.account_type)context.push({member:'회원',guest:'게스트',anonymous:'로그인 전'}[e.account_type]||e.account_type);if(e.character_id)context.push('캐릭터: '+e.character_id);if(e.phase)context.push('이야기: '+e.phase);if(e.direction)context.push(e.direction==='next'?'다음으로 넘김':'이전으로 넘김');if(e.position!==null&&e.position!==undefined)context.push('선택 위치: '+(Number(e.position)+1));
+    if(context.length)body.append(node('p',context.join(' · '),'muted'));
+    if(e.result||e.reason)body.append(node('p',[results[e.result]||e.result,e.reason].filter(Boolean).join(' · '),problem(e)?'error':'success'));
+    if(e.elapsed_ms!==null&&e.elapsed_ms!==undefined)body.append(node('p',`처리 시간 ${(Number(e.elapsed_ms)/1000).toFixed(2)}초`,'muted'));
+    if(e.event_name==='app_background'&&e.last_action&&e.last_action!=='none')body.append(node('p','마지막 버튼: '+(buttonNames[e.last_action]||e.last_action),'muted'));
+    const details=node('details','');details.append(node('summary','이벤트 상세'),node('pre',JSON.stringify(Object.fromEntries(Object.entries(e).filter(([,v])=>v!==null)),null,2)));body.append(details);item.append(body);$('timeline').append(item);
+  }
+}
+$('loadUsers').onclick=loadUsers;$('findUser').onclick=()=>loadTimeline($('userId').value.trim());$('eventFilter').onchange=renderTimeline;$('eventSearch').oninput=renderTimeline;
+for(const id of ['start','end','appVersion'])$(id).onchange=()=>{clearTimeline();$('users').replaceChildren(node('p','조건이 바뀌었습니다. 다시 조회하세요.','empty'));$('listInfo').textContent='조회하면 최근 활동순으로 최대 50명이 표시됩니다.'};
+(async()=>{try{const s=await api('status');available=s.configured;$('connection').replaceChildren(node('span',s.message+' '));const link=node('a','GA4에서 보기 ↗');link.href=s.ga4_url;link.target='_blank';link.rel='noopener noreferrer';$('connection').append(link);setBusy(false)}catch(e){$('connection').textContent='연결 상태를 확인하지 못했습니다.';$('error').textContent=e.message}})();
+</script>
+</body>
+</html>

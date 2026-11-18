@@ -43,7 +43,13 @@ uv run uvicorn app.main:app --port 8001   # api-svc(8000)와 포트 충돌 방�
 로컬 개발 모드에서는 값이 없으면 기존 `POSTGRES_*` 연결을 사용한다.
 
 이 화면은 API DB 집계와 회원별 크레딧·결제·통화·대화·정산·앱 내 피드백을 제공한다.
-Firebase `first_open`과 chat-svc 런타임 DB는 연결 전이며, 화면에도 이를 표시한다.
+전체 현황 화면의 Firebase `first_open` 집계는 연결 전이며, 화면에도 이를 표시한다.
+
+`/admin/members?view=journeys`는 Firebase/GA4의 일별 BigQuery 내보내기에서 익명 설치별
+화면·버튼·결과를 시간순으로 읽는다. 기본값은 미연결이며 관리자 로그인은 기존과 같다.
+운영 앱 버전과 최대 7일 범위를 지정해 최근 50명 또는 정확한 익명 설치 ID를 조회한다.
+서비스 DB에 이벤트를 적재하거나 회원 번호와 임의로 연결하지 않는다.
+설정·권한·조회 한도는 `docs/dashboard-rollout.md`의 User Activity 절을 참고한다.
 `payment`는 현재 상태가 `PAID`인 주문을
 `approved_at` 날짜로 집계한다. 취소액을 뺀 순매출이 아니다. `member_feedback`은
 앱 안 피드백이며 스토어 리뷰가 아니다.
