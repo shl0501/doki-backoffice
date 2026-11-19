@@ -2,6 +2,7 @@
 
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -34,8 +35,9 @@ def _read(fn, start, end, app_version, *args):
 
 @router.get("/users")
 def users(start: date | None = None, end: date | None = None,
+          segment: Literal["no_signup", "new_no_signup", "signup", "member", "unknown", "all"] = "no_signup",
           app_version: str = Query("1.0.85", min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._+-]+$")):
-    return _read(user_journeys.list_users, start, end, app_version)
+    return _read(user_journeys.list_users, start, end, app_version, segment)
 
 
 @router.get("/timeline")

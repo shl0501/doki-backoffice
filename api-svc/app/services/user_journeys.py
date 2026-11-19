@@ -101,6 +101,7 @@ def _base() -> str:
     fields += [f"(SELECT value.int_value FROM UNNEST(event_params) WHERE key = '{key}' LIMIT 1) AS `{key}`" for key in NUMBER_PARAMS]
     return f"""
         SELECT user_pseudo_id, event_timestamp, event_name, app_info.version AS app_version,
+               geo.country AS country, device.language AS device_language,
                event_bundle_sequence_id, batch_event_index,
                {', '.join(fields)}
           FROM {_table()}
@@ -181,21 +182,55 @@ def _fetch(key: tuple, sql: str, params: list, limit: int) -> dict:
             _active.discard(key)
 
 
-def list_users(start: date, end: date, app_version: str) -> dict:
+def list_users(start: date, end: date, app_version: str, segment: str = "no_signup") -> dict:
+    # Classify only evidence in this window, never join the member database.
+    # Automatic-only first opens must survive: they may be the earliest bounces.
     sql = f"""
-        WITH events AS ({_base()})
+        WITH events AS ({_base()}), installations AS (
         SELECT user_pseudo_id, MIN(event_timestamp) AS first_event_at,
                MAX(event_timestamp) AS last_event_at, COUNT(*) AS event_count,
                COUNTIF(event_name = 'ui_click') AS click_count,
+               COUNTIF(event_name = 'first_open') > 0 AS first_open_seen,
+               COUNTIF(event_name = 'sign_up') > 0 AS signup_seen,
+               COUNTIF(account_type = 'member' OR event_name = 'login'
+                       OR (event_name = 'auth_result' AND result = 'success')) > 0 AS member_seen,
+               COUNTIF(account_type IN ('anonymous', 'guest')) > 0 AS pre_signup_seen,
+               MAX(CASE WHEN event_name = 'onboarding_ready' THEN 7
+                        WHEN screen = 'terms_consent' OR event_name = 'consent_result' THEN 6
+                        WHEN screen = 'profile_setup' OR event_name = 'profile_setup_result' THEN 5
+                        WHEN event_name = 'sign_up' THEN 4
+                        WHEN event_name IN ('auth_attempt', 'auth_result') OR button_id IN ('login_google', 'login_kakao') THEN 3
+                        WHEN screen = 'login' OR button_id = 'login_entry' THEN 2
+                        WHEN event_name IN ('guest_entry', 'character_view', 'ui_click')
+                             OR screen IN ('explore', 'home') THEN 1 ELSE 0 END) AS furthest_step,
+               ARRAY_AGG(NULLIF(country, '') IGNORE NULLS ORDER BY event_timestamp DESC LIMIT 1)[SAFE_OFFSET(0)] AS country,
+               ARRAY_AGG(NULLIF(device_language, '') IGNORE NULLS ORDER BY event_timestamp DESC LIMIT 1)[SAFE_OFFSET(0)] AS device_language,
+               ARRAY_AGG(NULLIF(app_language, '') IGNORE NULLS ORDER BY event_timestamp DESC LIMIT 1)[SAFE_OFFSET(0)] AS app_language,
+               ARRAY_AGG(IF(event_name NOT IN ('session_start', 'app_foreground', 'app_background'),
+                            STRUCT(screen, button_id, last_action, account_type, event_name, result), NULL)
+                         IGNORE NULLS ORDER BY event_timestamp DESC, event_index DESC LIMIT 1)[SAFE_OFFSET(0)] AS last_interaction,
+               ARRAY_AGG(IF(REGEXP_CONTAINS(COALESCE(result, ''), r'failed|cancelled|denied|exception|^fail$')
+                            OR event_name = 'call_entry_blocked', STRUCT(event_name, result, reason), NULL)
+                         IGNORE NULLS ORDER BY event_timestamp DESC, event_index DESC LIMIT 1)[SAFE_OFFSET(0)] AS last_problem,
                ARRAY_AGG(STRUCT(screen, button_id, last_action, account_type, event_name, result)
                          ORDER BY event_timestamp DESC, event_index DESC LIMIT 1)[OFFSET(0)] AS last_event
           FROM events
          GROUP BY user_pseudo_id
-        HAVING COUNTIF(analytics_schema = 1) > 0
+        ), classified AS (
+          SELECT *, CASE WHEN signup_seen THEN 'signup'
+                         WHEN member_seen THEN 'member'
+                         WHEN first_open_seen OR pre_signup_seen THEN 'no_signup'
+                         ELSE 'unknown' END AS signup_status
+            FROM installations
+        )
+        SELECT * FROM classified
+         WHERE @segment = 'all' OR signup_status = @segment
+            OR (@segment = 'new_no_signup' AND signup_status = 'no_signup' AND first_open_seen)
          ORDER BY last_event_at DESC, user_pseudo_id
          LIMIT 51
     """
-    return _fetch(("users", str(start), str(end), app_version), sql, _parameters(start, end, app_version), 50)
+    params = _parameters(start, end, app_version) + [bigquery.ScalarQueryParameter("segment", "STRING", segment)]
+    return _fetch(("users", str(start), str(end), app_version, segment), sql, params, 50)
 
 
 def timeline(start: date, end: date, app_version: str, user_id: str) -> dict:

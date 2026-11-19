@@ -56,6 +56,7 @@ async def test_disabled_source_is_explicit_and_never_calls_google(monkeypatch, a
     {"start": "2024-01-01", "end": "2024-01-08"},
     {"end": "2099-01-01"},
     {"app_version": "' OR TRUE --"},
+    {"segment": "invalid"},
 ])
 async def test_rejects_unbounded_or_invalid_queries_before_google(params, monkeypatch):
     monkeypatch.setattr(journeys, "_execute", lambda *args: pytest.fail("Invalid query reached Google"))
@@ -114,13 +115,33 @@ async def test_authenticated_timeline_is_cached_bounded_and_db_independent(monke
         assert len(calls) == 2
 
 
-def test_users_list_is_recent_bounded_and_requires_new_instrumentation(monkeypatch):
+def test_users_list_keeps_automatic_only_visitors_and_filters_before_limit(monkeypatch):
     captured = []
     monkeypatch.setattr(journeys, "_execute", lambda sql, params, limit: captured.append(sql) or [{"user_pseudo_id": str(i)} for i in range(51)])
     result = journeys.list_users(date(2024, 1, 1), date(2024, 1, 7), "1.0.85")
     assert result["truncated"] is True and len(result["items"]) == 50
-    assert "HAVING COUNTIF(analytics_schema = 1) > 0" in captured[0]
+    assert "HAVING COUNTIF(analytics_schema" not in captured[0]
+    assert captured[0].index("WHERE @segment") < captured[0].index("LIMIT 51")
     assert "ORDER BY last_event_at DESC, user_pseudo_id" in captured[0]
+
+
+async def test_segment_defaults_to_unconverted_and_has_separate_cache(monkeypatch):
+    captured = []
+    def execute(sql, params, limit):
+        values = {p.name: p.value for p in params if hasattr(p, "value")}
+        captured.append(values)
+        return [{"user_pseudo_id": values["segment"], "country": "South Korea",
+                 "app_language": "en", "device_language": "ko-kr"}]
+    monkeypatch.setattr(journeys, "_execute", execute)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+        url = "/api/v1/admin/dashboard/journeys/users"
+        for segment in (None, "all", "no_signup"):
+            response = await client.get(url, params={} if segment is None else {"segment": segment}, headers=auth())
+            assert response.status_code == 200
+            item = response.json()["items"][0]
+            assert item["user_pseudo_id"] == (segment or "no_signup")
+            assert (item["country"], item["app_language"], item["device_language"]) == ("South Korea", "en", "ko-kr")
+        assert [values["segment"] for values in captured] == ["no_signup", "all"]
 
 
 def test_duplicate_inflight_queries_are_rejected_and_release_slot_on_error(monkeypatch):
