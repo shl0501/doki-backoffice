@@ -145,3 +145,25 @@ Sources: [Firebase export](https://firebase.google.com/docs/projects/bigquery-ex
   replacement. This proves federation, job permission and dataset access even when
   the first daily event table has not arrived. It does not prove new app events have
   arrived; that requires the reviewed Android release to reach users.
+
+
+### Signup drop-off aggregates
+
+`/api/v1/admin/dashboard/journeys/funnel`은 선택 기간·버전에서 `first_open`이 관측된 설치를
+중복 없이 집계한다. 해당 첫 실행 시각 이후부터 선택 기간 끝까지의 기록만 사용한다.
+가입(`sign_up`)이 확인되면 신규 가입이며, 신규 가입 기록 없이 회원 이용·로그인 성공이
+확인되면 회원 이용만 확인된 설치로 분리한다. 과거 가입 여부를 단정하지 않는다. 나머지는 가입 미확인이다. 관찰 기간 이후의 가입,
+다른 버전으로 업데이트한 뒤의 가입, 내보내기에 아직 도착하지 않은 기록은 포함하지 않는다.
+
+가입 미확인 설치는 가장 뒤에 관측된 단계(앱 실행 / 둘러보기·버튼 / 로그인 화면 /
+인증·가입 시도) 중 하나로 분류한다. 상세 로그가 전혀 없으면 단계 추정 대신 `unknown`
+(상세 기록 부족)에 둔다. 엄격한 순차 퍼널이나 실제 앱 종료 판정이 아닌 마지막 도달 단계다.
+최종 가입에 성공한 설치의 과거 실패는 이탈 문제 집계에서 제외한다.
+
+집계는 목록 50명 제한 전에 전체 모집단을 계산한다. 단계 클릭 시 `/users`의
+`segment=new_no_signup&dropoff_stage=...`가 동일한 첫 실행 코호트·분류 SQL을 사용한다.
+목록만 최근 50명으로 제한되며 초과 안내를 표시한다. 국가·앱 언어·기기 언어별 분석 대상과
+가입률은 각 상위 20개를 표시하고, 원본 식별자는 집계 API에서 반환하지 않는다.
+
+집계는 조회할 때 자동 계산하며 기존 2분 캐시·동시 실행·바이트 한도를 사용한다.
+별도 주기 작업, 서비스 DB 적재, 실시간 스트리밍이나 유료 요금제 전환은 추가하지 않는다.

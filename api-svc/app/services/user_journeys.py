@@ -182,14 +182,22 @@ def _fetch(key: tuple, sql: str, params: list, limit: int) -> dict:
             _active.discard(key)
 
 
-def list_users(start: date, end: date, app_version: str, segment: str = "no_signup") -> dict:
-    # Classify only evidence in this window, never join the member database.
-    # Automatic-only first opens must survive: they may be the earliest bounces.
-    sql = f"""
-        WITH events AS ({_base()}), installations AS (
+def _classified(first_open_only: bool = False) -> str:
+    # The cohort includes only events at/after this window's first_open.
+    # Shared by aggregates and drill-down so their populations cannot diverge.
+    cohort = """, first_opens AS (
+        SELECT user_pseudo_id, MIN(event_timestamp) AS first_open_at
+          FROM raw_events WHERE event_name = 'first_open' GROUP BY user_pseudo_id
+    ), events AS (
+        SELECT e.* FROM raw_events e JOIN first_opens f USING (user_pseudo_id)
+         WHERE e.event_timestamp >= f.first_open_at
+    )""" if first_open_only else ", events AS (SELECT * FROM raw_events)"
+    return f"""
+        WITH raw_events AS ({_base()}) {cohort}, installations AS (
         SELECT user_pseudo_id, MIN(event_timestamp) AS first_event_at,
                MAX(event_timestamp) AS last_event_at, COUNT(*) AS event_count,
                COUNTIF(event_name = 'ui_click') AS click_count,
+               COUNTIF(analytics_schema = 1) AS instrumented_event_count,
                COUNTIF(event_name = 'first_open') > 0 AS first_open_seen,
                COUNTIF(event_name = 'sign_up') > 0 AS signup_seen,
                COUNTIF(account_type = 'member' OR event_name = 'login'
@@ -216,21 +224,80 @@ def list_users(start: date, end: date, app_version: str, segment: str = "no_sign
                          ORDER BY event_timestamp DESC, event_index DESC LIMIT 1)[OFFSET(0)] AS last_event
           FROM events
          GROUP BY user_pseudo_id
-        ), classified AS (
+        ), statuses AS (
           SELECT *, CASE WHEN signup_seen THEN 'signup'
                          WHEN member_seen THEN 'member'
                          WHEN first_open_seen OR pre_signup_seen THEN 'no_signup'
                          ELSE 'unknown' END AS signup_status
             FROM installations
         )
+        , classified AS (
+          SELECT *, CASE WHEN signup_status != 'no_signup' THEN NULL
+                         WHEN instrumented_event_count = 0 THEN 'unknown'
+                         WHEN furthest_step >= 3 THEN 'auth'
+                         WHEN furthest_step = 2 THEN 'login'
+                         WHEN furthest_step = 1 THEN 'explore'
+                         ELSE 'launch' END AS dropoff_stage
+            FROM statuses
+        )
+    """
+
+
+def list_users(start: date, end: date, app_version: str, segment: str = "no_signup",
+               dropoff_stage: str = "all") -> dict:
+    cohort = segment == "new_no_signup" or dropoff_stage != "all"
+    sql = _classified(cohort) + """
         SELECT * FROM classified
-         WHERE @segment = 'all' OR signup_status = @segment
-            OR (@segment = 'new_no_signup' AND signup_status = 'no_signup' AND first_open_seen)
+         WHERE (@segment = 'all' OR signup_status = @segment
+            OR (@segment = 'new_no_signup' AND signup_status = 'no_signup' AND first_open_seen))
+           AND (@dropoff_stage = 'all' OR dropoff_stage = @dropoff_stage)
          ORDER BY last_event_at DESC, user_pseudo_id
          LIMIT 51
     """
-    params = _parameters(start, end, app_version) + [bigquery.ScalarQueryParameter("segment", "STRING", segment)]
-    return _fetch(("users", str(start), str(end), app_version, segment), sql, params, 50)
+    params = _parameters(start, end, app_version) + [bigquery.ScalarQueryParameter("segment", "STRING", segment),
+                                                   bigquery.ScalarQueryParameter("dropoff_stage", "STRING", dropoff_stage)]
+    return _fetch(("users", str(start), str(end), app_version, segment, dropoff_stage), sql, params, 50)
+
+
+def funnel(start: date, end: date, app_version: str) -> dict:
+    # Aggregate all matching installations before any display limit. These are
+    # mutually exclusive last observed stages, not inferred mandatory steps.
+    sql = _classified(True) + """
+        , eligible AS (SELECT * FROM classified WHERE signup_status != 'member'),
+        dimension_counts AS (
+          SELECT d.dimension, d.value, COUNT(*) AS visitors,
+                 COUNTIF(signup_status = 'signup') AS signups,
+                 COUNTIF(signup_status = 'no_signup') AS unconverted
+            FROM eligible CROSS JOIN UNNEST([
+              STRUCT('country' AS dimension, COALESCE(NULLIF(country, ''), 'unknown') AS value),
+              STRUCT('app_language' AS dimension, COALESCE(NULLIF(app_language, ''), 'unknown') AS value),
+              STRUCT('device_language' AS dimension, COALESCE(NULLIF(device_language, ''), 'unknown') AS value)
+            ]) AS d
+           GROUP BY d.dimension, d.value
+        )
+        SELECT COUNT(*) AS first_open_visitors,
+               COUNTIF(signup_status = 'member') AS member_without_signup_visitors,
+               COUNTIF(signup_status != 'member') AS eligible_visitors,
+               COUNTIF(signup_status = 'signup') AS signup_visitors,
+               COUNTIF(signup_status = 'no_signup') AS unconverted_visitors,
+               COUNTIF(signup_status != 'member' AND instrumented_event_count > 0) AS instrumented_visitors,
+               MAX(last_event_at) AS latest_event_at,
+               ARRAY(SELECT AS STRUCT dropoff_stage AS stage, COUNT(*) AS visitors,
+                            COUNTIF(last_problem IS NOT NULL) AS with_problem
+                       FROM eligible WHERE signup_status = 'no_signup'
+                      GROUP BY dropoff_stage ORDER BY visitors DESC, stage) AS dropoffs,
+               ARRAY(SELECT AS STRUCT last_problem.event_name AS event_name,
+                            last_problem.result AS result, last_problem.reason AS reason,
+                            COUNT(*) AS visitors
+                       FROM eligible WHERE signup_status = 'no_signup' AND last_problem IS NOT NULL
+                      GROUP BY event_name, result, reason ORDER BY visitors DESC, event_name, result, reason
+                      LIMIT 20) AS problems,
+               ARRAY(SELECT AS STRUCT * FROM dimension_counts
+                      QUALIFY ROW_NUMBER() OVER (PARTITION BY dimension ORDER BY visitors DESC, value) <= 20
+                      ORDER BY dimension, visitors DESC, value) AS dimensions
+          FROM classified
+    """
+    return _fetch(("funnel", str(start), str(end), app_version), sql, _parameters(start, end, app_version), 1)
 
 
 def timeline(start: date, end: date, app_version: str, user_id: str) -> dict:

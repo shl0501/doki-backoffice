@@ -31,7 +31,7 @@ async def test_all_data_routes_require_existing_admin_login(monkeypatch):
         pytest.fail("Unauthenticated request must not query BigQuery")
     monkeypatch.setattr(journeys, "_execute", no_query)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
-        for path in ("status", "users", "timeline?user_id=anonymous123"):
+        for path in ("status", "users", "funnel", "timeline?user_id=anonymous123"):
             response = await client.get("/api/v1/admin/dashboard/journeys/" + path)
             assert response.status_code == 401
             assert response.headers["cache-control"] == "no-store"
@@ -57,6 +57,7 @@ async def test_disabled_source_is_explicit_and_never_calls_google(monkeypatch, a
     {"end": "2099-01-01"},
     {"app_version": "' OR TRUE --"},
     {"segment": "invalid"},
+    {"dropoff_stage": "invalid"},
 ])
 async def test_rejects_unbounded_or_invalid_queries_before_google(params, monkeypatch):
     monkeypatch.setattr(journeys, "_execute", lambda *args: pytest.fail("Invalid query reached Google"))
@@ -121,7 +122,7 @@ def test_users_list_keeps_automatic_only_visitors_and_filters_before_limit(monke
     result = journeys.list_users(date(2024, 1, 1), date(2024, 1, 7), "1.0.85")
     assert result["truncated"] is True and len(result["items"]) == 50
     assert "HAVING COUNTIF(analytics_schema" not in captured[0]
-    assert captured[0].index("WHERE @segment") < captured[0].index("LIMIT 51")
+    assert captured[0].index("WHERE (@segment") < captured[0].index("LIMIT 51")
     assert "ORDER BY last_event_at DESC, user_pseudo_id" in captured[0]
 
 
@@ -242,3 +243,33 @@ def test_deployment_gate_checks_dataset_access_without_event_rows(monkeypatch):
     journeys.check_connection()
     assert "example-gcp-project.analytics_551192403.INFORMATION_SCHEMA.TABLES" in seen[0][0]
     assert seen[0][1:] == ([], 1)
+
+
+async def test_funnel_uses_all_first_opens_and_cached_aggregate(monkeypatch):
+    calls = []
+    def execute(sql, params, limit):
+        calls.append((sql, params, limit))
+        return [{"first_open_visitors": 100, "signup_visitors": 20, "unconverted_visitors": 80}]
+    monkeypatch.setattr(journeys, "_execute", execute)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+        url = "/api/v1/admin/dashboard/journeys/funnel"
+        first = await client.get(url, headers=auth())
+        second = await client.get(url, headers=auth())
+        assert first.status_code == second.status_code == 200
+        assert first.json()["items"][0]["first_open_visitors"] == 100
+        assert second.json()["cached"] is True
+        assert first.headers["cache-control"] == "no-store"
+    assert len(calls) == 1 and calls[0][2] == 2
+    assert "e.event_timestamp >= f.first_open_at" in calls[0][0]
+    assert "LIMIT 51" not in calls[0][0]
+
+
+def test_stage_drilldown_has_own_cache_and_first_open_population(monkeypatch):
+    calls = []
+    monkeypatch.setattr(journeys, "_execute", lambda sql, params, limit: calls.append((sql, params)) or [])
+    for stage in ("all", "auth", "all"):
+        journeys.list_users(date(2024, 1, 1), date(2024, 1, 1), "1.0.85", "no_signup", stage)
+    assert len(calls) == 2
+    assert "e.event_timestamp >= f.first_open_at" not in calls[0][0]
+    assert "e.event_timestamp >= f.first_open_at" in calls[1][0]
+    assert next(p.value for p in calls[1][1] if p.name == "dropoff_stage") == "auth"
