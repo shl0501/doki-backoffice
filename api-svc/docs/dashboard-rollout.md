@@ -167,3 +167,13 @@ Sources: [Firebase export](https://firebase.google.com/docs/projects/bigquery-ex
 
 집계는 조회할 때 자동 계산하며 기존 2분 캐시·동시 실행·바이트 한도를 사용한다.
 별도 주기 작업, 서비스 DB 적재, 실시간 스트리밍이나 유료 요금제 전환은 추가하지 않는다.
+
+### 2026-11-20 guest counts and installation coverage
+
+- The default query covers all Android versions (`app_version=all`) and the default list includes both `no_signup` and `unknown` (`segment=unconfirmed`). Unknown is not asserted to be a nonmember. Selecting a specific version remains supported; all-version queries group by installation before classification, including upgrades.
+- `/coverage` counts all observed installations independently of the first-open cohort and the 50-row list. It separates signup, member usage, signup-unconfirmed, unknown, detailed-log coverage, and account-link coverage. Version counts can overlap across upgrades and should not be added as people.
+- The DB guest metric is renamed to guest **account creation**. It counts rows created within the window that are currently guests, across DB clients/versions. Guest tokens are not persisted on Android and guest issuance creates a new row. These counts are not a count of unique installations.
+- Android 1.0.86 (87) adds `account_link` and the numeric internal `backend_account_id` to Firebase events. It does not export credentials, email, phone number, or conversation text. It does not change Firebase installation identity, persist guest credentials, or add application DB log writes.
+- `/users?account_id=...&segment=all` finds installations with that account reference in the selected date/version scope. The timeline preserves anonymous events before the account was issued and later account changes. A member detail link opens this lookup; timeline account links open existing member records.
+- Old logs without the account reference cannot be retrospectively joined. An empty account lookup is shown as missing linkage, not proof of inactivity. Availability requires the updated app to be installed, events received, and daily export completed. `account_lookup_supported` describes capability; `member_identity_linked=false` means there is no universal historical identity join.
+- Checked with 230 standard tests and 34 focused/synthetic tests. The synthetic BigQuery regression covers version upgrades, multiple guest accounts on one installation, signup recovery, unknown users, and an unmatched account without reading export tables.

@@ -35,20 +35,27 @@ def _read(fn, start, end, app_version, *args):
 
 @router.get("/users")
 def users(start: date | None = None, end: date | None = None,
-          segment: Literal["no_signup", "new_no_signup", "signup", "member", "unknown", "all"] = "no_signup",
+          segment: Literal["unconfirmed", "no_signup", "new_no_signup", "signup", "member", "unknown", "all"] = "unconfirmed",
           dropoff_stage: Literal["all", "launch", "explore", "login", "auth", "unknown"] = "all",
-          app_version: str = Query("1.0.85", min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._+-]+$")):
-    return _read(user_journeys.list_users, start, end, app_version, segment, dropoff_stage)
+          app_version: str = Query("all", min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._+-]+$"),
+          account_id: str | None = Query(None, pattern=r"^[1-9][0-9]{0,18}$")):
+    return _read(user_journeys.list_users, start, end, app_version, segment, dropoff_stage, account_id)
+
+
+@router.get("/coverage")
+def coverage(start: date | None = None, end: date | None = None,
+             app_version: str = Query("all", min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._+-]+$")):
+    return _read(user_journeys.coverage, start, end, app_version)
 
 
 @router.get("/funnel")
 def funnel(start: date | None = None, end: date | None = None,
-           app_version: str = Query("1.0.85", min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._+-]+$")):
+           app_version: str = Query("all", min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._+-]+$")):
     return _read(user_journeys.funnel, start, end, app_version)
 
 
 @router.get("/timeline")
 def timeline(user_id: str = Query(..., min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$"),
              start: date | None = None, end: date | None = None,
-             app_version: str = Query("1.0.85", min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._+-]+$")):
+             app_version: str = Query("all", min_length=1, max_length=50, pattern=r"^[A-Za-z0-9._+-]+$")):
     return _read(user_journeys.timeline, start, end, app_version, user_id)

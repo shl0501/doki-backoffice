@@ -23,12 +23,12 @@ EVENTS = (
     "story_view", "call_entry_blocked", "call_connect_attempt", "call_connect_result",
     "call_start_result", "call_start", "call_turn_submit", "call_turn_result",
     "call_engaged", "call_result", "paywall_view", "checkout_result", "plans_open",
-    "app_foreground", "app_background",
+    "app_foreground", "app_background", "account_link",
 )
 STRING_PARAMS = (
     "journey_id", "screen", "screen_name", "previous_screen", "button_id", "result",
     "reason", "method", "account_type", "app_language", "last_action", "phase",
-    "direction", "kind", "character_id",
+    "direction", "kind", "character_id", "backend_account_id",
 )
 NUMBER_PARAMS = (
     "event_index", "ga_session_id", "analytics_schema", "app_build", "home_enabled",
@@ -53,9 +53,10 @@ def source_status() -> dict:
         "source": "ga4_daily_export",
         "identity": "anonymous_app_installation",
         "member_identity_linked": False,
+        "account_lookup_supported": True,
         "max_days": 7,
         "cache_seconds": 120,
-        "default_app_version": "1.0.85",
+        "default_app_version": "all",
         "ga4_url": GA4_URL,
         "message": "일별 내보내기 데이터입니다. 오늘 기록과 늦게 전송된 기록은 나중에 반영될 수 있습니다."
         if configured else "행동 데이터 연결을 준비 중입니다. 기존 기록은 GA4에서 확인할 수 있습니다.",
@@ -109,7 +110,7 @@ def _base() -> str:
            AND event_timestamp >= UNIX_MICROS(@start_ts)
            AND event_timestamp < UNIX_MICROS(@end_ts)
            AND platform = 'ANDROID' AND app_info.id = 'com.dokilabs.android'
-           AND app_info.version = @app_version
+           AND (@app_version = 'all' OR app_info.version = @app_version)
            AND user_pseudo_id IS NOT NULL
            AND event_name IN UNNEST(@events)
     """
@@ -195,6 +196,8 @@ def _classified(first_open_only: bool = False) -> str:
     return f"""
         WITH raw_events AS ({_base()}) {cohort}, installations AS (
         SELECT user_pseudo_id, MIN(event_timestamp) AS first_event_at,
+               ARRAY_AGG(DISTINCT app_version IGNORE NULLS) AS app_versions,
+               ARRAY_AGG(DISTINCT backend_account_id IGNORE NULLS) AS backend_account_ids,
                MAX(event_timestamp) AS last_event_at, COUNT(*) AS event_count,
                COUNTIF(event_name = 'ui_click') AS click_count,
                COUNTIF(analytics_schema = 1) AS instrumented_event_count,
@@ -244,19 +247,40 @@ def _classified(first_open_only: bool = False) -> str:
 
 
 def list_users(start: date, end: date, app_version: str, segment: str = "no_signup",
-               dropoff_stage: str = "all") -> dict:
+               dropoff_stage: str = "all", account_id: str | None = None) -> dict:
     cohort = segment == "new_no_signup" or dropoff_stage != "all"
     sql = _classified(cohort) + """
         SELECT * FROM classified
          WHERE (@segment = 'all' OR signup_status = @segment
+            OR (@segment = 'unconfirmed' AND signup_status IN ('no_signup', 'unknown'))
             OR (@segment = 'new_no_signup' AND signup_status = 'no_signup' AND first_open_seen))
            AND (@dropoff_stage = 'all' OR dropoff_stage = @dropoff_stage)
+           AND (@account_id IS NULL OR @account_id IN UNNEST(backend_account_ids))
          ORDER BY last_event_at DESC, user_pseudo_id
          LIMIT 51
     """
     params = _parameters(start, end, app_version) + [bigquery.ScalarQueryParameter("segment", "STRING", segment),
-                                                   bigquery.ScalarQueryParameter("dropoff_stage", "STRING", dropoff_stage)]
-    return _fetch(("users", str(start), str(end), app_version, segment, dropoff_stage), sql, params, 50)
+                                                   bigquery.ScalarQueryParameter("dropoff_stage", "STRING", dropoff_stage),
+                                                   bigquery.ScalarQueryParameter("account_id", "STRING", account_id)]
+    return _fetch(("users", str(start), str(end), app_version, segment, dropoff_stage, account_id), sql, params, 50)
+
+
+def coverage(start: date, end: date, app_version: str) -> dict:
+    """All observed installations, separate from the first-open conversion cohort."""
+    sql = _classified() + """
+        SELECT COUNT(*) AS installations,
+               COUNTIF(signup_status = 'no_signup') AS no_signup,
+               COUNTIF(signup_status = 'unknown') AS unknown,
+               COUNTIF(signup_status = 'signup') AS signup,
+               COUNTIF(signup_status = 'member') AS member,
+               COUNTIF(instrumented_event_count > 0) AS detailed,
+               COUNTIF(ARRAY_LENGTH(backend_account_ids) > 0) AS linked,
+               MAX(last_event_at) AS latest_event_at,
+               ARRAY(SELECT AS STRUCT app_version, COUNT(DISTINCT user_pseudo_id) AS installations
+                       FROM raw_events GROUP BY app_version ORDER BY installations DESC, app_version) AS versions
+          FROM classified
+    """
+    return _fetch(("coverage", str(start), str(end), app_version), sql, _parameters(start, end, app_version), 1)
 
 
 def funnel(start: date, end: date, app_version: str) -> dict:

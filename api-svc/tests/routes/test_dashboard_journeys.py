@@ -31,7 +31,7 @@ async def test_all_data_routes_require_existing_admin_login(monkeypatch):
         pytest.fail("Unauthenticated request must not query BigQuery")
     monkeypatch.setattr(journeys, "_execute", no_query)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
-        for path in ("status", "users", "funnel", "timeline?user_id=anonymous123"):
+        for path in ("status", "users", "coverage", "funnel", "timeline?user_id=anonymous123"):
             response = await client.get("/api/v1/admin/dashboard/journeys/" + path)
             assert response.status_code == 401
             assert response.headers["cache-control"] == "no-store"
@@ -58,6 +58,8 @@ async def test_disabled_source_is_explicit_and_never_calls_google(monkeypatch, a
     {"app_version": "' OR TRUE --"},
     {"segment": "invalid"},
     {"dropoff_stage": "invalid"},
+    {"account_id": "1 OR TRUE"},
+    {"account_id": "0"},
 ])
 async def test_rejects_unbounded_or_invalid_queries_before_google(params, monkeypatch):
     monkeypatch.setattr(journeys, "_execute", lambda *args: pytest.fail("Invalid query reached Google"))
@@ -126,7 +128,7 @@ def test_users_list_keeps_automatic_only_visitors_and_filters_before_limit(monke
     assert "ORDER BY last_event_at DESC, user_pseudo_id" in captured[0]
 
 
-async def test_segment_defaults_to_unconverted_and_has_separate_cache(monkeypatch):
+async def test_segment_defaults_to_unconfirmed_and_has_separate_cache(monkeypatch):
     captured = []
     def execute(sql, params, limit):
         values = {p.name: p.value for p in params if hasattr(p, "value")}
@@ -140,9 +142,38 @@ async def test_segment_defaults_to_unconverted_and_has_separate_cache(monkeypatc
             response = await client.get(url, params={} if segment is None else {"segment": segment}, headers=auth())
             assert response.status_code == 200
             item = response.json()["items"][0]
-            assert item["user_pseudo_id"] == (segment or "no_signup")
+            assert item["user_pseudo_id"] == (segment or "unconfirmed")
             assert (item["country"], item["app_language"], item["device_language"]) == ("South Korea", "en", "ko-kr")
-        assert [values["segment"] for values in captured] == ["no_signup", "all"]
+        assert [values["segment"] for values in captured] == ["unconfirmed", "all", "no_signup"]
+        assert all(values["app_version"] == "all" for values in captured)
+
+
+def test_account_lookup_filters_installations_not_events_and_keeps_separate_cache(monkeypatch):
+    calls = []
+    monkeypatch.setattr(journeys, "_execute", lambda sql, params, limit: calls.append((sql, params, limit)) or [])
+    for account_id in ("123", "456", "123"):
+        journeys.list_users(date(2024, 1, 1), date(2024, 1, 1), "all", "all", "all", account_id)
+    assert len(calls) == 2
+    sql, params, limit = calls[0]
+    assert "123" not in sql
+    assert next(p.value for p in params if p.name == "account_id") == "123"
+    assert sql.index("FROM classified") < sql.index("@account_id IN UNNEST(backend_account_ids)") < sql.index("LIMIT 51")
+    assert limit == 51
+
+
+async def test_coverage_is_bounded_cached_and_distinct_from_first_open_funnel(monkeypatch):
+    calls = []
+    monkeypatch.setattr(journeys, "_execute", lambda sql, params, limit: calls.append((sql, params, limit)) or [{"installations": 80}])
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://localhost") as client:
+        url = "/api/v1/admin/dashboard/journeys/coverage"
+        first = await client.get(url, headers=auth())
+        second = await client.get(url, headers=auth())
+    assert first.status_code == second.status_code == 200
+    assert first.json()["items"][0]["installations"] == 80
+    assert second.json()["cached"] is True and len(calls) == 1
+    assert "e.event_timestamp >= f.first_open_at" not in calls[0][0]
+    assert "LIMIT 51" not in calls[0][0]
+    assert calls[0][2] == 2
 
 
 def test_duplicate_inflight_queries_are_rejected_and_release_slot_on_error(monkeypatch):

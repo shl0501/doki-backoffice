@@ -19,31 +19,23 @@
     <div class="row">
       <label>시작일<input id="start" type="date" required></label>
       <label>종료일<input id="end" type="date" required></label>
-      <label>앱 버전<input id="appVersion" value="1.0.85" maxlength="50" required></label>
-      <label>방문자 구분<select id="segment"><option value="no_signup">가입·회원 이용 미확인</option><option value="new_no_signup">첫 실행 · 가입 미확인</option><option value="all">모든 방문자</option><option value="signup">신규 가입 확인</option><option value="member">회원 이용 확인</option><option value="unknown">상태 정보 부족</option></select></label>
+      <label>앱 버전<input id="appVersion" placeholder="전체 버전" maxlength="50" list="versions"></label><datalist id="versions"></datalist>
+      <label>방문자 구분<select id="segment"><option value="unconfirmed">가입 미확인 + 상태 정보 부족</option><option value="no_signup">가입·회원 이용 미확인</option><option value="new_no_signup">첫 실행 · 가입 미확인</option><option value="all">모든 방문자</option><option value="signup">신규 가입 확인</option><option value="member">회원 이용 확인</option><option value="unknown">상태 정보 부족</option></select></label>
       <label>이탈 단계<select id="dropoffStage"><option value="all">전체 단계</option><option value="launch">앱 실행 이후</option><option value="explore">둘러보기·버튼 선택</option><option value="login">로그인 화면</option><option value="auth">인증·가입 시도</option><option value="unknown">상세 기록 부족</option></select></label>
       <button id="loadUsers" class="primary" disabled>집계·방문자 조회</button>
+      <label>게스트·회원 계정 ID<input id="accountId" inputmode="numeric" maxlength="19" placeholder="선택 입력"></label>
       <label>익명 설치 ID<input id="userId" maxlength="128" placeholder="GA4의 유효 사용자 ID"></label>
       <button id="findUser" disabled>이 유저의 행동 보기</button>
     </div>
-    <p class="muted">기간은 최대 7일입니다. 운영에 배포한 앱 버전을 지정해 테스트 이용을 분리하세요. 일별 데이터라 오늘 기록은 바로 나타나지 않을 수 있습니다. 조회 결과는 2분간 재사용합니다. 버튼 수는 수신된 클릭 기록 수이며, 이전 버전에서 수집하지 않은 행동은 복원되지 않습니다.</p>
-    <p class="muted">유저는 앱 설치 단위의 익명 ID입니다. 회원 가입 여부와 관계없이 수집합니다. 회원 번호와는 연결되지 않습니다. 재설치하거나 기기를 바꾸면 다른 ID가 될 수 있습니다.</p>
-    <p class="muted">기본 목록은 선택 기간에 가입·로그인 성공·회원 이용이 확인되지 않은 방문자입니다. 첫 실행만 남긴 방문도 포함합니다. 과거 가입 여부나 영구 이탈을 뜻하지는 않으며, 상태를 알 수 없는 방문은 ‘상태 정보 부족’에서 볼 수 있습니다.</p>
+    <p class="muted">기간은 최대 7일입니다. 버전을 비워두면 전체 Android 버전을 조회합니다. 테스트와 운영은 자동으로 구분되지 않으므로 필요하면 버전을 선택하세요. 일별 데이터라 오늘 기록은 바로 나타나지 않을 수 있습니다. 조회 결과는 2분간 재사용합니다. 버튼 수는 수신된 클릭 기록 수이며, 이전 버전에서 수집하지 않은 행동은 복원되지 않습니다.</p>
+    <p class="muted">유저는 앱 설치 단위의 익명 ID입니다. 회원 가입 여부와 관계없이 수집합니다. 계정 연결 로그가 있는 설치는 게스트·회원 계정 ID로도 찾을 수 있습니다. 이전 로그에는 연결 정보가 없을 수 있습니다. 재설치하거나 기기를 바꾸면 다른 ID가 될 수 있습니다.</p>
+    <p class="muted">기본 목록에는 가입·회원 이용 미확인과 상태 정보 부족을 함께 표시합니다. 상태 정보 부족은 비회원으로 확정한 것이 아닙니다. 로그가 없는 과거 버튼은 복원할 수 없고, 마지막 기록만으로 종료 이유를 확정할 수 없습니다.</p>
     <p class="muted">접속 국가는 IP 기반 추정으로 국적이 아닙니다. 앱 언어는 앱 설정, 기기 언어는 운영체제 언어입니다. 정보가 없으면 ‘미확인’으로 표시합니다.</p>
     <p id="error" class="error" role="alert"></p>
   </section>
-  <section class="panel" aria-labelledby="summaryTitle">
-    <h2 id="summaryTitle">가입 전 이탈 집계</h2>
-    <p class="muted">선택 기간에 첫 실행한 설치의 이후 행동을 기간 끝까지 집계합니다. 신규 가입 기록 없이 회원 이용만 확인된 설치는 분리합니다. 아래 방문자 구분과 관계없이 전체 첫 실행을 계산하며, 최근 50명 제한은 적용하지 않습니다.</p>
-    <p id="summaryInfo" class="muted" role="status">날짜와 앱 버전을 선택해 조회하세요.</p>
-    <div id="summaryMetrics" class="metrics"></div>
-    <div class="summary-grid">
-      <div><h3>가입 미확인 방문자가 멈춘 단계</h3><p class="muted">단계를 누르면 해당 방문자를 볼 수 있습니다. 비중의 분모는 가입 미확인 방문자입니다. 마지막 관측 단계이며 실제 종료나 영구 이탈의 확정은 아닙니다.</p><div id="summaryStages"></div><h3>기록된 최근 문제</h3><ul id="summaryProblems"></ul></div>
-      <div><label>비교 기준 <select id="summaryDimension"><option value="country">접속 국가</option><option value="app_language">앱 언어</option><option value="device_language">기기 언어</option></select></label><p class="muted">분석 대상 중 방문이 많은 상위 20개입니다. 가입률 = 신규 가입 / 분석 대상.</p><table class="summary-table"><thead><tr><th id="dimensionHeading">접속 국가</th><th>대상</th><th>가입</th><th>가입률</th></tr></thead><tbody id="summaryDimensions"></tbody></table></div>
-    </div>
-  </section>
+  <section class="panel" aria-labelledby="coverageTitle"><h2 id="coverageTitle">전체 방문과 수집 범위</h2><p class="muted">숫자의 단위는 앱 설치 ID입니다. 기존 대시보드의 게스트 계정 생성 건수와 다릅니다. 한 설치에서 여러 게스트 계정이 생길 수 있고, 게스트 계정이 생기기 전 방문도 포함합니다.</p><p id="coverageInfo" class="muted" role="status">조회하면 전체 방문·상태 정보 부족·계정 연결 수를 확인할 수 있습니다.</p><div id="coverageMetrics" class="metrics"></div></section>
   <div class="layout">
-    <aside class="panel"><h2>방문자 · 가입 전 포함</h2><p id="listInfo" class="muted">조회하면 최근 활동순으로 최대 50명이 표시됩니다.</p><div id="users" class="users"><p class="empty">날짜와 앱 버전을 선택해 조회하세요.</p></div></aside>
+    <aside class="panel"><h2>방문자 · 가입 전 포함</h2><p id="listInfo" class="muted">조회하면 최근 활동순으로 최대 50개 설치이 표시됩니다.</p><div id="users" class="users"><p class="empty">날짜와 앱 버전을 선택해 조회하세요.</p></div></aside>
     <section class="panel">
       <h2 id="timelineTitle">한 유저의 행동 흐름</h2><p id="selectedId" class="muted">왼쪽 유저를 선택하거나 익명 설치 ID를 입력하세요.</p><div id="facts" class="facts"></div>
       <div class="toolbar"><label>표시 <select id="eventFilter"><option value="all">전체 행동</option><option value="clicks">버튼·선택 동작</option><option value="problems">실패·취소·제한</option></select></label><input id="eventSearch" aria-label="행동 내 검색" placeholder="행동·화면 검색"><span id="eventCount" class="muted"></span></div>
@@ -51,6 +43,16 @@
       <ol id="timeline" class="timeline"><li class="empty">선택한 유저의 화면 이동, 버튼과 결과가 여기에 표시됩니다.</li></ol>
     </section>
   </div>
+  <section class="panel" aria-labelledby="summaryTitle">
+    <h2 id="summaryTitle">가입 전 이탈 집계</h2>
+    <p class="muted">선택 기간에 첫 실행한 설치의 이후 행동을 기간 끝까지 집계합니다. 신규 가입 기록 없이 회원 이용만 확인된 설치는 분리합니다. 아래 방문자 구분과 관계없이 전체 첫 실행을 계산하며, 최근 50개 설치 제한은 적용하지 않습니다.</p>
+    <p id="summaryInfo" class="muted" role="status">날짜와 앱 버전을 선택해 조회하세요.</p>
+    <div id="summaryMetrics" class="metrics"></div>
+    <div class="summary-grid">
+      <div><h3>가입 미확인 방문자가 멈춘 단계</h3><p class="muted">단계를 누르면 해당 방문자를 볼 수 있습니다. 비중의 분모는 가입 미확인 방문자입니다. 마지막 관측 단계이며 실제 종료나 영구 이탈의 확정은 아닙니다.</p><div id="summaryStages"></div><h3>기록된 최근 문제</h3><ul id="summaryProblems"></ul></div>
+      <div><label>비교 기준 <select id="summaryDimension"><option value="country">접속 국가</option><option value="app_language">앱 언어</option><option value="device_language">기기 언어</option></select></label><p class="muted">분석 대상 중 방문이 많은 상위 20개입니다. 가입률 = 신규 가입 / 분석 대상.</p><table class="summary-table"><thead><tr><th id="dimensionHeading">접속 국가</th><th>대상</th><th>가입</th><th>가입률</th></tr></thead><tbody id="summaryDimensions"></tbody></table></div>
+    </div>
+  </section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -58,7 +60,7 @@ const themeKey='dokilabs_admin_theme';
 function theme(t){document.documentElement.dataset.theme=t;localStorage.setItem(themeKey,t);$('themeToggle').textContent=t==='dark'?'☀️ 라이트 모드':'🌙 다크 모드'}
 theme(localStorage.getItem(themeKey)||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'));
 $('themeToggle').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
-const eventNames={first_open:'앱 첫 실행',session_start:'세션 시작',screen_view:'화면 방문',ui_click:'버튼·선택',character_view:'캐릭터 카드 확인',auth_attempt:'로그인 시도',auth_result:'로그인 결과',sign_up:'신규 가입 완료',login:'기존 회원 로그인',guest_entry:'게스트 둘러보기',onboarding_check:'가입 절차 확인',profile_setup_result:'프로필 저장 결과',consent_result:'약관 저장 결과',onboarding_ready:'가입 절차 통과',explore_load_result:'캐릭터 목록 로딩',permission_notice_view:'권한 안내 확인',microphone_permission:'마이크 권한',story_view:'이야기 단계 확인',call_entry_blocked:'통화 진입 제한',call_connect_attempt:'통화 연결 시도',call_connect_result:'통화 연결 결과',call_start_result:'통화 시작 결과',call_start:'서버 통화 생성',call_turn_submit:'사용자 발화 전송',call_turn_result:'발화 응답 결과',call_engaged:'첫 발화 응답 수신',call_result:'통화 정산 결과',paywall_view:'결제 안내 열기',checkout_result:'결제창 반환 결과',plans_open:'요금 안내 열기',app_foreground:'앱 시작·복귀',app_background:'앱이 화면에서 벗어남'};
+const eventNames={account_link:'계정 연결 확인',first_open:'앱 첫 실행',session_start:'세션 시작',screen_view:'화면 방문',ui_click:'버튼·선택',character_view:'캐릭터 카드 확인',auth_attempt:'로그인 시도',auth_result:'로그인 결과',sign_up:'신규 가입 완료',login:'기존 회원 로그인',guest_entry:'게스트 둘러보기',onboarding_check:'가입 절차 확인',profile_setup_result:'프로필 저장 결과',consent_result:'약관 저장 결과',onboarding_ready:'가입 절차 통과',explore_load_result:'캐릭터 목록 로딩',permission_notice_view:'권한 안내 확인',microphone_permission:'마이크 권한',story_view:'이야기 단계 확인',call_entry_blocked:'통화 진입 제한',call_connect_attempt:'통화 연결 시도',call_connect_result:'통화 연결 결과',call_start_result:'통화 시작 결과',call_start:'서버 통화 생성',call_turn_submit:'사용자 발화 전송',call_turn_result:'발화 응답 결과',call_engaged:'첫 발화 응답 수신',call_result:'통화 정산 결과',paywall_view:'결제 안내 열기',checkout_result:'결제창 반환 결과',plans_open:'요금 안내 열기',app_foreground:'앱 시작·복귀',app_background:'앱이 화면에서 벗어남'};
 const buttonNames={character_swipe:'캐릭터 넘기기',character_profile:'캐릭터 프로필 열기',character_chat:'캐릭터 채팅 열기',character_follow:'팔로우 변경',video_call:'영상통화 버튼',stage_start:'스테이지 시작',login_entry:'로그인 화면 열기',login_google:'Google 로그인 선택',login_kakao:'카카오 로그인 선택',browse_guest:'가입 없이 둘러보기',profile_submit:'프로필 제출',terms_accept:'약관 확인',story_next:'이야기 다음',story_back:'이야기 이전',story_skip:'이야기 건너뛰기',story_choice:'이야기 선택지',call_connect_cancel:'통화 연결 취소',call_leave:'통화 나가기',buy_credits:'크레딧 구매 버튼',buy_subscription:'구독 구매 버튼',system_back:'뒤로 가기',permission_notice_close:'권한 안내 닫기',home_swipe:'스와이프 화면 열기',explore_retry:'캐릭터 목록 다시 불러오기',shorts_play:'쇼츠 재생'};
 const screenNames={launch:'앱 시작',login:'로그인',terms_consent:'약관 동의',profile_setup:'프로필 설정',login_policies:'로그인 정책',explore:'캐릭터 탐색',home:'홈',shorts:'쇼츠',calls:'통화 목록',my:'MY',payment_history:'결제 내역',offerwall:'무료 크레딧',following:'팔로잉',shorts_player:'쇼츠 재생',settings:'설정',account_settings:'계정 설정',notification_settings:'알림 설정',blocked_list:'차단 목록',notices:'공지',notice_detail:'공지 상세',app_info:'앱 정보',terms_policies:'약관',support:'고객 지원',plans:'요금 안내',morning_call:'모닝콜',character_profile:'캐릭터 프로필',character_chat:'캐릭터 채팅',call_stage:'통화 단계 선택',call_connecting:'통화 연결',video_call:'영상통화'};
 Object.assign(buttonNames,{tab_home:'홈 탭',tab_explore:'탐색 탭',tab_shorts:'쇼츠 탭',tab_chat:'통화 탭',tab_profile:'MY 탭'});
@@ -74,15 +76,16 @@ const token=localStorage.getItem('dokilabs_admin_token');
 function kstDate(d){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(d)}
 const today=kstDate(new Date()),yesterday=kstDate(new Date(Date.now()-86400000));
 $('start').value=yesterday;$('end').value=yesterday;$('start').max=today;$('end').max=today;
+function versionText(v){return v==='all'?'전체 버전':v}
 function fullTime(us){return new Date(Number(us)/1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})}
 function shortTime(us){return new Date(Number(us)/1000).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false})}
 function node(tag,text,cls){const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}
-function setBusy(value){busy=value;for(const id of ['loadUsers','findUser'])$(id).disabled=value||!available;for(const id of ['start','end','appVersion','segment','dropoffStage','userId'])$(id).disabled=value}
+function setBusy(value){busy=value;for(const id of ['loadUsers','findUser'])$(id).disabled=value||!available;for(const id of ['start','end','appVersion','segment','dropoffStage','userId','accountId'])$(id).disabled=value}
 function params(){
-  const start=$('start').value,end=$('end').value,version=$('appVersion').value.trim();
+  const start=$('start').value,end=$('end').value,version=$('appVersion').value.trim()||'all';
   const days=(new Date(end)-new Date(start))/86400000;
   if(!start||!end||days<0||days>=7||end>today)throw Error('오늘까지의 날짜에서 최대 7일을 선택하세요.');
-  if(!/^[A-Za-z0-9._+-]{1,50}$/.test(version))throw Error('조회할 앱 버전을 입력하세요.');
+  if(!/^[A-Za-z0-9._+-]{1,50}$/.test(version))throw Error('올바른 앱 버전을 입력하세요.');
   return new URLSearchParams({start,end,app_version:version});
 }
 async function api(path){
@@ -107,17 +110,25 @@ function renderDimensions(){
 function renderSummary(data){
   clearSummary();summaryData=data.items[0];const s=summaryData;
   if(!s){$('summaryInfo').textContent='집계 결과가 없습니다.';return}
-  $('summaryInfo').textContent=`${data.start} ~ ${data.end} · Android ${data.app_version} · 첫 실행 ${s.first_open_visitors}명 중 회원 이용만 확인 ${s.member_without_signup_visitors}명 분리 · 상세 로그 확인 ${s.instrumented_visitors}/${s.eligible_visitors}명${s.latest_event_at?' · 마지막 기록 '+fullTime(s.latest_event_at):''} · ${data.cached?'저장된 집계':'새로 집계함'}`;
-  for(const [label,value] of [['분석 대상',`${s.eligible_visitors}명`],['신규 가입',`${s.signup_visitors}명 · ${percent(s.signup_visitors,s.eligible_visitors)}`],['가입 미확인',`${s.unconverted_visitors}명 · ${percent(s.unconverted_visitors,s.eligible_visitors)}`]]){const card=node('div','', 'metric');card.append(node('span',label,'muted'),node('strong',value));$('summaryMetrics').append(card)}
+  $('summaryInfo').textContent=`${data.start} ~ ${data.end} · Android ${versionText(data.app_version)} · 첫 실행 ${s.first_open_visitors}개 설치 중 회원 이용만 확인 ${s.member_without_signup_visitors}개 설치 분리 · 상세 로그 확인 ${s.instrumented_visitors}/${s.eligible_visitors}개 설치${s.latest_event_at?' · 마지막 기록 '+fullTime(s.latest_event_at):''} · ${data.cached?'저장된 집계':'새로 집계함'}`;
+  for(const [label,value] of [['분석 대상',`${s.eligible_visitors}개 설치`],['신규 가입',`${s.signup_visitors}개 설치 · ${percent(s.signup_visitors,s.eligible_visitors)}`],['가입 미확인',`${s.unconverted_visitors}개 설치 · ${percent(s.unconverted_visitors,s.eligible_visitors)}`]]){const card=node('div','', 'metric');card.append(node('span',label,'muted'),node('strong',value));$('summaryMetrics').append(card)}
   for(const [stage,label] of Object.entries(dropoffNames)){
     const item=(s.dropoffs||[]).find(row=>row.stage===stage)||{visitors:0,with_problem:0};
     const row=node('div','', 'stage-row'),button=node('button',label),bar=node('div','', 'stage-bar'),fill=node('span','');
     button.disabled=!item.visitors;button.onclick=async()=>{if(busy)return;$('segment').value='new_no_signup';$('dropoffStage').value=stage;await loadUsers();$('users').scrollIntoView({behavior:'smooth',block:'start'})};
-    fill.style.width=(s.unconverted_visitors?100*item.visitors/s.unconverted_visitors:0)+'%';bar.append(fill);row.append(button,bar,node('span',`${item.visitors}명 · ${percent(item.visitors,s.unconverted_visitors)}`,'muted'));$('summaryStages').append(row);
+    fill.style.width=(s.unconverted_visitors?100*item.visitors/s.unconverted_visitors:0)+'%';bar.append(fill);row.append(button,bar,node('span',`${item.visitors}개 설치 · ${percent(item.visitors,s.unconverted_visitors)}`,'muted'));$('summaryStages').append(row);
   }
-  for(const item of s.problems||[])$('summaryProblems').append(node('li',`${item.visitors}명 · ${eventNames[item.event_name]||item.event_name} · ${[results[item.result]||item.result,item.reason].filter(Boolean).join(' · ')}`));
+  for(const item of s.problems||[])$('summaryProblems').append(node('li',`${item.visitors}개 설치 · ${eventNames[item.event_name]||item.event_name} · ${[results[item.result]||item.result,item.reason].filter(Boolean).join(' · ')}`));
   if(!s.problems?.length)$('summaryProblems').append(node('li','수신된 실패·취소·제한 기록이 없습니다.'));
   renderDimensions();
+}
+async function loadCoverage(q){
+  $('coverageMetrics').replaceChildren();$('coverageInfo').textContent='전체 버전의 수집 범위를 확인하고 있습니다.';
+  try{const data=await api('coverage?'+q),s=data.items[0];if(!s)return;
+    $('coverageInfo').textContent=`${data.start} ~ ${data.end} · Android ${versionText(data.app_version)} · 수신된 설치 ${s.installations}개 · 상세 행동 기록 ${s.detailed}개 · 계정 연결 기록 ${s.linked}개${s.latest_event_at?' · 마지막 기록 '+fullTime(s.latest_event_at):''}`;
+    for(const [label,count,segment] of [['전체 방문',s.installations,'all'],['가입·회원 이용 미확인',s.no_signup,'no_signup'],['상태 정보 부족',s.unknown,'unknown'],['신규 가입 확인',s.signup,'signup'],['회원 이용 확인',s.member,'member']]){const button=node('button','', 'metric');button.append(node('span',label),node('strong',count+'개 설치'));button.onclick=()=>{if(busy)return;$('accountId').value='';$('segment').value=segment;$('dropoffStage').value='all';loadUsers()};$('coverageMetrics').append(button)}
+    $('versions').replaceChildren();for(const item of s.versions||[]){const option=node('option','');option.value=item.app_version;option.label=item.installations+'개 설치';$('versions').append(option)}
+  }catch(e){$('coverageInfo').textContent=e.message}
 }
 async function loadSummary(q){
   try{clearSummary('선택 기간 전체의 첫 실행·가입·이탈 단계를 집계하고 있습니다.');renderSummary(await api('funnel?'+q))}
@@ -126,18 +137,19 @@ async function loadSummary(q){
 async function loadUsers(){
   if(busy)return;$('error').textContent='';
   try{
-    const q=params();setBusy(true);clearTimeline();await loadSummary(q);q.set('segment',$('segment').value);q.set('dropoff_stage',$('dropoffStage').value);$('users').replaceChildren(node('p','방문 기록을 불러오고 있습니다.','empty'));
+    const q=params();setBusy(true);clearTimeline();await loadCoverage(q);await loadSummary(q);q.set('segment',$('segment').value);q.set('dropoff_stage',$('dropoffStage').value);const accountId=$('accountId').value.trim();if(accountId){if(!/^[1-9][0-9]{0,18}$/.test(accountId))throw Error('올바른 계정 ID를 입력하세요.');q.set('account_id',accountId);q.set('segment','all');q.set('dropoff_stage','all');}$('users').replaceChildren(node('p','방문 기록을 불러오고 있습니다.','empty'));
     const data=await api('users?'+q);$('users').replaceChildren();
     for(const item of data.items){
       const button=node('button','', 'user');button.dataset.user=item.user_pseudo_id;
       button.append(node('strong','방문자 '+item.user_pseudo_id.slice(0,6)+'…'+item.user_pseudo_id.slice(-4)),node('span',signupNames[item.signup_status]||signupNames.unknown),node('span',item.first_open_seen?'선택 기간에 첫 실행 확인':'첫 실행 기록은 선택 기간에 없음'),node('span',`행동 ${item.event_count}개 · 버튼 ${item.click_count}회`),node('span',locationText(item)),node('span','도달 단계: '+(stepNames[item.furthest_step]||stepNames[0])),node('span',fullTime(item.last_event_at)));
+      button.append(node('span','버전: '+(item.app_versions||[]).join(', ')),node('span',item.instrumented_event_count?'상세 행동 기록 있음':'상세 행동 기록 부족'),node('span',item.backend_account_ids?.length?'연결 계정: '+item.backend_account_ids.join(', '):'계정 연결 기록 없음'));
       const last=item.last_interaction||item.last_event||{};
       button.append(node('span','마지막 관측 행동: '+(buttonNames[last.button_id]||eventNames[last.event_name]||'기록 없음')+(last.screen?' · '+(screenNames[last.screen]||last.screen):'')));
       if(item.last_problem){const issue=item.last_problem;button.append(node('span','최근 문제: '+[eventNames[issue.event_name]||issue.event_name,results[issue.result]||issue.result,issue.reason].filter(Boolean).join(' · ')))}
       button.onclick=()=>loadTimeline(item.user_pseudo_id);$('users').append(button);
     }
-    if(!data.items.length)$('users').append(node('p','선택한 기간·버전·방문자 구분에 맞는 기록이 없습니다. 다른 구분을 선택하거나 일별 데이터 반영 이후 다시 확인하세요.','empty'));
-    $('listInfo').textContent=`${$('segment').selectedOptions[0].textContent} · ${data.items.length}명 표시${data.truncated?' · 최근 50명입니다. 날짜를 좁히거나 ID로 검색하세요.':''} · ${data.cached?'저장된 조회 결과':'새로 조회함'}`;
+    if(!data.items.length)$('users').append(node('p',$('accountId').value.trim()?'선택 기간에 이 계정과 연결된 앱 로그가 없습니다. 이전 버전·미수신 로그는 연결할 수 없으며, 행동이 없었다는 뜻은 아닙니다.':'선택한 기간·버전·방문자 구분에 맞는 기록이 없습니다. 다른 구분을 선택하거나 일별 데이터 반영 이후 다시 확인하세요.','empty'));
+    $('listInfo').textContent=`${$('accountId').value.trim()?'계정 ID '+$('accountId').value.trim():$('segment').selectedOptions[0].textContent} · ${data.items.length}개 설치 표시${data.truncated?' · 최근 50개 설치입니다. 날짜를 좁히거나 ID로 검색하세요.':''} · ${data.cached?'저장된 조회 결과':'새로 조회함'}`;
   }catch(e){const pending=e.code==='export_pending';$('error').textContent=pending?'':e.message;$('users').replaceChildren(node('p',pending?e.message:'목록을 불러오지 못했습니다.','empty'));if(pending)$('listInfo').textContent='첫 일별 데이터 생성 대기'}finally{setBusy(false)}
 }
 async function loadTimeline(id){
@@ -147,9 +159,12 @@ async function loadTimeline(id){
     const q=params();q.set('user_id',id);setBusy(true);clearTimeline();$('timeline').replaceChildren(node('li','행동 기록을 불러오고 있습니다.','empty'));
     const data=await api('timeline?'+q);selected=id;events=data.items;$('userId').value=id;$('selectedId').textContent='익명 설치 ID · '+id;
     for(const button of $('users').children)button.classList.toggle('selected',button.dataset.user===id);
-    $('facts').replaceChildren(node('span',`Android ${data.app_version}`,'badge'),node('span',`${data.start} ~ ${data.end}`,'badge'),node('span',`수신된 행동 ${events.length}개`,'badge'));
+    $('facts').replaceChildren(node('span',`Android ${versionText(data.app_version)}`,'badge'),node('span',`${data.start} ~ ${data.end}`,'badge'),node('span',`수신된 행동 ${events.length}개`,'badge'));
     $('facts').append(node('span',(data.truncated?'표시된 기록 기준 · ':'선택 기간 기준 · ')+signupNames[observedStatus(events)],'badge'));
     for(const [key,label] of [['country','접속 국가'],['app_language','앱 언어'],['device_language','기기 언어']]){const values=[...new Set(events.map(e=>localeText(e[key])).filter(v=>v!=='미확인'))];$('facts').append(node('span',label+': '+(values.join(', ')||'미확인'),'badge'))}
+    const accountIds=[...new Set(events.map(e=>e.backend_account_id).filter(id=>/^[1-9][0-9]{0,18}$/.test(id||'')))];
+    for(const accountId of accountIds){const link=node('a','연결 계정 #'+accountId,'badge');link.href='/admin/members?member_id='+encodeURIComponent(accountId);link.target='_blank';link.rel='noopener';$('facts').append(link)}
+    if(!accountIds.length)$('facts').append(node('span','계정 연결 기록 없음','badge'));
     $('timelineInfo').textContent=data.truncated?'기록이 많아 처음 500개까지만 표시합니다. 날짜를 좁혀 나머지 행동을 확인하세요.':'수신된 기록의 시간순입니다. 앱이 화면에서 벗어난 기록에는 외부 로그인 이동도 포함되며, 종료 확정을 뜻하지 않습니다.';
     renderTimeline();
   }catch(e){const pending=e.code==='export_pending';$('error').textContent=pending?'':e.message;$('timeline').replaceChildren(node('li',pending?e.message:'행동 기록을 불러오지 못했습니다.','empty'))}finally{setBusy(false)}
@@ -162,7 +177,7 @@ function renderTimeline(){
   let group=null,groupIndex=0;
   for(const e of visible){const next=e.ga_session_id?('session_'+e.ga_session_id):(e.journey_id||('unknown_'+kstDate(new Date(Number(e.event_timestamp)/1000))));if(next!==group){group=next;groupIndex++;const label=e.ga_session_id?'세션':e.journey_id?'행동 흐름':'세션 정보 없는 기록';$('timeline').append(node('li',`${label} ${groupIndex} · ${kstDate(new Date(Number(e.event_timestamp)/1000))}`,'visit'))}
     const item=node('li','', 'event'+(problem(e)?' failure':'')),stamp=node('time',shortTime(e.event_timestamp));stamp.dateTime=new Date(Number(e.event_timestamp)/1000).toISOString();item.append(stamp);const body=node('div','');body.append(node('strong',title(e)));
-    const context=[];if(screenNames[e.screen||e.screen_name]||e.screen||e.screen_name)context.push('화면: '+(screenNames[e.screen||e.screen_name]||e.screen||e.screen_name));if(e.country||e.app_language||e.device_language)context.push(locationText(e));if(e.account_type)context.push({member:'회원',guest:'게스트',anonymous:'로그인 전'}[e.account_type]||e.account_type);if(e.character_id)context.push('캐릭터: '+e.character_id);if(e.phase)context.push('이야기: '+e.phase);if(e.direction)context.push(e.direction==='next'?'다음으로 넘김':'이전으로 넘김');if(e.position!==null&&e.position!==undefined)context.push('선택 위치: '+(Number(e.position)+1));
+    const context=[];if(e.app_version)context.push('버전: '+e.app_version);if(e.backend_account_id)context.push('계정 #'+e.backend_account_id);if(screenNames[e.screen||e.screen_name]||e.screen||e.screen_name)context.push('화면: '+(screenNames[e.screen||e.screen_name]||e.screen||e.screen_name));if(e.country||e.app_language||e.device_language)context.push(locationText(e));if(e.account_type)context.push({member:'회원',guest:'게스트',anonymous:'로그인 전'}[e.account_type]||e.account_type);if(e.character_id)context.push('캐릭터: '+e.character_id);if(e.phase)context.push('이야기: '+e.phase);if(e.direction)context.push(e.direction==='next'?'다음으로 넘김':'이전으로 넘김');if(e.position!==null&&e.position!==undefined)context.push('선택 위치: '+(Number(e.position)+1));
     if(context.length)body.append(node('p',context.join(' · '),'muted'));
     if(e.result||e.reason)body.append(node('p',[results[e.result]||e.result,e.reason].filter(Boolean).join(' · '),problem(e)?'error':'success'));
     if(e.elapsed_ms!==null&&e.elapsed_ms!==undefined)body.append(node('p',`처리 시간 ${(Number(e.elapsed_ms)/1000).toFixed(2)}초`,'muted'));
@@ -171,12 +186,13 @@ function renderTimeline(){
   }
 }
 $('loadUsers').onclick=loadUsers;$('findUser').onclick=()=>loadTimeline($('userId').value.trim());$('eventFilter').onchange=renderTimeline;$('eventSearch').oninput=renderTimeline;
-function clearList(){clearTimeline();$('users').replaceChildren(node('p','조건이 바뀌었습니다. 다시 조회하세요.','empty'));$('listInfo').textContent='조회하면 최근 활동순으로 최대 50명이 표시됩니다.'}
-for(const id of ['start','end','appVersion'])$(id).onchange=()=>{clearList();clearSummary()};
+function clearList(){clearTimeline();$('users').replaceChildren(node('p','조건이 바뀌었습니다. 다시 조회하세요.','empty'));$('listInfo').textContent='조회하면 최근 활동순으로 최대 50개 설치이 표시됩니다.'}
+$('accountId').onchange=()=>{if($('accountId').value.trim()){$('segment').value='all';$('dropoffStage').value='all'}clearList()};
+for(const id of ['start','end','appVersion'])$(id).onchange=()=>{clearList();clearSummary();$('coverageMetrics').replaceChildren();$('coverageInfo').textContent='조건을 선택해 다시 조회하세요.'};
 $('segment').onchange=()=>{$('dropoffStage').value='all';clearList()};
 $('dropoffStage').onchange=()=>{if($('dropoffStage').value!=='all')$('segment').value='new_no_signup';clearList()};
 $('summaryDimension').onchange=renderDimensions;
-(async()=>{try{const s=await api('status');available=s.configured;$('connection').replaceChildren(node('span',s.message+' '));const link=node('a','GA4에서 보기 ↗');link.href=s.ga4_url;link.target='_blank';link.rel='noopener noreferrer';$('connection').append(link);setBusy(false)}catch(e){$('connection').textContent='연결 상태를 확인하지 못했습니다.';$('error').textContent=e.message}})();
+(async()=>{try{const s=await api('status');available=s.configured;$('connection').replaceChildren(node('span',s.message+' '));const link=node('a','GA4에서 보기 ↗');link.href=s.ga4_url;link.target='_blank';link.rel='noopener noreferrer';$('connection').append(link);setBusy(false);const accountId=new URLSearchParams(location.search).get('account_id');if(accountId&&/^[1-9][0-9]{0,18}$/.test(accountId)){$('accountId').value=accountId;$('segment').value='all'}if(available)await loadUsers()}catch(e){$('connection').textContent='연결 상태를 확인하지 못했습니다.';$('error').textContent=e.message}})();
 </script>
 </body>
 </html>

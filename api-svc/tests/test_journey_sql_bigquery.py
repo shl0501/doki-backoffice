@@ -179,3 +179,57 @@ def test_dropoff_totals_drilldown_and_signup_recovery(monkeypatch):
     finally:
         client.close()
         journeys.cache.clear()
+
+
+@pytest.mark.skipif(os.getenv("DOKI_VERIFY_BQ_SQL") != "1", reason="Explicit BigQuery synthetic verification only")
+def test_all_versions_account_links_and_unknown_coverage(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "analytics_bigquery_enabled", True)
+    monkeypatch.setattr(settings, "analytics_bigquery_location", "asia-northeast3")
+    captured = []
+    monkeypatch.setattr(journeys, "_execute", lambda sql, params, limit: captured.append((sql, params)) or [])
+    journeys.cache.clear()
+    day = date(2026, 11, 19)
+    journeys.coverage(day, day, "all")
+    journeys.list_users(day, day, "all", "unconfirmed")
+    journeys.list_users(day, day, "all", "all", "all", "123")
+    journeys.timeline(day, day, "all", "upgraded")
+    journeys.funnel(day, day, "all")
+    journeys.list_users(day, day, "all", "all", "all", "999")
+    rows = [
+        {"id": "upgraded", "event": "first_open", "version": "1.0.63", "params": []},
+        {"id": "upgraded", "event": "account_link", "version": "1.0.86", "params": [
+            {"key": "backend_account_id", "string_value": "123"}, {"key": "account_type", "string_value": "guest"}, {"key": "analytics_schema", "int_value": 1}]},
+        {"id": "upgraded", "event": "account_link", "version": "1.0.86", "params": [
+            {"key": "backend_account_id", "string_value": "456"}, {"key": "account_type", "string_value": "guest"}, {"key": "analytics_schema", "int_value": 1}]},
+        {"id": "upgraded", "event": "sign_up", "version": "1.0.86", "params": [
+            {"key": "backend_account_id", "string_value": "789"}, {"key": "account_type", "string_value": "member"}]},
+        {"id": "old_unknown", "event": "screen_view", "version": "1.0.63", "params": []},
+        {"id": "new_guest", "event": "first_open", "version": "1.0.86", "params": []},
+    ]
+    credentials, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    client = bigquery.Client(project=settings.analytics_bigquery_project, location=settings.analytics_bigquery_location,
+                            credentials=credentials.with_quota_project(settings.analytics_bigquery_project))
+    results = []
+    try:
+        for sql, params in captured:
+            sql = SYNTHETIC_SOURCE + sql.lstrip().removeprefix("WITH ").replace(journeys._table(), "synthetic_source")
+            assert ".events_*" not in sql
+            config = bigquery.QueryJobConfig(query_parameters=[*params, bigquery.ScalarQueryParameter("synthetic_events", "STRING", json.dumps(rows))],
+                                            maximum_bytes_billed=268435456, job_timeout_ms=10000)
+            job = client.query(sql, job_config=config)
+            results.append(jsonable_encoder([dict(row) for row in job.result(timeout=15)]))
+            assert job.total_bytes_processed == 0
+        coverage, unconfirmed, linked, timeline, funnel, missing = results
+        assert coverage[0]["installations"] == 3
+        assert (coverage[0]["no_signup"], coverage[0]["unknown"], coverage[0]["signup"], coverage[0]["linked"]) == (1, 1, 1, 1)
+        assert {r["user_pseudo_id"] for r in unconfirmed} == {"old_unknown", "new_guest"}
+        assert len(linked) == 1 and linked[0]["user_pseudo_id"] == "upgraded"
+        assert set(linked[0]["backend_account_ids"]) == {"123", "456", "789"}
+        assert set(linked[0]["app_versions"]) == {"1.0.63", "1.0.86"}
+        assert [r["event_name"] for r in timeline] == ["first_open", "account_link", "account_link", "sign_up"]
+        assert funnel[0]["first_open_visitors"] == 2 and funnel[0]["signup_visitors"] == 1
+        assert missing == []
+    finally:
+        client.close()
+        journeys.cache.clear()

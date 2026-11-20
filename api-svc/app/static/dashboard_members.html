@@ -155,6 +155,7 @@
   function renderFacts(m) {
     $('title').textContent=`#${m.id} · ${m.nickname||'닉네임 없음'}`;
     $('facts').replaceChildren();
+    const journey=document.createElement('a');journey.textContent='이 계정의 앱 행동 보기';journey.href='/admin/members?view=journeys&account_id='+encodeURIComponent(m.id);$('facts').append(journey);
     const facts=[['상태',m.status],['언어',m.preferred_locale],['가입',time(m.created_at)],['유상 크레딧',m.paid_credit],['무상 크레딧',m.free_credit],['합계',m.total_credit]];
     for(const [label,v] of facts) { const el=document.createElement('span'); el.textContent=`${label}: ${value(v)}`; $('facts').append(el); }
   }
