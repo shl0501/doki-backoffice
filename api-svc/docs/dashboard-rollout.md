@@ -127,7 +127,7 @@ Sources: [Firebase export](https://firebase.google.com/docs/projects/bigquery-ex
 
 - Canonical admin entry is `/admin/members?view=journeys`, using the existing ALB
   allowlist. `/admin/journeys` remains a local/direct-service alias.
-- AWS account `000000000001`, ECS task role `influencer-dev-backoffice-task` is the
+- AWS account `000000000002`, ECS task role `influencer-dev-backoffice-task` is the
   only identity accepted by `doki-admin-analytics/aws-backoffice` in GCP project
   number `000000000000`. The provider checks both AWS account and exact assumed-role
   prefix. No Google service account keys are generated or copied.
