@@ -17,6 +17,8 @@ reporting_engine = (
         echo=settings.debug,
         hide_parameters=True,
         pool_pre_ping=True,
+        pool_size=1,
+        max_overflow=4,
         connect_args={
             "server_settings": {
                 "default_transaction_read_only": "on",

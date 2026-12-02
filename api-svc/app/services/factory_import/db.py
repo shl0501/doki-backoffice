@@ -21,7 +21,8 @@ def use_engines(api: AsyncEngine | None, chat: AsyncEngine | None) -> None:
 def api_engine() -> AsyncEngine:
     if "api" not in _engines:
         _engines["api"] = create_async_engine(
-            get_settings().database_url, pool_pre_ping=True, hide_parameters=True
+            get_settings().database_url, pool_pre_ping=True, hide_parameters=True,
+            pool_size=1, max_overflow=2,
         )
     return _engines["api"]
 
@@ -32,7 +33,8 @@ def chat_engine() -> AsyncEngine:
         if not (s.chat_db_host and s.chat_db_content_user):
             raise Unavailable("chat 콘텐츠 DB 접속 설정이 없어요(CHAT_DB_HOST·CHAT_DB_CONTENT_USER)")
         _engines["chat"] = create_async_engine(
-            s.chat_content_database_url, pool_pre_ping=True, hide_parameters=True
+            s.chat_content_database_url, pool_pre_ping=True, hide_parameters=True,
+            pool_size=1, max_overflow=2,
         )
     return _engines["chat"]
 
